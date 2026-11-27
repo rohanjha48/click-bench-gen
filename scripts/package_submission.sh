@@ -73,7 +73,7 @@ from pathlib import Path
 root = Path("${PROJECT_ROOT}").resolve()
 out_zip = Path("${OUTPUT_ZIP}").resolve()
 
-EXCLUDE_DIRS = {".venv", "__pycache__", ".pytest_cache", ".git_worktrees", "__MACOSX"}
+EXCLUDE_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache", ".git_worktrees", "__MACOSX"}
 EXCLUDE_FILES = {".DS_Store", ".env", "click-bench-gen-clean.zip"}
 
 with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
