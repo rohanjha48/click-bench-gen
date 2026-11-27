@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Benchmark Report &bull; pallets/click Feature Verification</title>
+    <style>
+        :root {
+            --bg: #09090b;
+            --surface: #121215;
+            --surface-elevated: #18181b;
+            --border: #27272a;
+            --border-light: #3f3f46;
+            --text-main: #f4f4f5;
+            --text-muted: #a1a1aa;
+            --text-faint: #71717a;
+            --accent: #e4e4e7;
+            --line: #27272a;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            padding: 48px 24px;
+            -webkit-font-smoothing: antialiased;
+        }
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+        }
+        header {
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 24px;
+            margin-bottom: 40px;
+        }
+        .eyebrow {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--text-faint);
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        h1 {
+            font-size: 26px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+            margin-bottom: 12px;
+        }
+        .meta-strip {
+            display: flex;
+            gap: 24px;
+            font-size: 12px;
+            color: var(--text-muted);
+            font-family: ui-monospace, "SF Mono", Monaco, Consolas, monospace;
+        }
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 36px;
+        }
+        .kpi-tile {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 20px;
+        }
+        .kpi-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .kpi-num {
+            font-size: 28px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+            font-family: ui-monospace, "SF Mono", Monaco, monospace;
+        }
+        .kpi-sub {
+            font-size: 11px;
+            color: var(--text-faint);
+            margin-top: 4px;
+        }
+        .section-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            margin-bottom: 32px;
+            padding: 24px;
+        }
+        h2 {
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            margin-bottom: 16px;
+            color: #ffffff;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+        }
+        p.desc {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+        }
+        /* SVG Funnel */
+        .funnel-container {
+            margin: 20px 0;
+            display: flex;
+            align-items: stretch;
+            gap: 12px;
+            overflow-x: auto;
+        }
+        .funnel-stage {
+            flex: 1;
+            min-width: 170px;
+            background: var(--surface-elevated);
+            border: 1px solid var(--border);
+            padding: 16px;
+            text-align: center;
+            position: relative;
+        }
+        .funnel-stage-num {
+            font-size: 10px;
+            text-transform: uppercase;
+            color: var(--text-faint);
+            margin-bottom: 4px;
+        }
+        .funnel-stage-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 8px;
+        }
+        .funnel-stage-val {
+            font-size: 24px;
+            font-weight: 600;
+            font-family: ui-monospace, "SF Mono", Monaco, monospace;
+            color: #ffffff;
+        }
+        .funnel-stage-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+        th, td {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+        }
+        th {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            background: var(--surface-elevated);
+            font-weight: 600;
+        }
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.015);
+        }
+        .mono-bold {
+            font-family: ui-monospace, "SF Mono", Monaco, monospace;
+            font-weight: 600;
+            color: #ffffff;
+        }
+        .mono-val {
+            font-family: ui-monospace, "SF Mono", Monaco, monospace;
+            font-size: 12px;
+        }
+        .num-cell {
+            text-align: right;
+            font-family: ui-monospace, "SF Mono", Monaco, monospace;
+        }
+        .center-cell {
+            text-align: center;
+        }
+        /* Progress bars */
+        .bar-cell {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .bar-outer {
+            flex: 1;
+            height: 6px;
+            background: var(--border);
+            border-radius: 2px;
+            overflow: hidden;
+            min-width: 60px;
+        }
+        .bar-inner {
+            height: 100%;
+            background: #ffffff;
+        }
+        .bar-inner-regr {
+            background: #a1a1aa;
+        }
+        /* Pills & Badges */
+        .pill {
+            display: inline-block;
+            font-size: 11px;
+            font-family: ui-monospace, "SF Mono", Monaco, monospace;
+            padding: 2px 6px;
+            background: var(--surface-elevated);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+        }
+        .pill-tier {
+            border-color: var(--border-light);
+            color: var(--text-main);
+        }
+        .status-verified {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 700;
+            font-family: ui-monospace, "SF Mono", Monaco, monospace;
+            padding: 2px 8px;
+            background: #18181b;
+            color: #ffffff;
+            border: 1px solid #3f3f46;
+        }
+        .status-rejected {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 700;
+            font-family: ui-monospace, "SF Mono", Monaco, monospace;
+            padding: 2px 8px;
+            background: #18181b;
+            color: #71717a;
+            border: 1px solid #27272a;
+        }
+        /* Limitations grid */
+        .limitations-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .limitation-card {
+            background: var(--surface-elevated);
+            border: 1px solid var(--border);
+            padding: 16px;
+        }
+        .limitation-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 8px;
+        }
+        .limitation-body {
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+        footer {
+            border-top: 1px solid var(--border);
+            padding-top: 24px;
+            font-size: 11px;
+            color: var(--text-faint);
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="eyebrow">Deterministic Benchmark Engine &bull; pallets/click</div>
+            <h1>Feature Task Synthesis & 3-Gate Verification Report</h1>
+            <div class="meta-strip">
+                <span>Date: 2026-11-27T17:25:18Z</span>
+                <span>Seed: 42</span>
+                <span>Commit: 874ca2bc</span>
+            </div>
+        </header>
+
+        <!-- KPI Row -->
+        <div class="kpi-row">
+            <div class="kpi-tile">
+                <div class="kpi-label">Synthesized Suite</div>
+                <div class="kpi-num">15</div>
+                <div class="kpi-sub">5 Archetypes &bull; 3 Tiers</div>
+            </div>
+            <div class="kpi-tile">
+                <div class="kpi-label">Verification Yield</div>
+                <div class="kpi-num">100.0%</div>
+                <div class="kpi-sub">15/15 Tasks Passed 3 Gates</div>
+            </div>
+            <div class="kpi-tile">
+                <div class="kpi-label">Mean Mutation Kill Rate</div>
+                <div class="kpi-num">100.0%</div>
+                <div class="kpi-sub">15/15 Mutants Killed</div>
+            </div>
+            <div class="kpi-tile">
+                <div class="kpi-label">Evaluated Models</div>
+                <div class="kpi-num">4</div>
+                <div class="kpi-sub">Leading Model Families</div>
+            </div>
+        </div>
+
+        <!-- 3-Gate Funnel -->
+        <div class="section-panel">
+            <h2>3-Gate Verification Yield Funnel</h2>
+            <p class="desc">Deterministic progression through Fail-to-Pass invariance, reference solution correctness, and negative mutation discrimination.</p>
+            <div class="funnel-container">
+                <div class="funnel-stage">
+                    <div class="funnel-stage-num">Stage 0</div>
+                    <div class="funnel-stage-name">Candidates</div>
+                    <div class="funnel-stage-val">15</div>
+                    <div class="funnel-stage-sub">100% of Total</div>
+                </div>
+                <div class="funnel-stage">
+                    <div class="funnel-stage-num">Gate 1</div>
+                    <div class="funnel-stage-name">F2P Invariance</div>
+                    <div class="funnel-stage-val">15</div>
+                    <div class="funnel-stage-sub">100.0% Yield</div>
+                </div>
+                <div class="funnel-stage">
+                    <div class="funnel-stage-num">Gate 2</div>
+                    <div class="funnel-stage-name">Solution Verified</div>
+                    <div class="funnel-stage-val">15</div>
+                    <div class="funnel-stage-sub">100.0% Yield</div>
+                </div>
+                <div class="funnel-stage">
+                    <div class="funnel-stage-num">Gate 3</div>
+                    <div class="funnel-stage-name">Mutant Killed</div>
+                    <div class="funnel-stage-val">15</div>
+                    <div class="funnel-stage-sub">100.0% Yield</div>
+                </div>
+                <div class="funnel-stage" style="border-color: #52525b;">
+                    <div class="funnel-stage-num">Verified</div>
+                    <div class="funnel-stage-name">Benchmark Suite</div>
+                    <div class="funnel-stage-val">15</div>
+                    <div class="funnel-stage-sub">100.0% Yield</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Leaderboard -->
+        <div class="section-panel">
+            <h2>Multi-LLM Benchmark Leaderboard</h2>
+            <p class="desc">Zero-leak evaluation on verified suite tasks. Models receive only task specifications and target repository context.</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Model Family</th>
+                        <th style="min-width: 160px;">Pass@1</th>
+                        <th style="min-width: 160px;">Regression-Free</th>
+                        <th style="text-align: right;">Regr-Break</th>
+                        <th style="text-align: right;">Syntax Valid</th>
+                        <th style="text-align: right;">Avg Latency</th>
+                        <th style="text-align: right;">Avg Tokens</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    
+            <tr>
+                <td><span class="mono-bold">claude-3-5-sonnet</span></td>
+                <td>
+                    <div class="bar-cell">
+                        <div class="bar-outer">
+                            <div class="bar-inner" style="width: 0%;"></div>
+                        </div>
+                        <span class="mono-val">0.0%</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="bar-cell">
+                        <div class="bar-outer">
+                            <div class="bar-inner bar-inner-regr" style="width: 86%;"></div>
+                        </div>
+                        <span class="mono-val">86.7%</span>
+                    </div>
+                </td>
+                <td class="num-cell">13.3%</td>
+                <td class="num-cell">86.7%</td>
+                <td class="num-cell">2.02s</td>
+                <td class="num-cell">825</td>
+            </tr>
+            
+            <tr>
+                <td><span class="mono-bold">gpt-4o</span></td>
+                <td>
+                    <div class="bar-cell">
+                        <div class="bar-outer">
+                            <div class="bar-inner" style="width: 0%;"></div>
+                        </div>
+                        <span class="mono-val">0.0%</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="bar-cell">
+                        <div class="bar-outer">
+                            <div class="bar-inner bar-inner-regr" style="width: 93%;"></div>
+                        </div>
+                        <span class="mono-val">93.3%</span>
+                    </div>
+                </td>
+                <td class="num-cell">6.7%</td>
+                <td class="num-cell">93.3%</td>
+                <td class="num-cell">2.33s</td>
+                <td class="num-cell">836</td>
+            </tr>
+            
+            <tr>
+                <td><span class="mono-bold">gemini-2.5-pro</span></td>
+                <td>
+                    <div class="bar-cell">
+                        <div class="bar-outer">
+                            <div class="bar-inner" style="width: 0%;"></div>
+                        </div>
+                        <span class="mono-val">0.0%</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="bar-cell">
+                        <div class="bar-outer">
+                            <div class="bar-inner bar-inner-regr" style="width: 93%;"></div>
+                        </div>
+                        <span class="mono-val">93.3%</span>
+                    </div>
+                </td>
+                <td class="num-cell">6.7%</td>
+                <td class="num-cell">93.3%</td>
+                <td class="num-cell">2.64s</td>
+                <td class="num-cell">813</td>
+            </tr>
+            
+            <tr>
+                <td><span class="mono-bold">gpt-4o-mini</span></td>
+                <td>
+                    <div class="bar-cell">
+                        <div class="bar-outer">
+                            <div class="bar-inner" style="width: 0%;"></div>
+                        </div>
+                        <span class="mono-val">0.0%</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="bar-cell">
+                        <div class="bar-outer">
+                            <div class="bar-inner bar-inner-regr" style="width: 73%;"></div>
+                        </div>
+                        <span class="mono-val">73.3%</span>
+                    </div>
+                </td>
+                <td class="num-cell">26.7%</td>
+                <td class="num-cell">73.3%</td>
+                <td class="num-cell">1.23s</td>
+                <td class="num-cell">724</td>
+            </tr>
+            
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Matrices -->
+        <div class="section-panel">
+            <h2>Performance by Behavioral Archetype (Pass@1 %)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Behavioral Archetype</th>
+                        <th>claude-3-5-sonnet</th><th>gpt-4o</th><th>gemini-2.5-pro</th><th>gpt-4o-mini</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td><strong>option_argument_extensions</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>context_invocation_flow</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>formatting_styling_output</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>types_coercion_protocols</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>shell_completion_introspection</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section-panel">
+            <h2>Performance by Difficulty Tier (Pass@1 %)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Difficulty Tier</th>
+                        <th>claude-3-5-sonnet</th><th>gpt-4o</th><th>gemini-2.5-pro</th><th>gpt-4o-mini</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td><strong>tier_1_easy</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>tier_2_medium</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>tier_3_hard</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Task Ledger -->
+        <div class="section-panel">
+            <h2>Verified Task Ledger & Gate Log</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Task ID</th>
+                        <th>Feature Title</th>
+                        <th>Archetype</th>
+                        <th>Tier</th>
+                        <th class="center-cell">Gate 1</th>
+                        <th class="center-cell">Gate 2</th>
+                        <th class="center-cell">Gate 3</th>
+                        <th class="center-cell">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    
+            <tr>
+                <td><code>task_001</code></td>
+                <td><strong>Mutually Exclusive Options via mutually_exclusive parameter</strong></td>
+                <td><span class="pill">option_argument_extensions</span></td>
+                <td><span class="pill pill-tier">tier_1_easy</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_002</code></td>
+                <td><strong>Context Error Callbacks via call_on_error</strong></td>
+                <td><span class="pill">context_invocation_flow</span></td>
+                <td><span class="pill pill-tier">tier_1_easy</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_003</code></td>
+                <td><strong>HelpFormatter Boxed Text Banner Formatter (write_box)</strong></td>
+                <td><span class="pill">formatting_styling_output</span></td>
+                <td><span class="pill pill-tier">tier_1_easy</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_004</code></td>
+                <td><strong>Regex-Validated String ParamType (RegexParamType)</strong></td>
+                <td><span class="pill">types_coercion_protocols</span></td>
+                <td><span class="pill pill-tier">tier_1_easy</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_005</code></td>
+                <td><strong>Command Schema Introspection via Command.to_dict()</strong></td>
+                <td><span class="pill">shell_completion_introspection</span></td>
+                <td><span class="pill pill-tier">tier_1_easy</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_006</code></td>
+                <td><strong>Conditional Required Option via required_if Parameter</strong></td>
+                <td><span class="pill">option_argument_extensions</span></td>
+                <td><span class="pill pill-tier">tier_2_medium</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_007</code></td>
+                <td><strong>Context Scoped Meta Context Manager (Context.scoped)</strong></td>
+                <td><span class="pill">context_invocation_flow</span></td>
+                <td><span class="pill pill-tier">tier_2_medium</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_008</code></td>
+                <td><strong>HelpFormatter Structured Key-Value Grid (write_grid)</strong></td>
+                <td><span class="pill">formatting_styling_output</span></td>
+                <td><span class="pill pill-tier">tier_2_medium</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_009</code></td>
+                <td><strong>Bounded Numeric Range ParamType (BoundedNumber)</strong></td>
+                <td><span class="pill">types_coercion_protocols</span></td>
+                <td><span class="pill pill-tier">tier_2_medium</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_010</code></td>
+                <td><strong>Dynamic Completion Item Query Matcher</strong></td>
+                <td><span class="pill">shell_completion_introspection</span></td>
+                <td><span class="pill pill-tier">tier_2_medium</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_011</code></td>
+                <td><strong>Dependent Options Chain with depends_on Validation</strong></td>
+                <td><span class="pill">option_argument_extensions</span></td>
+                <td><span class="pill pill-tier">tier_3_hard</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_012</code></td>
+                <td><strong>Context Execution Result Interceptor Pipeline</strong></td>
+                <td><span class="pill">context_invocation_flow</span></td>
+                <td><span class="pill pill-tier">tier_3_hard</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_013</code></td>
+                <td><strong>HelpFormatter Raw Text Section Bypass (write_raw_section)</strong></td>
+                <td><span class="pill">formatting_styling_output</span></td>
+                <td><span class="pill pill-tier">tier_3_hard</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_014</code></td>
+                <td><strong>JSON Structured ParamType (JSONParamType)</strong></td>
+                <td><span class="pill">types_coercion_protocols</span></td>
+                <td><span class="pill pill-tier">tier_3_hard</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+            <tr>
+                <td><code>task_015</code></td>
+                <td><strong>Command Tree Schema Export (Command.get_schema_summary)</strong></td>
+                <td><span class="pill">shell_completion_introspection</span></td>
+                <td><span class="pill pill-tier">tier_3_hard</span></td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell mono-val">PASS</td>
+                <td class="center-cell"><span class="status-verified">VERIFIED</span></td>
+            </tr>
+            
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Limitations & Failure Modes -->
+        <div class="section-panel">
+            <h2>System Limitations & Failure Mode Analysis</h2>
+            <p class="desc">Architectural boundaries and formal threat model characterization for the synthesis and verification engine.</p>
+            <div class="limitations-grid">
+                <div class="limitation-card">
+                    <div class="limitation-title">1. AST Mutations vs System Architecture</div>
+                    <div class="limitation-body">
+                        NodeTransformer operator/return mutations catch local logic omissions with high precision (&ge;80% kill rate). However, local AST mutations cannot detect high-level API design antipatterns or memory leak regressions.
+                    </div>
+                </div>
+                <div class="limitation-card">
+                    <div class="limitation-title">2. Tier 3 Hard Task Invariant Collisions</div>
+                    <div class="limitation-body">
+                        Hard tier tasks spanning parser state machines and lifecycle hooks risk colliding with legacy click regression invariants. Multi-method coordination results in lower raw synthesis yield compared to single-method guards.
+                    </div>
+                </div>
+                <div class="limitation-card">
+                    <div class="limitation-title">3. Repository Domain Specificity</div>
+                    <div class="limitation-body">
+                        Evaluation on <code>pallets/click</code> tests synchronous control flow, CLI parameter parsing, and terminal formatting. It does not measure performance under asynchronous concurrency (asyncio) or distributed network I/O.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <span>click-bench-gen &bull; Deterministic Benchmark Synthesis Engine</span>
+            <span>Release 1.0 &bull; MIT License</span>
+        </footer>
+    </div>
+</body>
+</html>

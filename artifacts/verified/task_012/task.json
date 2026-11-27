@@ -1,0 +1,272 @@
+{
+  "task_id": "task_012",
+  "title": "Context Execution Result Interceptor Pipeline",
+  "archetype": "context_invocation_flow",
+  "difficulty": "tier_3_hard",
+  "target_files": [
+    "src/click/core.py"
+  ],
+  "target_symbols": [
+    "Context"
+  ],
+  "specification": "# Feature: Context Execution Result Interceptors\n\n## Requirements\n1. Add `Context.add_result_interceptor(self, fn: Callable[[Context, Any], Any]) -> None`.\n2. Intercept and transform the return value of `Context.invoke`.\n",
+  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -301,6 +301,7 @@\n         #: the user object stored.\n         self.obj: t.Any = obj\n         self._meta: t.Dict[str, t.Any] = getattr(parent, \"meta\", {})\n+        self._result_interceptors: t.List[t.Callable[..., t.Any]] = []\n \n         #: A dictionary (-like object) with defaults for parameters.\n         if (\n@@ -586,6 +587,10 @@\n         :param f: The function to execute on teardown.\n         \"\"\"\n         return self._exit_stack.callback(f)\n+    def add_result_interceptor(self, fn: t.Callable[..., t.Any]) -> None:\n+        \"\"\"Register a return value transformation interceptor.\"\"\"\n+        self._result_interceptors.append(fn)\n+\n \n     def close(self) -> None:\n         \"\"\"Invoke all close callbacks registered with\n@@ -780,7 +785,10 @@\n \n         with augment_usage_errors(__self):\n             with ctx:\n-                return __callback(*args, **kwargs)\n+                rv = __callback(*args, **kwargs)\n+                for interceptor in __self._result_interceptors:\n+                    rv = interceptor(__self, rv)\n+                return rv\n \n     def forward(\n         __self, __cmd: \"Command\", *args: t.Any, **kwargs: t.Any  # noqa: B902\n",
+  "test_patch": "--- a/tests/test_feature_result_interceptors.py\n+++ b/tests/test_feature_result_interceptors.py\n@@ -0,0 +1,21 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_context_result_interceptors():\n+    received = []\n+\n+    def interceptor(ctx, res):\n+        received.append((ctx.command.name, res))\n+        return f\"intercepted_{res}\"\n+\n+    @click.command(name=\"my_cmd\")\n+    @click.pass_context\n+    def cli(ctx):\n+        ctx.add_result_interceptor(interceptor)\n+        return \"data\"\n+\n+    runner = CliRunner()\n+    res = runner.invoke(cli, standalone_mode=False)\n+    assert res.exit_code == 0\n+    assert res.return_value == \"intercepted_data\"\n+    assert received == [(\"my_cmd\", \"data\")]\n",
+  "test_file_path": "tests/test_feature_result_interceptors.py",
+  "ast_context": {
+    "kind": "class",
+    "module": "core",
+    "file": "src/click/core.py",
+    "name": "Context",
+    "bases": [],
+    "docstring": "The context is a special internal object that holds state relevant\nfor the script execution at every single level.  It's normally invisible\nto commands unless they opt-in to getting access to it.\n\nThe context is useful as it can pass internal objects around and can\ncontrol special execution features such as reading data from\nenvironment variables.\n\nA context can be used as context manager in which case it will call\n:meth:`close` on teardown.\n\n:param command: the command class for this context.\n:param parent: the parent context.\n:param info_name: the info name for this invocation.  Generally this\n                  is the most descriptive name for the script or\n                  command.  For the toplevel script it is usually\n                  the name of the script, for commands below it it's\n                  the name of the script.\n:param obj: an arbitrary object of user data.\n:param auto_envvar_prefix: the prefix to use for automatic environment\n                           variables.  If this is `None` then reading\n                           from environment variables is disabled.  This\n                           does not affect manually set environment\n                           variables which are always read.\n:param default_map: a dictionary (like object) with default values\n                    for parameters.\n:param terminal_width: the width of the terminal.  The default is\n                       inherit from parent context.  If no context\n                       defines the terminal width then auto\n                       detection will be applied.\n:param max_content_width: the maximum width for content rendered by\n                          Click (this currently only affects help\n                          pages).  This defaults to 80 characters if\n                          not overridden.  In other words: even if the\n                          terminal is larger than that, Click will not\n                          format things wider than 80 characters by\n                          default.  In addition to that, formatters might\n                          add some safety mapping on the right.\n:param resilient_parsing: if this flag is enabled then Click will\n                          parse without any interactivity or callback\n                          invocation.  Default values will also be\n                          ignored.  This is useful for implementing\n                          things such as completion support.\n:param allow_extra_args: if this is set to `True` then extra arguments\n                         at the end will not raise an error and will be\n                         kept on the context.  The default is to inherit\n                         from the command.\n:param allow_interspersed_args: if this is set to `False` then options\n                                and arguments cannot be mixed.  The\n                                default is to inherit from the command.\n:param ignore_unknown_options: instructs click to ignore options it does\n                               not know and keeps them for later\n                               processing.\n:param help_option_names: optionally a list of strings that define how\n                          the default help parameter is named.  The\n                          default is ``['--help']``.\n:param token_normalize_func: an optional function that is used to\n                             normalize tokens (options, choices,\n                             etc.).  This for instance can be used to\n                             implement case insensitive behavior.\n:param color: controls if the terminal supports ANSI colors or not.  The\n              default is autodetection.  This is only needed if ANSI\n              codes are used in texts that Click prints which is by\n              default not the case.  This for instance would affect\n              help output.\n:param show_default: Show the default value for commands. If this\n    value is not set, it defaults to the value from the parent\n    context. ``Command.show_default`` overrides this default for the\n    specific command.\n\n.. versionchanged:: 8.1\n    The ``show_default`` parameter is overridden by\n    ``Command.show_default``, instead of the other way around.\n\n.. versionchanged:: 8.0\n    The ``show_default`` parameter defaults to the value from the\n    parent context.\n\n.. versionchanged:: 7.1\n   Added the ``show_default`` parameter.\n\n.. versionchanged:: 4.0\n    Added the ``color``, ``ignore_unknown_options``, and\n    ``max_content_width`` parameters.\n\n.. versionchanged:: 3.0\n    Added the ``allow_extra_args`` and ``allow_interspersed_args``\n    parameters.\n\n.. versionchanged:: 2.0\n    Added the ``resilient_parsing``, ``help_option_names``, and\n    ``token_normalize_func`` parameters.",
+    "lines": [
+      160,
+      831
+    ],
+    "methods": {
+      "__init__": {
+        "args": [
+          "self",
+          "command",
+          "parent",
+          "info_name",
+          "obj",
+          "auto_envvar_prefix",
+          "default_map",
+          "terminal_width",
+          "max_content_width",
+          "resilient_parsing",
+          "allow_extra_args",
+          "allow_interspersed_args",
+          "ignore_unknown_options",
+          "help_option_names",
+          "token_normalize_func",
+          "color",
+          "show_default"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 27
+      },
+      "to_info_dict": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": "Gather information that could be useful for a tool generating\nuser-facing documentation. This traverses the entire CLI\nstructure.\n\n.. code-block:: python\n\n    with Context(cli) as ctx:\n        info = ctx.to_info_dict()\n\n.. versionadded:: 8.0",
+        "complexity": 1
+      },
+      "__enter__": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 1
+      },
+      "__exit__": {
+        "args": [
+          "self",
+          "exc_type",
+          "exc_value",
+          "tb"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 2
+      },
+      "scope": {
+        "args": [
+          "self",
+          "cleanup"
+        ],
+        "decorators": [
+          "contextmanager"
+        ],
+        "docstring": "This helper method can be used with the context object to promote\nit to the current thread local (see :func:`get_current_context`).\nThe default behavior of this is to invoke the cleanup functions which\ncan be disabled by setting `cleanup` to `False`.  The cleanup\nfunctions are typically used for things such as closing file handles.\n\nIf the cleanup is intended the context object can also be directly\nused as a context manager.\n\nExample usage::\n\n    with ctx.scope():\n        assert get_current_context() is ctx\n\nThis is equivalent::\n\n    with ctx:\n        assert get_current_context() is ctx\n\n.. versionadded:: 5.0\n\n:param cleanup: controls if the cleanup functions should be run or\n                not.  The default is to run these functions.  In\n                some situations the context only wants to be\n                temporarily pushed in which case this can be disabled.\n                Nested pushes automatically defer the cleanup.",
+        "complexity": 4
+      },
+      "meta": {
+        "args": [
+          "self"
+        ],
+        "decorators": [
+          "property"
+        ],
+        "docstring": "This is a dictionary which is shared with all the contexts\nthat are nested.  It exists so that click utilities can store some\nstate here if they need to.  It is however the responsibility of\nthat code to manage this dictionary well.\n\nThe keys are supposed to be unique dotted strings.  For instance\nmodule paths are a good choice for it.  What is stored in there is\nirrelevant for the operation of click.  However what is important is\nthat code that places data here adheres to the general semantics of\nthe system.\n\nExample usage::\n\n    LANG_KEY = f'{__name__}.lang'\n\n    def set_language(value):\n        ctx = get_current_context()\n        ctx.meta[LANG_KEY] = value\n\n    def get_language():\n        return get_current_context().meta.get(LANG_KEY, 'en_US')\n\n.. versionadded:: 5.0",
+        "complexity": 1
+      },
+      "make_formatter": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": "Creates the :class:`~click.HelpFormatter` for the help and\nusage output.\n\nTo quickly customize the formatter class used without overriding\nthis method, set the :attr:`formatter_class` attribute.\n\n.. versionchanged:: 8.0\n    Added the :attr:`formatter_class` attribute.",
+        "complexity": 1
+      },
+      "with_resource": {
+        "args": [
+          "self",
+          "context_manager"
+        ],
+        "decorators": [],
+        "docstring": "Register a resource as if it were used in a ``with``\nstatement. The resource will be cleaned up when the context is\npopped.\n\nUses :meth:`contextlib.ExitStack.enter_context`. It calls the\nresource's ``__enter__()`` method and returns the result. When\nthe context is popped, it closes the stack, which calls the\nresource's ``__exit__()`` method.\n\nTo register a cleanup function for something that isn't a\ncontext manager, use :meth:`call_on_close`. Or use something\nfrom :mod:`contextlib` to turn it into a context manager first.\n\n.. code-block:: python\n\n    @click.group()\n    @click.option(\"--name\")\n    @click.pass_context\n    def cli(ctx):\n        ctx.obj = ctx.with_resource(connect_db(name))\n\n:param context_manager: The context manager to enter.\n:return: Whatever ``context_manager.__enter__()`` returns.\n\n.. versionadded:: 8.0",
+        "complexity": 1
+      },
+      "call_on_close": {
+        "args": [
+          "self",
+          "f"
+        ],
+        "decorators": [],
+        "docstring": "Register a function to be called when the context tears down.\n\nThis can be used to close resources opened during the script\nexecution. Resources that support Python's context manager\nprotocol which would be used in a ``with`` statement should be\nregistered with :meth:`with_resource` instead.\n\n:param f: The function to execute on teardown.",
+        "complexity": 1
+      },
+      "close": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": "Invoke all close callbacks registered with\n:meth:`call_on_close`, and exit all context managers entered\nwith :meth:`with_resource`.",
+        "complexity": 1
+      },
+      "command_path": {
+        "args": [
+          "self"
+        ],
+        "decorators": [
+          "property"
+        ],
+        "docstring": "The computed command path.  This is used for the ``usage``\ninformation on the help page.  It's automatically created by\ncombining the info names of the chain of contexts to the root.",
+        "complexity": 5
+      },
+      "find_root": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": "Finds the outermost context.",
+        "complexity": 2
+      },
+      "find_object": {
+        "args": [
+          "self",
+          "object_type"
+        ],
+        "decorators": [],
+        "docstring": "Finds the closest object of a given type.",
+        "complexity": 3
+      },
+      "ensure_object": {
+        "args": [
+          "self",
+          "object_type"
+        ],
+        "decorators": [],
+        "docstring": "Like :meth:`find_object` but sets the innermost object to a\nnew instance of `object_type` if it does not exist.",
+        "complexity": 2
+      },
+      "lookup_default": {
+        "args": [
+          "self",
+          "name",
+          "call"
+        ],
+        "decorators": [],
+        "docstring": "Get the default for a parameter from :attr:`default_map`.\n\n:param name: Name of the parameter.\n:param call: If the default is a callable, call it. Disable to\n    return the callable instead.\n\n.. versionchanged:: 8.0\n    Added the ``call`` parameter.",
+        "complexity": 4
+      },
+      "fail": {
+        "args": [
+          "self",
+          "message"
+        ],
+        "decorators": [],
+        "docstring": "Aborts the execution of the program with a specific error\nmessage.\n\n:param message: the error message to fail with.",
+        "complexity": 1
+      },
+      "abort": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": "Aborts the script.",
+        "complexity": 1
+      },
+      "exit": {
+        "args": [
+          "self",
+          "code"
+        ],
+        "decorators": [],
+        "docstring": "Exits the application with a given exit code.",
+        "complexity": 1
+      },
+      "get_usage": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": "Helper method to get formatted usage string for the current\ncontext and command.",
+        "complexity": 1
+      },
+      "get_help": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": "Helper method to get formatted help page for the current\ncontext and command.",
+        "complexity": 1
+      },
+      "_make_sub_context": {
+        "args": [
+          "self",
+          "command"
+        ],
+        "decorators": [],
+        "docstring": "Create a new context of the same type as this context, but\nfor a new command.\n\n:meta private:",
+        "complexity": 1
+      },
+      "invoke": {
+        "args": [
+          "__self",
+          "__callback"
+        ],
+        "decorators": [],
+        "docstring": "Invokes a command callback in exactly the way it expects.  There\nare two ways to invoke this method:\n\n1.  the first argument can be a callback and all other arguments and\n    keyword arguments are forwarded directly to the function.\n2.  the first argument is a click command object.  In that case all\n    arguments are forwarded as well but proper click parameters\n    (options and click arguments) must be keyword arguments and Click\n    will fill in defaults.\n\nNote that before Click 3.2 keyword arguments were not properly filled\nin against the intention of this code and no context was created.  For\nmore information about this change and why it was done in a bugfix\nrelease see :ref:`upgrade-to-3.2`.\n\n.. versionchanged:: 8.0\n    All ``kwargs`` are tracked in :attr:`params` so they will be\n    passed if :meth:`forward` is called at multiple levels.",
+        "complexity": 8
+      },
+      "forward": {
+        "args": [
+          "__self",
+          "__cmd"
+        ],
+        "decorators": [],
+        "docstring": "Similar to :meth:`invoke` but fills in default keyword\narguments from the current context if the other command expects\nit.  This cannot invoke callbacks directly, only other commands.\n\n.. versionchanged:: 8.0\n    All ``kwargs`` are tracked in :attr:`params` so they will be\n    passed if ``forward`` is called at multiple levels.",
+        "complexity": 4
+      },
+      "set_parameter_source": {
+        "args": [
+          "self",
+          "name",
+          "source"
+        ],
+        "decorators": [],
+        "docstring": "Set the source of a parameter. This indicates the location\nfrom which the value of the parameter was obtained.\n\n:param name: The name of the parameter.\n:param source: A member of :class:`~click.core.ParameterSource`.",
+        "complexity": 1
+      },
+      "get_parameter_source": {
+        "args": [
+          "self",
+          "name"
+        ],
+        "decorators": [],
+        "docstring": "Get the source of a parameter. This indicates the location\nfrom which the value of the parameter was obtained.\n\nThis can be useful for determining when a user specified a value\non the command line that is the same as the default value. It\nwill be :attr:`~click.core.ParameterSource.DEFAULT` only if the\nvalue was actually taken from the default.\n\n:param name: The name of the parameter.\n:rtype: ParameterSource\n\n.. versionchanged:: 8.0\n    Returns ``None`` if the parameter was not provided from any\n    source.",
+        "complexity": 1
+      }
+    }
+  },
+  "seed": 1142,
+  "created_at": "2026-11-24T18:43:41.623070+00:00"
+}

@@ -1,0 +1,27 @@
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -586,6 +586,24 @@
+         :param f: The function to execute on teardown.
+         """
+         return self._exit_stack.callback(f)
++    def scoped(self, **kwargs: t.Any) -> t.Iterator[None]:
++        """Context manager to temporarily override ctx.meta keys."""
++        import contextlib
++        @contextlib.contextmanager
++        def _scoped():
++            saved = {k: self._meta.get(k) for k in kwargs}
++            had = {k: (k in self._meta) for k in kwargs}
++            self._meta.update(kwargs)
++            try:
++                yield
++            finally:
++                for k in kwargs:
++                    if had[k]:
++                        self._meta[k] = saved[k]
++                    else:
++                        self._meta.pop(k, None)
++        return _scoped()
++
+ 
+     def close(self) -> None:
+         """Invoke all close callbacks registered with

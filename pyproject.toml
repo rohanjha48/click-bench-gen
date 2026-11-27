@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "click-bench-gen"
+version = "0.1.0"
+description = "Deterministic Feature-Task Synthesis & 3-Gate Verification Pipeline for pallets/click"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "typer[all]>=0.12.0",
+    "rich>=13.7.0",
+    "pytest>=8.0.0",
+    "pydantic>=2.0.0",
+    "jinja2>=3.1.0",
+    "python-dotenv>=1.0.0",
+    "fastapi>=0.110.0",
+    "uvicorn>=0.28.0",
+]
+
+[project.scripts]
+click-bench = "click_bench.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]

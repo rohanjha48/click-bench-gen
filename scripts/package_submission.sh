@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Deterministic submission packaging script for click-bench-gen
+# Creates a clean, lightweight zip (< 5 MB) ready for hackathon evaluation.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+OUTPUT_ZIP="${PROJECT_ROOT}/click-bench-gen-clean.zip"
+
+echo "=== Packaging click-bench-gen for submission ==="
+echo "Project Root: ${PROJECT_ROOT}"
+echo "Output Archive: ${OUTPUT_ZIP}"
+
+# 1. Optimize target_repo/.git by retaining only reachable objects from pinned commit
+if [ -d "${PROJECT_ROOT}/target_repo/.git" ]; then
+    echo "Optimizing target_repo git metadata..."
+    python3 - <<EOF
+import subprocess
+import os
+import glob
+
+repo = "${PROJECT_ROOT}/target_repo"
+commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
+
+with open(os.path.join(repo, ".git", "shallow"), "w") as f:
+    f.write(commit + "\n")
+
+# Remove external remote tracking and extraneous tags
+for ref_dir in ["refs/remotes", "refs/tags"]:
+    p = os.path.join(repo, ".git", ref_dir)
+    if os.path.exists(p):
+        import shutil
+        shutil.rmtree(p)
+
+packed_refs = os.path.join(repo, ".git", "packed-refs")
+if os.path.exists(packed_refs):
+    os.remove(packed_refs)
+
+# Repack reachable objects from HEAD
+rev_list = subprocess.check_output(["git", "rev-list", "--objects", "HEAD"], cwd=repo)
+p = subprocess.Popen(["git", "pack-objects", ".git/objects/pack/mini"], cwd=repo, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+out, err = p.communicate(input=rev_list)
+pack_hash = out.decode().strip()
+
+# Remove larger packs
+for f in glob.glob(os.path.join(repo, ".git", "objects", "pack", "pack-*")):
+    os.remove(f)
+
+# Prune loose objects
+subprocess.run(["git", "reflog", "expire", "--expire=now", "--all"], cwd=repo, capture_output=True)
+subprocess.run(["git", "prune", "--expire=now"], cwd=repo, capture_output=True)
+EOF
+fi
+
+# 2. Remove stale OS files and python caches
+echo "Cleaning caches and temporary files..."
+find "${PROJECT_ROOT}" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+find "${PROJECT_ROOT}" -name "*.pyc" -delete 2>/dev/null || true
+find "${PROJECT_ROOT}" -name "*.pyo" -delete 2>/dev/null || true
+find "${PROJECT_ROOT}" -name ".pytest_cache" -type d -exec rm -rf {} + 2>/dev/null || true
+find "${PROJECT_ROOT}" -name ".DS_Store" -delete 2>/dev/null || true
+find "${PROJECT_ROOT}" -name "._*" -delete 2>/dev/null || true
+
+# 3. Create clean zip archive using python for cross-platform exclusion control
+echo "Building clean zip archive..."
+python3 - <<EOF
+import os
+import sys
+import zipfile
+from pathlib import Path
+
+root = Path("${PROJECT_ROOT}").resolve()
+out_zip = Path("${OUTPUT_ZIP}").resolve()
+
+EXCLUDE_DIRS = {".venv", "__pycache__", ".pytest_cache", ".git_worktrees", "__MACOSX"}
+EXCLUDE_FILES = {".DS_Store", ".env", "click-bench-gen-clean.zip"}
+
+with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+    for file_path in sorted(root.rglob("*")):
+        rel_parts = file_path.relative_to(root).parts
+        if any(part in EXCLUDE_DIRS for part in rel_parts):
+            continue
+        if file_path.name in EXCLUDE_FILES or file_path.name.startswith("._"):
+            continue
+        if file_path.is_file():
+            arcname = os.path.join("click-bench-gen", *rel_parts)
+            zf.write(file_path, arcname)
+
+size_mb = out_zip.stat().st_size / (1024 * 1024)
+print(f"Archive successfully created: {out_zip}")
+print(f"Archive size: {size_mb:.2f} MB")
+if size_mb > 5.0:
+    print(f"ERROR: Archive size exceeds 5.0 MB limit ({size_mb:.2f} MB)", file=sys.stderr)
+    sys.exit(1)
+EOF
+
+echo "=== Packaging Complete & Verified (< 5 MB) ==="

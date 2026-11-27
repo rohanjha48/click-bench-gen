@@ -1,0 +1,41 @@
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1087,3 +1087,38 @@
+ 
+ #: A UUID parameter.
+ UUID = UUIDParameterType()
++
++
++class RegexParamType(ParamType):
++    """A parameter type that validates string values against a regular expression."""
++    name = "regex"
++
++    def __init__(
++        self,
++        pattern: str,
++        flags: int = 0,
++        name: t.Optional[str] = None,
++    ) -> None:
++        import re
++        self.pattern = pattern
++        self.compiled = re.compile(pattern, flags)
++        if name is not None:
++            self.name = name
++
++    def convert(
++        self,
++        value: t.Any,
++        param: t.Optional["Parameter"],
++        ctx: t.Optional["Context"],
++    ) -> str:
++        s_val = str(value)
++        if not self.compiled.fullmatch(s_val):
++            self.fail(
++                f"Value '{value}' does not match regex pattern '{self.pattern}'.",
++                param,
++                ctx,
++            )
++        return s_val
++
++
++Regex = RegexParamType

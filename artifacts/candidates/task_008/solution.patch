@@ -1,0 +1,23 @@
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -191,6 +191,20 @@
+         if self.buffer:
+             self.write("\n")
+ 
++    def write_grid(
++        self,
++        rows: t.Sequence[t.Tuple[str, str]],
++        col_spacing: int = 4,
++    ) -> None:
++        """Format aligned key-value pairs in columns."""
++        if not rows:
++            return
++        col1_w = max(len(r[0]) for r in rows)
++        indent = " " * self.current_indent
++        spacing = " " * col_spacing
++        for k, v in rows:
++            self.write(f"{indent}{k.ljust(col1_w)}{spacing}{v}\n")
++
+     def write_text(self, text: str) -> None:
+         """Writes re-indented text into the buffer.  This rewraps and
+         preserves paragraphs.

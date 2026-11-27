@@ -1,0 +1,25 @@
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1087,3 +1087,22 @@
+ 
+ #: A UUID parameter.
+ UUID = UUIDParameterType()
++
++
++class JSONParamType(ParamType):
++    """Parses a JSON string into a Python dict/list."""
++    name = "json"
++
++    def convert(
++        self,
++        value: t.Any,
++        param: t.Optional["Parameter"],
++        ctx: t.Optional["Context"],
++    ) -> t.Any:
++        import json
++        if isinstance(value, (dict, list)):
++            return value
++        try:
++            return json.loads(value)
++        except Exception as e:
++            self.fail(f"Invalid JSON string '{value}': {e}", param, ctx)

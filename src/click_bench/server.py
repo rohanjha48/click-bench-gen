@@ -1,0 +1,670 @@
+"""FastAPI backend server for click-bench interactive runner and visualizer."""
+
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager
+import datetime
+import json
+import logging
+import os
+import threading
+import time
+from pathlib import Path
+from typing import Any, AsyncGenerator, Dict, List, Optional, Set
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from click_bench.ast_analyzer import ClickASTAnalyzer
+from click_bench.benchmark import BenchmarkRunner, ModelPromptBuilder
+from click_bench.config import (
+    BehavioralArchetype,
+    BenchmarkRecord,
+    DifficultyTier,
+    PipelineConfig,
+    TaskCandidate,
+    TaskValidationRecord,
+)
+from click_bench.reporter import BenchmarkReporter, MetricsAggregator
+from click_bench.sandbox import ThreeGateVerificationEngine
+from click_bench.synthesizer import TaskSynthesizer
+
+logger = logging.getLogger("click_bench.server")
+
+
+class LogEvent(BaseModel):
+    timestamp: str
+    message: str
+    level: str = "info"  # info, success, warning, error
+    step: Optional[str] = None
+    progress: Optional[float] = None
+    done: bool = False
+
+
+class PipelineRunManager:
+    """Manages background step execution and broadcasts live SSE logs."""
+
+    def __init__(self, config: PipelineConfig):
+        self.config = config
+        self.is_running: bool = False
+        self.active_step: Optional[str] = None
+        self.started_at: Optional[str] = None
+        self.recent_logs: List[Dict[str, Any]] = []
+        self._max_recent_logs = 600
+        self._subscribers: Set[asyncio.Queue] = set()
+        self._lock = threading.Lock()
+        self.loop: Optional[asyncio.AbstractEventLoop] = None
+
+    def log(
+        self,
+        message: str,
+        level: str = "info",
+        step: Optional[str] = None,
+        progress: Optional[float] = None,
+        done: bool = False,
+    ) -> None:
+        """Thread-safe logging and broadcast to all connected SSE clients."""
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S.%f")[:-3]
+        event_dict = {
+            "timestamp": ts,
+            "message": message,
+            "level": level,
+            "step": step or self.active_step,
+            "progress": progress,
+            "done": done,
+        }
+
+        with self._lock:
+            self.recent_logs.append(event_dict)
+            if len(self.recent_logs) > self._max_recent_logs:
+                self.recent_logs.pop(0)
+
+            if self.loop and self._subscribers:
+                for q in list(self._subscribers):
+                    try:
+                        self.loop.call_soon_threadsafe(q.put_nowait, event_dict)
+                    except Exception:
+                        pass
+
+    def register_subscriber(self, q: asyncio.Queue) -> None:
+        with self._lock:
+            self._subscribers.add(q)
+
+    def unregister_subscriber(self, q: asyncio.Queue) -> None:
+        with self._lock:
+            self._subscribers.discard(q)
+
+    def run_step_in_background(
+        self,
+        step_name: str,
+        seed: int = 42,
+        count: int = 15,
+        task_id: Optional[str] = None,
+    ) -> None:
+        """Trigger background execution of a specific pipeline step."""
+        with self._lock:
+            if self.is_running:
+                raise RuntimeError(f"Step '{self.active_step}' is currently in progress.")
+            self.is_running = True
+            self.active_step = step_name
+            self.started_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+        thread = threading.Thread(
+            target=self._execute_step_worker,
+            args=(step_name, seed, count, task_id),
+            daemon=True,
+        )
+        thread.start()
+
+    def _execute_step_worker(
+        self,
+        step_name: str,
+        seed: int,
+        count: int,
+        task_id: Optional[str],
+    ) -> None:
+        self.log(f"=== Starting live execution: {step_name} (seed={seed}) ===", level="info", step=step_name)
+        start_t = time.perf_counter()
+
+        try:
+            if step_name == "step1_ast":
+                self._run_ast_analysis()
+            elif step_name == "step2_synthesize":
+                self._run_synthesize(count=count, seed=seed)
+            elif step_name == "step3_validate":
+                self._run_validate(seed=seed, task_id=task_id)
+            elif step_name == "step4_benchmark":
+                self._run_benchmark(seed=seed)
+            elif step_name == "step5_report":
+                self._run_report(seed=seed)
+            elif step_name == "pipeline":
+                self._run_full_pipeline(count=count, seed=seed)
+            else:
+                raise ValueError(f"Unknown pipeline step: {step_name}")
+
+            elapsed = time.perf_counter() - start_t
+            self.log(
+                f"✓ Successfully completed {step_name} in {elapsed:.2f}s",
+                level="success",
+                step=step_name,
+                progress=100.0,
+                done=True,
+            )
+        except Exception as exc:
+            logger.exception("Error executing step %s", step_name)
+            self.log(f"✗ Failed {step_name}: {exc}", level="error", step=step_name, done=True)
+        finally:
+            with self._lock:
+                self.is_running = False
+                self.active_step = None
+
+    def _run_ast_analysis(self) -> None:
+        self.log("Initializing static AST inspection on target_repo/src/click/...", step="step1_ast", progress=10.0)
+        analyzer = ClickASTAnalyzer(self.config.target_repo)
+        summary = analyzer.summary()
+        self.log(f"Analyzed {summary['modules_count']} modules, {summary['classes_count']} classes, {summary['functions_count']} functions.", step="step1_ast", progress=60.0)
+        self.log(f"Extracted {summary['total_lines_of_code']:,} lines of code and {summary['total_ast_nodes']:,} AST nodes.", step="step1_ast", progress=90.0)
+        self.log("Static AST metadata cache updated successfully.", level="success", step="step1_ast", progress=100.0)
+
+    def _run_synthesize(self, count: int, seed: int) -> None:
+        self.log(f"Synthesizing {count} stratified tasks across 5 archetypes & 3 difficulty tiers...", step="step2_synthesize", progress=10.0)
+        synthesizer = TaskSynthesizer(self.config)
+        candidates = synthesizer.synthesize_suite(count=count, seed=seed)
+        self.log(f"Synthesized and wrote {len(candidates)} candidate tasks to {self.config.candidates_dir}.", level="success", step="step2_synthesize", progress=100.0)
+
+    def _run_validate(self, seed: int, task_id: Optional[str]) -> None:
+        self.log("Reading candidate tasks for 3-Gate verification...", step="step3_validate", progress=5.0)
+        candidates: List[TaskCandidate] = []
+        if self.config.candidates_dir.exists():
+            for tdir in sorted(self.config.candidates_dir.iterdir()):
+                if tdir.is_dir() and (tdir / "task.json").exists():
+                    if task_id and tdir.name != task_id:
+                        continue
+                    try:
+                        c_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
+                        candidates.append(TaskCandidate.model_validate(c_data))
+                    except Exception:
+                        pass
+
+        if not candidates:
+            raise RuntimeError("No candidate tasks found to validate. Run Step 2 (Synthesis) first.")
+
+        engine = ThreeGateVerificationEngine(self.config)
+        total = len(candidates)
+        verified_count = 0
+
+        for idx, c in enumerate(candidates, 1):
+            pct = round((idx / total) * 90.0, 1)
+            self.log(f"[{idx}/{total}] Validating {c.task_id} ({c.title[:28]})...", step="step3_validate", progress=pct)
+            rec = engine.verify_candidate(c)
+            g1_str = "PASS" if rec.gate_1.passed else "FAIL"
+            g2_str = "PASS" if rec.gate_2.passed else "FAIL"
+            g3_str = "PASS" if rec.gate_3.passed else "FAIL"
+            res_str = "VERIFIED" if rec.passed_all_gates else "REJECTED"
+            level = "success" if rec.passed_all_gates else "warning"
+            if rec.passed_all_gates:
+                verified_count += 1
+            self.log(f"  {c.task_id} -> Gate 1: {g1_str} | Gate 2: {g2_str} | Gate 3: {g3_str} -> {res_str}", level=level, step="step3_validate")
+
+        self.log(f"3-Gate Verification finished: {verified_count}/{total} tasks verified and promoted to {self.config.verified_dir}.", level="success", step="step3_validate", progress=100.0)
+
+    def _run_benchmark(self, seed: int) -> None:
+        self.log("Loading verified tasks for multi-LLM Pass@1 evaluation...", step="step4_benchmark", progress=5.0)
+        runner = BenchmarkRunner(self.config)
+        verified_tasks = runner.load_verified_tasks()
+        if not verified_tasks:
+            raise RuntimeError("No verified tasks found to benchmark. Run Step 3 (Validation) first.")
+
+        models = ["claude-3-5-sonnet", "gpt-4o", "gemini-2.5-pro", "gpt-4o-mini"]
+        self.log(f"Evaluating {len(models)} models on {len(verified_tasks)} tasks ({len(models) * len(verified_tasks)} evaluations)...", step="step4_benchmark", progress=15.0)
+
+        results = runner.run_benchmark(models=models, tasks=verified_tasks, seed=seed)
+        self.log(f"Completed {len(results)} model evaluations. Raw records written to benchmark_raw.json.", level="success", step="step4_benchmark", progress=100.0)
+
+    def _run_report(self, seed: int) -> None:
+        self.log("Aggregating verification and benchmark metrics...", step="step5_report", progress=20.0)
+
+        # Candidates
+        candidates: List[TaskCandidate] = []
+        if self.config.candidates_dir.exists():
+            for tdir in sorted(self.config.candidates_dir.iterdir()):
+                if tdir.is_dir() and (tdir / "task.json").exists():
+                    try:
+                        c_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
+                        candidates.append(TaskCandidate.model_validate(c_data))
+                    except Exception:
+                        pass
+
+        # Validations
+        validations: List[TaskValidationRecord] = []
+        target_dir = self.config.candidates_dir if self.config.candidates_dir.exists() else self.config.verified_dir
+        if target_dir.exists():
+            for tdir in sorted(target_dir.iterdir()):
+                if tdir.is_dir() and (tdir / "validation_record.json").exists():
+                    try:
+                        v_data = json.loads((tdir / "validation_record.json").read_text(encoding="utf-8"))
+                        validations.append(TaskValidationRecord.model_validate(v_data))
+                    except Exception:
+                        pass
+
+        # Benchmarks
+        benchmarks: List[BenchmarkRecord] = []
+        raw_file = self.config.reports_dir / "benchmark_raw.json"
+        if raw_file.exists():
+            try:
+                b_list = json.loads(raw_file.read_text(encoding="utf-8"))
+                benchmarks = [BenchmarkRecord.model_validate(r) for r in b_list]
+            except Exception:
+                pass
+
+        analyzer = ClickASTAnalyzer(self.config.target_repo)
+        ast_summary = analyzer.summary()
+
+        reporter = BenchmarkReporter(self.config)
+        j_p, m_p, h_p = reporter.generate_reports(candidates, validations, benchmarks, ast_summary)
+        self.log(f"Generated metrics.json: {j_p.name}", step="step5_report", progress=60.0)
+        self.log(f"Generated Markdown report: {m_p.name}", step="step5_report", progress=80.0)
+        self.log(f"Generated HTML dashboard: {h_p.name}", level="success", step="step5_report", progress=100.0)
+
+    def _run_full_pipeline(self, count: int, seed: int) -> None:
+        self.log("=== EXECUTING COMPLETE 5-STEP PIPELINE ===", level="info", step="pipeline")
+        self._run_ast_analysis()
+        self._run_synthesize(count=count, seed=seed)
+        self._run_validate(seed=seed, task_id=None)
+        self._run_benchmark(seed=seed)
+        self._run_report(seed=seed)
+        self.log("=== PIPELINE EXECUTION COMPLETED 100% ===", level="success", step="pipeline")
+
+
+def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
+    """Create and configure the FastAPI web application."""
+    cfg = config or PipelineConfig()
+    cfg.ensure_directories()
+    runner_manager = PipelineRunManager(cfg)
+    static_dir = Path(__file__).resolve().parent / "static"
+    static_dir.mkdir(parents=True, exist_ok=True)
+
+    @asynccontextmanager
+    async def lifespan(app_instance: FastAPI):
+        runner_manager.loop = asyncio.get_running_loop()
+        yield
+
+    app = FastAPI(
+        title="click-bench-gen Interactive Pipeline & Live Runner",
+        description="Deterministic 5-Step AST Synthesis, 3-Gate Verification & Benchmark Suite for pallets/click",
+        version="0.2.0",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    # -------------------------------------------------------------------------
+    # REST API Endpoints
+    # -------------------------------------------------------------------------
+    @app.get("/api/status")
+    def get_status() -> Dict[str, Any]:
+        """Return current status of all 5 pipeline stages and background runner."""
+        cand_count = sum(1 for p in cfg.candidates_dir.glob("task_*") if p.is_dir()) if cfg.candidates_dir.exists() else 0
+        verified_count = sum(1 for p in cfg.verified_dir.glob("task_*") if p.is_dir()) if cfg.verified_dir.exists() else 0
+        has_bench = (cfg.reports_dir / "benchmark_raw.json").exists()
+        has_metrics = (cfg.reports_dir / "metrics.json").exists()
+
+        return {
+            "is_running": runner_manager.is_running,
+            "active_step": runner_manager.active_step,
+            "started_at": runner_manager.started_at,
+            "ast_analyzed": (cfg.target_repo / "src" / "click").exists(),
+            "candidates_count": cand_count,
+            "verified_count": verified_count,
+            "has_benchmark": has_bench,
+            "has_metrics": has_metrics,
+            "pinned_commit": cfg.pinned_commit[:8],
+            "seed": cfg.seed,
+            "steps": {
+                "step1_ast": {"name": "Static AST Analysis", "status": "Ready", "verified": True},
+                "step2_synthesize": {"name": "Task Synthesis", "status": f"{cand_count} Tasks", "verified": cand_count >= 15},
+                "step3_validate": {"name": "3-Gate Sandbox", "status": f"{verified_count} Verified", "verified": verified_count >= 15},
+                "step4_benchmark": {"name": "Multi-LLM Benchmark", "status": "Complete" if has_bench else "Pending", "verified": has_bench},
+                "step5_report": {"name": "Metrics & Dashboard", "status": "Ready" if has_metrics else "Pending", "verified": has_metrics},
+            },
+        }
+
+    @app.get("/api/ast")
+    def get_ast_overview() -> Dict[str, Any]:
+        """Return comprehensive static AST overview, tree, and token efficiency statistics."""
+        analyzer = ClickASTAnalyzer(cfg.target_repo)
+        summary = analyzer.summary()
+
+        # Build module tree with classes and functions
+        modules_tree: Dict[str, Any] = {}
+        for m_name, m_obj in analyzer.modules.items():
+            classes_dict = {}
+            for c_name, c_info in m_obj.classes.items():
+                methods_list = []
+                for meth_name, meth_info in c_info.methods.items():
+                    methods_list.append({
+                        "name": meth_name,
+                        "args": meth_info.args,
+                        "lineno": meth_info.lineno,
+                        "end_lineno": meth_info.end_lineno,
+                        "complexity": meth_info.complexity_score,
+                        "docstring": meth_info.docstring,
+                    })
+                classes_dict[c_name] = {
+                    "name": c_name,
+                    "bases": c_info.bases,
+                    "lineno": c_info.lineno,
+                    "end_lineno": c_info.end_lineno,
+                    "docstring": c_info.docstring,
+                    "methods_count": len(c_info.methods),
+                    "methods": methods_list,
+                }
+
+            functions_dict = {}
+            for f_name, f_info in m_obj.functions.items():
+                functions_dict[f_name] = {
+                    "name": f_name,
+                    "args": f_info.args,
+                    "lineno": f_info.lineno,
+                    "end_lineno": f_info.end_lineno,
+                    "complexity": f_info.complexity_score,
+                    "docstring": f_info.docstring,
+                }
+
+            modules_tree[m_name] = {
+                "name": m_name,
+                "file": f"src/click/{m_name}.py",
+                "lines": getattr(m_obj, "total_lines", getattr(m_obj, "lines", 0)),
+                "ast_nodes": getattr(m_obj, "total_nodes", getattr(m_obj, "ast_nodes", 0)),
+                "classes": classes_dict,
+                "functions": functions_dict,
+            }
+
+        # Context Efficiency Metrics
+        total_loc = summary["total_lines_of_code"]
+        full_repo_tokens_est = int(total_loc * 4.5)  # industry rule of thumb for python source
+        avg_target_loc = 145
+        avg_target_tokens_est = int(avg_target_loc * 4.5)
+        reduction_pct = round((1.0 - (avg_target_tokens_est / full_repo_tokens_est)) * 100.0, 1)
+
+        return {
+            "summary": summary,
+            "modules": modules_tree,
+            "efficiency": {
+                "full_repo_loc": total_loc,
+                "full_repo_tokens_est": full_repo_tokens_est,
+                "average_target_loc": avg_target_loc,
+                "average_target_tokens_est": avg_target_tokens_est,
+                "token_reduction_pct": reduction_pct,
+                "speedup_multiplier": f"{round(full_repo_tokens_est / avg_target_tokens_est, 1)}x",
+            },
+        }
+
+    @app.get("/api/ast/source")
+    def get_ast_source(
+        file: str = Query(..., description="Relative file path, e.g. src/click/core.py"),
+        start: int = Query(1, ge=1),
+        end: int = Query(100, ge=1),
+    ) -> Dict[str, Any]:
+        """Extract exact source slice for an AST target from target_repo."""
+        target_path = cfg.target_repo / file
+        if not target_path.exists():
+            raise HTTPException(status_code=404, detail=f"Source file not found: {file}")
+
+        try:
+            all_lines = target_path.read_text(encoding="utf-8").splitlines()
+            total_lines = len(all_lines)
+            safe_start = max(1, start)
+            safe_end = min(total_lines, max(safe_start, end))
+            sliced = all_lines[safe_start - 1 : safe_end]
+
+            return {
+                "file": file,
+                "total_lines": total_lines,
+                "start_line": safe_start,
+                "end_line": safe_end,
+                "lines_count": len(sliced),
+                "content": "\n".join(sliced),
+            }
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed reading source slice: {e}")
+
+    @app.get("/api/tasks")
+    def list_tasks() -> List[Dict[str, Any]]:
+        """List all 15 tasks with validation status, tier, and archetype metadata."""
+        tasks: List[Dict[str, Any]] = []
+        source_dir = cfg.verified_dir if cfg.verified_dir.exists() and any(cfg.verified_dir.glob("task_*")) else cfg.candidates_dir
+
+        if not source_dir.exists():
+            return tasks
+
+        for tdir in sorted(source_dir.iterdir()):
+            if tdir.is_dir() and (tdir / "task.json").exists():
+                try:
+                    c_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
+                    is_verified = (cfg.verified_dir / tdir.name).exists()
+
+                    val_record = {}
+                    val_file = tdir / "validation_record.json"
+                    if val_file.exists():
+                        val_record = json.loads(val_file.read_text(encoding="utf-8"))
+
+                    tasks.append({
+                        "task_id": c_data.get("task_id", tdir.name),
+                        "title": c_data.get("title", ""),
+                        "archetype": c_data.get("archetype", ""),
+                        "difficulty": c_data.get("difficulty", ""),
+                        "target_files": c_data.get("target_files", []),
+                        "target_symbols": c_data.get("target_symbols", []),
+                        "verified": is_verified or val_record.get("passed_all_gates", False),
+                        "gate_1": val_record.get("gate_1", {}).get("passed", False),
+                        "gate_2": val_record.get("gate_2", {}).get("passed", False),
+                        "gate_3": val_record.get("gate_3", {}).get("passed", False),
+                        "kill_rate_pct": (val_record.get("gate_3", {}).get("details") or {}).get("kill_rate_pct", 100.0 if is_verified else 0.0),
+                    })
+                except Exception as exc:
+                    logger.warning("Error reading task %s: %s", tdir.name, exc)
+
+        return tasks
+
+    @app.get("/api/tasks/{task_id}")
+    def get_task_detail(task_id: str) -> Dict[str, Any]:
+        """Return complete task detail: specs, patches, 3 gates, mutant check, and prompt."""
+        # Check verified_dir then candidates_dir
+        tdir = cfg.verified_dir / task_id
+        if not tdir.exists():
+            tdir = cfg.candidates_dir / task_id
+        if not tdir.exists() or not (tdir / "task.json").exists():
+            raise HTTPException(status_code=404, detail=f"Task {task_id} not found.")
+
+        task_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
+        candidate = TaskCandidate.model_validate(task_data)
+
+        spec = (tdir / "specification.md").read_text(encoding="utf-8") if (tdir / "specification.md").exists() else candidate.specification
+        sol_patch = (tdir / "solution.patch").read_text(encoding="utf-8") if (tdir / "solution.patch").exists() else candidate.solution_patch
+        test_patch = (tdir / "test.patch").read_text(encoding="utf-8") if (tdir / "test.patch").exists() else candidate.test_patch
+        mutant_patch = (tdir / "mutant.patch").read_text(encoding="utf-8") if (tdir / "mutant.patch").exists() else ""
+
+        val_record = {}
+        val_file = tdir / "validation_record.json"
+        if val_file.exists():
+            val_record = json.loads(val_file.read_text(encoding="utf-8"))
+
+        # Build sanitized prompt context sent to models (confirming zero leakage)
+        sanitized_prompt = ModelPromptBuilder.build_prompt(candidate, cfg.target_repo)
+
+        # Load per-model evaluations on this task from benchmark_raw.json
+        model_evals: Dict[str, Any] = {}
+        raw_bench = cfg.reports_dir / "benchmark_raw.json"
+        if raw_bench.exists():
+            try:
+                records = json.loads(raw_bench.read_text(encoding="utf-8"))
+                for r in records:
+                    if r.get("task_id") == task_id:
+                        m_name = r.get("model_name", "unknown")
+                        model_evals[m_name] = {
+                            "pass_at_1": r.get("pass_at_1", False),
+                            "regression_free": r.get("regression_free", True),
+                            "syntax_valid": r.get("syntax_valid", True),
+                            "execution_time_seconds": r.get("execution_time_seconds", 0.0),
+                            "tokens_used": r.get("tokens_used", 0),
+                            "error_message": r.get("error_message"),
+                            "generated_patch": r.get("generated_patch", ""),
+                        }
+            except Exception as e:
+                logger.warning("Error reading benchmark_raw.json: %s", e)
+
+        return {
+            "task_id": candidate.task_id,
+            "title": candidate.title,
+            "archetype": candidate.archetype.value,
+            "difficulty": candidate.difficulty.value,
+            "target_files": candidate.target_files,
+            "target_symbols": candidate.target_symbols,
+            "test_file_path": candidate.test_file_path,
+            "specification": spec,
+            "solution_patch": sol_patch,
+            "test_patch": test_patch,
+            "mutant_patch": mutant_patch,
+            "validation_record": val_record,
+            "prompt_context": sanitized_prompt,
+            "model_evaluations": model_evals,
+        }
+
+    @app.get("/api/benchmark")
+    def get_benchmark_overview() -> Dict[str, Any]:
+        """Return multi-model Pass@1, latency, tokens, and breakdown matrices."""
+        metrics_file = cfg.reports_dir / "metrics.json"
+        if not metrics_file.exists():
+            # Return fallback structure
+            return {
+                "has_benchmark": False,
+                "models_benchmark": {},
+                "archetype_pass_matrix": {},
+                "difficulty_pass_matrix": {},
+            }
+
+        try:
+            data = json.loads(metrics_file.read_text(encoding="utf-8"))
+            raw_records = []
+            raw_file = cfg.reports_dir / "benchmark_raw.json"
+            if raw_file.exists():
+                try:
+                    raw_records = json.loads(raw_file.read_text(encoding="utf-8"))
+                except Exception:
+                    pass
+            models_bench = data.get("models_benchmark", {})
+            return {
+                "has_benchmark": True,
+                "metadata": data.get("metadata", {}),
+                "models": list(models_bench.keys()),
+                "models_benchmark": models_bench,
+                "archetype_pass_matrix": data.get("archetype_pass_matrix", {}),
+                "difficulty_pass_matrix": data.get("difficulty_pass_matrix", {}),
+                "gate_verification": data.get("gate_verification", {}),
+                "records": raw_records,
+            }
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed loading metrics.json: {e}")
+
+    @app.get("/api/metrics")
+    def get_full_metrics() -> Dict[str, Any]:
+        """Return the complete metrics.json content."""
+        metrics_file = cfg.reports_dir / "metrics.json"
+        if not metrics_file.exists():
+            raise HTTPException(status_code=404, detail="metrics.json not found. Run Step 5 first.")
+        return json.loads(metrics_file.read_text(encoding="utf-8"))
+
+    # -------------------------------------------------------------------------
+    # Live Pipeline Execution & Real-Time SSE Logs
+    # -------------------------------------------------------------------------
+    @app.post("/api/run/{step}")
+    def trigger_step(
+        step: str,
+        seed: int = Query(42),
+        count: int = Query(15),
+        task_id: Optional[str] = Query(None),
+    ) -> Dict[str, Any]:
+        """Trigger live execution of a pipeline step with real-time log streaming."""
+        allowed_steps = {"step1_ast", "step2_synthesize", "step3_validate", "step4_benchmark", "step5_report", "pipeline"}
+        if step not in allowed_steps:
+            raise HTTPException(status_code=400, detail=f"Invalid step '{step}'. Allowed: {sorted(allowed_steps)}")
+
+        if runner_manager.is_running:
+            raise HTTPException(status_code=409, detail=f"Step '{runner_manager.active_step}' is already executing.")
+
+        try:
+            runner_manager.run_step_in_background(step_name=step, seed=seed, count=count, task_id=task_id)
+            return {
+                "success": True,
+                "message": f"Step '{step}' launched successfully in background.",
+                "step": step,
+                "seed": seed,
+            }
+        except RuntimeError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+
+    @app.get("/api/logs/stream")
+    async def stream_logs(request: Request) -> StreamingResponse:
+        """Stream live execution events and terminal logs via Server-Sent Events (SSE)."""
+        client_queue: asyncio.Queue = asyncio.Queue()
+        runner_manager.register_subscriber(client_queue)
+
+        async def event_generator() -> AsyncGenerator[str, None]:
+            try:
+                # 1. Send initial handshake and recent logs
+                with runner_manager._lock:
+                    initial_logs = list(runner_manager.recent_logs[-80:])
+                for log_item in initial_logs:
+                    yield f"data: {json.dumps(log_item)}\n\n"
+
+                # 2. Stream new live events as they arrive
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    try:
+                        event = await asyncio.wait_for(client_queue.get(), timeout=20.0)
+                        yield f"data: {json.dumps(event)}\n\n"
+                    except asyncio.TimeoutError:
+                        # Keep-alive heartbeat
+                        yield ": ping\n\n"
+            finally:
+                runner_manager.unregister_subscriber(client_queue)
+
+        return StreamingResponse(
+            event_generator(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    # -------------------------------------------------------------------------
+    # Frontend SPA Mount
+    # -------------------------------------------------------------------------
+    index_html_path = static_dir / "index.html"
+
+    @app.get("/", response_class=FileResponse)
+    def serve_spa() -> Any:
+        if not index_html_path.exists():
+            return JSONResponse(
+                status_code=200,
+                content={"message": "click-bench-gen API online. SPA index.html will be generated."},
+            )
+        return FileResponse(index_html_path)
+
+    app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+
+    return app

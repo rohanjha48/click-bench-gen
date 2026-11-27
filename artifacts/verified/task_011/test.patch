@@ -1,0 +1,24 @@
+--- a/tests/test_feature_dependent_options.py
++++ b/tests/test_feature_dependent_options.py
+@@ -0,0 +1,21 @@
++import click
++from click.testing import CliRunner
++
++def test_dependent_options_chain():
++    @click.command()
++    @click.option("--auth", is_flag=True)
++    @click.option("--token", depends_on=["auth"])
++    def cli(auth, token):
++        click.echo(f"auth={auth}, token={token}")
++
++    runner = CliRunner()
++    
++    # Token without auth fails
++    res1 = runner.invoke(cli, ["--token", "secret123"])
++    assert res1.exit_code != 0
++    assert "requires '--auth'" in res1.output
++
++    # Auth + valid token passes
++    res2 = runner.invoke(cli, ["--auth", "--token", "secret123"])
++    assert res2.exit_code == 0
++    assert "token=secret123" in res2.output

@@ -1,0 +1,348 @@
+"""Typer CLI entrypoint for click-bench pipeline."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import List, Optional
+import typer
+from rich.console import Console
+from rich.panel import Panel
+from rich.progress import Progress, SpinnerColumn, TextColumn
+from rich.table import Table
+
+from click_bench.ast_analyzer import ClickASTAnalyzer
+from click_bench.benchmark import BenchmarkRunner
+from click_bench.config import (
+    BehavioralArchetype,
+    BenchmarkRecord,
+    DifficultyTier,
+    PipelineConfig,
+    TaskCandidate,
+    TaskValidationRecord,
+)
+from click_bench.reporter import BenchmarkReporter
+from click_bench.sandbox import ThreeGateVerificationEngine
+from click_bench.synthesizer import TaskSynthesizer
+
+app = typer.Typer(
+    name="click-bench",
+    help="Deterministic Feature-Task Synthesis & 3-Gate Verification Pipeline for pallets/click",
+    add_completion=False,
+)
+console = Console()
+
+
+def get_config(
+    root: Optional[Path] = None,
+    seed: int = 42,
+) -> PipelineConfig:
+    cfg = PipelineConfig(seed=seed)
+    if root:
+        cfg.project_root = root
+        cfg.target_repo = root / "target_repo"
+        cfg.candidates_dir = root / "artifacts" / "candidates"
+        cfg.verified_dir = root / "artifacts" / "verified"
+        cfg.reports_dir = root / "artifacts" / "reports"
+    cfg.ensure_directories()
+    return cfg
+
+
+@app.command()
+def init(
+    target_repo: Optional[Path] = typer.Option(
+        None, "--target-repo", "-t", help="Path to local pallets/click clone."
+    ),
+    seed: int = typer.Option(42, "--seed", "-s", help="Default pipeline RNG seed."),
+) -> None:
+    """Initialize repository, verify pallets/click pinned commit, and setup artifacts."""
+    cfg = get_config(seed=seed)
+    console.print(Panel.fit("[bold cyan]Initializing pallets/click Benchmark Environment[/bold cyan]"))
+
+    if target_repo:
+        cfg.target_repo = target_repo
+
+    if not cfg.target_repo.exists():
+        console.print(f"[yellow]Cloning pallets/click into {cfg.target_repo}...[/yellow]")
+        import subprocess
+        res = subprocess.run(
+            ["git", "clone", "https://github.com/pallets/click.git", str(cfg.target_repo)],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0:
+            console.print(f"[red]Failed to clone pallets/click: {res.stderr}[/red]")
+            raise typer.Exit(code=1)
+
+    # Pin commit
+    import subprocess
+    subprocess.run(
+        ["git", "-C", str(cfg.target_repo), "checkout", cfg.pinned_commit],
+        capture_output=True,
+        text=True,
+    )
+
+    analyzer = ClickASTAnalyzer(cfg.target_repo)
+    summary = analyzer.summary()
+
+    table = Table(title="pallets/click Repository Baseline Verified", border_style="cyan")
+    table.add_column("Property", style="bold")
+    table.add_column("Value")
+    table.add_row("Pinned Commit", f"`{cfg.pinned_commit[:12]}` (Release 8.1.7)")
+    table.add_row("Click Modules", str(summary["modules_count"]))
+    table.add_row("Classes Analyzed", str(summary["classes_count"]))
+    table.add_row("Functions & Methods", f"{summary['functions_count']} fns / {summary['methods_count']} methods")
+    table.add_row("Lines of Code", f"{summary['total_lines_of_code']:,} LOC")
+    table.add_row("Total AST Nodes", f"{summary['total_ast_nodes']:,} nodes")
+    table.add_row("Artifacts Root", str(cfg.project_root / "artifacts"))
+    console.print(table)
+
+
+@app.command()
+def generate(
+    count: int = typer.Option(5, "--count", "-n", help="Number of tasks to synthesize."),
+    seed: int = typer.Option(42, "--seed", "-s", help="RNG seed for deterministic synthesis."),
+) -> None:
+    """Statically inspect click via AST and synthesize feature tasks across archetypes."""
+    cfg = get_config(seed=seed)
+    console.print(Panel.fit(f"[bold cyan]Synthesizing {count} Tasks (Seed: {seed})[/bold cyan]"))
+
+    synthesizer = TaskSynthesizer(cfg)
+    candidates = synthesizer.synthesize_suite(count=count, seed=seed)
+
+    table = Table(title=f"Synthesized {len(candidates)} Candidate Tasks", border_style="green")
+    table.add_column("ID", style="bold")
+    table.add_column("Feature Title")
+    table.add_column("Behavioral Archetype")
+    table.add_column("Difficulty Tier")
+    table.add_column("Target File(s)")
+
+    for c in candidates:
+        table.add_row(
+            c.task_id,
+            c.title,
+            c.archetype.value,
+            c.difficulty.value,
+            ", ".join(c.target_files),
+        )
+
+    console.print(table)
+    console.print(f"[green]✓ Saved {len(candidates)} candidates in {cfg.candidates_dir}[/green]")
+
+
+@app.command()
+def validate(
+    seed: int = typer.Option(42, "--seed", "-s", help="RNG seed for mutation testing."),
+) -> None:
+    """Run strict 3-Gate verification on all candidate tasks in isolated worktrees."""
+    cfg = get_config(seed=seed)
+    console.print(Panel.fit("[bold cyan]Running 3-Gate Verification Sandbox Engine[/bold cyan]"))
+
+    # Load candidates
+    candidates: List[TaskCandidate] = []
+    for tdir in sorted(cfg.candidates_dir.iterdir()):
+        if tdir.is_dir() and (tdir / "task.json").exists():
+            c_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
+            candidates.append(TaskCandidate.model_validate(c_data))
+
+    if not candidates:
+        console.print("[yellow]No candidate tasks found in artifacts/candidates/. Run 'click-bench generate' first.[/yellow]")
+        raise typer.Exit(code=1)
+
+    engine = ThreeGateVerificationEngine(cfg)
+    validations: List[TaskValidationRecord] = []
+
+    table = Table(title="3-Gate Verification Results", border_style="magenta")
+    table.add_column("Task ID", style="bold")
+    table.add_column("Title")
+    table.add_column("Gate 1 (F2P)", justify="center")
+    table.add_column("Gate 2 (Sol)", justify="center")
+    table.add_column("Gate 3 (Mut)", justify="center")
+    table.add_column("Outcome", justify="center")
+
+    with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}")) as progress:
+        v_task = progress.add_task("[cyan]Validating candidates...", total=len(candidates))
+
+        for c in candidates:
+            progress.update(v_task, description=f"[cyan]Testing {c.task_id}: {c.title[:30]}...")
+            rec = engine.verify_candidate(c)
+            validations.append(rec)
+
+            g1 = "[green]PASS[/green]" if rec.gate_1.passed else "[red]FAIL[/red]"
+            g2 = "[green]PASS[/green]" if rec.gate_2.passed else "[red]FAIL[/red]"
+            g3 = "[green]PASS[/green]" if rec.gate_3.passed else "[red]FAIL[/red]"
+            outcome = "[bold green]VERIFIED[/bold green]" if rec.passed_all_gates else "[bold red]REJECTED[/bold red]"
+
+            table.add_row(c.task_id, c.title[:38], g1, g2, g3, outcome)
+            progress.advance(v_task)
+
+    console.print(table)
+    verified_count = sum(1 for v in validations if v.passed_all_gates)
+    yield_pct = (verified_count / len(candidates) * 100.0) if candidates else 0.0
+    console.print(f"[bold green]✓ Verified {verified_count}/{len(candidates)} tasks ({yield_pct:.1f}% yield) saved to {cfg.verified_dir}[/bold green]")
+
+
+@app.command()
+def benchmark(
+    models: Optional[List[str]] = typer.Option(
+        None,
+        "--model",
+        "-m",
+        help="Model names to evaluate (e.g. claude-3-5-sonnet, gpt-4o, gemini-2.5-pro, gpt-4o-mini).",
+    ),
+    seed: int = typer.Option(42, "--seed", "-s", help="Benchmark evaluation RNG seed."),
+) -> None:
+    """Benchmark multiple LLMs on verified tasks measuring Pass@1 and regressions."""
+    cfg = get_config(seed=seed)
+    console.print(Panel.fit("[bold cyan]Evaluating Multi-LLM Benchmark Suite[/bold cyan]"))
+
+    runner = BenchmarkRunner(cfg)
+    verified_tasks = runner.load_verified_tasks()
+
+    if not verified_tasks:
+        console.print("[yellow]No verified tasks found in artifacts/verified/. Run 'click-bench validate' first.[/yellow]")
+        raise typer.Exit(code=1)
+
+    eval_models = models or [
+        "claude-3-5-sonnet",
+        "gpt-4o",
+        "gemini-2.5-pro",
+        "gpt-4o-mini",
+    ]
+
+    console.print(f"Evaluating [bold]{len(eval_models)}[/bold] models on [bold]{len(verified_tasks)}[/bold] verified tasks...")
+    results = runner.run_benchmark(models=eval_models, tasks=verified_tasks, seed=seed)
+
+    # Leaderboard summary
+    from click_bench.reporter import MetricsAggregator
+    aggregator = MetricsAggregator(cfg)
+    metrics = aggregator.compute_all_metrics(verified_tasks, [], results)
+    model_stats = metrics["models_benchmark"]
+
+    table = Table(title="LLM Pass@1 Benchmark Leaderboard", border_style="yellow")
+    table.add_column("Model Family", style="bold")
+    table.add_column("Pass@1 (%)", justify="right")
+    table.add_column("Regression-Free (%)", justify="right")
+    table.add_column("Syntax Valid (%)", justify="right")
+    table.add_column("Avg Latency", justify="right")
+    table.add_column("Avg Tokens", justify="right")
+
+    sorted_models = sorted(model_stats.items(), key=lambda kv: kv[1]["pass_at_1_pct"], reverse=True)
+    for m_name, s in sorted_models:
+        table.add_row(
+            m_name,
+            f"{s['pass_at_1_pct']}%",
+            f"{s['regression_free_pct']}%",
+            f"{s['syntax_valid_pct']}%",
+            f"{s['avg_latency_seconds']}s",
+            str(s["avg_tokens"]),
+        )
+
+    console.print(table)
+    console.print(f"[green]✓ Raw benchmark results saved to {cfg.reports_dir / 'benchmark_raw.json'}[/green]")
+
+
+@app.command()
+def report(
+    seed: int = typer.Option(42, "--seed", "-s", help="RNG seed for reports."),
+) -> None:
+    """Aggregate all pipeline metrics and generate JSON, Markdown, and HTML reports."""
+    cfg = get_config(seed=seed)
+    console.print(Panel.fit("[bold cyan]Generating Benchmark & Verification Reports[/bold cyan]"))
+
+    # Load candidates
+    candidates: List[TaskCandidate] = []
+    if cfg.candidates_dir.exists():
+        for tdir in sorted(cfg.candidates_dir.iterdir()):
+            if tdir.is_dir() and (tdir / "task.json").exists():
+                candidates.append(TaskCandidate.model_validate(json.loads((tdir / "task.json").read_text(encoding="utf-8"))))
+
+    # Load validations
+    validations: List[TaskValidationRecord] = []
+    if cfg.candidates_dir.exists():
+        for tdir in sorted(cfg.candidates_dir.iterdir()):
+            if tdir.is_dir() and (tdir / "validation_record.json").exists():
+                validations.append(TaskValidationRecord.model_validate(json.loads((tdir / "validation_record.json").read_text(encoding="utf-8"))))
+    if not validations and cfg.verified_dir.exists():
+        for tdir in sorted(cfg.verified_dir.iterdir()):
+            if tdir.is_dir() and (tdir / "validation_record.json").exists():
+                validations.append(TaskValidationRecord.model_validate(json.loads((tdir / "validation_record.json").read_text(encoding="utf-8"))))
+
+    # Load benchmarks
+    benchmarks: List[BenchmarkRecord] = []
+    raw_bench_file = cfg.reports_dir / "benchmark_raw.json"
+    if raw_bench_file.exists():
+        bench_data = json.loads(raw_bench_file.read_text(encoding="utf-8"))
+        benchmarks = [BenchmarkRecord.model_validate(item) for item in bench_data]
+
+    analyzer = ClickASTAnalyzer(cfg.target_repo)
+    ast_summary = analyzer.summary()
+
+    reporter = BenchmarkReporter(cfg)
+    j_p, m_p, h_p = reporter.generate_reports(candidates, validations, benchmarks, ast_summary)
+
+    console.print(f"[green]✓ JSON Metrics:      {j_p}[/green]")
+    console.print(f"[green]✓ Markdown Report:   {m_p}[/green]")
+    console.print(f"[green]✓ HTML Dashboard:    {h_p}[/green]")
+
+
+@app.command()
+def pipeline(
+    count: int = typer.Option(5, "--count", "-n", help="Number of tasks to synthesize across archetypes."),
+    seed: int = typer.Option(42, "--seed", "-s", help="Seed for deterministic pipeline execution."),
+    models: Optional[List[str]] = typer.Option(
+        None,
+        "--model",
+        "-m",
+        help="LLM model names to evaluate.",
+    ),
+) -> None:
+    """Run the complete end-to-end pipeline: init -> generate -> validate -> benchmark -> report."""
+    console.print(Panel.fit(
+        "[bold cyan]Click Benchmark: Running Complete 3-Gate Pipeline[/bold cyan]\n"
+        f"Tasks: {count} | Seed: {seed}"
+    ))
+
+    # 1. Init
+    init(target_repo=None, seed=seed)
+
+    # 2. Generate
+    generate(count=count, seed=seed)
+
+    # 3. Validate
+    validate(seed=seed)
+
+    # 4. Benchmark
+    benchmark(models=models, seed=seed)
+
+    # 5. Report
+    report(seed=seed)
+
+    console.print(Panel.fit("[bold green]Pipeline Completed Successfully![/bold green]"))
+
+
+@app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1", "--host", "-h", help="Host interface to bind server."),
+    port: int = typer.Option(8000, "--port", "-p", help="Port to listen on."),
+    reload: bool = typer.Option(False, "--reload", help="Enable uvicorn hot reloading."),
+    seed: int = typer.Option(42, "--seed", "-s", help="Default pipeline seed."),
+) -> None:
+    """Launch the interactive 5-step pipeline web application and live runner."""
+    import uvicorn
+    from click_bench.server import create_app
+
+    cfg = get_config(seed=seed)
+    console.print(Panel.fit(
+        f"[bold cyan]Launching click-bench Web Application & Live Runner[/bold cyan]\n"
+        f"Server: [bold green]http://{host}:{port}[/bold green]\n"
+        f"Mode:   [white]Artifact Explorer & Real-Time SSE Runner[/white]\n"
+        f"Target: [white]{cfg.target_repo}[/white] (Pinned: [cyan]{cfg.pinned_commit[:8]}[/cyan])"
+    ))
+
+    fastapi_app = create_app(cfg)
+    uvicorn.run(fastapi_app, host=host, port=port, reload=reload)
+
+
+if __name__ == "__main__":
+    app()

@@ -1,0 +1,12 @@
+--- a/tests/test_feature_raw_section.py
++++ b/tests/test_feature_raw_section.py
+@@ -0,0 +1,9 @@
++from click.formatting import HelpFormatter
++
++def test_help_formatter_raw_section():
++    fmt = HelpFormatter()
++    raw = "  --line1: value\n    --line2: nested"
++    fmt.write_raw_section("Custom Config", raw)
++    out = fmt.getvalue()
++    assert "Custom Config:" in out
++    assert "  --line1: value" in out

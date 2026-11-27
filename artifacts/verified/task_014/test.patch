@@ -1,0 +1,19 @@
+--- a/tests/test_feature_json_param.py
++++ b/tests/test_feature_json_param.py
+@@ -0,0 +1,16 @@
++import click
++from click.testing import CliRunner
++
++def test_json_param_type():
++    json_type = click.types.JSONParamType()
++    assert json_type.name == "json"
++
++    @click.command()
++    @click.option("--payload", type=json_type)
++    def cli(payload):
++        click.echo(f"key={payload.get('key')}")
++
++    runner = CliRunner()
++    res = runner.invoke(cli, ["--payload", '{"key": "value"}'])
++    assert res.exit_code == 0
++    assert "key=value" in res.output

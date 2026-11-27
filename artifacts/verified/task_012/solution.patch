@@ -1,0 +1,33 @@
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -301,6 +301,7 @@
+         #: the user object stored.
+         self.obj: t.Any = obj
+         self._meta: t.Dict[str, t.Any] = getattr(parent, "meta", {})
++        self._result_interceptors: t.List[t.Callable[..., t.Any]] = []
+ 
+         #: A dictionary (-like object) with defaults for parameters.
+         if (
+@@ -586,6 +587,10 @@
+         :param f: The function to execute on teardown.
+         """
+         return self._exit_stack.callback(f)
++    def add_result_interceptor(self, fn: t.Callable[..., t.Any]) -> None:
++        """Register a return value transformation interceptor."""
++        self._result_interceptors.append(fn)
++
+ 
+     def close(self) -> None:
+         """Invoke all close callbacks registered with
+@@ -780,7 +785,10 @@
+ 
+         with augment_usage_errors(__self):
+             with ctx:
+-                return __callback(*args, **kwargs)
++                rv = __callback(*args, **kwargs)
++                for interceptor in __self._result_interceptors:
++                    rv = interceptor(__self, rv)
++                return rv
+ 
+     def forward(
+         __self, __cmd: "Command", *args: t.Any, **kwargs: t.Any  # noqa: B902

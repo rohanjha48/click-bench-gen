@@ -1,0 +1,28 @@
+--- a/tests/test_feature_regex_param_type.py
++++ b/tests/test_feature_regex_param_type.py
+@@ -0,0 +1,25 @@
++import click
++from click.testing import CliRunner
++
++def test_regex_param_type():
++    default_type = click.types.Regex(r"\w+")
++    assert default_type.name == "regex"
++
++    semver_type = click.types.Regex(r"\d+\.\d+\.\d+", name="semver")
++
++    @click.command()
++    @click.option("--release", type=semver_type)
++    def cli(release):
++        click.echo(f"release={release}")
++
++    runner = CliRunner()
++    
++    # Matching value passes
++    res1 = runner.invoke(cli, ["--release", "1.2.3"])
++    assert res1.exit_code == 0
++    assert "release=1.2.3" in res1.output
++
++    # Non-matching value fails
++    res2 = runner.invoke(cli, ["--release", "alpha"])
++    assert res2.exit_code != 0
++    assert "does not match regex pattern" in res2.output

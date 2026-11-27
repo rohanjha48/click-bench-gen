@@ -1,0 +1,23 @@
+--- a/tests/test_feature_context_error_callbacks.py
++++ b/tests/test_feature_context_error_callbacks.py
+@@ -0,0 +1,20 @@
++import click
++from click.testing import CliRunner
++
++def test_context_call_on_error():
++    caught_errors = []
++
++    @click.command(name="failing_cli")
++    @click.pass_context
++    def failing_cli(ctx):
++        @ctx.call_on_error
++        def on_err(ctx, exc):
++            caught_errors.append(f"{ctx.command.name}:{type(exc).__name__}")
++
++        assert callable(on_err)
++        raise RuntimeError("Service failure")
++
++    runner = CliRunner()
++    res = runner.invoke(failing_cli)
++    assert res.exit_code != 0
++    assert caught_errors == ["failing_cli:RuntimeError"]

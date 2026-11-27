@@ -1,0 +1,39 @@
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -301,6 +301,7 @@
+         #: the user object stored.
+         self.obj: t.Any = obj
+         self._meta: t.Dict[str, t.Any] = getattr(parent, "meta", {})
++        self._error_callbacks: t.List[t.Callable[..., t.Any]] = []
+ 
+         #: A dictionary (-like object) with defaults for parameters.
+         if (
+@@ -586,6 +587,11 @@
+         :param f: The function to execute on teardown.
+         """
+         return self._exit_stack.callback(f)
++    def call_on_error(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
++        """Register a callback to be called if an error occurs during execution."""
++        self._error_callbacks.append(f)
++        return f
++
+ 
+     def close(self) -> None:
+         """Invoke all close callbacks registered with
+@@ -780,7 +786,15 @@
+ 
+         with augment_usage_errors(__self):
+             with ctx:
+-                return __callback(*args, **kwargs)
++                try:
++                    return __callback(*args, **kwargs)
++                except Exception as exc:
++                    for cb in __self._error_callbacks:
++                        try:
++                            cb(__self, exc)
++                        except Exception:
++                            pass
++                    raise
+ 
+     def forward(
+         __self, __cmd: "Command", *args: t.Any, **kwargs: t.Any  # noqa: B902

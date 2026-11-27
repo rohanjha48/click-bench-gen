@@ -1,0 +1,33 @@
+--- a/tests/test_feature_command_introspection.py
++++ b/tests/test_feature_command_introspection.py
+@@ -0,0 +1,30 @@
++import click
++import json
++
++def test_command_to_dict_introspection():
++    @click.group(name="root_cli", help="Main CLI application")
++    @click.option("--verbose", "-v", is_flag=True, help="Enable verbose logging")
++    def cli(verbose):
++        pass
++
++    @cli.command(name="serve", help="Start web server")
++    @click.option("--port", type=int, default=8000, required=True)
++    def serve(port):
++        pass
++
++    schema = cli.to_dict()
++    assert schema["name"] == "root_cli"
++    assert schema["help"] == "Main CLI application"
++    assert len(schema["params"]) == 1
++    assert schema["params"][0]["name"] == "verbose"
++    
++    assert "commands" in schema
++    assert "serve" in schema["commands"]
++    serve_schema = schema["commands"]["serve"]
++    assert serve_schema["name"] == "serve"
++    assert serve_schema["params"][0]["name"] == "port"
++    assert serve_schema["params"][0]["required"] is True
++
++    # Check JSON serializability
++    serialized = json.dumps(schema)
++    assert "root_cli" in serialized

@@ -1,0 +1,16 @@
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -191,6 +191,13 @@
+         if self.buffer:
+             self.write("\n")
+ 
++    def write_raw_section(self, name: str, raw_content: str) -> None:
++        """Writes a section with unformatted raw content."""
++        self.write_heading(name)
++        indent = " " * self.current_indent
++        for line in raw_content.splitlines():
++            self.write(f"{indent}{line}\n")
++
+     def write_text(self, text: str) -> None:
+         """Writes re-indented text into the buffer.  This rewraps and
+         preserves paragraphs.

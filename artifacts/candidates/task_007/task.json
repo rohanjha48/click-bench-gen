@@ -1,0 +1,153 @@
+{
+  "task_id": "task_007",
+  "title": "Context Scoped Meta Context Manager (Context.scoped)",
+  "archetype": "context_invocation_flow",
+  "difficulty": "tier_2_medium",
+  "target_files": [
+    "src/click/core.py"
+  ],
+  "target_symbols": [
+    "Context"
+  ],
+  "specification": "# Feature: Scoped Context Metadata Manager (Context.scoped)\n\n## Requirements\n1. Add context manager method `Context.scoped(self, **kwargs: Any)` to `src/click/core.py`.\n2. Temporarily updates `ctx.meta` with `kwargs` during the `with` block, and restores original values on exit.\n",
+  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -586,6 +586,24 @@\n         :param f: The function to execute on teardown.\n         \"\"\"\n         return self._exit_stack.callback(f)\n+    def scoped(self, **kwargs: t.Any) -> t.Iterator[None]:\n+        \"\"\"Context manager to temporarily override ctx.meta keys.\"\"\"\n+        import contextlib\n+        @contextlib.contextmanager\n+        def _scoped():\n+            saved = {k: self._meta.get(k) for k in kwargs}\n+            had = {k: (k in self._meta) for k in kwargs}\n+            self._meta.update(kwargs)\n+            try:\n+                yield\n+            finally:\n+                for k in kwargs:\n+                    if had[k]:\n+                        self._meta[k] = saved[k]\n+                    else:\n+                        self._meta.pop(k, None)\n+        return _scoped()\n+\n \n     def close(self) -> None:\n         \"\"\"Invoke all close callbacks registered with\n",
+  "test_patch": "--- a/tests/test_feature_context_scoped.py\n+++ b/tests/test_feature_context_scoped.py\n@@ -0,0 +1,21 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_context_scoped_meta():\n+    observed = []\n+\n+    @click.command()\n+    @click.pass_context\n+    def cli(ctx):\n+        ctx.meta[\"env\"] = \"production\"\n+        observed.append(f\"init:{ctx.meta.get('env')}\")\n+        \n+        with ctx.scoped(env=\"staging\", temp_id=42):\n+            observed.append(f\"inner:{ctx.meta.get('env')}:{ctx.meta.get('temp_id')}\")\n+            \n+        observed.append(f\"outer:{ctx.meta.get('env')}:{ctx.meta.get('temp_id')}\")\n+\n+    runner = CliRunner()\n+    res = runner.invoke(cli)\n+    assert res.exit_code == 0\n+    assert observed == [\"init:production\", \"inner:staging:42\", \"outer:production:None\"]\n",
+  "test_file_path": "tests/test_feature_context_scoped.py",
+  "ast_context": {
+    "kind": "class",
+    "module": "core",
+    "file": "src/click/core.py",
+    "name": "MultiCommand",
+    "bases": [
+      "Command"
+    ],
+    "docstring": "A multi command is the basic implementation of a command that\ndispatches to subcommands.  The most common version is the\n:class:`Group`.\n\n:param invoke_without_command: this controls how the multi command itself\n                               is invoked.  By default it's only invoked\n                               if a subcommand is provided.\n:param no_args_is_help: this controls what happens if no arguments are\n                        provided.  This option is enabled by default if\n                        `invoke_without_command` is disabled or disabled\n                        if it's enabled.  If enabled this will add\n                        ``--help`` as argument if no arguments are\n                        passed.\n:param subcommand_metavar: the string that is used in the documentation\n                           to indicate the subcommand place.\n:param chain: if this is set to `True` chaining of multiple subcommands\n              is enabled.  This restricts the form of commands in that\n              they cannot have optional arguments but it allows\n              multiple commands to be chained together.\n:param result_callback: The result callback to attach to this multi\n    command. This can be set or changed later with the\n    :meth:`result_callback` decorator.\n:param attrs: Other command arguments described in :class:`Command`.",
+    "lines": [
+      1472,
+      1778
+    ],
+    "methods": {
+      "__init__": {
+        "args": [
+          "self",
+          "name",
+          "invoke_without_command",
+          "no_args_is_help",
+          "subcommand_metavar",
+          "chain",
+          "result_callback"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 8
+      },
+      "to_info_dict": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 4
+      },
+      "collect_usage_pieces": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 1
+      },
+      "format_options": {
+        "args": [
+          "self",
+          "ctx",
+          "formatter"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 1
+      },
+      "result_callback": {
+        "args": [
+          "self",
+          "replace"
+        ],
+        "decorators": [],
+        "docstring": "Adds a result callback to the command.  By default if a\nresult callback is already registered this will chain them but\nthis can be disabled with the `replace` parameter.  The result\ncallback is invoked with the return value of the subcommand\n(or the list of return values from all subcommands if chaining\nis enabled) as well as the parameters as they would be passed\nto the main callback.\n\nExample::\n\n    @click.group()\n    @click.option('-i', '--input', default=23)\n    def cli(input):\n        return 42\n\n    @cli.result_callback()\n    def process_result(result, input):\n        return result + input\n\n:param replace: if set to `True` an already existing result\n                callback will be removed.\n\n.. versionchanged:: 8.0\n    Renamed from ``resultcallback``.\n\n.. versionadded:: 3.0",
+        "complexity": 3
+      },
+      "format_commands": {
+        "args": [
+          "self",
+          "ctx",
+          "formatter"
+        ],
+        "decorators": [],
+        "docstring": "Extra format methods for multi methods that adds all the commands\nafter the options.",
+        "complexity": 8
+      },
+      "parse_args": {
+        "args": [
+          "self",
+          "ctx",
+          "args"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 6
+      },
+      "invoke": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 14
+      },
+      "resolve_command": {
+        "args": [
+          "self",
+          "ctx",
+          "args"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 6
+      },
+      "get_command": {
+        "args": [
+          "self",
+          "ctx",
+          "cmd_name"
+        ],
+        "decorators": [],
+        "docstring": "Given a context and a command name, this returns a\n:class:`Command` object if it exists or returns `None`.",
+        "complexity": 1
+      },
+      "list_commands": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": "Returns a list of subcommand names in the order they should\nappear.",
+        "complexity": 1
+      },
+      "shell_complete": {
+        "args": [
+          "self",
+          "ctx",
+          "incomplete"
+        ],
+        "decorators": [],
+        "docstring": "Return a list of completions for the incomplete value. Looks\nat the names of options, subcommands, and chained\nmulti-commands.\n\n:param ctx: Invocation context for this command.\n:param incomplete: Value being completed. May be empty.\n\n.. versionadded:: 8.0",
+        "complexity": 1
+      }
+    }
+  },
+  "seed": 642,
+  "created_at": "2026-11-27T17:24:47.240767+00:00"
+}

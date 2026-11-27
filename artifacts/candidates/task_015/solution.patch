@@ -1,0 +1,16 @@
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1358,6 +1358,13 @@
+         self.format_options(ctx, formatter)
+         self.format_epilog(ctx, formatter)
+ 
++    def get_schema_summary(self) -> t.Dict[str, t.Any]:
++        return {
++            "name": self.name,
++            "param_count": len(self.params),
++            "has_callback": self.callback is not None,
++        }
++
+     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
+         """Writes the help text to the formatter if it exists."""
+         if self.help is not None:

@@ -1,0 +1,17 @@
+--- a/tests/test_feature_write_grid.py
++++ b/tests/test_feature_write_grid.py
+@@ -0,0 +1,14 @@
++from click.formatting import HelpFormatter
++
++def test_help_formatter_write_grid():
++    fmt = HelpFormatter()
++    fmt.indent()
++    fmt.write_grid([
++        ("user", "System username"),
++        ("timeout", "Network socket timeout in seconds"),
++    ])
++    out = fmt.getvalue()
++    lines = out.splitlines()
++    assert len(lines) == 2
++    assert "user" in lines[0] and "System username" in lines[0]
++    assert "timeout" in lines[1] and "socket timeout" in lines[1]

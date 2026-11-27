@@ -1,0 +1,30 @@
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2406,6 +2406,11 @@
+ 
+         if self.expose_value:
+             ctx.params[self.name] = value  # type: ignore
++        if getattr(self, "depends_on", None) and value:
++            for dep in self.depends_on:
++                if not ctx.params.get(dep):
++                    raise UsageError(f"Option '{self.name}' requires '--{dep}' to be specified.")
++
+ 
+         return value, args
+ 
+@@ -2527,6 +2532,7 @@
+         hidden: bool = False,
+         show_choices: bool = True,
+         show_envvar: bool = False,
++        depends_on: t.Optional[t.Sequence[str]] = None,
+         **attrs: t.Any,
+     ) -> None:
+         if help:
+@@ -2550,6 +2556,7 @@
+         self.prompt_required = prompt_required
+         self.hide_input = hide_input
+         self.hidden = hidden
++        self.depends_on = list(depends_on or [])
+ 
+         # If prompt is enabled but not required, then the option can be
+         # used as a flag to indicate using prompt or flag_value.

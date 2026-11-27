@@ -1,0 +1,14 @@
+--- a/tests/test_feature_schema_summary.py
++++ b/tests/test_feature_schema_summary.py
+@@ -0,0 +1,11 @@
++import click
++
++def test_command_schema_summary():
++    @click.command(name="cli_app")
++    @click.option("--count", type=int)
++    def cli(count):
++        pass
++    summary = cli.get_schema_summary()
++    assert summary["name"] == "cli_app"
++    assert summary["param_count"] == 1
++    assert summary["has_callback"] is True

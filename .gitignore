@@ -1,0 +1,53 @@
+# Environment and credentials
+.env
+.env.*
+!.env.example
+
+# Python virtual environments & packages
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+develop-eggs/
+downloads/
+eggs/
+.eggs/
+parts/
+var/
+sdist/
+wheels/
+share/python-wheels/
+
+# Byte-compiled / optimized files
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+
+# Testing and coverage caches
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.hypothesis/
+
+# Archives and distributions
+*.zip
+*.tar.gz
+*.whl
+
+# Operating System artifacts
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+__MACOSX/
+
+# Temporary sandboxes and local worktrees
+.git_worktrees/
+/tmp/click_bench_worktrees/

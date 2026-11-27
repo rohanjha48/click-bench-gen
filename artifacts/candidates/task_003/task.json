@@ -1,0 +1,45 @@
+{
+  "task_id": "task_003",
+  "title": "HelpFormatter Boxed Text Banner Formatter (write_box)",
+  "archetype": "formatting_styling_output",
+  "difficulty": "tier_1_easy",
+  "target_files": [
+    "src/click/formatting.py"
+  ],
+  "target_symbols": [
+    "HelpFormatter"
+  ],
+  "specification": "# Feature: HelpFormatter Boxed Text Banner Formatter (write_box)\n\n## Requirements\n1. Add method `write_box(self, text: str, title: Optional[str] = None) -> None` to `HelpFormatter` in `src/click/formatting.py`.\n2. Format:\n   - Calculate maximum line length of `text.splitlines()`.\n   - Wrap with border:\n     - Top border: `+---...---+` (or `+- [ Title ] ---+` if title is provided)\n     - Side borders: `| line |`\n     - Bottom border: `+---...---+`\n3. Write rendered box to buffer via `self.write(box_str)`.\n",
+  "solution_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,28 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_box(\n+        self,\n+        text: str,\n+        title: t.Optional[str] = None,\n+    ) -> None:\n+        \"\"\"Render text inside an ASCII framed box.\"\"\"\n+        lines = text.splitlines() or [\"\"]\n+        max_len = max(len(line) for line in lines)\n+        if title:\n+            max_len = max(max_len, len(title) + 6)\n+        \n+        inner_width = max_len + 2\n+        top = f\"+-{f' [ {title} ] ' if title else ''}\".ljust(inner_width + 1, \"-\") + \"+\"\n+        bottom = \"+\" + (\"-\" * inner_width) + \"+\"\n+        \n+        box_lines = [top]\n+        for line in lines:\n+            box_lines.append(f\"| {line.ljust(max_len)} |\")\n+        box_lines.append(bottom)\n+        \n+        self.write(\"\\n\".join(box_lines) + \"\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n",
+  "test_patch": "--- a/tests/test_feature_write_box.py\n+++ b/tests/test_feature_write_box.py\n@@ -0,0 +1,11 @@\n+from click.formatting import HelpFormatter\n+\n+def test_help_formatter_write_box():\n+    fmt = HelpFormatter()\n+    fmt.write_box(\"Hello World\\nWelcome to Click\", title=\"Notice\")\n+    out = fmt.getvalue()\n+    \n+    assert \"+- [ Notice ]\" in out\n+    assert \"| Hello World\" in out\n+    assert \"| Welcome to Click\" in out\n+    assert out.endswith(\"+\\n\")\n",
+  "test_file_path": "tests/test_feature_write_box.py",
+  "ast_context": {
+    "kind": "function",
+    "module": "utils",
+    "file": "src/click/utils.py",
+    "name": "echo",
+    "args": [
+      "message",
+      "file",
+      "nl",
+      "err",
+      "color"
+    ],
+    "defaults": [
+      "None",
+      "None",
+      "True",
+      "False",
+      "None"
+    ],
+    "decorators": [],
+    "docstring": "Print a message and newline to stdout or a file. This should be\nused instead of :func:`print` because it provides better support\nfor different data, files, and environments.\n\nCompared to :func:`print`, this does the following:\n\n-   Ensures that the output encoding is not misconfigured on Linux.\n-   Supports Unicode in the Windows console.\n-   Supports writing to binary outputs, and supports writing bytes\n    to text outputs.\n-   Supports colors and styles on Windows.\n-   Removes ANSI color and style codes if the output does not look\n    like an interactive terminal.\n-   Always flushes the output.\n\n:param message: The string or bytes to output. Other objects are\n    converted to strings.\n:param file: The file to write to. Defaults to ``stdout``.\n:param err: Write to ``stderr`` instead of ``stdout``.\n:param nl: Print a newline after the message. Enabled by default.\n:param color: Force showing or hiding colors and other styles. By\n    default Click will remove color if the output does not look like\n    an interactive terminal.\n\n.. versionchanged:: 6.0\n    Support Unicode output on the Windows console. Click does not\n    modify ``sys.stdout``, so ``sys.stdout.write()`` and ``print()``\n    will still not support Unicode.\n\n.. versionchanged:: 4.0\n    Added the ``color`` parameter.\n\n.. versionadded:: 3.0\n    Added the ``err`` parameter.\n\n.. versionchanged:: 2.0\n    Support colors on Windows if colorama is installed.",
+    "lines": [
+      219,
+      319
+    ],
+    "complexity": 16
+  },
+  "seed": 242,
+  "created_at": "2026-11-27T17:24:47.235637+00:00"
+}

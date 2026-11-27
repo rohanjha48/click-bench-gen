@@ -1,0 +1,14 @@
+--- a/tests/test_feature_write_box.py
++++ b/tests/test_feature_write_box.py
+@@ -0,0 +1,11 @@
++from click.formatting import HelpFormatter
++
++def test_help_formatter_write_box():
++    fmt = HelpFormatter()
++    fmt.write_box("Hello World\nWelcome to Click", title="Notice")
++    out = fmt.getvalue()
++    
++    assert "+- [ Notice ]" in out
++    assert "| Hello World" in out
++    assert "| Welcome to Click" in out
++    assert out.endswith("+\n")

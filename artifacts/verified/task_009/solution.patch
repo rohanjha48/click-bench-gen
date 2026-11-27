@@ -1,0 +1,37 @@
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1087,3 +1087,34 @@
+ 
+ #: A UUID parameter.
+ UUID = UUIDParameterType()
++
++
++class BoundedNumber(ParamType):
++    """Validate numeric value falls within inclusive min and max bounds."""
++    name = "bounded_number"
++
++    def __init__(
++        self,
++        min_val: t.Optional[float] = None,
++        max_val: t.Optional[float] = None,
++        num_type: t.Type = int,
++    ) -> None:
++        self.min_val = min_val
++        self.max_val = max_val
++        self.num_type = num_type
++
++    def convert(
++        self,
++        value: t.Any,
++        param: t.Optional["Parameter"],
++        ctx: t.Optional["Context"],
++    ) -> t.Any:
++        try:
++            num = self.num_type(value)
++        except (ValueError, TypeError):
++            self.fail(f"'{value}' is not a valid {self.num_type.__name__}.", param, ctx)
++        if self.min_val is not None and num < self.min_val:
++            self.fail(f"Value {num} is below minimum {self.min_val}.", param, ctx)
++        if self.max_val is not None and num > self.max_val:
++            self.fail(f"Value {num} exceeds maximum {self.max_val}.", param, ctx)
++        return num

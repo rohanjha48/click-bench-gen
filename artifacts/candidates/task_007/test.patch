@@ -1,0 +1,24 @@
+--- a/tests/test_feature_context_scoped.py
++++ b/tests/test_feature_context_scoped.py
+@@ -0,0 +1,21 @@
++import click
++from click.testing import CliRunner
++
++def test_context_scoped_meta():
++    observed = []
++
++    @click.command()
++    @click.pass_context
++    def cli(ctx):
++        ctx.meta["env"] = "production"
++        observed.append(f"init:{ctx.meta.get('env')}")
++        
++        with ctx.scoped(env="staging", temp_id=42):
++            observed.append(f"inner:{ctx.meta.get('env')}:{ctx.meta.get('temp_id')}")
++            
++        observed.append(f"outer:{ctx.meta.get('env')}:{ctx.meta.get('temp_id')}")
++
++    runner = CliRunner()
++    res = runner.invoke(cli)
++    assert res.exit_code == 0
++    assert observed == ["init:production", "inner:staging:42", "outer:production:None"]

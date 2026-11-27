@@ -1,0 +1,112 @@
+{
+  "task_id": "task_009",
+  "title": "Bounded Numeric Range ParamType (BoundedNumber)",
+  "archetype": "types_coercion_protocols",
+  "difficulty": "tier_2_medium",
+  "target_files": [
+    "src/click/types.py"
+  ],
+  "target_symbols": [
+    "ParamType",
+    "BoundedNumber"
+  ],
+  "specification": "# Feature: Bounded Numeric Range ParamType (BoundedNumber)\n\n## Requirements\n1. Add `BoundedNumber` subclassing `ParamType` in `src/click/types.py`.\n   - Arguments: `min_val: Optional[float] = None`, `max_val: Optional[float] = None`, `num_type: type = int`.\n2. Convert value to `self.num_type`.\n3. If `< min_val` or `> max_val`, raise `self.fail()`.\n",
+  "solution_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,34 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class BoundedNumber(ParamType):\n+    \"\"\"Validate numeric value falls within inclusive min and max bounds.\"\"\"\n+    name = \"bounded_number\"\n+\n+    def __init__(\n+        self,\n+        min_val: t.Optional[float] = None,\n+        max_val: t.Optional[float] = None,\n+        num_type: t.Type = int,\n+    ) -> None:\n+        self.min_val = min_val\n+        self.max_val = max_val\n+        self.num_type = num_type\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        try:\n+            num = self.num_type(value)\n+        except (ValueError, TypeError):\n+            self.fail(f\"'{value}' is not a valid {self.num_type.__name__}.\", param, ctx)\n+        if self.min_val is not None and num < self.min_val:\n+            self.fail(f\"Value {num} is below minimum {self.min_val}.\", param, ctx)\n+        if self.max_val is not None and num > self.max_val:\n+            self.fail(f\"Value {num} exceeds maximum {self.max_val}.\", param, ctx)\n+        return num\n",
+  "test_patch": "--- a/tests/test_feature_bounded_number.py\n+++ b/tests/test_feature_bounded_number.py\n@@ -0,0 +1,27 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_bounded_number_param_type():\n+    port_type = click.types.BoundedNumber(min_val=1024, max_val=65535)\n+\n+    @click.command()\n+    @click.option(\"--port\", type=port_type)\n+    def cli(port):\n+        click.echo(f\"port={port}\")\n+\n+    runner = CliRunner()\n+    \n+    # Valid port\n+    res1 = runner.invoke(cli, [\"--port\", \"8080\"])\n+    assert res1.exit_code == 0\n+    assert \"port=8080\" in res1.output\n+\n+    # Below min\n+    res2 = runner.invoke(cli, [\"--port\", \"80\"])\n+    assert res2.exit_code != 0\n+    assert \"is below minimum 1024\" in res2.output\n+\n+    # Above max\n+    res3 = runner.invoke(cli, [\"--port\", \"70000\"])\n+    assert res3.exit_code != 0\n+    assert \"exceeds maximum 65535\" in res3.output\n",
+  "test_file_path": "tests/test_feature_bounded_number.py",
+  "ast_context": {
+    "kind": "class",
+    "module": "types",
+    "file": "src/click/types.py",
+    "name": "ParamType",
+    "bases": [],
+    "docstring": "Represents the type of a parameter. Validates and converts values\nfrom the command line or Python into the correct type.\n\nTo implement a custom type, subclass and implement at least the\nfollowing:\n\n-   The :attr:`name` class attribute must be set.\n-   Calling an instance of the type with ``None`` must return\n    ``None``. This is already implemented by default.\n-   :meth:`convert` must convert string values to the correct type.\n-   :meth:`convert` must accept values that are already the correct\n    type.\n-   It must be able to convert a value if the ``ctx`` and ``param``\n    arguments are ``None``. This can occur when converting prompt\n    input.",
+    "lines": [
+      23,
+      153
+    ],
+    "methods": {
+      "to_info_dict": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": "Gather information that could be useful for a tool generating\nuser-facing documentation.\n\nUse :meth:`click.Context.to_info_dict` to traverse the entire\nCLI structure.\n\n.. versionadded:: 8.0",
+        "complexity": 2
+      },
+      "__call__": {
+        "args": [
+          "self",
+          "value",
+          "param",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 2
+      },
+      "get_metavar": {
+        "args": [
+          "self",
+          "param"
+        ],
+        "decorators": [],
+        "docstring": "Returns the metavar default for this param if it provides one.",
+        "complexity": 1
+      },
+      "get_missing_message": {
+        "args": [
+          "self",
+          "param"
+        ],
+        "decorators": [],
+        "docstring": "Optionally might return extra information about a missing\nparameter.\n\n.. versionadded:: 2.0",
+        "complexity": 1
+      },
+      "convert": {
+        "args": [
+          "self",
+          "value",
+          "param",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": "Convert the value to the correct type. This is not called if\nthe value is ``None`` (the missing value).\n\nThis must accept string values from the command line, as well as\nvalues that are already the correct type. It may also convert\nother compatible types.\n\nThe ``param`` and ``ctx`` arguments may be ``None`` in certain\nsituations, such as when converting prompt input.\n\nIf the value cannot be converted, call :meth:`fail` with a\ndescriptive message.\n\n:param value: The value to convert.\n:param param: The parameter that is using this type to convert\n    its value. May be ``None``.\n:param ctx: The current context that arrived at this value. May\n    be ``None``.",
+        "complexity": 1
+      },
+      "split_envvar_value": {
+        "args": [
+          "self",
+          "rv"
+        ],
+        "decorators": [],
+        "docstring": "Given a value from an environment variable this splits it up\ninto small chunks depending on the defined envvar list splitter.\n\nIf the splitter is set to `None`, which means that whitespace splits,\nthen leading and trailing whitespace is ignored.  Otherwise, leading\nand trailing splitters usually lead to empty items being included.",
+        "complexity": 2
+      },
+      "fail": {
+        "args": [
+          "self",
+          "message",
+          "param",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": "Helper method to fail with an invalid value message.",
+        "complexity": 1
+      },
+      "shell_complete": {
+        "args": [
+          "self",
+          "ctx",
+          "param",
+          "incomplete"
+        ],
+        "decorators": [],
+        "docstring": "Return a list of\n:class:`~click.shell_completion.CompletionItem` objects for the\nincomplete value. Most types do not provide completions, but\nsome do, and this allows custom types to provide custom\ncompletions as well.\n\n:param ctx: Invocation context for this command.\n:param param: The parameter that is requesting completion.\n:param incomplete: Value being completed. May be empty.\n\n.. versionadded:: 8.0",
+        "complexity": 1
+      }
+    }
+  },
+  "seed": 842,
+  "created_at": "2026-11-24T18:43:41.618696+00:00"
+}

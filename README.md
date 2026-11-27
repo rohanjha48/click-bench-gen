@@ -30,8 +30,10 @@ click-bench-gen/
 │   ├── sandbox.py                # Ephemeral git worktree sandboxes + pytest runner
 │   ├── benchmark.py              # Zero-leak multi-LLM benchmark runner (OpenAI, Anthropic, Gemini, offline)
 │   └── reporter.py               # Metrics aggregator & monochrome editorial HTML/MD reporter
+│   ├── server.py                 # FastAPI backend & real-time SSE live runner
+│   └── static/                   # Zero-build editorial SPA (index.html, style.css, app.js)
 ├── tests/
-│   └── test_pipeline.py          # 9 unit/integration tests verifying all pipeline components
+│   └── test_pipeline.py          # 10 unit/integration tests verifying all pipeline components and web server
 └── scripts/
     └── package_submission.sh     # Clean packaging script (< 5 MB distribution zip)
 ```
@@ -166,6 +168,21 @@ pip install -e .
 # Initialize target repo baseline
 click-bench init
 ```
+
+### Interactive 5-Step Web Application & Live Runner
+
+Launch the local interactive UI backed by FastAPI and Server-Sent Events:
+
+```bash
+click-bench serve --port 8000
+```
+Then open `http://127.0.0.1:8000` in any web browser.
+
+#### Operating Modes:
+1. **Artifact Explorer Mode (Instant):** Explore all 16 parsed AST modules (with token efficiency metrics showing 98.6% token reduction), all 15 synthesized tasks across 5 archetypes and 3 difficulty tiers, 3-Gate verification diffs (including 100% mutation testing kill rate), and multi-LLM benchmark evaluations.
+2. **Live Step-by-Step Execution Mode (Real-Time SSE):** Click "Run Live Step" on any stage (or "Run Full Pipeline") to trigger the actual Python engine classes in the background, stream live terminal logs in real time, and dynamically update pipeline state.
+
+---
 
 ### Complete End-to-End Pipeline Execution
 ```bash

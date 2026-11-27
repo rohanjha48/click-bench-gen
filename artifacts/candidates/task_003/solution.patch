@@ -1,0 +1,31 @@
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -191,6 +191,28 @@
+         if self.buffer:
+             self.write("\n")
+ 
++    def write_box(
++        self,
++        text: str,
++        title: t.Optional[str] = None,
++    ) -> None:
++        """Render text inside an ASCII framed box."""
++        lines = text.splitlines() or [""]
++        max_len = max(len(line) for line in lines)
++        if title:
++            max_len = max(max_len, len(title) + 6)
++        
++        inner_width = max_len + 2
++        top = f"+-{f' [ {title} ] ' if title else ''}".ljust(inner_width + 1, "-") + "+"
++        bottom = "+" + ("-" * inner_width) + "+"
++        
++        box_lines = [top]
++        for line in lines:
++            box_lines.append(f"| {line.ljust(max_len)} |")
++        box_lines.append(bottom)
++        
++        self.write("\n".join(box_lines) + "\n")
++
+     def write_text(self, text: str) -> None:
+         """Writes re-indented text into the buffer.  This rewraps and
+         preserves paragraphs.
