@@ -284,3 +284,114 @@ def test_web_server_endpoints(config):
     assert res_invalid_run.status_code == 400
 
 
+def test_audit_custom_endpoints(config):
+    """Verify POST /api/audit-custom detects weak unit tests and passes strong test suites."""
+    from starlette.testclient import TestClient
+    from click_bench.server import create_app
+
+    app = create_app(config)
+    client = TestClient(app)
+
+    orig_code = """
+def calculate_discount(price: float, is_vip: bool) -> float:
+    return price
+"""
+
+    mod_code = """
+def calculate_discount(price: float, is_vip: bool) -> float:
+    if is_vip and price > 100:
+        return price * 0.8
+    elif is_vip:
+        return price * 0.9
+    return price
+"""
+
+    # 1. Weak unit test (only tests a single loose assertion, letting logic bugs survive)
+    weak_test = """
+from target_module import calculate_discount
+
+def test_weak():
+    res = calculate_discount(50, True)
+    assert res < 50
+"""
+
+    res_weak = client.post(
+        "/api/audit-custom",
+        json={
+            "original_code": orig_code,
+            "modified_code": mod_code,
+            "test_code": weak_test,
+        },
+    )
+    assert res_weak.status_code == 200
+    data_weak = res_weak.json()
+    assert data_weak["success"] is True
+    assert data_weak["gate_1"]["passed"] is True  # F2P passes
+    assert data_weak["gate_2"]["passed"] is True  # Modified code passes weak test
+    # Gate 3 detects surviving mutants (weak spots in test suite)
+    assert len(data_weak["gate_3"]["weak_spots"]) > 0
+    assert data_weak["gate_3"]["survived_mutants"] > 0
+
+    # 2. Strong unit test (rigorously checks all condition branches and boundary values)
+    strong_test = """
+from target_module import calculate_discount
+
+def test_discount_vip_high():
+    assert calculate_discount(200, True) == 160.0
+
+def test_discount_vip_low():
+    assert calculate_discount(50, True) == 45.0
+
+def test_discount_non_vip():
+    assert calculate_discount(200, False) == 200.0
+
+def test_discount_boundary():
+    assert calculate_discount(100, True) == 90.0
+"""
+
+    res_strong = client.post(
+        "/api/audit-custom",
+        json={
+            "original_code": orig_code,
+            "modified_code": mod_code,
+            "test_code": strong_test,
+        },
+    )
+    assert res_strong.status_code == 200
+    data_strong = res_strong.json()
+    assert data_strong["success"] is True
+    assert data_strong["gate_1"]["passed"] is True
+    assert data_strong["gate_2"]["passed"] is True
+    assert data_strong["gate_3"]["passed"] is True
+    assert data_strong["gate_3"]["mutation_kill_rate_pct"] >= 80.0
+    assert data_strong["overall_passed"] is True
+
+
+def test_generate_single_endpoint(config):
+    """Verify POST /api/generate-single synthesizes and 3-Gate verifies a feature on-demand."""
+    from starlette.testclient import TestClient
+    from click_bench.server import create_app
+
+    app = create_app(config)
+    client = TestClient(app)
+
+    res = client.post(
+        "/api/generate-single",
+        json={
+            "module_name": "core",
+            "archetype": "option_argument_extensions",
+            "difficulty": "tier_1_easy",
+            "seed": 42,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["success"] is True
+    assert "task_id" in data
+    assert "specification" in data
+    assert "solution_patch" in data
+    assert "test_patch" in data
+    assert "validation_record" in data
+
+
+

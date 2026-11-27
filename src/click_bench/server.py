@@ -5,13 +5,18 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
 import datetime
+import difflib
 import json
 import logging
 import os
+import subprocess
+import sys
+import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
-from typing import Any, AsyncGenerator, Dict, List, Optional, Set
+from typing import Any, AsyncGenerator, Dict, List, Optional, Set, Tuple
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -29,11 +34,44 @@ from click_bench.config import (
     TaskCandidate,
     TaskValidationRecord,
 )
+from click_bench.mutator import ASTCodeMutator
 from click_bench.reporter import BenchmarkReporter, MetricsAggregator
 from click_bench.sandbox import ThreeGateVerificationEngine
 from click_bench.synthesizer import TaskSynthesizer
 
 logger = logging.getLogger("click_bench.server")
+
+
+class CustomAuditRequest(BaseModel):
+    original_code: str
+    modified_code: str
+    test_code: str
+
+
+class GenerateSingleRequest(BaseModel):
+    module_name: str = "core"
+    archetype: str = "option_argument_extensions"
+    difficulty: str = "tier_1_easy"
+    seed: int = 42
+
+
+def _get_pytest_cmd() -> List[str]:
+    venv_pytest = Path(__file__).resolve().parent.parent.parent / ".venv" / "bin" / "pytest"
+    if venv_pytest.exists():
+        return [str(venv_pytest)]
+    return [sys.executable, "-m", "pytest"]
+
+
+def _run_pytest_in_dir(cwd: str, test_file: str, env: dict, timeout: int = 15) -> Tuple[int, str]:
+    cmd = _get_pytest_cmd() + ["-o", "filterwarnings=ignore", "-q", test_file]
+    try:
+        res = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+        output = f"{res.stdout}\n{res.stderr}".strip()
+        return res.returncode, output
+    except subprocess.TimeoutExpired:
+        return -1, f"Execution timed out after {timeout}s"
+    except Exception as e:
+        return -1, str(e)
 
 
 class LogEvent(BaseModel):
@@ -584,6 +622,158 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
         if not metrics_file.exists():
             raise HTTPException(status_code=404, detail="metrics.json not found. Run Step 5 first.")
         return json.loads(metrics_file.read_text(encoding="utf-8"))
+
+    # -------------------------------------------------------------------------
+    # Interactive Developer Productivity Studio Endpoints
+    # -------------------------------------------------------------------------
+    @app.post("/api/audit-custom")
+    def audit_custom_code(req: CustomAuditRequest) -> Dict[str, Any]:
+        """Audit user-provided code and test suite using 3-Gate verification & mutation testing."""
+        if not req.modified_code.strip():
+            raise HTTPException(status_code=400, detail="modified_code cannot be empty")
+        if not req.test_code.strip():
+            raise HTTPException(status_code=400, detail="test_code cannot be empty")
+
+        original_code = req.original_code if req.original_code.strip() else "# Empty baseline\n"
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            target_mod = temp_path / "target_module.py"
+            compat_mod = temp_path / "module.py"
+            test_mod = temp_path / "test_target_module.py"
+
+            env = os.environ.copy()
+            click_src = str(cfg.target_repo / "src")
+            env["PYTHONPATH"] = f"{temp_dir}:{click_src}:{os.environ.get('PYTHONPATH', '')}"
+
+            # Gate 1: Fail-to-Pass Check on baseline code
+            target_mod.write_text(original_code, encoding="utf-8")
+            compat_mod.write_text(original_code, encoding="utf-8")
+            test_mod.write_text(req.test_code, encoding="utf-8")
+
+            g1_code, g1_out = _run_pytest_in_dir(temp_dir, "test_target_module.py", env, timeout=15)
+            gate_1_passed = (g1_code != 0)
+            gate_1_res = {
+                "passed": gate_1_passed,
+                "exit_code": g1_code,
+                "summary": "Fail-to-Pass verified: Test correctly fails on baseline code (absent feature detected)." if gate_1_passed else "Tautology Warning: Test passes even on baseline code without changes! (Test does not verify feature).",
+                "output": g1_out,
+            }
+
+            # Gate 2: Correctness Check on modified code
+            target_mod.write_text(req.modified_code, encoding="utf-8")
+            compat_mod.write_text(req.modified_code, encoding="utf-8")
+
+            g2_code, g2_out = _run_pytest_in_dir(temp_dir, "test_target_module.py", env, timeout=15)
+            gate_2_passed = (g2_code == 0)
+            gate_2_res = {
+                "passed": gate_2_passed,
+                "exit_code": g2_code,
+                "summary": "Implementation verified: Test suite passes with proposed changes." if gate_2_passed else "Implementation failure: Proposed code fails unit test assertions.",
+                "output": g2_out,
+            }
+
+            # Gate 3: AST Mutation Kill Rate & Weak-Spot Detection
+            mutator = ASTCodeMutator(seed=42)
+            mutants = mutator.generate_all_mutants(req.modified_code, filename="target_module.py", max_mutants=10)
+
+            if not mutants:
+                fallback_code = mutator._fallback_mutation(req.modified_code)
+                if fallback_code != req.modified_code:
+                    diff = "".join(difflib.unified_diff(
+                        req.modified_code.splitlines(keepends=True),
+                        fallback_code.splitlines(keepends=True),
+                        fromfile="a/target_module.py",
+                        tofile="b/target_module.py",
+                    ))
+                    mutants.append({
+                        "id": "mutant_01",
+                        "strategy": "fallback",
+                        "description": "Bypassed method logic: injected early None return",
+                        "lineno": 1,
+                        "mutated_code": fallback_code,
+                        "diff": diff,
+                    })
+
+            mutant_evals = []
+            for m in mutants:
+                target_mod.write_text(m["mutated_code"], encoding="utf-8")
+                compat_mod.write_text(m["mutated_code"], encoding="utf-8")
+                m_code, m_out = _run_pytest_in_dir(temp_dir, "test_target_module.py", env, timeout=10)
+
+                is_killed = (m_code != 0)
+                mutant_evals.append({
+                    "id": m["id"],
+                    "strategy": m["strategy"],
+                    "description": m["description"],
+                    "lineno": m.get("lineno"),
+                    "status": "KILLED" if is_killed else "SURVIVED",
+                    "diff": m["diff"],
+                    "output": m_out[:250],
+                })
+
+            total_mutants = len(mutant_evals)
+            killed_count = sum(1 for m in mutant_evals if m["status"] == "KILLED")
+            survived_count = total_mutants - killed_count
+            kill_rate_pct = round((killed_count / total_mutants) * 100.0, 1) if total_mutants > 0 else 100.0
+            gate_3_passed = (kill_rate_pct >= 80.0)
+
+            weak_spots = [m for m in mutant_evals if m["status"] == "SURVIVED"]
+            gate_3_res = {
+                "passed": gate_3_passed,
+                "mutation_kill_rate_pct": kill_rate_pct,
+                "total_mutants": total_mutants,
+                "killed_mutants": killed_count,
+                "survived_mutants": survived_count,
+                "summary": f"{killed_count}/{total_mutants} mutants killed ({kill_rate_pct}% kill rate)" + (" — Test suite is rigorous and resilient!" if gate_3_passed else " — Weak spots detected! Tests failed to catch logical mutations."),
+                "mutants": mutant_evals,
+                "weak_spots": weak_spots,
+            }
+
+            return {
+                "success": True,
+                "gate_1": gate_1_res,
+                "gate_2": gate_2_res,
+                "gate_3": gate_3_res,
+                "overall_passed": gate_1_passed and gate_2_passed and gate_3_passed,
+            }
+
+    @app.post("/api/generate-single")
+    def generate_single_feature(req: GenerateSingleRequest) -> Dict[str, Any]:
+        """Synthesize and 3-Gate verify a single feature task on-demand."""
+        arch_map = {a.value.lower(): a for a in BehavioralArchetype}
+        for a in BehavioralArchetype:
+            arch_map[a.name.lower()] = a
+        arch_enum = arch_map.get(req.archetype.lower(), BehavioralArchetype.OPTION_ARGUMENT_EXTENSIONS)
+
+        diff_map = {d.value.lower(): d for d in DifficultyTier}
+        for d in DifficultyTier:
+            diff_map[d.name.lower()] = d
+        diff_enum = diff_map.get(req.difficulty.lower(), DifficultyTier.TIER_1_EASY)
+
+        synth = TaskSynthesizer(cfg)
+        unique_id = uuid.uuid4().hex[:6]
+        task_id = f"feat_{unique_id}"
+        candidate = synth.generate_task(task_id, arch_enum, diff_enum, seed=req.seed)
+
+        engine = ThreeGateVerificationEngine(cfg)
+        val_record = engine.verify_candidate(candidate)
+
+        return {
+            "success": True,
+            "task_id": candidate.task_id,
+            "title": candidate.title,
+            "archetype": candidate.archetype.value,
+            "difficulty": candidate.difficulty.value,
+            "target_files": candidate.target_files,
+            "target_symbols": candidate.target_symbols,
+            "specification": candidate.specification,
+            "solution_patch": candidate.solution_patch,
+            "test_patch": candidate.test_patch,
+            "mutant_patch": candidate.ast_context.get("mutant_diff", ""),
+            "validation_record": val_record.model_dump(),
+            "passed_all_gates": val_record.passed_all_gates,
+        }
 
     # -------------------------------------------------------------------------
     # Live Pipeline Execution & Real-Time SSE Logs

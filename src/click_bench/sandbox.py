@@ -45,25 +45,41 @@ class GitWorktreeSandbox:
         self.cleanup()
 
     def create(self) -> Path:
-        """Create an isolated worktree branch."""
+        """Create an isolated worktree branch or isolated sandbox copy."""
         unique_id = uuid.uuid4().hex[:8]
         self.branch_name = f"wb-test-{unique_id}"
         self.worktree_path = self.worktree_parent / f"wt_{unique_id}"
 
-        cmd = [
-            "git",
-            "-C",
-            str(self.repo_path),
-            "worktree",
-            "add",
-            "-b",
-            self.branch_name,
-            str(self.worktree_path),
-            self.base_commit,
-        ]
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode != 0:
-            raise RuntimeError(f"Failed to create git worktree: {res.stderr}\nCmd: {' '.join(cmd)}")
+        # If repo_path has its own .git and worktree add succeeds:
+        if (self.repo_path / ".git").exists():
+            cmd = [
+                "git",
+                "-C",
+                str(self.repo_path),
+                "worktree",
+                "add",
+                "-b",
+                self.branch_name,
+                str(self.worktree_path),
+                self.base_commit,
+            ]
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            if res.returncode == 0:
+                return self.worktree_path
+
+        # Resilient fallback: create isolated copy sandbox when target_repo/.git is flattened
+        if self.worktree_path.exists():
+            shutil.rmtree(self.worktree_path, ignore_errors=True)
+        shutil.copytree(
+            self.repo_path,
+            self.worktree_path,
+            ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc"),
+        )
+        subprocess.run(["git", "init", "-b", "main"], cwd=str(self.worktree_path), capture_output=True)
+        subprocess.run(["git", "config", "user.email", "bench@test.local"], cwd=str(self.worktree_path), capture_output=True)
+        subprocess.run(["git", "config", "user.name", "ClickBench"], cwd=str(self.worktree_path), capture_output=True)
+        subprocess.run(["git", "add", "."], cwd=str(self.worktree_path), capture_output=True)
+        subprocess.run(["git", "commit", "-m", "baseline"], cwd=str(self.worktree_path), capture_output=True)
 
         return self.worktree_path
 
@@ -181,23 +197,24 @@ class GitWorktreeSandbox:
     def cleanup(self) -> None:
         """Remove worktree and delete the temporary branch."""
         if self.worktree_path and self.worktree_path.exists():
-            subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    str(self.repo_path),
-                    "worktree",
-                    "remove",
-                    "--force",
-                    str(self.worktree_path),
-                ],
-                capture_output=True,
-                text=True,
-            )
+            if (self.repo_path / ".git").exists():
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(self.repo_path),
+                        "worktree",
+                        "remove",
+                        "--force",
+                        str(self.worktree_path),
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
             if self.worktree_path.exists():
                 shutil.rmtree(self.worktree_path, ignore_errors=True)
 
-        if self.branch_name:
+        if self.branch_name and (self.repo_path / ".git").exists():
             subprocess.run(
                 [
                     "git",
@@ -210,8 +227,8 @@ class GitWorktreeSandbox:
                 capture_output=True,
                 text=True,
             )
-            self.branch_name = None
-            self.worktree_path = None
+        self.branch_name = None
+        self.worktree_path = None
 
 
 class ThreeGateVerificationEngine:

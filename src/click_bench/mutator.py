@@ -430,3 +430,66 @@ class ASTCodeMutator:
                 return ast.unparse(tree)
 
         return source_code + "\n# Mutated: syntax valid fallback\n"
+
+    def generate_all_mutants(
+        self,
+        source_code: str,
+        filename: str = "source.py",
+        max_mutants: int = 10,
+        target_lines: Optional[Set[int]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Generate up to max_mutants distinct valid AST mutants."""
+        strategies = [
+            ("comparison", ComparisonOperatorMutator),
+            ("condition", ConditionInverter),
+            ("return_val", ReturnValueMutator),
+            ("binary_op", BinaryOperatorMutator),
+            ("assign", AssignMutator),
+        ]
+        mutants = []
+        seen_codes = {source_code}
+
+        for strat_name, strat_cls in strategies:
+            for target_idx in range(15):
+                if len(mutants) >= max_mutants:
+                    break
+                try:
+                    tree = ast.parse(source_code, filename=filename)
+                    mutator = strat_cls(
+                        target_idx=target_idx,
+                        target_symbols=None,
+                        target_lines=target_lines,
+                    )
+                    mutated_tree = mutator.visit(tree)
+                    if mutator.applied:
+                        mutated_code = ast.unparse(mutated_tree)
+                        ast.parse(mutated_code)  # Verify valid python syntax
+                        if mutated_code not in seen_codes:
+                            seen_codes.add(mutated_code)
+                            diff = "".join(
+                                difflib.unified_diff(
+                                    source_code.splitlines(keepends=True),
+                                    mutated_code.splitlines(keepends=True),
+                                    fromfile=f"a/{filename}",
+                                    tofile=f"b/{filename}",
+                                )
+                            )
+                            lineno = None
+                            if "line " in mutator.mutation_desc:
+                                try:
+                                    lineno = int(mutator.mutation_desc.split("line ")[1].split(":")[0])
+                                except Exception:
+                                    pass
+
+                            mutants.append({
+                                "id": f"mutant_{len(mutants)+1:02d}",
+                                "strategy": strat_name,
+                                "description": mutator.mutation_desc,
+                                "lineno": lineno,
+                                "mutated_code": mutated_code,
+                                "diff": diff,
+                            })
+                except Exception:
+                    continue
+
+        return mutants
