@@ -11,6 +11,7 @@ const state = {
   currentStudioTab: "auditor", // auditor, generator, arena
   arenaStep: "step1_ast",
   backendAvailable: null, // null = unknown, true = FastAPI server, false = Static CDN + Pyodide
+  backendCheckPromise: null,
   pyodide: null,
   pyodideLoadingPromise: null,
   clickSourcesMounted: false,
@@ -1085,27 +1086,39 @@ function downloadGenArtifact(filename, fieldName) {
 // Backend Detection (/api/health) & Lazy Pyodide WebAssembly Runtime Loader
 // ----------------------------------------------------------------------------
 async function checkBackendHealth(timeoutMs = 2000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (state.backendAvailable !== null) return state.backendAvailable;
+  if (state.backendCheckPromise) return state.backendCheckPromise;
+
+  state.backendCheckPromise = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch("/api/health", {
+        method: "GET",
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!res.ok) return false;
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (!ct.includes("application/json")) return false;
+      const data = await res.json();
+      return Boolean(data && data.status === "ok");
+    } catch (_) {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+
   try {
-    const res = await fetch("/api/health", {
-      method: "GET",
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    if (!res.ok) return false;
-    const ct = (res.headers.get("content-type") || "").toLowerCase();
-    if (!ct.includes("application/json")) return false;
-    const data = await res.json();
-    return Boolean(data && data.status === "ok");
-  } catch (_) {
-    return false;
+    state.backendAvailable = await state.backendCheckPromise;
+    return state.backendAvailable;
   } finally {
-    clearTimeout(timer);
+    state.backendCheckPromise = null;
   }
 }
 
-function loadScriptTag(src) {
+function loadScriptTag(src, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
     const existing = document.querySelector(`script[src="${src}"]`);
     if (existing && typeof window.loadPyodide === "function") {
@@ -1117,10 +1130,32 @@ function loadScriptTag(src) {
       script.src = src;
       script.async = true;
     }
-    script.addEventListener("load", () => resolve(), { once: true });
+
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(`Timed out after ${Math.round(timeoutMs / 1000)}s loading Pyodide from ${src}`));
+    }, timeoutMs);
+
+    script.addEventListener(
+      "load",
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true }
+    );
     script.addEventListener(
       "error",
-      () => reject(new Error(`Failed to load Pyodide runtime script from ${src}`)),
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error(`Failed to load Pyodide runtime script from ${src}`));
+      },
       { once: true }
     );
     if (!existing) {
@@ -1428,7 +1463,7 @@ function renderAuditResults(data, runtimeUsed = "fastapi") {
   if (weakSpots.length > 0) {
     weakSpotAlert.style.display = "block";
     weakSpotAlert.innerHTML = `
-      <strong>&warning; Actionable Test Coverage Gap Detected:</strong>
+      <strong>&#9888;&#65039; Actionable Test Coverage Gap Detected:</strong>
       <div style="margin-top: 6px;">
         ${weakSpots.length} mutant(s) survived your test suite assertions. Your tests failed to catch these injected code mutations:
       </div>
@@ -1825,18 +1860,24 @@ function renderGenReverifyResults(res) {
           ? `<div class="table-container" style="border: 1px solid var(--border); border-radius: 6px;">
               <table class="mutant-table">
                 <thead>
-                  <tr><th>ID</th><th>Strategy</th><th>Line</th><th>Mutation</th><th>Verdict</th></tr>
+                  <tr><th>ID</th><th>Strategy</th><th>Line</th><th>Mutation</th><th>Verdict</th><th style="text-align: right;">Diff Action</th></tr>
                 </thead>
                 <tbody>
                   ${(g3.mutants || [])
                     .map(
-                      (m) => `
-                    <tr>
+                      (m, idx) => `
+                    <tr class="mutant-row">
                       <td><code>${escapeHtml(m.id)}</code></td>
                       <td><span class="pill">${escapeHtml(m.strategy)}</span></td>
                       <td style="font-family: var(--font-mono);">L${m.lineno || "N/A"}</td>
                       <td>${escapeHtml(m.description)}</td>
                       <td>${m.status === "KILLED" ? '<span class="pill pill-success">&check; KILLED</span>' : '<span class="pill pill-warning">&times; SURVIVED</span>'}</td>
+                      <td style="text-align: right;"><button class="btn btn-secondary btn-sm" onclick="toggleReverifyMutantDiff(${idx})">Inspect Diff</button></td>
+                    </tr>
+                    <tr id="reverify-mutant-diff-${idx}" style="display: none;">
+                      <td colspan="6" style="padding: 12px 18px; background: var(--surface-alt);">
+                        <div class="diff-viewer">${renderDiff(m.diff)}</div>
+                      </td>
                     </tr>`
                     )
                     .join("")}
@@ -1847,6 +1888,13 @@ function renderGenReverifyResults(res) {
       }
     </div>
   `;
+}
+
+function toggleReverifyMutantDiff(idx) {
+  const row = document.getElementById(`reverify-mutant-diff-${idx}`);
+  if (row) {
+    row.style.display = row.style.display === "none" ? "table-row" : "none";
+  }
 }
 
 function setGenTrackerStep(stepNum) {
