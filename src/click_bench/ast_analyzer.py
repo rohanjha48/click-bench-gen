@@ -124,7 +124,6 @@ class ASTVisitor(ast.NodeVisitor):
         docstring = ast.get_docstring(node)
         node_count = sum(1 for _ in ast.walk(node))
 
-        # Calls and cyclomatic complexity estimation
         calls = []
         complexity = 1
         for child in ast.walk(node):
@@ -303,7 +302,6 @@ class ClickASTAnalyzer:
         selected = rng.choice(anchors)
         ctx = self.get_symbol_context(selected["module"], selected["symbol"]) or {}
 
-        # Depending on difficulty tier, select secondary files / interaction scope
         secondary_files = []
         if difficulty == DifficultyTier.TIER_2_MEDIUM:
             candidates = [a["file"] for a in anchors if a["file"] != selected["file"]]

@@ -83,7 +83,7 @@ class DifficultyTier(str, enum.Enum):
             self.TIER_2_MEDIUM: {
                 "scope": "Interacting components across 1-2 files with new parameters/lifecycle.",
                 "expected_loc": "30 - 70 lines of code",
-                "test_count": "3 - 5 comprehensive unit and integration tests",
+                "test_count": "3-5 unit and integration tests",
                 "regression_risk": "Moderate (alters parameter or context resolution)",
             },
             self.TIER_3_HARD: {

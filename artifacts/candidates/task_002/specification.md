@@ -1,13 +1,12 @@
-# Feature: Context Error Callbacks (call_on_error)
+# Feature: Context Error Callbacks (`Context.call_on_error`)
 
-## Motivation
-Click provides `call_on_close` which triggers unconditionally on context teardown. However, CLI developers frequently need error-specific hooks (e.g. error reporting, logging, telemetry) that execute only when an exception occurs during callback execution.
+`Context.call_on_close` fires unconditionally on teardown. Exception-only cleanup or error reporting hooks cannot register cleanly without wrapping the callback.
 
 ## Requirements
 1. In `Context.__init__` (`src/click/core.py`), initialize `self._error_callbacks: List[Callable[[Context, Exception], Any]] = []`.
-2. Add method `Context.call_on_error(self, f: Callable[..., Any]) -> Callable[..., Any]`:
-   - Appends callback to `self._error_callbacks`.
-   - Returns `f` for decorator usage.
+2. Add `Context.call_on_error(self, f: Callable[..., Any]) -> Callable[..., Any]`:
+   - Append `f` to `self._error_callbacks`.
+   - Return `f` so it works as a decorator.
 3. In `Context.invoke`:
-   - Catch unhandled exceptions around `__callback(*args, **kwargs)`.
-   - When an exception occurs, invoke each registered callback as `cb(__self, exc)` before re-raising.
+   - Catch unhandled `Exception` instances raised by `__callback(*args, **kwargs)`.
+   - Invoke each registered callback as `cb(__self, exc)` (ignoring secondary callback exceptions), then re-raise the original exception.

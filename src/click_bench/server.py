@@ -165,7 +165,7 @@ class PipelineRunManager:
         count: int,
         task_id: Optional[str],
     ) -> None:
-        self.log(f"=== Starting live execution: {step_name} (seed={seed}) ===", level="info", step=step_name)
+        self.log(f"[run] Starting {step_name} (seed={seed})", level="info", step=step_name)
         start_t = time.perf_counter()
 
         try:
@@ -186,7 +186,7 @@ class PipelineRunManager:
 
             elapsed = time.perf_counter() - start_t
             self.log(
-                f"✓ Successfully completed {step_name} in {elapsed:.2f}s",
+                f"[done] {step_name} finished in {elapsed:.2f}s",
                 level="success",
                 step=step_name,
                 progress=100.0,
@@ -194,28 +194,36 @@ class PipelineRunManager:
             )
         except Exception as exc:
             logger.exception("Error executing step %s", step_name)
-            self.log(f"✗ Failed {step_name}: {exc}", level="error", step=step_name, done=True)
+            self.log(f"[err] {step_name} failed: {exc}", level="error", step=step_name, done=True)
         finally:
             with self._lock:
                 self.is_running = False
                 self.active_step = None
 
     def _run_ast_analysis(self) -> None:
-        self.log("Initializing static AST inspection on target_repo/src/click/...", step="step1_ast", progress=10.0)
+        self.log("[ast] Parsing target_repo/src/click/", step="step1_ast", progress=10.0)
         analyzer = ClickASTAnalyzer(self.config.target_repo)
         summary = analyzer.summary()
-        self.log(f"Analyzed {summary['modules_count']} modules, {summary['classes_count']} classes, {summary['functions_count']} functions.", step="step1_ast", progress=60.0)
-        self.log(f"Extracted {summary['total_lines_of_code']:,} lines of code and {summary['total_ast_nodes']:,} AST nodes.", step="step1_ast", progress=90.0)
-        self.log("Static AST metadata cache updated successfully.", level="success", step="step1_ast", progress=100.0)
+        self.log(
+            f"[ast] Parsed {summary['modules_count']} modules, {summary['classes_count']} classes, {summary['functions_count']} functions",
+            step="step1_ast",
+            progress=60.0,
+        )
+        self.log(
+            f"[ast] Indexed {summary['total_lines_of_code']:,} LOC ({summary['total_ast_nodes']:,} nodes)",
+            step="step1_ast",
+            progress=90.0,
+        )
+        self.log("[ast] Index updated", level="success", step="step1_ast", progress=100.0)
 
     def _run_synthesize(self, count: int, seed: int) -> None:
-        self.log(f"Synthesizing {count} stratified tasks across 5 archetypes & 3 difficulty tiers...", step="step2_synthesize", progress=10.0)
+        self.log(f"[synth] Generating {count} tasks across 5 archetypes x 3 tiers", step="step2_synthesize", progress=10.0)
         synthesizer = TaskSynthesizer(self.config)
         candidates = synthesizer.synthesize_suite(count=count, seed=seed)
-        self.log(f"Synthesized and wrote {len(candidates)} candidate tasks to {self.config.candidates_dir}.", level="success", step="step2_synthesize", progress=100.0)
+        self.log(f"[synth] Wrote {len(candidates)} candidate tasks to {self.config.candidates_dir}", level="success", step="step2_synthesize", progress=100.0)
 
     def _run_validate(self, seed: int, task_id: Optional[str]) -> None:
-        self.log("Reading candidate tasks for 3-Gate verification...", step="step3_validate", progress=5.0)
+        self.log("[verify] Loading candidates for 3-Gate verification", step="step3_validate", progress=5.0)
         candidates: List[TaskCandidate] = []
         if self.config.candidates_dir.exists():
             for tdir in sorted(self.config.candidates_dir.iterdir()):
@@ -237,7 +245,7 @@ class PipelineRunManager:
 
         for idx, c in enumerate(candidates, 1):
             pct = round((idx / total) * 90.0, 1)
-            self.log(f"[{idx}/{total}] Validating {c.task_id} ({c.title[:28]})...", step="step3_validate", progress=pct)
+            self.log(f"[verify] ({idx}/{total}) {c.task_id}: {c.title[:28]}", step="step3_validate", progress=pct)
             rec = engine.verify_candidate(c)
             g1_str = "PASS" if rec.gate_1.passed else "FAIL"
             g2_str = "PASS" if rec.gate_2.passed else "FAIL"
@@ -246,25 +254,25 @@ class PipelineRunManager:
             level = "success" if rec.passed_all_gates else "warning"
             if rec.passed_all_gates:
                 verified_count += 1
-            self.log(f"  {c.task_id} -> Gate 1: {g1_str} | Gate 2: {g2_str} | Gate 3: {g3_str} -> {res_str}", level=level, step="step3_validate")
+            self.log(f"[verify] {c.task_id}: G1={g1_str} G2={g2_str} G3={g3_str} -> {res_str}", level=level, step="step3_validate")
 
-        self.log(f"3-Gate Verification finished: {verified_count}/{total} tasks verified and promoted to {self.config.verified_dir}.", level="success", step="step3_validate", progress=100.0)
+        self.log(f"[verify] Verified {verified_count}/{total} tasks in {self.config.verified_dir}", level="success", step="step3_validate", progress=100.0)
 
     def _run_benchmark(self, seed: int) -> None:
-        self.log("Loading verified tasks for multi-LLM Pass@1 evaluation...", step="step4_benchmark", progress=5.0)
+        self.log("[bench] Loading verified tasks", step="step4_benchmark", progress=5.0)
         runner = BenchmarkRunner(self.config)
         verified_tasks = runner.load_verified_tasks()
         if not verified_tasks:
-            raise RuntimeError("No verified tasks found to benchmark. Run Step 3 (Validation) first.")
+            raise RuntimeError("No verified tasks found. Run Step 3 validation first.")
 
         models = ["claude-3-5-sonnet", "gpt-4o", "gemini-2.5-pro", "gpt-4o-mini"]
-        self.log(f"Evaluating {len(models)} models on {len(verified_tasks)} tasks ({len(models) * len(verified_tasks)} evaluations)...", step="step4_benchmark", progress=15.0)
+        self.log(f"[bench] Running {len(models)} models x {len(verified_tasks)} tasks ({len(models) * len(verified_tasks)} runs)", step="step4_benchmark", progress=15.0)
 
         results = runner.run_benchmark(models=models, tasks=verified_tasks, seed=seed)
-        self.log(f"Completed {len(results)} model evaluations. Raw records written to benchmark_raw.json.", level="success", step="step4_benchmark", progress=100.0)
+        self.log(f"[bench] Finished {len(results)} evaluations; wrote benchmark_raw.json", level="success", step="step4_benchmark", progress=100.0)
 
     def _run_report(self, seed: int) -> None:
-        self.log("Aggregating verification and benchmark metrics...", step="step5_report", progress=20.0)
+        self.log("[report] Computing pipeline metrics", step="step5_report", progress=20.0)
 
         # Candidates
         candidates: List[TaskCandidate] = []
@@ -304,18 +312,18 @@ class PipelineRunManager:
 
         reporter = BenchmarkReporter(self.config)
         j_p, m_p, h_p = reporter.generate_reports(candidates, validations, benchmarks, ast_summary)
-        self.log(f"Generated metrics.json: {j_p.name}", step="step5_report", progress=60.0)
-        self.log(f"Generated Markdown report: {m_p.name}", step="step5_report", progress=80.0)
-        self.log(f"Generated HTML dashboard: {h_p.name}", level="success", step="step5_report", progress=100.0)
+        self.log(f"[report] Wrote {j_p.name}", step="step5_report", progress=60.0)
+        self.log(f"[report] Wrote {m_p.name}", step="step5_report", progress=80.0)
+        self.log(f"[report] Wrote {h_p.name}", level="success", step="step5_report", progress=100.0)
 
     def _run_full_pipeline(self, count: int, seed: int) -> None:
-        self.log("=== EXECUTING COMPLETE 5-STEP PIPELINE ===", level="info", step="pipeline")
+        self.log("[pipeline] Executing 5-stage pipeline", level="info", step="pipeline")
         self._run_ast_analysis()
         self._run_synthesize(count=count, seed=seed)
         self._run_validate(seed=seed, task_id=None)
         self._run_benchmark(seed=seed)
         self._run_report(seed=seed)
-        self.log("=== PIPELINE EXECUTION COMPLETED 100% ===", level="success", step="pipeline")
+        self.log("[pipeline] Completed", level="success", step="pipeline")
 
 
 def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
@@ -390,7 +398,7 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
 
     @app.get("/api/ast")
     def get_ast_overview() -> Dict[str, Any]:
-        """Return comprehensive static AST overview, tree, and token efficiency statistics."""
+        """Return static AST overview, symbol tree, and token count statistics."""
         analyzer = ClickASTAnalyzer(cfg.target_repo)
         summary = analyzer.summary()
 
@@ -667,7 +675,7 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
             gate_1_res = {
                 "passed": gate_1_passed,
                 "exit_code": g1_code,
-                "summary": "Fail-to-Pass verified: Test correctly fails on baseline code (absent feature detected)." if gate_1_passed else "Tautology Warning: Test passes even on baseline code without changes! (Test does not verify feature).",
+                "summary": "Tests fail on baseline code as required." if gate_1_passed else "Tests pass on baseline code without changes; fails Gate 1.",
                 "output": g1_out,
             }
 
@@ -680,7 +688,7 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
             gate_2_res = {
                 "passed": gate_2_passed,
                 "exit_code": g2_code,
-                "summary": "Implementation verified: Test suite passes with proposed changes." if gate_2_passed else "Implementation failure: Proposed code fails unit test assertions.",
+                "summary": "Tests pass on modified code." if gate_2_passed else "Modified code fails tests.",
                 "output": g2_out,
             }
 
@@ -736,7 +744,7 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
                 "total_mutants": total_mutants,
                 "killed_mutants": killed_count,
                 "survived_mutants": survived_count,
-                "summary": f"{killed_count}/{total_mutants} mutants killed ({kill_rate_pct}% kill rate)" + (" — Test suite is rigorous and resilient!" if gate_3_passed else " — Weak spots detected! Tests failed to catch logical mutations."),
+                "summary": f"{killed_count}/{total_mutants} mutants killed ({kill_rate_pct}%)" + ("" if gate_3_passed else f"; {survived_count} survived."),
                 "mutants": mutant_evals,
                 "weak_spots": weak_spots,
             }

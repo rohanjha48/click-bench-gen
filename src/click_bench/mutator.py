@@ -316,7 +316,6 @@ class ASTCodeMutator:
             selected_strategies = list(strategies)
             self.rng.shuffle(selected_strategies)
 
-        # 1. First priority: Mutate specifically within the patch's modified lines!
         if target_lines:
             for strat_name, strat_cls in selected_strategies:
                 for target_idx in range(5):
@@ -344,7 +343,6 @@ class ASTCodeMutator:
                     except Exception:
                         continue
 
-        # 2. Second priority: Mutate within target_symbols scope
         if target_symbols:
             for strat_name, strat_cls in selected_strategies:
                 for target_idx in range(5):
@@ -372,7 +370,6 @@ class ASTCodeMutator:
                     except Exception:
                         continue
 
-        # 3. Third priority: General unscoped mutation
         for strat_name, strat_cls in selected_strategies:
             for target_idx in range(5):
                 try:
@@ -395,7 +392,6 @@ class ASTCodeMutator:
                 except Exception:
                     continue
 
-        # Fallback
         fallback_mutated = self._fallback_mutation(source_code, target_symbols)
         diff = "".join(
             difflib.unified_diff(

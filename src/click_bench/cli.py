@@ -75,7 +75,6 @@ def init(
             console.print(f"[red]Failed to clone pallets/click: {res.stderr}[/red]")
             raise typer.Exit(code=1)
 
-    # Pin commit
     import subprocess
     subprocess.run(
         ["git", "-C", str(cfg.target_repo), "checkout", cfg.pinned_commit],
@@ -128,18 +127,17 @@ def generate(
         )
 
     console.print(table)
-    console.print(f"[green]✓ Saved {len(candidates)} candidates in {cfg.candidates_dir}[/green]")
+    console.print(f"[green]Saved {len(candidates)} candidates to {cfg.candidates_dir}[/green]")
 
 
 @app.command()
 def validate(
     seed: int = typer.Option(42, "--seed", "-s", help="RNG seed for mutation testing."),
 ) -> None:
-    """Run strict 3-Gate verification on all candidate tasks in isolated worktrees."""
+    """Run 3-Gate verification on candidate tasks inside isolated worktrees."""
     cfg = get_config(seed=seed)
-    console.print(Panel.fit("[bold cyan]Running 3-Gate Verification Sandbox Engine[/bold cyan]"))
+    console.print(Panel.fit("[bold cyan]3-Gate Verification Sandbox[/bold cyan]"))
 
-    # Load candidates
     candidates: List[TaskCandidate] = []
     for tdir in sorted(cfg.candidates_dir.iterdir()):
         if tdir.is_dir() and (tdir / "task.json").exists():
@@ -180,7 +178,7 @@ def validate(
     console.print(table)
     verified_count = sum(1 for v in validations if v.passed_all_gates)
     yield_pct = (verified_count / len(candidates) * 100.0) if candidates else 0.0
-    console.print(f"[bold green]✓ Verified {verified_count}/{len(candidates)} tasks ({yield_pct:.1f}% yield) saved to {cfg.verified_dir}[/bold green]")
+    console.print(f"[bold green]Verified {verified_count}/{len(candidates)} tasks ({yield_pct:.1f}% yield) in {cfg.verified_dir}[/bold green]")
 
 
 @app.command()
@@ -214,7 +212,6 @@ def benchmark(
     console.print(f"Evaluating [bold]{len(eval_models)}[/bold] models on [bold]{len(verified_tasks)}[/bold] verified tasks...")
     results = runner.run_benchmark(models=eval_models, tasks=verified_tasks, seed=seed)
 
-    # Leaderboard summary
     from click_bench.reporter import MetricsAggregator
     aggregator = MetricsAggregator(cfg)
     metrics = aggregator.compute_all_metrics(verified_tasks, [], results)
@@ -240,25 +237,23 @@ def benchmark(
         )
 
     console.print(table)
-    console.print(f"[green]✓ Raw benchmark results saved to {cfg.reports_dir / 'benchmark_raw.json'}[/green]")
+    console.print(f"[green]Wrote benchmark results to {cfg.reports_dir / 'benchmark_raw.json'}[/green]")
 
 
 @app.command()
 def report(
     seed: int = typer.Option(42, "--seed", "-s", help="RNG seed for reports."),
 ) -> None:
-    """Aggregate all pipeline metrics and generate JSON, Markdown, and HTML reports."""
+    """Aggregate pipeline metrics and generate JSON, Markdown, and HTML reports."""
     cfg = get_config(seed=seed)
-    console.print(Panel.fit("[bold cyan]Generating Benchmark & Verification Reports[/bold cyan]"))
+    console.print(Panel.fit("[bold cyan]Generating Benchmark Reports[/bold cyan]"))
 
-    # Load candidates
     candidates: List[TaskCandidate] = []
     if cfg.candidates_dir.exists():
         for tdir in sorted(cfg.candidates_dir.iterdir()):
             if tdir.is_dir() and (tdir / "task.json").exists():
                 candidates.append(TaskCandidate.model_validate(json.loads((tdir / "task.json").read_text(encoding="utf-8"))))
 
-    # Load validations
     validations: List[TaskValidationRecord] = []
     if cfg.candidates_dir.exists():
         for tdir in sorted(cfg.candidates_dir.iterdir()):
@@ -269,7 +264,6 @@ def report(
             if tdir.is_dir() and (tdir / "validation_record.json").exists():
                 validations.append(TaskValidationRecord.model_validate(json.loads((tdir / "validation_record.json").read_text(encoding="utf-8"))))
 
-    # Load benchmarks
     benchmarks: List[BenchmarkRecord] = []
     raw_bench_file = cfg.reports_dir / "benchmark_raw.json"
     if raw_bench_file.exists():
@@ -282,9 +276,9 @@ def report(
     reporter = BenchmarkReporter(cfg)
     j_p, m_p, h_p = reporter.generate_reports(candidates, validations, benchmarks, ast_summary)
 
-    console.print(f"[green]✓ JSON Metrics:      {j_p}[/green]")
-    console.print(f"[green]✓ Markdown Report:   {m_p}[/green]")
-    console.print(f"[green]✓ HTML Dashboard:    {h_p}[/green]")
+    console.print(f"[green]JSON metrics:    {j_p}[/green]")
+    console.print(f"[green]Markdown report: {m_p}[/green]")
+    console.print(f"[green]HTML report:     {h_p}[/green]")
 
 
 @app.command()
@@ -298,28 +292,23 @@ def pipeline(
         help="LLM model names to evaluate.",
     ),
 ) -> None:
-    """Run the complete end-to-end pipeline: init -> generate -> validate -> benchmark -> report."""
+    """Run init -> generate -> validate -> benchmark -> report."""
     console.print(Panel.fit(
-        "[bold cyan]Click Benchmark: Running Complete 3-Gate Pipeline[/bold cyan]\n"
+        "[bold cyan]click-bench-gen Pipeline[/bold cyan]\n"
         f"Tasks: {count} | Seed: {seed}"
     ))
 
-    # 1. Init
     init(target_repo=None, seed=seed)
 
-    # 2. Generate
     generate(count=count, seed=seed)
 
-    # 3. Validate
     validate(seed=seed)
 
-    # 4. Benchmark
     benchmark(models=models, seed=seed)
 
-    # 5. Report
     report(seed=seed)
 
-    console.print(Panel.fit("[bold green]Pipeline Completed Successfully![/bold green]"))
+    console.print(Panel.fit("[bold green]Pipeline Completed[/bold green]"))
 
 
 @app.command()
@@ -329,16 +318,15 @@ def serve(
     reload: bool = typer.Option(False, "--reload", help="Enable uvicorn hot reloading."),
     seed: int = typer.Option(42, "--seed", "-s", help="Default pipeline seed."),
 ) -> None:
-    """Launch the interactive 5-step pipeline web application and live runner."""
+    """Start the FastAPI web server."""
     import uvicorn
     from click_bench.server import create_app
 
     cfg = get_config(seed=seed)
     console.print(Panel.fit(
-        f"[bold cyan]Launching click-bench Web Application & Live Runner[/bold cyan]\n"
-        f"Server: [bold green]http://{host}:{port}[/bold green]\n"
-        f"Mode:   [white]Artifact Explorer & Real-Time SSE Runner[/white]\n"
-        f"Target: [white]{cfg.target_repo}[/white] (Pinned: [cyan]{cfg.pinned_commit[:8]}[/cyan])"
+        f"[bold cyan]click-bench-gen Web Server[/bold cyan]\n"
+        f"URL:    [bold green]http://{host}:{port}[/bold green]\n"
+        f"Target: [white]{cfg.target_repo}[/white] ({cfg.pinned_commit[:8]})"
     ))
 
     fastapi_app = create_app(cfg)

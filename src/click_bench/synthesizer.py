@@ -51,10 +51,34 @@ class PatchBuilder:
 class TaskSynthesizer:
     """Synthesizes deterministic feature-development tasks for pallets/click."""
 
+    SPEC_STYLE_SYSTEM_PROMPT = (
+        "Write a pallets/click GitHub issue specification. "
+        "Start directly with the problem statement, exact API signatures, "
+        "edge-case rules, and expected exceptions. "
+        "Do not include greetings, background fluff, or promotional adjectives."
+    )
+
     def __init__(self, config: PipelineConfig, analyzer: Optional[ClickASTAnalyzer] = None):
         self.config = config
         self.analyzer = analyzer or ClickASTAnalyzer(config.target_repo)
         self.patch_builder = PatchBuilder()
+
+    def build_spec_prompt(
+        self,
+        archetype: BehavioralArchetype,
+        difficulty: DifficultyTier,
+        anchor_info: Dict[str, Any],
+    ) -> str:
+        """Build an explicit LLM prompt for synthesizing issue-style task specs."""
+        ast_ctx = anchor_info.get("ast_context", {})
+        return (
+            f"{self.SPEC_STYLE_SYSTEM_PROMPT}\n\n"
+            f"Target file: {anchor_info.get('primary_file', 'src/click/core.py')}\n"
+            f"Target symbols: {', '.join(anchor_info.get('target_symbols', []))}\n"
+            f"Archetype: {archetype.value}\n"
+            f"Difficulty: {difficulty.value}\n"
+            f"AST context: {json.dumps(ast_ctx, default=str)[:800]}"
+        )
 
     def generate_task(
         self,
@@ -122,9 +146,6 @@ class TaskSynthesizer:
 
         return candidates
 
-    # -------------------------------------------------------------------------
-    # 1. OPTION_ARGUMENT_EXTENSIONS
-    # -------------------------------------------------------------------------
     def _synth_option_argument(
         self,
         tier: DifficultyTier,
@@ -137,20 +158,18 @@ class TaskSynthesizer:
 
         if tier == DifficultyTier.TIER_1_EASY:
             title = "Mutually Exclusive Options via mutually_exclusive parameter"
-            spec = """# Feature: Mutually Exclusive Options Support
+            spec = """# Feature: Mutually Exclusive Options (`mutually_exclusive`)
 
-## Context & Motivation
-CLI users frequently need options that cannot be used together (e.g. `--json` vs `--plain`, or `--dry-run` vs `--force`). Currently, developers must manually check `ctx.params` inside command callbacks.
+`click.Option` currently has no built-in way to reject conflicting options at parse time without manual checks in `ctx.params`.
 
 ## Requirements
-1. Add an optional `mutually_exclusive` parameter to `click.Option` (`src/click/core.py`).
-   - Signature in `Option.__init__`: `mutually_exclusive: Optional[Sequence[str]] = None`
-   - Store as `self.mutually_exclusive = list(mutually_exclusive or [])`
-2. In `Parameter.handle_parse_result`, after resolving and exposing the value:
-   - Check if `getattr(self, "mutually_exclusive", None)` has entries and `value` is truthy:
-   - If any conflicting option name in `self.mutually_exclusive` is already in `ctx.params` with a truthy value:
-     Raise `click.UsageError(f"Option '{self.name}' is mutually exclusive with '{conflict}'.")`.
-3. Ensure backward compatibility: when `mutually_exclusive` is omitted or empty, behavior remains completely unchanged.
+1. Add `mutually_exclusive: Optional[Sequence[str]] = None` to `Option.__init__` in `src/click/core.py`.
+   - Store `self.mutually_exclusive = list(mutually_exclusive or [])`.
+2. In `Parameter.handle_parse_result`, after binding `ctx.params[self.name]`:
+   - When `self.mutually_exclusive` is non-empty and `value` is truthy, check every `conflict` in `self.mutually_exclusive`.
+   - If `ctx.params.get(conflict)` is truthy, raise `click.UsageError(f"Option '{self.name}' is mutually exclusive with '{conflict}'.")`.
+3. Edge cases:
+   - Passing `mutually_exclusive=None` or `[]` leaves parsing behavior unchanged.
 """
             mod_code = core_src.replace(
                 "show_choices: bool = True,\n        show_envvar: bool = False,\n        **attrs: t.Any,",
@@ -331,9 +350,6 @@ def test_dependent_options_chain():
             test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
             return title, spec, ["src/click/core.py"], ["Option", "Parameter"], solution_patch, test_patch, test_file
 
-    # -------------------------------------------------------------------------
-    # 2. CONTEXT_INVOCATION_FLOW
-    # -------------------------------------------------------------------------
     def _synth_context_flow(
         self,
         tier: DifficultyTier,
@@ -346,19 +362,18 @@ def test_dependent_options_chain():
 
         if tier == DifficultyTier.TIER_1_EASY:
             title = "Context Error Callbacks via call_on_error"
-            spec = """# Feature: Context Error Callbacks (call_on_error)
+            spec = """# Feature: Context Error Callbacks (`Context.call_on_error`)
 
-## Motivation
-Click provides `call_on_close` which triggers unconditionally on context teardown. However, CLI developers frequently need error-specific hooks (e.g. error reporting, logging, telemetry) that execute only when an exception occurs during callback execution.
+`Context.call_on_close` fires unconditionally on teardown. Exception-only cleanup or error reporting hooks cannot register cleanly without wrapping the callback.
 
 ## Requirements
 1. In `Context.__init__` (`src/click/core.py`), initialize `self._error_callbacks: List[Callable[[Context, Exception], Any]] = []`.
-2. Add method `Context.call_on_error(self, f: Callable[..., Any]) -> Callable[..., Any]`:
-   - Appends callback to `self._error_callbacks`.
-   - Returns `f` for decorator usage.
+2. Add `Context.call_on_error(self, f: Callable[..., Any]) -> Callable[..., Any]`:
+   - Append `f` to `self._error_callbacks`.
+   - Return `f` so it works as a decorator.
 3. In `Context.invoke`:
-   - Catch unhandled exceptions around `__callback(*args, **kwargs)`.
-   - When an exception occurs, invoke each registered callback as `cb(__self, exc)` before re-raising.
+   - Catch unhandled `Exception` instances raised by `__callback(*args, **kwargs)`.
+   - Invoke each registered callback as `cb(__self, exc)` (ignoring secondary callback exceptions), then re-raise the original exception.
 """
             mod_code = self._insert_after(
                 core_src,
@@ -535,9 +550,6 @@ def test_context_result_interceptors():
             test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
             return title, spec, ["src/click/core.py"], ["Context"], solution_patch, test_patch, test_file
 
-    # -------------------------------------------------------------------------
-    # 3. FORMATTING_STYLING_OUTPUT
-    # -------------------------------------------------------------------------
     def _synth_formatting_styling(
         self,
         tier: DifficultyTier,
@@ -685,9 +697,6 @@ def test_help_formatter_raw_section():
             test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
             return title, spec, ["src/click/formatting.py"], ["HelpFormatter"], solution_patch, test_patch, test_file
 
-    # -------------------------------------------------------------------------
-    # 4. TYPES_COERCION_PROTOCOLS
-    # -------------------------------------------------------------------------
     def _synth_types_coercion(
         self,
         tier: DifficultyTier,
@@ -906,9 +915,6 @@ def test_json_param_type():
             test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
             return title, spec, ["src/click/types.py"], ["ParamType", "JSONParamType"], solution_patch, test_patch, test_file
 
-    # -------------------------------------------------------------------------
-    # 5. SHELL_COMPLETION_INTROSPECTION
-    # -------------------------------------------------------------------------
     def _synth_shell_introspection(
         self,
         tier: DifficultyTier,
@@ -921,34 +927,30 @@ def test_json_param_type():
 
         if tier == DifficultyTier.TIER_1_EASY:
             title = "Command Schema Introspection via Command.to_dict()"
-            spec = """# Feature: Command Schema Introspection via Command.to_dict()
+            spec = """# Feature: Command Schema Introspection (`Command.to_dict()`)
 
-## Motivation
-Automated tooling, web UI generators, and IDE plugins need a JSON-serializable dictionary representation of a Click command hierarchy.
+External CLI inspectors and doc generators lack a built-in dictionary export of a Click command tree.
 
 ## Requirements
-1. Add `to_dict(self) -> Dict[str, Any]` to `Command` (`src/click/core.py`).
-   - Returns:
-     ```python
-     {
-         "name": self.name,
-         "help": self.help,
-         "hidden": self.hidden,
-         "params": [
-             {
-                 "name": p.name,
-                 "param_type_name": p.param_type_name,
-                 "opts": list(p.opts),
-                 "required": p.required,
-                 "type": getattr(p.type, "name", str(p.type)),
-             }
-             for p in self.params
-         ],
-     }
-     ```
-2. Override `to_dict(self) -> Dict[str, Any]` in `Group`:
-   - Include all `Command.to_dict()` keys.
-   - Add `"commands": {name: cmd.to_dict() for name, cmd in self.commands.items()}`.
+1. Add `to_dict(self) -> Dict[str, Any]` to `Command` in `src/click/core.py`, returning:
+   ```python
+   {
+       "name": self.name,
+       "help": self.help,
+       "hidden": self.hidden,
+       "params": [
+           {
+               "name": p.name,
+               "param_type_name": p.param_type_name,
+               "opts": list(p.opts),
+               "required": p.required,
+               "type": getattr(p.type, "name", str(p.type)),
+           }
+           for p in self.params
+       ],
+   }
+   ```
+2. Override `Group.to_dict(self) -> Dict[str, Any]` to include `"commands": {name: cmd.to_dict() for name, cmd in self.commands.items()}`.
 """
             cmd_anchor = "        self.format_options(ctx, formatter)\n        self.format_epilog(ctx, formatter)"
             cmd_to_dict = """

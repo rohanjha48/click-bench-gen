@@ -313,7 +313,6 @@ class BenchmarkRunner:
             )
 
         with GitWorktreeSandbox(self.config.target_repo, self.config.pinned_commit, self.config.worktrees_dir) as sb:
-            # 1. Apply model's solution patch
             ok_sol, msg_sol = sb.apply_patch(patch)
             if not ok_sol:
                 return BenchmarkRecord(
@@ -330,7 +329,6 @@ class BenchmarkRunner:
                     generated_patch=patch,
                 )
 
-            # 2. Syntax check modified files
             syntax_valid = True
             for target_file in candidate.target_files:
                 fpath = sb.worktree_path / target_file
@@ -353,12 +351,10 @@ class BenchmarkRunner:
                             generated_patch=patch,
                         )
 
-            # 3. Apply test patch and test feature (Pass@1)
             sb.apply_patch(candidate.test_patch)
             code_feature, out_feature = sb.run_pytest(candidate.test_file_path)
             pass_at_1 = (code_feature == 0)
 
-            # 4. Check for regressions on baseline test suite
             code_regr, out_regr = sb.run_pytest(None)
             regression_free = (code_regr == 0)
 
@@ -403,7 +399,6 @@ class BenchmarkRunner:
                 rec = self.evaluate_model_on_task(model, task, seed)
                 results.append(rec)
 
-        # Save raw results
         raw_output_path = self.config.reports_dir / "benchmark_raw.json"
         raw_output_path.write_text(
             json.dumps([r.model_dump() for r in results], indent=2),

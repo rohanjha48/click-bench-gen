@@ -63,7 +63,7 @@ const CLICK_SOURCE_FILES = [
 // ----------------------------------------------------------------------------
 const AUDIT_PRESETS = {
   strong: {
-    name: "Click Option Validator (Strong Test Suite >= 80% Kill Rate)",
+    name: "Click Option Validator (>= 80% kill rate)",
     original_code: `class OptionValidator:
     """Validates command-line option names and prefix formats."""
     def __init__(self, prefix: str = "--"):
@@ -122,7 +122,7 @@ def test_option_validator_disallow_spaces_and_trailing():
   },
 
   weak: {
-    name: "AI Shortcut Trap: Tier Discount (Weak Test Suite < 80% Kill Rate)",
+    name: "Tier Discount Shortcut (< 80% kill rate)",
     original_code: `def calculate_discount(price: float, is_vip: bool) -> float:
     """Calculate discounted customer price."""
     return price
@@ -671,23 +671,22 @@ def run_custom_three_gate_audit(baseline_code, target_code, test_code):
         "passed": gate_1_passed,
         "exit_code": g1_code,
         "summary": (
-            "Fail-to-Pass verified: Test correctly fails on baseline code (absent feature detected)."
+            "Tests fail on baseline code as required."
             if gate_1_passed
-            else "Tautology Warning: Test passes even on baseline code without changes! (Test does not verify feature)."
+            else "Tests pass on baseline code without changes; fails Gate 1."
         ),
         "output": g1_out,
     }
 
-    # Gate 2: Correctness on target_module.py
     g2_code, g2_out = _run_test_suite(target_code, test_code)
     gate_2_passed = g2_code == 0
     gate_2_res = {
         "passed": gate_2_passed,
         "exit_code": g2_code,
         "summary": (
-            "Implementation verified: Test suite passes with proposed changes."
+            "Tests pass on modified code."
             if gate_2_passed
-            else "Implementation failure: Proposed code fails unit test assertions."
+            else "Modified code fails tests."
         ),
         "output": g2_out,
     }
@@ -726,11 +725,11 @@ def run_custom_three_gate_audit(baseline_code, target_code, test_code):
     weak_spots = [m for m in mutant_evals if m["status"] == "SURVIVED"]
 
     if total_mutants == 0:
-        g3_summary = "No AST mutations applicable (fix syntax errors or add conditional logic)."
+        g3_summary = "No AST mutations applicable; add conditional branches or fix syntax errors."
     elif gate_3_passed:
-        g3_summary = f"{killed_count}/{total_mutants} mutants killed ({kill_rate_pct}% kill rate) — Test suite is rigorous and resilient!"
+        g3_summary = f"{killed_count}/{total_mutants} mutants killed ({kill_rate_pct}%)."
     else:
-        g3_summary = f"{killed_count}/{total_mutants} mutants killed ({kill_rate_pct}% kill rate) — Weak spots detected! Tests failed to catch {survived_count} injected mutation(s)."
+        g3_summary = f"{killed_count}/{total_mutants} mutants killed ({kill_rate_pct}%); {survived_count} survived."
 
     gate_3_res = {
         "passed": gate_3_passed,
@@ -938,17 +937,17 @@ function updateRuntimeBadge() {
   const termLabel = document.getElementById("terminal-runtime-label");
   if (state.backendAvailable === true) {
     if (pill) {
-      pill.textContent = "FastAPI Server (Live)";
+      pill.textContent = "FastAPI Server";
       pill.className = "brand-badge";
       pill.style.background = "#F0FDF4";
       pill.style.color = "#166534";
       pill.style.borderColor = "#BBF7D0";
     }
-    if (termLabel) termLabel.textContent = "Server-Sent Events (SSE)";
+    if (termLabel) termLabel.textContent = "Server-Sent Events";
   } else if (state.backendAvailable === false) {
     const pyLabel = state.pyodide
-      ? "Browser WASM (Pyodide Ready)"
-      : "Cloudflare CDN (Pyodide Fallback)";
+      ? "Browser WASM (Pyodide)"
+      : "Static + Pyodide";
     if (pill) {
       pill.textContent = pyLabel;
       pill.className = "brand-badge";
@@ -956,7 +955,7 @@ function updateRuntimeBadge() {
       pill.style.color = "#1E40AF";
       pill.style.borderColor = "#BFDBFE";
     }
-    if (termLabel) termLabel.textContent = "Pyodide WebAssembly Runtime (In-Browser)";
+    if (termLabel) termLabel.textContent = "Pyodide WebAssembly";
   }
 }
 
@@ -1029,7 +1028,7 @@ function copyToClipboard(elementId, btnElement) {
   const markCopied = () => {
     if (btnElement) {
       const orig = btnElement.innerHTML;
-      btnElement.innerHTML = `&check; Copied!`;
+      btnElement.textContent = "Copied";
       setTimeout(() => {
         btnElement.innerHTML = orig;
       }, 1500);
@@ -1268,15 +1267,15 @@ function loadAuditPreset(presetKey) {
 }
 
 async function runAuditInPyodide(orig, mod, test, statusCallback) {
-  if (statusCallback) statusCallback(`<span class="spinner"></span> Initializing Pyodide WASM...`);
+  if (statusCallback) statusCallback(`<span class="spinner"></span> Loading Pyodide...`);
   const pyodide = await ensurePyodideLoaded();
 
   if (/\bclick\b/.test(orig + "\n" + mod + "\n" + test)) {
     await ensureClickSourcesMountedInPyodide(pyodide);
   }
 
-  if (statusCallback) statusCallback(`<span class="spinner"></span> Running 3-Gate Audit in Browser...`);
-  logToConsole("auditor", "Executing Gate 1 (F2P), Gate 2 (Correctness), and Gate 3 (AST Mutation) in Pyodide...", "info");
+  if (statusCallback) statusCallback(`<span class="spinner"></span> Running Audit...`);
+  logToConsole("audit", "Running Gate 1 (F2P), Gate 2 (tests), and Gate 3 (AST mutants) in Pyodide", "info");
 
   pyodide.globals.set("_bench_orig", orig);
   pyodide.globals.set("_bench_mod", mod);
@@ -1290,11 +1289,11 @@ async function runAuditInPyodide(orig, mod, test, statusCallback) {
   const g1 = data.gate_1 || {};
   const g2 = data.gate_2 || {};
   const g3 = data.gate_3 || {};
-  logToConsole("gate_1", `Gate 1 (Fail-to-Pass): ${g1.passed ? "PASS" : "FAIL"} (exit_code=${g1.exit_code})`, g1.passed ? "success" : "warning");
-  logToConsole("gate_2", `Gate 2 (Correctness): ${g2.passed ? "PASS" : "FAIL"} (exit_code=${g2.exit_code})`, g2.passed ? "success" : "error");
+  logToConsole("gate-1", `${g1.passed ? "PASS" : "FAIL"} (exit ${g1.exit_code})`, g1.passed ? "success" : "warning");
+  logToConsole("gate-2", `${g2.passed ? "PASS" : "FAIL"} (exit ${g2.exit_code})`, g2.passed ? "success" : "error");
   logToConsole(
-    "gate_3",
-    `Gate 3 (AST Mutation): ${g3.killed_mutants}/${g3.total_mutants} killed (${g3.mutation_kill_rate_pct}%)`,
+    "gate-3",
+    `Killed ${g3.killed_mutants}/${g3.total_mutants} mutants (${g3.mutation_kill_rate_pct}%)`,
     g3.passed ? "success" : "warning"
   );
 
@@ -1325,7 +1324,7 @@ async function runCustomAudit() {
   const origBtnText = btn ? btn.innerHTML : "";
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `<span class="spinner"></span> Running 3-Gate Audit...`;
+    btn.innerHTML = `<span class="spinner"></span> Running Audit...`;
   }
   setTopStatus("Running...", "warning");
 
@@ -1343,7 +1342,7 @@ async function runCustomAudit() {
 
     if (state.backendAvailable) {
       try {
-        logToConsole("auditor", "Dispatching custom 3-Gate audit to FastAPI sandbox (/api/audit-custom)...", "info");
+        logToConsole("audit", "POST /api/audit-custom", "info");
         const res = await fetch("/api/audit-custom", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1410,72 +1409,65 @@ function renderAuditResults(data, runtimeUsed = "fastapi") {
   if (runtimeBadge) {
     if (runtimeUsed === "pyodide") {
       runtimeBadge.className = "pill pill-info";
-      runtimeBadge.textContent = "Pyodide WASM (Browser Python)";
+      runtimeBadge.textContent = "Pyodide WASM";
     } else {
       runtimeBadge.className = "pill";
-      runtimeBadge.textContent = "FastAPI Local Sandbox";
+      runtimeBadge.textContent = "FastAPI Sandbox";
     }
   }
 
   if (verdictSubtitle) {
     verdictSubtitle.textContent =
       runtimeUsed === "pyodide"
-        ? "Executed live in WebAssembly Python 3.12 with real AST NodeTransformer mutation testing."
-        : "Executed in isolated temporary FastAPI sandbox with pytest & AST mutation engine.";
+        ? "Executed in browser Python 3.12 with AST mutation checks."
+        : "Executed in temporary sandbox with pytest and AST mutation checks.";
   }
 
   if (data.overall_passed) {
     banner.className = "audit-verdict-banner passed";
-    verdictText.textContent = "VERIFICATION PASSED — PRODUCTION GRADE TEST SUITE";
+    verdictText.textContent = "PASSED";
     verdictPill.className = "pill pill-success";
-    verdictPill.textContent = "All 3 Gates Passed (0 Regressions, >= 80% Mutation Kill)";
+    verdictPill.textContent = "3-Gate Pass (>= 80% kill rate)";
   } else {
     banner.className = "audit-verdict-banner failed";
-    verdictText.textContent = "AUDIT FAILED — WEAK TEST SPOTS OR FAILURES DETECTED";
+    verdictText.textContent = "FAILED";
     verdictPill.className = "pill pill-danger";
-    verdictPill.textContent = "Weak Unit Tests or Logic Discrepancy";
+    verdictPill.textContent = "Surviving Mutants or Failing Tests";
   }
 
-  // Gate 1 Card
   const g1Badge = document.getElementById("audit-g1-badge");
   g1Badge.className = g1.passed ? "pill pill-success" : "pill pill-danger";
-  g1Badge.textContent = g1.passed ? "PASS (F2P Confirmed)" : "FAIL (Tautology Warning)";
+  g1Badge.textContent = g1.passed ? "PASS" : "FAIL (Baseline Passed)";
   document.getElementById("audit-g1-summary").textContent = g1.summary || "";
-  document.getElementById("audit-g1-log").textContent = g1.output || "No output recorded.";
+  document.getElementById("audit-g1-log").textContent = g1.output || "No output.";
 
-  // Gate 2 Card
   const g2Badge = document.getElementById("audit-g2-badge");
   g2Badge.className = g2.passed ? "pill pill-success" : "pill pill-danger";
-  g2Badge.textContent = g2.passed ? "PASS (100% Correct)" : "FAIL";
+  g2Badge.textContent = g2.passed ? "PASS" : "FAIL";
   document.getElementById("audit-g2-summary").textContent = g2.summary || "";
-  document.getElementById("audit-g2-log").textContent = g2.output || "No output recorded.";
+  document.getElementById("audit-g2-log").textContent = g2.output || "No output.";
 
-  // Gate 3 Card
   const g3Badge = document.getElementById("audit-g3-badge");
   g3Badge.className = g3.passed ? "pill pill-success" : "pill pill-danger";
-  g3Badge.textContent = `${g3.mutation_kill_rate_pct}% KILL SCORE`;
+  g3Badge.textContent = `${g3.mutation_kill_rate_pct}% KILL RATE`;
   document.getElementById("audit-g3-summary").textContent = g3.summary || "";
-  document.getElementById("audit-g3-stats").textContent = `${g3.killed_mutants}/${g3.total_mutants} mutants killed (${g3.survived_mutants} survived)`;
+  document.getElementById("audit-g3-stats").textContent = `${g3.killed_mutants}/${g3.total_mutants} killed (${g3.survived_mutants} survived)`;
 
-  // Actionable Weak-Spot Alert
   const weakSpotAlert = document.getElementById("audit-weak-spot-alert");
   const weakSpots = g3.weak_spots || [];
   if (weakSpots.length > 0) {
     weakSpotAlert.style.display = "block";
     weakSpotAlert.innerHTML = `
-      <strong>&#9888;&#65039; Actionable Test Coverage Gap Detected:</strong>
-      <div style="margin-top: 6px;">
-        ${weakSpots.length} mutant(s) survived your test suite assertions. Your tests failed to catch these injected code mutations:
-      </div>
+      <strong>Surviving Mutants (${weakSpots.length})</strong>
       <ul style="margin-top: 6px; padding-left: 20px;">
         ${weakSpots
           .map(
             (w) =>
-              `<li><strong>Line ${w.lineno || "N/A"}:</strong> ${escapeHtml(w.description)} <em>(Test suite passed despite bug!)</em></li>`
+              `<li><strong>Line ${w.lineno || "N/A"}:</strong> ${escapeHtml(w.description)}</li>`
           )
           .join("")}
       </ul>
-      <div style="margin-top: 8px; font-weight: 600;">Recommendation: Add explicit assertions testing boundary values and alternative branches to achieve &ge; 80% resilience.</div>
+      <div style="margin-top: 8px; font-weight: 600;">Add boundary or branch assertions to kill >= 80% of mutants.</div>
     `;
   } else {
     weakSpotAlert.style.display = "none";
@@ -1489,8 +1481,8 @@ function renderAuditResults(data, runtimeUsed = "fastapi") {
     tr.className = "mutant-row";
     const statusPill =
       m.status === "KILLED"
-        ? '<span class="pill pill-success">&check; KILLED</span>'
-        : '<span class="pill pill-danger">&times; SURVIVED</span>';
+        ? '<span class="pill pill-success">KILLED</span>'
+        : '<span class="pill pill-danger">SURVIVED</span>';
     tr.innerHTML = `
       <td><code>${escapeHtml(m.id)}</code></td>
       <td><span class="pill">${escapeHtml(m.strategy)}</span></td>
@@ -1601,7 +1593,7 @@ async function generateSingleFeature() {
   const origBtnText = btn ? btn.innerHTML : "";
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `<span class="spinner"></span> Synthesizing & Verifying...`;
+    btn.innerHTML = `<span class="spinner"></span> Generating...`;
   }
   setTopStatus("Running...", "warning");
   showInlineNotice("gen-inline-notice", "");
@@ -1658,10 +1650,9 @@ async function generateSingleFeature() {
     }
 
     if (!data) {
-      // Interactive Static / Browser AST Synthesis & Artifact Selection
       logToConsole(
-        "step1_ast",
-        `Inspecting AST index (ast.json) for src/click/${moduleName}.py (archetype=${archetype}, tier=${difficulty}, seed=${seed})...`,
+        "ast",
+        `Reading ast.json for src/click/${moduleName}.py (${archetype}, ${difficulty}, seed=${seed})`,
         "info",
         true
       );
@@ -1677,8 +1668,8 @@ async function generateSingleFeature() {
         const fnNames = Object.keys(modAst.functions || {});
         const symPreview = clsNames.length > 0 ? clsNames.slice(0, 3).join(", ") : fnNames.slice(0, 3).join(", ");
         logToConsole(
-          "step1_ast",
-          `AST slice extracted from ${modAst.file}: ${modAst.lines} LOC, ${modAst.ast_nodes} nodes, symbols=[${symPreview}]`,
+          "ast",
+          `Parsed ${modAst.file}: ${modAst.lines} LOC, ${modAst.ast_nodes} nodes [${symPreview}]`,
           "info"
         );
       }
@@ -1697,9 +1688,9 @@ async function generateSingleFeature() {
         : true;
 
       logToConsole(
-        "step2_synthesize",
-        `Selected verified feature task ${taskDetail.task_id}: "${taskDetail.title}" (${taskDetail.archetype} / ${taskDetail.difficulty})` +
-          (exactModuleHit ? "" : ` [AST target mapped from ${moduleName}.py -> ${taskDetail.target_files.join(", ")}]`),
+        "synth",
+        `Loaded ${taskDetail.task_id}: "${taskDetail.title}"` +
+          (exactModuleHit ? "" : ` (target ${taskDetail.target_files.join(", ")})`),
         "info"
       );
 
@@ -1708,8 +1699,8 @@ async function generateSingleFeature() {
       const vr = taskDetail.validation_record || {};
       const g1 = vr.gate_1 || {};
       logToConsole(
-        "gate_1",
-        `Gate 1 (Fail-to-Pass Invariance): ${g1.passed ? "PASS" : "FAIL"} — ${(g1.output || "").split("\n")[0]}`,
+        "gate-1",
+        `${g1.passed ? "PASS" : "FAIL"} ${(g1.output || "").split("\n")[0]}`,
         "success"
       );
 
@@ -1717,8 +1708,8 @@ async function generateSingleFeature() {
       setGenTrackerStep(4);
       const g2 = vr.gate_2 || {};
       logToConsole(
-        "gate_2",
-        `Gate 2 (Solution Correctness): ${g2.passed ? "PASS" : "FAIL"} — ${(g2.output || "").split("\n")[0]}`,
+        "gate-2",
+        `${g2.passed ? "PASS" : "FAIL"} ${(g2.output || "").split("\n")[0]}`,
         "success"
       );
 
@@ -1727,8 +1718,8 @@ async function generateSingleFeature() {
       const g3 = vr.gate_3 || {};
       const killPct = (g3.details && g3.details.kill_rate_pct) || 100.0;
       logToConsole(
-        "gate_3",
-        `Gate 3 (AST Mutation Resistance): PASS (${killPct}% kill rate) — ${g3.details && g3.details.mutant_desc ? g3.details.mutant_desc : "Mutants killed cleanly"}`,
+        "gate-3",
+        `PASS (${killPct}% kill rate) ${g3.details && g3.details.mutant_desc ? g3.details.mutant_desc : ""}`,
         "success"
       );
 
@@ -1778,7 +1769,7 @@ async function reverifyGeneratedTaskInBrowser() {
   const origBtnText = btn ? btn.innerHTML : "";
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `<span class="spinner"></span> Running Live Click Mutants in WASM...`;
+    btn.innerHTML = `<span class="spinner"></span> Running Mutants...`;
   }
   setTopStatus("Running...", "warning");
   showInlineNotice("gen-inline-notice", "");
@@ -1790,7 +1781,7 @@ async function reverifyGeneratedTaskInBrowser() {
     const td = state.genResult;
     const targetFile = (td.target_files && td.target_files[0]) || "src/click/core.py";
 
-    logToConsole("reverify", `Starting live Pyodide 3-Gate re-verification for ${td.task_id} (${targetFile})...`, "info", true);
+    logToConsole("reverify", `Verifying ${td.task_id} (${targetFile}) in Pyodide`, "info", true);
     const pyodide = await ensurePyodideLoaded();
     await ensureClickSourcesMountedInPyodide(pyodide);
 
@@ -1809,7 +1800,7 @@ async function reverifyGeneratedTaskInBrowser() {
 
     logToConsole(
       "reverify",
-      `[Pyodide] Gate 1 F2P=${g1.passed ? "PASS" : "FAIL"} | Gate 2 Pass=${g2.passed ? "PASS" : "FAIL"} | Gate 3=${g3.killed_mutants}/${g3.total_mutants} killed (${g3.mutation_kill_rate_pct}%)`,
+      `G1=${g1.passed ? "PASS" : "FAIL"} G2=${g2.passed ? "PASS" : "FAIL"} G3=${g3.killed_mutants}/${g3.total_mutants} killed (${g3.mutation_kill_rate_pct}%)`,
       res.overall_passed ? "success" : "warning"
     );
 
@@ -1842,25 +1833,25 @@ function renderGenReverifyResults(res) {
   panel.innerHTML = `
     <div class="card-header" style="background: ${res.overall_passed ? "var(--success-bg)" : "var(--warning-bg)"};">
       <div class="card-title">
-        <span>Pyodide Live Browser Verification: <code>${escapeHtml(res.target_file)}</code></span>
-        <span class="pill pill-info">WebAssembly Python 3.12</span>
+        <span>Pyodide Verification: <code>${escapeHtml(res.target_file)}</code></span>
+        <span class="pill pill-info">Python 3.12 WASM</span>
       </div>
       <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-        <span class="pill ${g1.passed ? "pill-success" : "pill-danger"}">Gate 1 F2P: ${g1.passed ? "PASS" : "FAIL"}</span>
-        <span class="pill ${g2.passed ? "pill-success" : "pill-danger"}">Gate 2 Tests: ${g2.passed ? "PASS" : "FAIL"}</span>
-        <span class="pill ${g3.passed ? "pill-success" : "pill-warning"}">Gate 3 Kill Rate: ${g3.mutation_kill_rate_pct}% (${g3.killed_mutants}/${g3.total_mutants})</span>
+        <span class="pill ${g1.passed ? "pill-success" : "pill-danger"}">Gate 1: ${g1.passed ? "PASS" : "FAIL"}</span>
+        <span class="pill ${g2.passed ? "pill-success" : "pill-danger"}">Gate 2: ${g2.passed ? "PASS" : "FAIL"}</span>
+        <span class="pill ${g3.passed ? "pill-success" : "pill-warning"}">Gate 3: ${g3.mutation_kill_rate_pct}% (${g3.killed_mutants}/${g3.total_mutants})</span>
       </div>
     </div>
     <div class="card-body" style="padding: 14px 18px;">
       <div style="font-size: 12px; color: var(--ink-secondary); margin-bottom: 10px;">
-        Applied <code>solution.patch</code> + <code>test.patch</code> inside browser MEMFS against real <code>pallets/click</code>, scoped AST mutations to modified lines <code>${escapeHtml((res.modified_lines || []).join(", "))}</code>.
+        Applied <code>solution.patch</code> and <code>test.patch</code> in MEMFS against <code>pallets/click</code>; mutated lines <code>${escapeHtml((res.modified_lines || []).join(", "))}</code>.
       </div>
       ${
         (g3.mutants || []).length > 0
           ? `<div class="table-container" style="border: 1px solid var(--border); border-radius: 6px;">
               <table class="mutant-table">
                 <thead>
-                  <tr><th>ID</th><th>Strategy</th><th>Line</th><th>Mutation</th><th>Verdict</th><th style="text-align: right;">Diff Action</th></tr>
+                  <tr><th>ID</th><th>Strategy</th><th>Line</th><th>Mutation</th><th>Verdict</th><th style="text-align: right;">Diff</th></tr>
                 </thead>
                 <tbody>
                   ${(g3.mutants || [])
@@ -1871,9 +1862,10 @@ function renderGenReverifyResults(res) {
                       <td><span class="pill">${escapeHtml(m.strategy)}</span></td>
                       <td style="font-family: var(--font-mono);">L${m.lineno || "N/A"}</td>
                       <td>${escapeHtml(m.description)}</td>
-                      <td>${m.status === "KILLED" ? '<span class="pill pill-success">&check; KILLED</span>' : '<span class="pill pill-warning">&times; SURVIVED</span>'}</td>
+                      <td>${m.status === "KILLED" ? '<span class="pill pill-success">KILLED</span>' : '<span class="pill pill-warning">SURVIVED</span>'}</td>
                       <td style="text-align: right;"><button class="btn btn-secondary btn-sm" onclick="toggleReverifyMutantDiff(${idx})">Inspect Diff</button></td>
-                    </tr>
+                    </tr>` +
+                    `
                     <tr id="reverify-mutant-diff-${idx}" style="display: none;">
                       <td colspan="6" style="padding: 12px 18px; background: var(--surface-alt);">
                         <div class="diff-viewer">${renderDiff(m.diff)}</div>
@@ -1884,7 +1876,7 @@ function renderGenReverifyResults(res) {
                 </tbody>
               </table>
             </div>`
-          : `<div style="font-size: 12px; color: var(--ink-muted);">Gate 1 &amp; Gate 2 verified live against unmodified and patched click baseline.</div>`
+          : `<div style="font-size: 12px; color: var(--ink-muted);">Gate 1 and Gate 2 verified against Click baseline.</div>`
       }
     </div>
   `;
@@ -1903,13 +1895,13 @@ function setGenTrackerStep(stepNum) {
     if (!el) continue;
     if (i < stepNum) {
       el.className = "gen-tracker-step completed";
-      el.innerHTML = `&check; ${el.dataset.title}`;
+      el.textContent = el.dataset.title;
     } else if (i === stepNum) {
       el.className = "gen-tracker-step active";
       el.innerHTML = `<span class="spinner"></span> ${el.dataset.title}`;
     } else {
       el.className = "gen-tracker-step";
-      el.innerHTML = `&bull; ${el.dataset.title}`;
+      el.textContent = el.dataset.title;
     }
   }
 }
@@ -1922,9 +1914,9 @@ function renderGeneratedArtifacts(data) {
   document.getElementById("gen-task-meta").innerHTML = `
     <span class="pill">${escapeHtml(data.archetype)}</span>
     <span class="pill pill-tier">${escapeHtml(data.difficulty)}</span>
-    <span class="pill pill-success">&check; 3-GATE VERIFIED</span>
+    <span class="pill pill-success">3-Gate Verified</span>
     ${data.target_files ? `<span class="pill">${escapeHtml(data.target_files.join(", "))}</span>` : ""}
-    ${data.is_static_sample ? '<span class="pill pill-info">Static Snapshot + Pyodide Ready</span>' : ""}
+    ${data.is_static_sample ? '<span class="pill pill-info">Static Snapshot</span>' : ""}
   `;
 
   const specEl = document.getElementById("gen-spec-content");
@@ -2095,30 +2087,28 @@ async function triggerStep(stepName) {
     }
 
     if (!triggeredRemote) {
-      // Interactive Browser Suite Verification Mode (Cloudflare / Pyodide)
       logToConsole(
         stepName,
-        "FastAPI server unavailable — running Browser Verification & Pyodide WASM Studio pipeline...",
+        "FastAPI unavailable; running browser verification via Pyodide",
         "info"
       );
 
       await Promise.all([fetchAst(), fetchTasks(), fetchMetrics()]);
       const summary = (state.astData && state.astData.summary) || {};
       logToConsole(
-        "step1_ast",
-        `Verified AST corpus: ${summary.modules_count || 16} modules, ${summary.classes_count || 66} classes, ${summary.total_lines_of_code || 10124} LOC`,
+        "ast",
+        `Parsed ${summary.modules_count || 16} modules, ${summary.classes_count || 66} classes, ${summary.total_lines_of_code || 10124} LOC`,
         "success"
       );
       await sleep(120);
 
       logToConsole(
-        "step2_synthesize",
-        `Loaded ${state.tasks.length || 15} stratified feature tasks across 5 archetypes x 3 tiers (Seed 42).`,
+        "synth",
+        `Loaded ${state.tasks.length || 15} tasks across 5 archetypes x 3 tiers (seed 42)`,
         "success"
       );
       await sleep(120);
 
-      // Run a live in-browser Pyodide AST smoke audit to prove live WebAssembly execution works
       const preset = AUDIT_PRESETS.strong;
       const auditRes = await runAuditInPyodide(
         preset.original_code,
@@ -2131,13 +2121,13 @@ async function triggerStep(stepName) {
       }
 
       logToConsole(
-        "step4_benchmark",
-        `Loaded ${state.benchmarkData && state.benchmarkData.records ? state.benchmarkData.records.length : 60} blind LLM evaluations across 4 models.`,
+        "bench",
+        `Loaded ${state.benchmarkData && state.benchmarkData.records ? state.benchmarkData.records.length : 60} model runs across 4 models`,
         "success"
       );
       logToConsole(
         "pipeline",
-        "All 5 stages verified cleanly in Browser Studio (Pyodide WASM + static artifacts).",
+        "Pipeline verified in browser runtime",
         "success"
       );
       finalStatus = auditRes.overall_passed ? "Verified" : "Ready";
@@ -2445,7 +2435,7 @@ function renderValidateView() {
   const isVerified = vr.passed_all_gates || false;
   const badgeEl = document.getElementById("val-task-badge");
   badgeEl.className = isVerified ? "pill pill-success" : "pill pill-danger";
-  badgeEl.textContent = isVerified ? "VERIFIED (ALL 3 GATES PASSED)" : "REJECTED";
+  badgeEl.textContent = isVerified ? "VERIFIED" : "REJECTED";
 
   const g1Badge = document.getElementById("gate1-badge");
   g1Badge.className = g1.passed ? "pill pill-success" : "pill pill-danger";
@@ -2644,18 +2634,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     btn.addEventListener("click", () => selectBenchmarkModel(btn.dataset.model));
   });
 
-  // Detect live FastAPI server vs Static CDN + Pyodide mode
   state.backendAvailable = await checkBackendHealth();
   updateRuntimeBadge();
 
   if (state.backendAvailable) {
-    logToConsole("init", "Connected to local FastAPI server (/api/health OK).", "success");
+    logToConsole("init", "FastAPI server ready (/api/health)", "success");
     await fetchStatus();
     initSSE();
   } else {
     logToConsole(
       "init",
-      "Static CDN mode detected — Pyodide (WebAssembly Python 3.12) fallback armed for Tab 1 & Tab 2.",
+      "Static mode active; Pyodide 3.12 runtime enabled",
       "info"
     );
     await Promise.all([fetchStatus(), fetchAst(), fetchTasks()]);

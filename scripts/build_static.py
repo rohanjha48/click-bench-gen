@@ -33,13 +33,13 @@ PRECOMPUTED_PRESET_AUDITS = {
     "gate_1": {
       "passed": True,
       "exit_code": 1,
-      "summary": "Fail-to-Pass verified: Test correctly fails on baseline code (absent feature detected).",
+      "summary": "Tests fail on baseline code as required.",
       "output": "FAILED test_target_module.py::test_option_validator_min_length - AssertionError: assert False is True\nFAILED test_target_module.py::test_option_validator_disallow_spaces_and_trailing - AssertionError: assert False is True\n2 failed, 3 passed in 0.04s"
     },
     "gate_2": {
       "passed": True,
       "exit_code": 0,
-      "summary": "Implementation verified: Test suite passes with proposed changes.",
+      "summary": "Tests pass on modified code.",
       "output": "5 passed in 0.03s"
     },
     "gate_3": {
@@ -48,7 +48,7 @@ PRECOMPUTED_PRESET_AUDITS = {
       "total_mutants": 10,
       "killed_mutants": 10,
       "survived_mutants": 0,
-      "summary": "Production Grade: 100.0% mutation kill rate (>= 80% threshold). Test suite killed all 10 injected code mutations.",
+      "summary": "10/10 mutants killed (100.0%).",
       "weak_spots": [],
       "mutants": [
         {
@@ -92,13 +92,13 @@ PRECOMPUTED_PRESET_AUDITS = {
     "gate_1": {
       "passed": True,
       "exit_code": 1,
-      "summary": "Fail-to-Pass verified: Test correctly fails on baseline code (absent feature detected).",
+      "summary": "Tests fail on baseline code as required.",
       "output": "FAILED test_target_module.py::test_discount_superficial - assert 50 < 50\n1 failed in 0.03s"
     },
     "gate_2": {
       "passed": True,
       "exit_code": 0,
-      "summary": "Implementation verified: Test suite passes with proposed changes.",
+      "summary": "Tests pass on modified code.",
       "output": "1 passed in 0.02s"
     },
     "gate_3": {
@@ -107,7 +107,7 @@ PRECOMPUTED_PRESET_AUDITS = {
       "total_mutants": 9,
       "killed_mutants": 1,
       "survived_mutants": 8,
-      "summary": "Weak Test Suite: 11.1% mutation kill rate (< 80% threshold). Test suite failed to catch 8 injected code mutations.",
+      "summary": "1/9 mutants killed (11.1%, < 80% threshold); 8 survived.",
       "weak_spots": [
         {
           "lineno": 4,
@@ -159,13 +159,13 @@ PRECOMPUTED_PRESET_AUDITS = {
     "gate_1": {
       "passed": True,
       "exit_code": 1,
-      "summary": "Fail-to-Pass verified: Test correctly fails on baseline code (absent feature detected).",
+      "summary": "Tests fail on baseline code as required.",
       "output": "FAILED test_target_module.py::test_context_hooks_and_double_invocation - AttributeError: 'InvocationContext' object has no attribute 'register_hook'\n1 failed in 0.03s"
     },
     "gate_2": {
       "passed": True,
       "exit_code": 0,
-      "summary": "Implementation verified: Test suite passes with proposed changes.",
+      "summary": "Tests pass on modified code.",
       "output": "1 passed in 0.03s"
     },
     "gate_3": {
@@ -174,7 +174,7 @@ PRECOMPUTED_PRESET_AUDITS = {
       "total_mutants": 10,
       "killed_mutants": 9,
       "survived_mutants": 1,
-      "summary": "Resilient Test Suite: 90.0% mutation kill rate (>= 80% threshold). Test suite killed 9 of 10 injected code mutations.",
+      "summary": "9/10 mutants killed (90.0%).",
       "weak_spots": [
         {
           "lineno": 14,
@@ -232,7 +232,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     # 2. Copy HTML, CSS, and JS assets
     shutil.copy2(static_src_dir / "index.html", public_dir / "index.html")
 
-    # Copy CSS and JS to both public/ and public/static/ for seamless routing
+    # Copy CSS and JS to both public/ and public/static/ for direct and subpath routing
     for asset_name in ["style.css", "app.js"]:
         src_asset = static_src_dir / asset_name
         if src_asset.exists():

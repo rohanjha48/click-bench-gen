@@ -204,7 +204,6 @@ def test_web_server_endpoints(config):
     app = create_app(config)
     client = TestClient(app)
 
-    # 1. Root SPA HTML & Health endpoint
     res_root = client.get("/")
     assert res_root.status_code == 200
     assert "text/html" in res_root.headers.get("content-type", "")
@@ -216,7 +215,6 @@ def test_web_server_endpoints(config):
     assert health_data["status"] == "ok"
     assert health_data["mode"] == "fastapi"
 
-    # 2. Pipeline status
     res_status = client.get("/api/status")
     assert res_status.status_code == 200
     status_data = res_status.json()
@@ -225,7 +223,6 @@ def test_web_server_endpoints(config):
     assert "verified_count" in status_data
     assert status_data["verified_count"] >= 15
 
-    # 3. Static AST extraction & Context efficiency
     res_ast = client.get("/api/ast")
     assert res_ast.status_code == 200
     ast_data = res_ast.json()
@@ -235,21 +232,18 @@ def test_web_server_endpoints(config):
     assert ast_data["efficiency"]["token_reduction_pct"] > 90.0
     assert "core" in ast_data["modules"]
 
-    # 4. AST Source slicing
     res_src = client.get("/api/ast/source?file=src/click/core.py&start=1&end=10")
     assert res_src.status_code == 200
     src_data = res_src.json()
     assert "content" in src_data
     assert len(src_data["content"]) > 0
 
-    # 5. Tasks list
     res_tasks = client.get("/api/tasks")
     assert res_tasks.status_code == 200
     tasks_list = res_tasks.json()
     assert len(tasks_list) == 15
     assert tasks_list[0]["task_id"] == "task_001"
 
-    # 6. Task detail & Zero-leak prompt context
     res_task = client.get("/api/tasks/task_001")
     assert res_task.status_code == 200
     t_detail = res_task.json()
@@ -259,16 +253,13 @@ def test_web_server_endpoints(config):
     assert "test_patch" in t_detail
     assert "validation_record" in t_detail
     assert t_detail["validation_record"]["passed_all_gates"] is True
-    # Zero data leakage verification
     assert "prompt_context" in t_detail
     assert "solution.patch" not in t_detail["prompt_context"]
     assert "test.patch" not in t_detail["prompt_context"]
     assert "mutant.patch" not in t_detail["prompt_context"]
-    # Model evaluations attached
     assert "model_evaluations" in t_detail
     assert "gpt-4o" in t_detail["model_evaluations"]
 
-    # 7. Multi-LLM Benchmark & Leaderboard
     res_bench = client.get("/api/benchmark")
     assert res_bench.status_code == 200
     bench_data = res_bench.json()
@@ -278,14 +269,12 @@ def test_web_server_endpoints(config):
     assert "records" in bench_data
     assert len(bench_data["records"]) == 60
 
-    # 8. Metrics endpoint
     res_metrics = client.get("/api/metrics")
     assert res_metrics.status_code == 200
     metrics_data = res_metrics.json()
     assert "gate_verification" in metrics_data
     assert metrics_data["gate_verification"]["total_verified"] == 15
 
-    # 9. Invalid run step handling
     res_invalid_run = client.post("/api/run/invalid_step_xyz")
     assert res_invalid_run.status_code == 400
 
@@ -312,7 +301,6 @@ def calculate_discount(price: float, is_vip: bool) -> float:
     return price
 """
 
-    # 1. Weak unit test (only tests a single loose assertion, letting logic bugs survive)
     weak_test = """
 from target_module import calculate_discount
 
@@ -332,13 +320,11 @@ def test_weak():
     assert res_weak.status_code == 200
     data_weak = res_weak.json()
     assert data_weak["success"] is True
-    assert data_weak["gate_1"]["passed"] is True  # F2P passes
-    assert data_weak["gate_2"]["passed"] is True  # Modified code passes weak test
-    # Gate 3 detects surviving mutants (weak spots in test suite)
+    assert data_weak["gate_1"]["passed"] is True
+    assert data_weak["gate_2"]["passed"] is True
     assert len(data_weak["gate_3"]["weak_spots"]) > 0
     assert data_weak["gate_3"]["survived_mutants"] > 0
 
-    # 2. Strong unit test (rigorously checks all condition branches and boundary values)
     strong_test = """
 from target_module import calculate_discount
 
@@ -422,7 +408,6 @@ def test_build_static_and_deployment_configs(config):
     assert (public_dir / "static" / "style.css").exists()
     assert (public_dir / "static" / "app.js").exists()
 
-    # Verify JSON data snapshots
     data_dir = public_dir / "data"
     assert (data_dir / "status.json").exists()
     assert (data_dir / "ast.json").exists()
@@ -431,7 +416,6 @@ def test_build_static_and_deployment_configs(config):
     assert (data_dir / "metrics.json").exists()
     assert (data_dir / "presets_audit.json").exists()
 
-    # Inspect JSON contents
     status_data = json.loads((data_dir / "status.json").read_text(encoding="utf-8"))
     assert status_data["ast_analyzed"] is True
     assert status_data["candidates_count"] >= 15
@@ -456,14 +440,12 @@ def test_build_static_and_deployment_configs(config):
     assert "context_hook" in presets_data
     assert presets_data["strong"]["overall_passed"] is True
 
-    # Verify Cloudflare wrangler.jsonc
     wrangler_file = project_root / "wrangler.jsonc"
     assert wrangler_file.exists()
     wrangler_conf = json.loads(wrangler_file.read_text(encoding="utf-8"))
     assert wrangler_conf["name"] == "click-bench-gen"
     assert wrangler_conf["assets"]["directory"] == "./public"
 
-    # Verify Dockerfile & render.yaml
     dockerfile = project_root / "Dockerfile"
     assert dockerfile.exists()
     df_content = dockerfile.read_text(encoding="utf-8")
@@ -474,7 +456,6 @@ def test_build_static_and_deployment_configs(config):
     assert render_file.exists()
     assert "click-bench-gen" in render_file.read_text(encoding="utf-8")
 
-    # Verify zero blocking alert() calls & presence of Pyodide WASM fallback and status pills
     import re
     for asset_path in [
         project_root / "src" / "click_bench" / "static" / "index.html",
@@ -491,7 +472,6 @@ def test_build_static_and_deployment_configs(config):
     assert "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" in html_text
     assert "reverifyGeneratedTaskInBrowser" in html_text
 
-    # Verify embedded Pyodide Python 3-Gate Audit script executes accurately on strong & weak logic
     app_js_text = (public_dir / "app.js").read_text(encoding="utf-8")
     assert "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" in app_js_text
     m = re.search(r"const PYODIDE_ENGINE_SCRIPT = String\.raw`(.*?)`;", app_js_text, re.DOTALL)

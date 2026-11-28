@@ -18,7 +18,7 @@ from click_bench.config import (
 
 
 class MetricsAggregator:
-    """Computes comprehensive synthesis, validation, mutation, and benchmarking metrics."""
+    """Computes synthesis, verification, mutation, and benchmark metrics."""
 
     def __init__(self, config: PipelineConfig):
         self.config = config
@@ -243,16 +243,13 @@ class BenchmarkReporter:
         self.config.reports_dir.mkdir(parents=True, exist_ok=True)
         metrics = self.aggregator.compute_all_metrics(candidates, validations, benchmarks, ast_summary)
 
-        # 1. metrics.json
         json_path = self.config.reports_dir / "metrics.json"
         json_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
 
-        # 2. benchmark_report.md
         md_path = self.config.reports_dir / "benchmark_report.md"
         md_content = self._render_markdown(metrics, candidates, validations, benchmarks)
         md_path.write_text(md_content, encoding="utf-8")
 
-        # 3. benchmark_report.html
         html_path = self.config.reports_dir / "benchmark_report.html"
         html_content = self._render_html(metrics, candidates, validations, benchmarks)
         html_path.write_text(html_content, encoding="utf-8")
@@ -272,23 +269,23 @@ class BenchmarkReporter:
         models = metrics["models_benchmark"]
 
         lines = [
-            "# Deterministic Feature-Task Synthesis & 3-Gate Verification Benchmark Report",
+            "# Feature-Task Synthesis & 3-Gate Verification Report",
             f"*Generated: {metrics['metadata']['generated_at']} | Seed: `{metrics['metadata']['seed']}` | Pinned Commit: `{metrics['metadata']['pinned_commit'][:7]}`*",
             "",
-            "## 1. Executive Summary & Verification Yield Funnel",
+            "## 1. Verification Yield Funnel",
             "",
-            "| Stage / Gate | Count | Percentage | Description |",
+            "| Stage / Gate | Count | Percentage | Criterion |",
             "|---|---|---|---|",
-            f"| **1. Candidates Synthesized** | `{gv['candidates_generated']}` | 100.0% | Synthesized across 5 archetypes × 3 difficulty tiers |",
-            f"| **2. Gate 1 Passed (F2P Invariance)** | `{gv['gate_1_passed']}` | {round(gv['gate_1_passed'] / max(1, gv['candidates_generated']) * 100, 1)}% | Verified failing on clean baseline (Fail-to-Pass) |",
-            f"| **3. Gate 2 Passed (Reference Solution)** | `{gv['gate_2_passed']}` | {round(gv['gate_2_passed'] / max(1, gv['candidates_generated']) * 100, 1)}% | 100% feature test pass + zero existing test regressions |",
-            f"| **4. Gate 3 Passed (Mutation Resistance)** | `{gv['gate_3_passed']}` | {round(gv['gate_3_passed'] / max(1, gv['candidates_generated']) * 100, 1)}% | Injected AST mutant successfully killed by test suite |",
-            f"| **5. Verified Suite Retained** | `{gv['total_verified']}` | **{gv['verification_yield_pct']}%** | High-confidence benchmark suite retention |",
+            f"| **1. Candidates Synthesized** | `{gv['candidates_generated']}` | 100.0% | 5 archetypes x 3 difficulty tiers |",
+            f"| **2. Gate 1 Passed (F2P)** | `{gv['gate_1_passed']}` | {round(gv['gate_1_passed'] / max(1, gv['candidates_generated']) * 100, 1)}% | Feature tests fail on unmodified baseline |",
+            f"| **3. Gate 2 Passed (Correctness)** | `{gv['gate_2_passed']}` | {round(gv['gate_2_passed'] / max(1, gv['candidates_generated']) * 100, 1)}% | Feature tests pass with 0 baseline regressions |",
+            f"| **4. Gate 3 Passed (Mutation Kill)** | `{gv['gate_3_passed']}` | {round(gv['gate_3_passed'] / max(1, gv['candidates_generated']) * 100, 1)}% | AST mutant killed by feature tests |",
+            f"| **5. Verified Suite** | `{gv['total_verified']}` | **{gv['verification_yield_pct']}%** | Passed all 3 gates |",
             "",
-            "## 2. Mutation Testing & Test Discrimination Analysis",
+            "## 2. Mutation Testing",
             "",
             f"- **Mean Mutation Kill Rate**: **{mut.get('mean_mutation_kill_rate_pct', 0.0)}%** ({mut.get('killed_mutants', 0)}/{mut.get('total_mutants', 0)} mutants killed)",
-            "- **Evaluation Standard**: Every candidate must reject syntax-valid AST alterations targeting the exact modified lines to ensure tests are non-vacuous and discriminating.",
+            "- **Threshold**: Each task test suite must fail under syntax-valid AST mutations targeting modified lines.",
             "",
             "### Mutation Kill Rate by Difficulty Tier",
             "| Difficulty Tier | Killed / Tested | Kill Rate (%) |",
@@ -358,21 +355,19 @@ class BenchmarkReporter:
 
         lines.extend([
             "",
-            "## 6. System Limitations & Failure Mode Analysis",
+            "## 6. System Limitations",
             "",
-            "A rigorous benchmark must be transparent about its architectural boundaries, failure modes, and threat model. The following 3 core limitations define `click-bench-gen`:",
+            "### 1. Local AST Mutation Scope",
+            "- Operator inversions, return replacements, and branch flips verify local conditional coverage (>= 80% kill threshold).",
+            "- Local AST mutations do not detect architectural regressions, memory leaks, or asymptotic complexity bugs.",
             "",
-            "### 1. AST Mutation Scope vs High-Level Semantics",
-            "- **Observation**: NodeTransformer operator inversions, return-value replacements, and statement drops achieve high kill rates (>= 80%) on local logical invariants.",
-            "- **Limitation**: Local AST node mutations cannot detect higher-level architectural design mismatches, subtle performance degradations, memory leak vectors, or documentation inaccuracies that do not trigger explicit test failures.",
+            "### 2. Tier 3 Hard Task Invariant Collisions",
+            "- Hard-tier edits span parser state machines, lifecycle hooks, and shell completion dispatch.",
+            "- Touching core dispatch paths increases conflicts with existing `pallets/click` regression tests, lowering candidate synthesis yield relative to `tier_1_easy`.",
             "",
-            "### 2. Tier 3 Hard Task Synthesis Yield & Invariant Collisions",
-            "- **Observation**: Hard tier tasks require multi-method coordinated modifications across parser state machines, lifecycle hooks, and nested shell-completion dispatch.",
-            "- **Limitation**: When synthesized modifications touch core dispatch loops, they risk colliding with historical regression tests in `pallets/click` (e.g. legacy context wrapping or chained command edge cases). Consequently, raw synthesis yield drops on Hard tier candidates compared to single-method Easy tier tasks.",
-            "",
-            "### 3. Repository Paradigm Specificity",
-            "- **Observation**: `pallets/click` is an industry-standard, synchronous, decorator-driven command-line framework.",
-            "- **Limitation**: Benchmarking models exclusively on `pallets/click` favors models adept at synchronous control flow, AST parsing, and CLI formatting abstractions. It does not evaluate asynchronous concurrency (e.g. asyncio / trio), distributed consensus, ORM query optimization, or high-throughput network I/O paradigms.",
+            "### 3. Target Repository Domain Scope",
+            "- Pinning to `pallets/click` exercises synchronous CLI parsing, terminal formatting, and parameter coercion.",
+            "- Results do not measure asynchronous concurrency (`asyncio`), ORM query planning, or network I/O.",
             "",
         ])
 
@@ -473,7 +468,7 @@ class BenchmarkReporter:
         :root {{
             --bg: #09090b;
             --surface: #121215;
-            --surface-elevated: #18181b;
+            --surface-alt: #18181b;
             --border: #27272a;
             --border-light: #3f3f46;
             --text-main: #f4f4f5;
@@ -584,7 +579,7 @@ class BenchmarkReporter:
         .funnel-stage {{
             flex: 1;
             min-width: 170px;
-            background: var(--surface-elevated);
+            background: var(--surface-alt);
             border: 1px solid var(--border);
             padding: 16px;
             text-align: center;
@@ -629,7 +624,7 @@ class BenchmarkReporter:
             text-transform: uppercase;
             letter-spacing: 0.05em;
             color: var(--text-muted);
-            background: var(--surface-elevated);
+            background: var(--surface-alt);
             font-weight: 600;
         }}
         tr:hover td {{
@@ -678,7 +673,7 @@ class BenchmarkReporter:
             font-size: 11px;
             font-family: ui-monospace, "SF Mono", Monaco, monospace;
             padding: 2px 6px;
-            background: var(--surface-elevated);
+            background: var(--surface-alt);
             border: 1px solid var(--border);
             color: var(--text-muted);
         }}
@@ -714,7 +709,7 @@ class BenchmarkReporter:
             margin-top: 16px;
         }}
         .limitation-card {{
-            background: var(--surface-elevated);
+            background: var(--surface-alt);
             border: 1px solid var(--border);
             padding: 16px;
         }}
@@ -742,8 +737,8 @@ class BenchmarkReporter:
 <body>
     <div class="container">
         <header>
-            <div class="eyebrow">Deterministic Benchmark Engine &bull; pallets/click</div>
-            <h1>Feature Task Synthesis & 3-Gate Verification Report</h1>
+            <div class="eyebrow">pallets/click Benchmark Report</div>
+            <h1>Feature Task Synthesis &amp; 3-Gate Verification</h1>
             <div class="meta-strip">
                 <span>Date: {metrics['metadata']['generated_at'][:19]}Z</span>
                 <span>Seed: {metrics['metadata']['seed']}</span>
@@ -771,14 +766,14 @@ class BenchmarkReporter:
             <div class="kpi-tile">
                 <div class="kpi-label">Evaluated Models</div>
                 <div class="kpi-num">{len(models)}</div>
-                <div class="kpi-sub">Leading Model Families</div>
+                <div class="kpi-sub">Blind Pass@1 Runs</div>
             </div>
         </div>
 
         <!-- 3-Gate Funnel -->
         <div class="section-panel">
             <h2>3-Gate Verification Yield Funnel</h2>
-            <p class="desc">Deterministic progression through Fail-to-Pass invariance, reference solution correctness, and negative mutation discrimination.</p>
+            <p class="desc">Candidate progression across Gate 1 (F2P), Gate 2 (correctness + 0 regressions), and Gate 3 (mutation kill).</p>
             <div class="funnel-container">
                 <div class="funnel-stage">
                     <div class="funnel-stage-num">Stage 0</div>
@@ -816,7 +811,7 @@ class BenchmarkReporter:
         <!-- Leaderboard -->
         <div class="section-panel">
             <h2>Multi-LLM Benchmark Leaderboard</h2>
-            <p class="desc">Zero-leak evaluation on verified suite tasks. Models receive only task specifications and target repository context.</p>
+            <p class="desc">Blind evaluation on verified tasks. Models receive specification.md and target source files only.</p>
             <table>
                 <thead>
                     <tr>
@@ -888,35 +883,35 @@ class BenchmarkReporter:
             </table>
         </div>
 
-        <!-- Limitations & Failure Modes -->
+        <!-- Limitations -->
         <div class="section-panel">
-            <h2>System Limitations & Failure Mode Analysis</h2>
-            <p class="desc">Architectural boundaries and formal threat model characterization for the synthesis and verification engine.</p>
+            <h2>System Limitations</h2>
+            <p class="desc">Measured failure modes and scope boundaries for task synthesis and verification.</p>
             <div class="limitations-grid">
                 <div class="limitation-card">
-                    <div class="limitation-title">1. AST Mutations vs System Architecture</div>
+                    <div class="limitation-title">1. Local AST Mutation Scope</div>
                     <div class="limitation-body">
-                        NodeTransformer operator/return mutations catch local logic omissions with high precision (&ge;80% kill rate). However, local AST mutations cannot detect high-level API design antipatterns or memory leak regressions.
+                        Operator and return mutations enforce local logic coverage (&ge;80% kill rate) but do not detect architectural issues or memory leaks.
                     </div>
                 </div>
                 <div class="limitation-card">
                     <div class="limitation-title">2. Tier 3 Hard Task Invariant Collisions</div>
                     <div class="limitation-body">
-                        Hard tier tasks spanning parser state machines and lifecycle hooks risk colliding with legacy click regression invariants. Multi-method coordination results in lower raw synthesis yield compared to single-method guards.
+                        Hard-tier edits across parser state machines and lifecycle hooks can conflict with existing Click regression tests, lowering candidate synthesis yield.
                     </div>
                 </div>
                 <div class="limitation-card">
-                    <div class="limitation-title">3. Repository Domain Specificity</div>
+                    <div class="limitation-title">3. Target Repository Domain Scope</div>
                     <div class="limitation-body">
-                        Evaluation on <code>pallets/click</code> tests synchronous control flow, CLI parameter parsing, and terminal formatting. It does not measure performance under asynchronous concurrency (asyncio) or distributed network I/O.
+                        Pinning to <code>pallets/click</code> exercises synchronous CLI parsing, terminal formatting, and parameter coercion rather than async concurrency or network I/O.
                     </div>
                 </div>
             </div>
         </div>
 
         <footer>
-            <span>click-bench-gen &bull; Deterministic Benchmark Synthesis Engine</span>
-            <span>Release 1.0 &bull; MIT License</span>
+            <span>click-bench-gen</span>
+            <span>pallets/click @ {metrics['metadata']['pinned_commit'][:7]}</span>
         </footer>
     </div>
 </body>
