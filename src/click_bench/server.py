@@ -350,6 +350,16 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
     # -------------------------------------------------------------------------
     # REST API Endpoints
     # -------------------------------------------------------------------------
+    @app.get("/api/health")
+    def get_health() -> Dict[str, Any]:
+        """Lightweight health check endpoint used by the SPA to detect live FastAPI backend."""
+        return {
+            "status": "ok",
+            "mode": "fastapi",
+            "pinned_commit": cfg.pinned_commit[:8],
+            "seed": cfg.seed,
+        }
+
     @app.get("/api/status")
     def get_status() -> Dict[str, Any]:
         """Return current status of all 5 pipeline stages and background runner."""

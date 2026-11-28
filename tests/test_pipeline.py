@@ -204,11 +204,17 @@ def test_web_server_endpoints(config):
     app = create_app(config)
     client = TestClient(app)
 
-    # 1. Root SPA HTML
+    # 1. Root SPA HTML & Health endpoint
     res_root = client.get("/")
     assert res_root.status_code == 200
     assert "text/html" in res_root.headers.get("content-type", "")
     assert "click-bench-gen" in res_root.text
+
+    res_health = client.get("/api/health")
+    assert res_health.status_code == 200
+    health_data = res_health.json()
+    assert health_data["status"] == "ok"
+    assert health_data["mode"] == "fastapi"
 
     # 2. Pipeline status
     res_status = client.get("/api/status")
@@ -405,6 +411,7 @@ def test_build_static_and_deployment_configs(config):
     if str(scripts_dir) not in sys.path:
         sys.path.insert(0, str(scripts_dir))
 
+    # pyrefly: ignore[missing-import]
     from build_static import build_static_bundle
 
     public_dir = build_static_bundle(project_root)
@@ -466,6 +473,64 @@ def test_build_static_and_deployment_configs(config):
     render_file = project_root / "render.yaml"
     assert render_file.exists()
     assert "click-bench-gen" in render_file.read_text(encoding="utf-8")
+
+    # Verify zero blocking alert() calls & presence of Pyodide WASM fallback and status pills
+    import re
+    for asset_path in [
+        project_root / "src" / "click_bench" / "static" / "index.html",
+        project_root / "src" / "click_bench" / "static" / "app.js",
+        public_dir / "index.html",
+        public_dir / "app.js",
+    ]:
+        text = asset_path.read_text(encoding="utf-8")
+        assert not re.search(r"\b(?:window\.)?alert\s*\(", text), f"Blocking alert() found in {asset_path}"
+
+    html_text = (public_dir / "index.html").read_text(encoding="utf-8")
+    assert "top-status-pill" in html_text
+    assert "runtime-mode-pill" in html_text
+    assert "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" in html_text
+    assert "reverifyGeneratedTaskInBrowser" in html_text
+
+    # Verify embedded Pyodide Python 3-Gate Audit script executes accurately on strong & weak logic
+    app_js_text = (public_dir / "app.js").read_text(encoding="utf-8")
+    assert "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" in app_js_text
+    m = re.search(r"const PYODIDE_ENGINE_SCRIPT = String\.raw`(.*?)`;", app_js_text, re.DOTALL)
+    assert m is not None, "PYODIDE_ENGINE_SCRIPT missing from app.js"
+    py_ns = {}
+    exec(compile(m.group(1), "pyodide_engine.py", "exec"), py_ns)
+
+    res_strong = py_ns["run_custom_three_gate_audit"](
+        "def f(x):\n    return x\n",
+        "def f(x):\n    if x > 10:\n        return x * 2\n    return x\n",
+        "from target_module import f\ndef test_f():\n    assert f(11) == 22\n    assert f(10) == 10\n",
+    )
+    assert res_strong["gate_1"]["passed"] is True
+    assert res_strong["gate_2"]["passed"] is True
+    assert res_strong["gate_3"]["mutation_kill_rate_pct"] >= 80.0
+    assert res_strong["overall_passed"] is True
+
+    res_weak = py_ns["run_custom_three_gate_audit"](
+        "def g(x):\n    return x\n",
+        "def g(x):\n    if x > 100:\n        return x * 0.8\n    return x * 0.9\n",
+        "from target_module import g\ndef test_g():\n    assert g(50) < 50\n",
+    )
+    assert res_weak["gate_1"]["passed"] is True
+    assert res_weak["gate_2"]["passed"] is True
+    assert res_weak["gate_3"]["mutation_kill_rate_pct"] < 80.0
+    assert res_weak["overall_passed"] is False
+
+
+def test_cli_app_import_and_help():
+    """Verify Typer CLI app and serve command import cleanly without missing imports."""
+    from typer.testing import CliRunner
+    from click_bench.cli import app
+
+    runner = CliRunner()
+    res = runner.invoke(app, ["serve", "--help"])
+    assert res.exit_code == 0
+    assert "--port" in res.output
+
+
 
 
 

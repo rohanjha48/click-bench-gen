@@ -6,7 +6,7 @@
   <title>click-bench-gen &bull; AI Code & Test Verification Studio</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body data-pyodide-url="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js">
 
   <!-- Site Header -->
   <header class="site-header">
@@ -16,8 +16,10 @@
         <span class="brand-badge" style="background: #0F172A; color: #FFFFFF; border-color: #0F172A;">Studio</span>
         <span class="brand-badge">pallets/click @ 874ca2b</span>
         <span class="brand-badge">Seed: 42</span>
+        <span id="top-status-pill" class="pill pill-success" title="Execution Status">Ready</span>
       </div>
       <div class="header-actions">
+        <span id="runtime-mode-pill" class="brand-badge" title="Active Python Execution Runtime">Detecting runtime...</span>
         <button id="btn-run-pipeline" class="btn btn-secondary" onclick="triggerStep('pipeline')">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
           Run Full Suite Pipeline
@@ -72,7 +74,7 @@
             <label class="filter-label" for="audit-preset-selector">Load Preset:</label>
             <select id="audit-preset-selector" class="filter-select" style="min-width: 320px;">
               <option value="strong">Click Option Validator (Strong Test Suite &ge; 80% Kill Rate)</option>
-              <option value="weak">AI Shortcut Trap: Tier Discount (Weak Unit Test Example)</option>
+              <option value="weak">AI Shortcut Trap: Tier Discount (Weak Test Suite &lt; 80% Kill Rate)</option>
               <option value="context_hook">Context Lifecycle State Hook (Click Core Pattern)</option>
               <option value="blank">Custom / Blank Workbench</option>
             </select>
@@ -123,15 +125,21 @@
         </div>
       </div>
 
+      <!-- Inline Status / Validation Banner (Replaces blocking browser alerts) -->
+      <div id="audit-inline-notice" class="inline-notice" style="display: none;"></div>
+
       <!-- Audit Results & Mutation Scorecard (Dynamically Rendered) -->
       <div id="audit-results-container" class="audit-scorecard" style="display: none;">
         <!-- Verdict Banner -->
         <div id="audit-verdict-banner" class="audit-verdict-banner">
           <div>
             <div id="audit-verdict-text" style="font-size: 15px; font-weight: 700; color: var(--ink-primary);">VERIFICATION PASSED</div>
-            <div style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">Executed in isolated temporary sandbox with AST code mutation engine.</div>
+            <div id="audit-verdict-subtitle" style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">Executed in isolated sandbox with AST code mutation engine.</div>
           </div>
-          <span id="audit-verdict-pill" class="pill pill-success">All 3 Gates Passed</span>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span id="audit-runtime-badge" class="pill">Sandbox</span>
+            <span id="audit-verdict-pill" class="pill pill-success">All 3 Gates Passed</span>
+          </div>
         </div>
 
         <!-- 3 Gates Status Cards -->
@@ -271,17 +279,29 @@
         <span id="gen-step-5" class="gen-tracker-step" data-title="5. Gate 3 (AST Mutation Killed)">&bull; 5. Gate 3 (AST Mutation Killed)</span>
       </div>
 
+      <!-- Inline Notice for Tab 2 Generator -->
+      <div id="gen-inline-notice" class="inline-notice" style="display: none;"></div>
+
       <!-- Resulting Artifacts Viewer -->
       <div id="gen-artifacts-container" style="display: none;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
           <div>
             <h2 id="gen-task-title" style="font-size: 16px; font-weight: 700;">Synthesized Feature</h2>
-            <div id="gen-task-meta" style="display: flex; gap: 8px; margin-top: 4px;"></div>
+            <div id="gen-task-meta" style="display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap;"></div>
           </div>
-          <div style="font-size: 12px; color: var(--success-ink); font-weight: 600;">
-            &check; Verified in isolated worktree with 100% test passing &amp; mutant killed.
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span id="gen-verified-note" style="font-size: 12px; color: var(--success-ink); font-weight: 600;">
+              &check; Verified with 100% test passing &amp; mutant killed.
+            </span>
+            <button id="btn-reverify-pyodide" class="btn btn-secondary btn-sm" onclick="reverifyGeneratedTaskInBrowser()">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+              Re-Verify Mutants Live in Browser
+            </button>
           </div>
         </div>
+
+        <!-- Optional Pyodide Live Re-Verification Scorecard -->
+        <div id="gen-reverify-results" class="reverify-panel" style="display: none; margin-bottom: 16px;"></div>
 
         <div class="split-viewer">
           <!-- Pane 1: Specification -->
@@ -290,7 +310,7 @@
               <span>specification.md</span>
               <div style="display: flex; gap: 6px;">
                 <button class="btn btn-secondary btn-sm" onclick="copyToClipboard('gen-spec-content', this)">Copy</button>
-                <button class="btn btn-secondary btn-sm" onclick="downloadTextFile('specification.md', document.getElementById('gen-spec-content').innerText)">Download</button>
+                <button class="btn btn-secondary btn-sm" onclick="downloadGenArtifact('specification.md', 'specification')">Download .md</button>
               </div>
             </div>
             <div class="pane-content">
@@ -304,7 +324,7 @@
               <span>solution.patch</span>
               <div style="display: flex; gap: 6px;">
                 <button class="btn btn-secondary btn-sm" onclick="copyToClipboard('gen-sol-diff', this)">Copy</button>
-                <button class="btn btn-secondary btn-sm" onclick="downloadTextFile('solution.patch', document.getElementById('gen-sol-diff').innerText)">Download</button>
+                <button class="btn btn-secondary btn-sm" onclick="downloadGenArtifact('solution.patch', 'solution_patch')">Download .patch</button>
               </div>
             </div>
             <div class="pane-content" style="padding: 0;">
@@ -318,7 +338,7 @@
               <span>test.patch</span>
               <div style="display: flex; gap: 6px;">
                 <button class="btn btn-secondary btn-sm" onclick="copyToClipboard('gen-test-diff', this)">Copy</button>
-                <button class="btn btn-secondary btn-sm" onclick="downloadTextFile('test.patch', document.getElementById('gen-test-diff').innerText)">Download</button>
+                <button class="btn btn-secondary btn-sm" onclick="downloadGenArtifact('test.patch', 'test_patch')">Download .patch</button>
               </div>
             </div>
             <div class="pane-content" style="padding: 0;">
@@ -462,11 +482,11 @@
             <label class="filter-label" for="filter-archetype">Archetype:</label>
             <select id="filter-archetype" class="filter-select">
               <option value="all">All Archetypes (5)</option>
-              <option value="new_option_or_flag">New Option / Flag</option>
-              <option value="custom_type_parsing">Custom Type Parsing</option>
-              <option value="context_override_behavior">Context Override Behavior</option>
-              <option value="error_formatting_enhancement">Error Formatting Enhancement</option>
-              <option value="shell_completion_rule">Shell Completion Rule</option>
+              <option value="option_argument_extensions">Option &amp; Argument Extensions</option>
+              <option value="context_invocation_flow">Context Invocation Flow</option>
+              <option value="formatting_styling_output">Formatting &amp; Styling Output</option>
+              <option value="types_coercion_protocols">Types &amp; Coercion Protocols</option>
+              <option value="shell_completion_introspection">Shell Completion &amp; Introspection</option>
             </select>
           </div>
           <div class="filter-group">
@@ -745,7 +765,7 @@
     <div id="terminal-bar-toggle" class="terminal-bar">
       <div style="display: flex; align-items: center;">
         <span id="terminal-indicator" class="terminal-indicator"></span>
-        <span><strong>click-bench live runner</strong> &bull; Server-Sent Events (SSE)</span>
+        <span><strong>click-bench live runner</strong> &bull; <span id="terminal-runtime-label">Server-Sent Events (SSE)</span></span>
       </div>
       <div style="color: #A1A1AA; font-size: 11px;">
         Click to toggle live logs &uarr;&darr;
