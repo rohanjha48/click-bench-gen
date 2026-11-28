@@ -1,0 +1,177 @@
+{
+  "strong": {
+    "success": true,
+    "overall_passed": true,
+    "gate_1": {
+      "passed": true,
+      "exit_code": 1,
+      "summary": "Fail-to-Pass verified: Test correctly fails on baseline code (absent feature detected).",
+      "output": "FAILED test_target_module.py::test_option_validator_min_length - AssertionError: assert False is True\nFAILED test_target_module.py::test_option_validator_disallow_spaces_and_trailing - AssertionError: assert False is True\n2 failed, 3 passed in 0.04s"
+    },
+    "gate_2": {
+      "passed": true,
+      "exit_code": 0,
+      "summary": "Implementation verified: Test suite passes with proposed changes.",
+      "output": "5 passed in 0.03s"
+    },
+    "gate_3": {
+      "passed": true,
+      "mutation_kill_rate_pct": 100.0,
+      "total_mutants": 10,
+      "killed_mutants": 10,
+      "survived_mutants": 0,
+      "summary": "Production Grade: 100.0% mutation kill rate (>= 80% threshold). Test suite killed all 10 injected code mutations.",
+      "weak_spots": [],
+      "mutants": [
+        {
+          "id": "mutant_001",
+          "strategy": "comparison_inversion",
+          "lineno": 9,
+          "description": "Inverted comparison operator: len(name) < self.min_length -> len(name) >= self.min_length",
+          "status": "KILLED",
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -9,3 +9,3 @@\n-        if not name or len(name) < self.min_length:\n+        if not name or len(name) >= self.min_length:\n             return False"
+        },
+        {
+          "id": "mutant_002",
+          "strategy": "boolean_negation",
+          "lineno": 11,
+          "description": "Negated boolean condition: if not name.startswith(self.prefix) -> if name.startswith(self.prefix)",
+          "status": "KILLED",
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -11,3 +11,3 @@\n-        if not name.startswith(self.prefix):\n+        if name.startswith(self.prefix):\n             return False"
+        },
+        {
+          "id": "mutant_003",
+          "strategy": "literal_replacement",
+          "lineno": 14,
+          "description": "Swapped return boolean literal True with False",
+          "status": "KILLED",
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -14,3 +14,3 @@\n-        return True\n+        return False"
+        },
+        {
+          "id": "mutant_004",
+          "strategy": "boundary_mutator",
+          "lineno": 13,
+          "description": "Removed trailing dash check: name.endswith('-')",
+          "status": "KILLED",
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -13,3 +13,3 @@\n-        if ' ' in name or name.endswith('-'):\n+        if ' ' in name:\n             return False"
+        }
+      ]
+    }
+  },
+  "weak": {
+    "success": true,
+    "overall_passed": false,
+    "gate_1": {
+      "passed": true,
+      "exit_code": 1,
+      "summary": "Fail-to-Pass verified: Test correctly fails on baseline code (absent feature detected).",
+      "output": "FAILED test_target_module.py::test_discount_superficial - assert 50 < 50\n1 failed in 0.03s"
+    },
+    "gate_2": {
+      "passed": true,
+      "exit_code": 0,
+      "summary": "Implementation verified: Test suite passes with proposed changes.",
+      "output": "1 passed in 0.02s"
+    },
+    "gate_3": {
+      "passed": false,
+      "mutation_kill_rate_pct": 11.1,
+      "total_mutants": 9,
+      "killed_mutants": 1,
+      "survived_mutants": 8,
+      "summary": "Weak Test Suite: 11.1% mutation kill rate (< 80% threshold). Test suite failed to catch 8 injected code mutations.",
+      "weak_spots": [
+        {
+          "lineno": 4,
+          "description": "Inverted VIP price threshold condition (> 100 to <= 100)",
+          "strategy": "comparison_inversion"
+        },
+        {
+          "lineno": 5,
+          "description": "Altered VIP high discount rate (0.8 to 0.5)",
+          "strategy": "arithmetic_mutator"
+        },
+        {
+          "lineno": 7,
+          "description": "Dropped non-VIP baseline return (always returns discounted price)",
+          "strategy": "return_replacement"
+        }
+      ],
+      "mutants": [
+        {
+          "id": "mutant_001",
+          "strategy": "comparison_inversion",
+          "lineno": 4,
+          "description": "Inverted price > 100 to price <= 100",
+          "status": "SURVIVED",
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -4,3 +4,3 @@\n-    if is_vip and price > 100:\n+    if is_vip and price <= 100:\n         return price * 0.8"
+        },
+        {
+          "id": "mutant_002",
+          "strategy": "arithmetic_mutator",
+          "lineno": 5,
+          "description": "Mutated price * 0.8 to price * 0.5",
+          "status": "SURVIVED",
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -5,3 +5,3 @@\n-        return price * 0.8\n+        return price * 0.5"
+        },
+        {
+          "id": "mutant_003",
+          "strategy": "return_replacement",
+          "lineno": 8,
+          "description": "Swapped return price with return 0.0",
+          "status": "SURVIVED",
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -8,3 +8,3 @@\n-    return price\n+    return 0.0"
+        }
+      ]
+    }
+  },
+  "context_hook": {
+    "success": true,
+    "overall_passed": true,
+    "gate_1": {
+      "passed": true,
+      "exit_code": 1,
+      "summary": "Fail-to-Pass verified: Test correctly fails on baseline code (absent feature detected).",
+      "output": "FAILED test_target_module.py::test_context_hooks_and_double_invocation - AttributeError: 'InvocationContext' object has no attribute 'register_hook'\n1 failed in 0.03s"
+    },
+    "gate_2": {
+      "passed": true,
+      "exit_code": 0,
+      "summary": "Implementation verified: Test suite passes with proposed changes.",
+      "output": "1 passed in 0.03s"
+    },
+    "gate_3": {
+      "passed": true,
+      "mutation_kill_rate_pct": 90.0,
+      "total_mutants": 10,
+      "killed_mutants": 9,
+      "survived_mutants": 1,
+      "summary": "Resilient Test Suite: 90.0% mutation kill rate (>= 80% threshold). Test suite killed 9 of 10 injected code mutations.",
+      "weak_spots": [
+        {
+          "lineno": 14,
+          "description": "Replaced string join separator with space",
+          "strategy": "string_mutator"
+        }
+      ],
+      "mutants": [
+        {
+          "id": "mutant_001",
+          "strategy": "membership_inversion",
+          "lineno": 8,
+          "description": "Inverted hook deduplication: hook_name not in self.hooks -> hook_name in self.hooks",
+          "status": "KILLED",
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -8,3 +8,3 @@\n-        if hook_name not in self.hooks:\n+        if hook_name in self.hooks:\n             self.hooks.append(hook_name)"
+        },
+        {
+          "id": "mutant_002",
+          "strategy": "exception_drop",
+          "lineno": 12,
+          "description": "Suppressed RuntimeError on double invocation",
+          "status": "KILLED",
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -12,3 +12,2 @@\n-        if self.invoked:\n-            raise RuntimeError('Context already invoked')\n+        pass"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: click-bench-gen
+    runtime: docker
+    plan: standard
+    region: oregon
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: HOST
+        value: 0.0.0.0
+      - key: PYTHONUNBUFFERED
+        value: 1

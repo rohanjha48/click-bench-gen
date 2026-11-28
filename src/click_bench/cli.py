@@ -323,8 +323,8 @@ def pipeline(
 
 @app.command()
 def serve(
-    host: str = typer.Option("127.0.0.1", "--host", "-h", help="Host interface to bind server."),
-    port: int = typer.Option(8000, "--port", "-p", help="Port to listen on."),
+    host: str = typer.Option(os.environ.get("HOST", "127.0.0.1"), "--host", "-h", help="Host interface to bind server."),
+    port: int = typer.Option(int(os.environ.get("PORT", "8000")), "--port", "-p", help="Port to listen on."),
     reload: bool = typer.Option(False, "--reload", help="Enable uvicorn hot reloading."),
     seed: int = typer.Option(42, "--seed", "-s", help="Default pipeline seed."),
 ) -> None:

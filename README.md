@@ -212,6 +212,36 @@ pytest tests/test_pipeline.py -v
 
 ---
 
+## Hybrid Deployment: Cloudflare Pages & Full Container Hosts
+
+`click-bench-gen` supports seamless dual-target deployments out of the box:
+
+### 1. Cloudflare Pages / Workers Static CDN (`npx wrangler deploy`)
+Deploy static assets to Cloudflare with zero backend dependencies:
+```bash
+# 1. Build self-contained static distribution bundle
+python scripts/build_static.py
+
+# 2. Deploy to Cloudflare
+npx wrangler deploy
+```
+- Configured via `wrangler.jsonc` with `"assets": { "directory": "./public" }`.
+- Includes full static JSON snapshots in `public/data/` (`ast.json`, `tasks.json`, `benchmark.json`, `presets_audit.json`).
+- Interactive SPA runs with client-side fallback, allowing complete exploration of the 15 verified tasks, AST token efficiency analyzer, and precomputed 3-Gate mutation testing presets.
+
+### 2. Full-Stack Container Deployment (Render, Railway, Docker)
+Deploy the live Python execution sandbox and real-time SSE runner:
+```bash
+# Build and run Docker container locally:
+docker build -t click-bench .
+docker run -p 8000:8000 -e PORT=8000 click-bench
+```
+- Includes `render.yaml` for 1-click Render web service deployment.
+- Automatically binds to `$PORT` and `$HOST` (defaulting to `0.0.0.0:8000`).
+- Provides live pytest sandbox execution, on-demand AST mutation audits (`/api/audit-custom`), and real-time step execution via Server-Sent Events.
+
+---
+
 ## Packaging Clean Submission Archive
 
 To build a clean, lightweight distribution zip (< 5 MB) excluding caches and virtual environments:

@@ -1,0 +1,39 @@
+{
+  "is_running": false,
+  "active_step": null,
+  "started_at": null,
+  "ast_analyzed": true,
+  "candidates_count": 15,
+  "verified_count": 15,
+  "has_benchmark": true,
+  "has_metrics": true,
+  "pinned_commit": "874ca2bc",
+  "seed": 42,
+  "steps": {
+    "step1_ast": {
+      "name": "Static AST Analysis",
+      "status": "Ready",
+      "verified": true
+    },
+    "step2_synthesize": {
+      "name": "Task Synthesis",
+      "status": "15 Tasks",
+      "verified": true
+    },
+    "step3_validate": {
+      "name": "3-Gate Sandbox",
+      "status": "15 Verified",
+      "verified": true
+    },
+    "step4_benchmark": {
+      "name": "Multi-LLM Benchmark",
+      "status": "Complete",
+      "verified": true
+    },
+    "step5_report": {
+      "name": "Metrics & Dashboard",
+      "status": "Ready",
+      "verified": true
+    }
+  }
+}

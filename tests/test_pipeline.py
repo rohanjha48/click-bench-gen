@@ -394,4 +394,79 @@ def test_generate_single_endpoint(config):
     assert "validation_record" in data
 
 
+def test_build_static_and_deployment_configs(config):
+    """Verify scripts/build_static.py builds public/ bundle and deployment configurations exist."""
+    import json
+    import sys
+    from pathlib import Path
+
+    project_root = Path(__file__).resolve().parent.parent
+    scripts_dir = project_root / "scripts"
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+
+    from build_static import build_static_bundle
+
+    public_dir = build_static_bundle(project_root)
+    assert public_dir.exists()
+    assert (public_dir / "index.html").exists()
+    assert (public_dir / "style.css").exists()
+    assert (public_dir / "app.js").exists()
+    assert (public_dir / "static" / "style.css").exists()
+    assert (public_dir / "static" / "app.js").exists()
+
+    # Verify JSON data snapshots
+    data_dir = public_dir / "data"
+    assert (data_dir / "status.json").exists()
+    assert (data_dir / "ast.json").exists()
+    assert (data_dir / "tasks.json").exists()
+    assert (data_dir / "benchmark.json").exists()
+    assert (data_dir / "metrics.json").exists()
+    assert (data_dir / "presets_audit.json").exists()
+
+    # Inspect JSON contents
+    status_data = json.loads((data_dir / "status.json").read_text(encoding="utf-8"))
+    assert status_data["ast_analyzed"] is True
+    assert status_data["candidates_count"] >= 15
+
+    ast_data = json.loads((data_dir / "ast.json").read_text(encoding="utf-8"))
+    assert "summary" in ast_data
+    assert "modules" in ast_data
+    assert "efficiency" in ast_data
+
+    tasks_data = json.loads((data_dir / "tasks.json").read_text(encoding="utf-8"))
+    assert len(tasks_data) >= 15
+    first_tid = tasks_data[0]["task_id"]
+    assert (data_dir / "tasks" / f"{first_tid}.json").exists()
+
+    bench_data = json.loads((data_dir / "benchmark.json").read_text(encoding="utf-8"))
+    assert bench_data["has_benchmark"] is True
+    assert "models_benchmark" in bench_data
+
+    presets_data = json.loads((data_dir / "presets_audit.json").read_text(encoding="utf-8"))
+    assert "strong" in presets_data
+    assert "weak" in presets_data
+    assert "context_hook" in presets_data
+    assert presets_data["strong"]["overall_passed"] is True
+
+    # Verify Cloudflare wrangler.jsonc
+    wrangler_file = project_root / "wrangler.jsonc"
+    assert wrangler_file.exists()
+    wrangler_conf = json.loads(wrangler_file.read_text(encoding="utf-8"))
+    assert wrangler_conf["name"] == "click-bench-gen"
+    assert wrangler_conf["assets"]["directory"] == "./public"
+
+    # Verify Dockerfile & render.yaml
+    dockerfile = project_root / "Dockerfile"
+    assert dockerfile.exists()
+    df_content = dockerfile.read_text(encoding="utf-8")
+    assert "FROM python:3.11-slim" in df_content
+    assert "click-bench serve" in df_content
+
+    render_file = project_root / "render.yaml"
+    assert render_file.exists()
+    assert "click-bench-gen" in render_file.read_text(encoding="utf-8")
+
+
+
 

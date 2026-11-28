@@ -62,9 +62,19 @@ find "${PROJECT_ROOT}" -name ".pytest_cache" -type d -exec rm -rf {} + 2>/dev/nu
 find "${PROJECT_ROOT}" -name ".DS_Store" -delete 2>/dev/null || true
 find "${PROJECT_ROOT}" -name "._*" -delete 2>/dev/null || true
 
+# Resolve best Python binary (active virtualenv or system python)
+PY_BIN="${PROJECT_ROOT}/.venv/bin/python"
+if [ ! -f "${PY_BIN}" ]; then
+    PY_BIN="python3"
+fi
+
+# 2.5 Build production static bundle for Cloudflare / static distribution
+echo "Building static bundle in public/..."
+"${PY_BIN}" "${SCRIPT_DIR}/build_static.py"
+
 # 3. Create clean zip archive using python for cross-platform exclusion control
 echo "Building clean zip archive..."
-python3 - <<EOF
+"${PY_BIN}" - <<EOF
 import os
 import sys
 import zipfile
