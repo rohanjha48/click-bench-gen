@@ -19,6 +19,7 @@ from click_bench.config import (
     TaskCandidate,
 )
 from click_bench.sandbox import GitWorktreeSandbox
+from click_bench.security import redact_secrets
 
 
 def _get_task_seed(model_name: str, task_id: str, seed: int) -> int:
@@ -169,7 +170,7 @@ class ModelSolver:
         try:
             # pyrefly: ignore[missing-import]
             import openai
-            client = openai.OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+            client = openai.OpenAI(api_key=os.environ.get("OPENAI_API_KEY"), timeout=30.0)
             prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
             actual_model = self.model_name.replace("openai:", "")
 
@@ -205,13 +206,13 @@ class ModelSolver:
             patch = self._extract_diff(content)
             return patch, tokens
         except Exception as e:
-            return f"# OpenAI API call error: {e}", 0
+            return f"# OpenAI API call error: {redact_secrets(str(e))}", 0
 
     def _call_anthropic(self, candidate: TaskCandidate) -> Tuple[str, int]:
         try:
             # pyrefly: ignore[missing-import]
             import anthropic
-            client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
+            client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"), timeout=30.0)
             prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
             actual_model = self.model_name.replace("anthropic:", "")
             res = client.messages.create(
@@ -225,7 +226,7 @@ class ModelSolver:
             patch = self._extract_diff(content)
             return patch, tokens
         except Exception as e:
-            return f"# Anthropic API call error: {e}", 0
+            return f"# Anthropic API call error: {redact_secrets(str(e))}", 0
 
     def _call_gemini(self, candidate: TaskCandidate) -> Tuple[str, int]:
         try:
@@ -235,12 +236,12 @@ class ModelSolver:
             actual_model = self.model_name.replace("gemini:", "")
             model = genai.GenerativeModel(actual_model)
             prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
-            res = model.generate_content(prompt)
+            res = model.generate_content(prompt, request_options={"timeout": 30})
             content = res.text or ""
             patch = self._extract_diff(content)
             return patch, 800
         except Exception as e:
-            return f"# Gemini API call error: {e}", 0
+            return f"# Gemini API call error: {redact_secrets(str(e))}", 0
 
     def _extract_diff(self, text: str) -> str:
         """Extract diff block from LLM markdown response."""

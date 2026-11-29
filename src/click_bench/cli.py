@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 from typing import List, Optional
+from dotenv import load_dotenv
 import typer
 from rich.console import Console
 from rich.panel import Panel
@@ -24,7 +25,10 @@ from click_bench.config import (
 )
 from click_bench.reporter import BenchmarkReporter
 from click_bench.sandbox import ThreeGateVerificationEngine
+from click_bench.security import hash_password
 from click_bench.synthesizer import TaskSynthesizer
+
+load_dotenv(override=False)
 
 app = typer.Typer(
     name="click-bench",
@@ -319,11 +323,31 @@ def pipeline(
     console.print(Panel.fit("[bold green]Pipeline Completed[/bold green]"))
 
 
+@app.command("hash-password")
+def hash_admin_password(
+    password: str = typer.Option(
+        ...,
+        "--password",
+        prompt=True,
+        confirmation_prompt=True,
+        hide_input=True,
+        help="Password to hash with salted scrypt for CLICK_BENCH_ADMIN_PASSWORD_HASH.",
+    ),
+) -> None:
+    """Generate a salted scrypt password hash for CLICK_BENCH_ADMIN_PASSWORD_HASH."""
+    try:
+        hashed = hash_password(password)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1)
+    console.print(f"CLICK_BENCH_ADMIN_PASSWORD_HASH={hashed}")
+
+
 @app.command()
 def serve(
     host: str = typer.Option(os.environ.get("HOST", "127.0.0.1"), "--host", "-h", help="Host interface to bind server."),
     port: int = typer.Option(int(os.environ.get("PORT", "8000")), "--port", "-p", help="Port to listen on."),
-    reload: bool = typer.Option(False, "--reload", help="Enable uvicorn hot reloading."),
+    reload: bool = typer.Option(False, "--reload", help="Enable uvicorn hot reloading (dev only)."),
     seed: int = typer.Option(42, "--seed", "-s", help="Default pipeline seed."),
 ) -> None:
     """Start the FastAPI web server."""
@@ -331,18 +355,33 @@ def serve(
         console.print(f"[red]Port must be between 1 and 65535. Got: {port}[/red]")
         raise typer.Exit(code=1)
 
+    is_production = os.environ.get("CLICK_BENCH_ENV", "development").strip().lower() == "production"
+    if reload:
+        if is_production:
+            console.print("[red]Refusing to enable --reload when CLICK_BENCH_ENV=production; forcing reload=False.[/red]")
+            reload = False
+        else:
+            console.print("[yellow]Warning: --reload is for development only. Do not use in production.[/yellow]")
+
     import uvicorn
     from click_bench.server import create_app
 
     cfg = get_config(seed=seed)
+    fastapi_app = create_app(cfg)
+    security = fastapi_app.state.security
+
+    if is_production and not security.auth_configured:
+        console.print("[yellow]Warning: Production mode active without CLICK_BENCH_API_KEY or CLICK_BENCH_ADMIN_PASSWORD_HASH; admin routes are locked.[/yellow]")
+    elif not is_production and security.local_dev_token:
+        console.print(f"[dim]Local Admin Token (dev only): {security.local_dev_token}[/dim]")
+
     console.print(Panel.fit(
         f"[bold cyan]click-bench-gen Web Server[/bold cyan]\n"
         f"URL:    [bold green]http://{host}:{port}[/bold green]\n"
         f"Target: [white]{cfg.target_repo}[/white] ({cfg.pinned_commit[:8]})"
     ))
 
-    fastapi_app = create_app(cfg)
-    uvicorn.run(fastapi_app, host=host, port=port, reload=reload)
+    uvicorn.run(fastapi_app, host=host, port=port, reload=reload, server_header=False)
 
 
 if __name__ == "__main__":

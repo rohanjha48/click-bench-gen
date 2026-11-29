@@ -219,10 +219,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
 
     logger.info("Building static bundle at: %s", public_dir)
 
-    # 1. Prepare clean directory tree
-    if public_dir.exists():
-        shutil.rmtree(public_dir)
-
+    # 1. Prepare directory tree in-place (avoids iCloud/Finder rmtree race duplicates)
     public_dir.mkdir(parents=True, exist_ok=True)
     data_dir.mkdir(parents=True, exist_ok=True)
     tasks_dir.mkdir(parents=True, exist_ok=True)
@@ -468,6 +465,23 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     # 8. Export precomputed preset audits
     (data_dir / "presets_audit.json").write_text(json.dumps(PRECOMPUTED_PRESET_AUDITS, indent=2), encoding="utf-8")
     logger.info("Exported precomputed preset audits to public/data/presets_audit.json")
+
+    # 9. Emit Cloudflare static security headers (_headers)
+    cf_headers = "\n".join([
+        "/*",
+        "  X-Content-Type-Options: nosniff",
+        "  X-Frame-Options: DENY",
+        "  X-XSS-Protection: 1; mode=block",
+        "  Referrer-Policy: strict-origin-when-cross-origin",
+        "  Permissions-Policy: camera=(), microphone=(), geolocation=()",
+        "  Cross-Origin-Opener-Policy: same-origin",
+        "  X-Permitted-Cross-Domain-Policies: none",
+        "  Strict-Transport-Security: max-age=31536000; includeSubDomains",
+        "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self'; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';",
+        "",
+    ])
+    (public_dir / "_headers").write_text(cf_headers, encoding="utf-8")
+    logger.info("Exported public/_headers")
 
     total_files = sum(1 for _ in public_dir.rglob("*") if _.is_file())
     total_bytes = sum(_.stat().st_size for _ in public_dir.rglob("*") if _.is_file())

@@ -118,9 +118,11 @@ def test_git_worktree_sandbox_lifecycle(config):
     assert saved_path is not None and not saved_path.exists()
 
 
-def test_stratified_task_synthesis_15_tasks(config):
+def test_stratified_task_synthesis_15_tasks(config, tmp_path):
     """Verify synthesizer produces all 15 tasks across 5 archetypes and 3 tiers."""
-    synth = TaskSynthesizer(config)
+    iso_cfg = config.model_copy(update={"candidates_dir": tmp_path / "candidates"})
+    iso_cfg.ensure_directories()
+    synth = TaskSynthesizer(iso_cfg)
     tasks = synth.synthesize_suite(count=15, seed=42)
     assert len(tasks) == 15
 
@@ -275,13 +277,29 @@ def test_web_server_endpoints(config):
     assert "gate_verification" in metrics_data
     assert metrics_data["gate_verification"]["total_verified"] == 15
 
-    res_invalid_run = client.post("/api/run/invalid_step_xyz")
+    # Admin routes require authentication by default
+    res_unauth_run = client.post("/api/run/invalid_step_xyz")
+    assert res_unauth_run.status_code == 401
+
+    admin_token = app.state.security.local_dev_token
+    assert admin_token
+    res_invalid_run = client.post(
+        "/api/run/invalid_step_xyz",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
     assert res_invalid_run.status_code == 400
+
+    # OpenAPI / debug docs disabled by default
+    assert client.get("/docs").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
 
     # Path traversal and input validation tests
     res_traversal_ast = client.get("/api/ast/source?file=../../../../etc/passwd")
     assert res_traversal_ast.status_code == 400
     assert "path traversal" in res_traversal_ast.json()["detail"].lower()
+
+    res_outside_click_src = client.get("/api/ast/source?file=setup.py")
+    assert res_outside_click_src.status_code == 400
 
     res_traversal_task = client.get("/api/tasks/../../etc/passwd")
     assert res_traversal_task.status_code in (400, 404)
@@ -539,6 +557,192 @@ def test_cli_app_import_and_help():
     res_bad_port = runner.invoke(app, ["serve", "--port", "99999"])
     assert res_bad_port.exit_code != 0
 
+    res_hash = runner.invoke(app, ["hash-password", "--password", "StrongPass!2026"])
+    assert res_hash.exit_code == 0
+    assert "CLICK_BENCH_ADMIN_PASSWORD_HASH=scrypt$" in res_hash.output
+
+
+def test_security_comprehensive_hardening(config, monkeypatch, tmp_path):
+    """Verify auth/RBAC, scrypt hashing, AST sandbox, env isolation, CORS, headers, rate limit, and XSS."""
+    from starlette.testclient import TestClient
+    from click_bench.config import BenchmarkRecord, GateResult, TaskValidationRecord
+    from click_bench.reporter import BenchmarkReporter
+    from click_bench.security import hash_password, verify_password
+    from click_bench.server import create_app
+
+    # 1. Password hashing (salted scrypt + constant-time verification + weak format rejection)
+    pw_hash = hash_password("SuperSecretAdmin!99")
+    assert pw_hash.startswith("scrypt$16384$8$1$")
+    assert verify_password("SuperSecretAdmin!99", pw_hash) is True
+    assert verify_password("WrongPassword", pw_hash) is False
+    assert verify_password("SuperSecretAdmin!99", "plaintext_password") is False
+
+    # Configure admin credentials and production flags cleanly for test app
+    monkeypatch.setenv("CLICK_BENCH_ADMIN_PASSWORD_HASH", pw_hash)
+    monkeypatch.setenv("CLICK_BENCH_API_KEY", "test_admin_bearer_secret_123456")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-secret-should-never-leak-into-sandbox")
+    monkeypatch.setenv("CLICK_BENCH_CORS_ORIGINS", "http://localhost:8000")
+
+    app = create_app(config)
+    client = TestClient(app)
+
+    # 2. Security headers present on 200 AND 401/404 responses (middleware order verification)
+    for path, expected_code in [("/api/health", 200), ("/api/run/step1_ast", 401), ("/openapi.json", 404)]:
+        res = client.post(path) if path.startswith("/api/run/") else client.get(path)
+        assert res.status_code == expected_code
+        assert res.headers.get("X-Content-Type-Options") == "nosniff"
+        assert res.headers.get("X-Frame-Options") == "DENY"
+        assert res.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+        assert res.headers.get("Cross-Origin-Opener-Policy") == "same-origin"
+        assert "frame-ancestors 'none'" in res.headers.get("Content-Security-Policy", "")
+        assert "object-src 'none'" in res.headers.get("Content-Security-Policy", "")
+
+    # 3. Admin auth lifecycle: login via scrypt password -> HttpOnly cookie -> logout revocation
+    assert client.get("/api/auth/me").json()["authenticated"] is False
+    assert client.get("/api/admin/security-status").status_code == 401
+    assert client.get("/api/logs/stream").status_code == 401
+
+    bad_login = client.post("/api/auth/login", json={"password": "wrong"})
+    assert bad_login.status_code == 401
+
+    good_login = client.post("/api/auth/login", json={"password": "SuperSecretAdmin!99"})
+    assert good_login.status_code == 200
+    assert good_login.json()["role"] == "admin"
+    assert "httponly" in good_login.headers.get("set-cookie", "").lower()
+    assert "samesite=strict" in good_login.headers.get("set-cookie", "").lower()
+
+    assert client.get("/api/auth/me").json()["role"] == "admin"
+    sec_status = client.get("/api/admin/security-status")
+    assert sec_status.status_code == 200
+    assert sec_status.json()["password_hash_configured"] is True
+    assert "test_admin_bearer_secret" not in sec_status.text
+
+    client.post("/api/auth/logout")
+    assert client.get("/api/admin/security-status").status_code == 401
+
+    # 4. Bearer API key auth works on admin endpoints with bounded query checks
+    res_bad_count = client.post(
+        "/api/run/step1_ast?count=999999",
+        headers={"Authorization": "Bearer test_admin_bearer_secret_123456"},
+    )
+    assert res_bad_count.status_code == 422
+
+    # 5. Fail closed in production mode when no credentials configured
+    monkeypatch.setenv("CLICK_BENCH_ENV", "production")
+    monkeypatch.delenv("CLICK_BENCH_ADMIN_PASSWORD_HASH", raising=False)
+    monkeypatch.delenv("CLICK_BENCH_API_KEY", raising=False)
+    prod_app = create_app(config)
+    prod_client = TestClient(prod_app)
+    assert prod_app.state.security.local_dev_token is None
+    assert prod_client.post("/api/run/step1_ast").status_code == 401
+    assert prod_client.post("/api/auth/login", json={"password": "anything"}).status_code == 401
+    monkeypatch.setenv("CLICK_BENCH_ENV", "development")
+
+    # 6. AST injection & sandbox escape vectors blocked in /api/audit-custom
+    ast_client = TestClient(create_app(config))
+    malicious_payloads = [
+        ("import os\nx = 1\n", "def test_x(): pass\n", "Disallowed import"),
+        ("import math, os\nx = 1\n", "def test_x(): pass\n", "Disallowed import"),
+        ("x = __import__('os')\n", "def test_x(): pass\n", "Disallowed identifier"),
+        ("x = open('/etc/passwd').read()\n", "def test_x(): pass\n", "Disallowed identifier"),
+        ("x = eval('1+1')\n", "def test_x(): pass\n", "Disallowed identifier"),
+        ("x = ().__class__.__bases__[0].__subclasses__()\n", "def test_x(): pass\n", "Disallowed attribute"),
+        ("x = 1\n", "def test_leak(monkeypatch): pass\n", "Disallowed pytest fixture"),
+    ]
+    for mod_code, t_code, expected_err in malicious_payloads:
+        r = ast_client.post(
+            "/api/audit-custom",
+            json={"original_code": "x = 0\n", "modified_code": mod_code, "test_code": t_code},
+        )
+        assert r.status_code == 400
+        assert expected_err in r.json()["detail"]
+
+    # 7. Request size limit (413) and field code length limits enforced
+    oversized_body = "x" * 300_000
+    res_413 = client.post(
+        "/api/audit-custom",
+        content=f'{{"original_code":"","modified_code":"{oversized_body}","test_code":"pass"}}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert res_413.status_code == 413
+
+    # 8. Invalid inputs rejected cleanly on /api/generate-single
+    assert client.post("/api/generate-single", json={"module_name": "../../etc/passwd"}).status_code == 422
+    assert client.post("/api/generate-single", json={"seed": -5}).status_code == 422
+
+    # 9. CORS rejects untrusted origin and never enables allow_credentials with wildcard
+    res_cors_evil = client.options(
+        "/api/health",
+        headers={"Origin": "https://evil.com", "Access-Control-Request-Method": "GET"},
+    )
+    assert "access-control-allow-origin" not in {k.lower() for k in res_cors_evil.headers.keys()}
+    assert res_cors_evil.headers.get("Access-Control-Allow-Credentials", "false") != "true"
+
+    res_cors_ok = client.options(
+        "/api/health",
+        headers={"Origin": "http://localhost:8000", "Access-Control-Request-Method": "GET"},
+    )
+    assert res_cors_ok.headers.get("Access-Control-Allow-Origin") == "http://localhost:8000"
+
+    # 10. Rate limit triggers HTTP 429 on /api/auth/login brute-force attempts & /api/audit-custom floods
+    rate_codes = [client.post("/api/auth/login", json={"password": "bad"}).status_code for _ in range(8)]
+    assert 429 in rate_codes
+    flood_codes = [
+        ast_client.post(
+            "/api/audit-custom",
+            json={"original_code": "x=1\n", "modified_code": "x=2\n", "test_code": "def test_x(): assert True\n"},
+        ).status_code
+        for _ in range(4)
+    ]
+    assert 429 in flood_codes
+
+    # 11. Subprocess secret environment isolation in GitWorktreeSandbox
+    with GitWorktreeSandbox(config.target_repo, config.pinned_commit, tmp_path / "wt") as sb:
+        leak_test = sb.worktree_path / "tests" / "test_env_isolation_tmp.py"
+        leak_test.write_text(
+            "import os\ndef test_no_secret_env():\n"
+            "    assert 'OPENAI_API_KEY' not in os.environ\n"
+            "    assert 'CLICK_BENCH_API_KEY' not in os.environ\n",
+            encoding="utf-8",
+        )
+        rc, out = sb.run_pytest("tests/test_env_isolation_tmp.py")
+        assert rc == 0, out
+
+        # Verify path traversal blocked in _fallback_apply_patch
+        evil_patch = "--- /dev/null\n+++ b/../../escaped_secret.txt\n@@ -0,0 +1,1 @@\n+pwn\n"
+        assert sb._fallback_apply_patch(evil_patch) is False
+        assert not (sb.worktree_path.parent.parent / "escaped_secret.txt").exists()
+
+    # 12. HTML report generator escapes XSS payloads
+    rep_cfg = config.model_copy(update={"reports_dir": tmp_path / "reports"})
+    rep = BenchmarkReporter(rep_cfg)
+    cand = TaskSynthesizer(config).generate_task(
+        "task_xss", BehavioralArchetype.OPTION_ARGUMENT_EXTENSIONS, DifficultyTier.TIER_1_EASY, 42
+    )
+    cand.title = "<script>alert(1)</script>"
+    val = TaskValidationRecord(
+        task_id="task_xss",
+        passed_all_gates=True,
+        gate_1=GateResult(gate_name="G1", passed=True, exit_code=0, output="ok"),
+        gate_2=GateResult(gate_name="G2", passed=True, exit_code=0, output="ok"),
+        gate_3=GateResult(gate_name="G3", passed=True, exit_code=0, output="ok"),
+    )
+    brec = BenchmarkRecord(
+        task_id="task_xss",
+        model_name="<img src=x onerror=alert(1)>",
+        archetype=BehavioralArchetype.OPTION_ARGUMENT_EXTENSIONS,
+        difficulty=DifficultyTier.TIER_1_EASY,
+        pass_at_1=True,
+        regression_free=True,
+        syntax_valid=True,
+        execution_time_seconds=1.0,
+        tokens_used=100,
+    )
+    _, _, html_path = rep.generate_reports([cand], [val], [brec])
+    html_out = html_path.read_text(encoding="utf-8")
+    assert "<script>alert(1)</script>" not in html_out
+    assert "<img src=x onerror=alert(1)>" not in html_out
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_out
 
 
 

@@ -2,16 +2,18 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    CLICK_BENCH_ENV=production \
+    CLICK_BENCH_DEBUG=false \
+    CLICK_BENCH_TRUST_PROXY=1 \
     HOST=0.0.0.0 \
     PORT=8000
 
 WORKDIR /app
 
-# Install git and system tools for patch and pytest sandboxing
+# Install git and patch for isolated worktree sandboxing
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     patch \
-    curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy packaging configuration and source code
@@ -28,6 +30,12 @@ COPY scripts/ ./scripts/
 
 # Generate static assets for hybrid hosting
 RUN python scripts/build_static.py
+
+# Security: Run as non-root user
+RUN groupadd --gid 1001 appuser && \
+    useradd --uid 1001 --gid 1001 --create-home appuser && \
+    chown -R appuser:appuser /app /tmp
+USER appuser
 
 EXPOSE 8000
 

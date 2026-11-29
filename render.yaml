@@ -11,3 +11,9 @@ services:
         value: 0.0.0.0
       - key: PYTHONUNBUFFERED
         value: 1
+      - key: CLICK_BENCH_ENV
+        value: production
+      - key: CLICK_BENCH_DEBUG
+        value: "false"
+      - key: CLICK_BENCH_TRUST_PROXY
+        value: "1"

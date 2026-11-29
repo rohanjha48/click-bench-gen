@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import sys
@@ -19,6 +18,7 @@ from click_bench.config import (
     TaskValidationRecord,
 )
 from click_bench.mutator import ASTCodeMutator, extract_modified_lines_from_patch
+from click_bench.security import build_clean_subprocess_env, redact_secrets
 
 
 class GitWorktreeSandbox:
@@ -63,7 +63,7 @@ class GitWorktreeSandbox:
                 str(self.worktree_path),
                 self.base_commit,
             ]
-            res = subprocess.run(cmd, capture_output=True, text=True)
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
             if res.returncode == 0:
                 return self.worktree_path
 
@@ -75,11 +75,11 @@ class GitWorktreeSandbox:
             self.worktree_path,
             ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc"),
         )
-        subprocess.run(["git", "init", "-b", "main"], cwd=str(self.worktree_path), capture_output=True)
-        subprocess.run(["git", "config", "user.email", "bench@test.local"], cwd=str(self.worktree_path), capture_output=True)
-        subprocess.run(["git", "config", "user.name", "ClickBench"], cwd=str(self.worktree_path), capture_output=True)
-        subprocess.run(["git", "add", "."], cwd=str(self.worktree_path), capture_output=True)
-        subprocess.run(["git", "commit", "-m", "baseline"], cwd=str(self.worktree_path), capture_output=True)
+        subprocess.run(["git", "init", "-b", "main"], cwd=str(self.worktree_path), capture_output=True, timeout=30)
+        subprocess.run(["git", "config", "user.email", "bench@test.local"], cwd=str(self.worktree_path), capture_output=True, timeout=30)
+        subprocess.run(["git", "config", "user.name", "ClickBench"], cwd=str(self.worktree_path), capture_output=True, timeout=30)
+        subprocess.run(["git", "add", "."], cwd=str(self.worktree_path), capture_output=True, timeout=30)
+        subprocess.run(["git", "commit", "-m", "baseline"], cwd=str(self.worktree_path), capture_output=True, timeout=30)
 
         return self.worktree_path
 
@@ -100,7 +100,7 @@ class GitWorktreeSandbox:
                 "--whitespace=nowarn",
                 str(patch_file),
             ]
-            res = subprocess.run(cmd, capture_output=True, text=True)
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
             if res.returncode == 0:
                 return True, "Patch applied successfully via git apply."
 
@@ -115,7 +115,10 @@ class GitWorktreeSandbox:
                 patch_file.unlink(missing_ok=True)
 
     def _fallback_apply_patch(self, patch_content: str) -> bool:
-        """Pure-python fallback to apply simple diffs (e.g. brand new test files)."""
+        """Pure-python fallback to apply simple diffs within worktree boundaries."""
+        if not self.worktree_path:
+            return False
+        worktree_root = self.worktree_path.resolve()
         lines = patch_content.splitlines()
         i = 0
         while i < len(lines):
@@ -124,7 +127,11 @@ class GitWorktreeSandbox:
                 target_file_str = lines[i + 1][4:].strip()
                 if target_file_str.startswith("b/"):
                     target_file_str = target_file_str[2:]
-                target_path = self.worktree_path / target_file_str
+                if "\x00" in target_file_str or not target_file_str:
+                    return False
+                target_path = (worktree_root / target_file_str).resolve()
+                if not target_path.is_relative_to(worktree_root) or target_path == worktree_root:
+                    return False
                 target_path.parent.mkdir(parents=True, exist_ok=True)
 
                 # Check if new file
@@ -150,12 +157,15 @@ class GitWorktreeSandbox:
         test_path: Optional[str] = None,
         timeout_seconds: int = 40,
     ) -> Tuple[int, str]:
-        """Run pytest inside the worktree with isolated PYTHONPATH."""
+        """Run pytest inside the worktree with isolated PYTHONPATH and stripped secret env."""
         if not self.worktree_path or not self.worktree_path.exists():
             raise RuntimeError("Worktree does not exist.")
 
-        env = os.environ.copy()
-        env["PYTHONPATH"] = str(self.worktree_path / "src")
+        env = build_clean_subprocess_env(
+            sandbox_dir=str(self.worktree_path),
+            pythonpath_entries=[str(self.worktree_path / "src")],
+            disable_pytest_plugins=False,
+        )
 
         # Locate pytest binary from current venv if available, or invoke via sys.executable
         current_venv_pytest = Path(__file__).resolve().parent.parent.parent / ".venv" / "bin" / "pytest"
@@ -191,10 +201,10 @@ class GitWorktreeSandbox:
                 text=True,
                 timeout=timeout_seconds,
             )
-            output = f"{res.stdout}\n{res.stderr}".strip()
+            output = redact_secrets(f"{res.stdout}\n{res.stderr}".strip())
             return res.returncode, output
         except subprocess.TimeoutExpired as exc:
-            return -1, f"Pytest timed out after {timeout_seconds}s. Output:\n{exc.stdout}"
+            return -1, redact_secrets(f"Pytest timed out after {timeout_seconds}s. Output:\n{exc.stdout}")
 
     def cleanup(self) -> None:
         """Remove worktree and delete the temporary branch."""
@@ -212,6 +222,7 @@ class GitWorktreeSandbox:
                     ],
                     capture_output=True,
                     text=True,
+                    timeout=30,
                 )
             if self.worktree_path.exists():
                 shutil.rmtree(self.worktree_path, ignore_errors=True)
@@ -228,6 +239,7 @@ class GitWorktreeSandbox:
                 ],
                 capture_output=True,
                 text=True,
+                timeout=30,
             )
         self.branch_name = None
         self.worktree_path = None

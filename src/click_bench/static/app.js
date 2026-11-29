@@ -34,6 +34,8 @@ const state = {
   auditResult: null,
   genResult: null,
   sseConnected: false,
+  isAdmin: false,
+  pendingAdminStep: null,
 };
 
 const DEFAULT_PYODIDE_CDN_URL = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
@@ -1128,6 +1130,7 @@ function loadScriptTag(src, timeoutMs = 30000) {
     if (!existing) {
       script.src = src;
       script.async = true;
+      script.crossOrigin = "anonymous";
     }
 
     let settled = false;
@@ -1341,6 +1344,7 @@ async function runCustomAudit() {
     }
 
     if (state.backendAvailable) {
+      let apiPayloadError = null;
       try {
         logToConsole("audit", "POST /api/audit-custom", "info");
         const res = await fetch("/api/audit-custom", {
@@ -1355,6 +1359,9 @@ async function runCustomAudit() {
         const ct = (res.headers.get("content-type") || "").toLowerCase();
         if (res.ok && ct.includes("application/json")) {
           data = await res.json();
+        } else if (ct.includes("application/json") && [400, 401, 403, 413, 422, 429].includes(res.status)) {
+          const errJson = await res.json().catch(() => ({}));
+          apiPayloadError = errJson.detail || `Request rejected (${res.status}).`;
         } else {
           state.backendAvailable = false;
           updateRuntimeBadge();
@@ -1362,6 +1369,9 @@ async function runCustomAudit() {
       } catch (_) {
         state.backendAvailable = false;
         updateRuntimeBadge();
+      }
+      if (apiPayloadError) {
+        throw new Error(typeof apiPayloadError === "string" ? apiPayloadError : JSON.stringify(apiPayloadError));
       }
     }
 
@@ -1463,7 +1473,7 @@ function renderAuditResults(data, runtimeUsed = "fastapi") {
         ${weakSpots
           .map(
             (w) =>
-              `<li><strong>Line ${w.lineno || "N/A"}:</strong> ${escapeHtml(w.description)}</li>`
+              `<li><strong>Line ${escapeHtml(String(w.lineno || "N/A"))}:</strong> ${escapeHtml(w.description)}</li>`
           )
           .join("")}
       </ul>
@@ -1486,7 +1496,7 @@ function renderAuditResults(data, runtimeUsed = "fastapi") {
     tr.innerHTML = `
       <td><code>${escapeHtml(m.id)}</code></td>
       <td><span class="pill">${escapeHtml(m.strategy)}</span></td>
-      <td style="font-family: var(--font-mono);">L${m.lineno || "N/A"}</td>
+      <td style="font-family: var(--font-mono);">L${escapeHtml(String(m.lineno || "N/A"))}</td>
       <td>${escapeHtml(m.description)}</td>
       <td>${statusPill}</td>
       <td style="text-align: right;">
@@ -1620,6 +1630,7 @@ async function generateSingleFeature() {
     let data = null;
 
     if (state.backendAvailable) {
+      let apiPayloadError = null;
       try {
         setTimeout(() => setGenTrackerStep(2), 350);
         setTimeout(() => setGenTrackerStep(3), 750);
@@ -1639,6 +1650,9 @@ async function generateSingleFeature() {
           setGenTrackerStep(4);
           await sleep(150);
           setGenTrackerStep(5);
+        } else if (ct.includes("application/json") && [400, 401, 403, 413, 422, 429].includes(res.status)) {
+          const errJson = await res.json().catch(() => ({}));
+          apiPayloadError = errJson.detail || `Request rejected (${res.status}).`;
         } else {
           state.backendAvailable = false;
           updateRuntimeBadge();
@@ -1646,6 +1660,9 @@ async function generateSingleFeature() {
       } catch (_) {
         state.backendAvailable = false;
         updateRuntimeBadge();
+      }
+      if (apiPayloadError) {
+        throw new Error(typeof apiPayloadError === "string" ? apiPayloadError : JSON.stringify(apiPayloadError));
       }
     }
 
@@ -1860,7 +1877,7 @@ function renderGenReverifyResults(res) {
                     <tr class="mutant-row">
                       <td><code>${escapeHtml(m.id)}</code></td>
                       <td><span class="pill">${escapeHtml(m.strategy)}</span></td>
-                      <td style="font-family: var(--font-mono);">L${m.lineno || "N/A"}</td>
+                      <td style="font-family: var(--font-mono);">L${escapeHtml(String(m.lineno || "N/A"))}</td>
                       <td>${escapeHtml(m.description)}</td>
                       <td>${m.status === "KILLED" ? '<span class="pill pill-success">KILLED</span>' : '<span class="pill pill-warning">SURVIVED</span>'}</td>
                       <td style="text-align: right;"><button class="btn btn-secondary btn-sm" onclick="toggleReverifyMutantDiff(${idx})">Inspect Diff</button></td>
@@ -1898,7 +1915,7 @@ function setGenTrackerStep(stepNum) {
       el.textContent = el.dataset.title;
     } else if (i === stepNum) {
       el.className = "gen-tracker-step active";
-      el.innerHTML = `<span class="spinner"></span> ${el.dataset.title}`;
+      el.innerHTML = `<span class="spinner"></span> ${escapeHtml(el.dataset.title)}`;
     } else {
       el.className = "gen-tracker-step";
       el.textContent = el.dataset.title;
@@ -2032,6 +2049,125 @@ async function fetchMetrics() {
 }
 
 // ----------------------------------------------------------------------------
+// Admin Authentication Modal & Session Management
+// ----------------------------------------------------------------------------
+function updateAdminAuthButton() {
+  const btn = document.getElementById("btn-admin-auth");
+  if (!btn) return;
+  if (state.backendAvailable === true) {
+    btn.style.display = "inline-flex";
+    btn.textContent = state.isAdmin ? "Admin Sign Out" : "Admin Sign In";
+  } else {
+    btn.style.display = "none";
+  }
+}
+
+async function checkAuthStatus() {
+  if (!state.backendAvailable) {
+    state.isAdmin = false;
+    updateAdminAuthButton();
+    return false;
+  }
+  try {
+    const res = await fetch("/api/auth/me", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      state.isAdmin = Boolean(data.authenticated && data.role === "admin");
+      updateAdminAuthButton();
+      return state.isAdmin;
+    }
+  } catch (_) {}
+  state.isAdmin = false;
+  updateAdminAuthButton();
+  return false;
+}
+
+function openAdminLoginModal(pendingStep = null) {
+  state.pendingAdminStep = pendingStep;
+  const dialog = document.getElementById("admin-auth-modal");
+  const errEl = document.getElementById("admin-auth-error");
+  const input = document.getElementById("admin-secret-input");
+  if (errEl) {
+    errEl.style.display = "none";
+    errEl.textContent = "";
+  }
+  if (input) input.value = "";
+  if (dialog && typeof dialog.showModal === "function") {
+    dialog.showModal();
+  }
+}
+
+function closeAdminLoginModal() {
+  state.pendingAdminStep = null;
+  const dialog = document.getElementById("admin-auth-modal");
+  if (dialog && typeof dialog.close === "function" && dialog.open) {
+    dialog.close();
+  }
+}
+
+async function handleAdminAuthClick() {
+  if (state.isAdmin) {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch (_) {}
+    state.isAdmin = false;
+    state.sseConnected = false;
+    updateAdminAuthButton();
+    logToConsole("auth", "Signed out of admin session.", "info");
+  } else {
+    openAdminLoginModal(null);
+  }
+}
+
+async function submitAdminLogin(event) {
+  event.preventDefault();
+  const input = document.getElementById("admin-secret-input");
+  const errEl = document.getElementById("admin-auth-error");
+  const submitBtn = document.getElementById("btn-admin-submit");
+  const secret = input ? input.value.trim() : "";
+  if (!secret) return;
+
+  if (submitBtn) submitBtn.disabled = true;
+  if (errEl) {
+    errEl.style.display = "none";
+    errEl.textContent = "";
+  }
+
+  try {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: secret, api_key: secret }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (errEl) {
+        errEl.textContent = data.detail || "Invalid credentials.";
+        errEl.style.display = "block";
+      }
+      return;
+    }
+
+    state.isAdmin = true;
+    const stepToResume = state.pendingAdminStep;
+    closeAdminLoginModal();
+    updateAdminAuthButton();
+    logToConsole("auth", "Admin session authenticated.", "success");
+    if (!state.sseConnected) initSSE();
+    if (stepToResume) {
+      triggerStep(stepToResume);
+    }
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = `Authentication failed: ${err.message || err}`;
+      errEl.style.display = "block";
+    }
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
+// ----------------------------------------------------------------------------
 // Live Step Runner & SSE Logs (With Static / Pyodide Fallback)
 // ----------------------------------------------------------------------------
 async function triggerStep(stepName) {
@@ -2062,23 +2198,27 @@ async function triggerStep(stepName) {
     let triggeredRemote = false;
     if (state.backendAvailable) {
       try {
-        const res = await fetch(`/api/run/${stepName}?seed=42&count=15`, { method: "POST" });
+        const res = await fetch(`/api/run/${encodeURIComponent(stepName)}?seed=42&count=15`, { method: "POST" });
         const ct = (res.headers.get("content-type") || "").toLowerCase();
         if (res.ok) {
           triggeredRemote = true;
           logToConsole(stepName, `Live execution started on FastAPI server (seed=42).`, "info");
           finalStatus = "Ready";
-        } else {
+        } else if (res.status === 401 || res.status === 403) {
+          triggeredRemote = true;
+          logToConsole(stepName, "Admin authentication required to run server pipeline.", "warning");
+          openAdminLoginModal(stepName);
+          finalStatus = "Ready";
+          finalLevel = "warning";
+        } else if (res.status === 409 || res.status === 429) {
           const err = ct.includes("application/json") ? await res.json().catch(() => ({})) : {};
-          if (res.status === 409) {
-            logToConsole(stepName, err.detail || "Pipeline step is already running.", "warning");
-            finalStatus = "Ready";
-            finalLevel = "warning";
-            triggeredRemote = true;
-          } else {
-            state.backendAvailable = false;
-            updateRuntimeBadge();
-          }
+          logToConsole(stepName, err.detail || "Request deferred by server.", "warning");
+          finalStatus = "Ready";
+          finalLevel = "warning";
+          triggeredRemote = true;
+        } else {
+          state.backendAvailable = false;
+          updateRuntimeBadge();
         }
       } catch (_) {
         state.backendAvailable = false;
@@ -2147,7 +2287,7 @@ async function triggerStep(stepName) {
 }
 
 function initSSE() {
-  if (!state.backendAvailable) {
+  if (!state.backendAvailable || !state.isAdmin) {
     return;
   }
   try {
@@ -2241,7 +2381,7 @@ function renderAstView() {
     const li = document.createElement("li");
     li.className = `tree-item ${modName === state.selectedModule ? "selected" : ""}`;
     li.innerHTML = `
-      <span>${modName}.py</span>
+      <span>${escapeHtml(modName)}.py</span>
       <span class="pill">${Object.keys(mod.classes).length}c / ${Object.keys(mod.functions).length}f</span>
     `;
     li.onclick = () => {
@@ -2262,8 +2402,8 @@ function renderAstView() {
     const li = document.createElement("li");
     li.className = "tree-item";
     li.innerHTML = `
-      <span><strong>class ${clsName}</strong> (${cls.bases.join(", ") || "object"})</span>
-      <span class="pill pill-tier">L${cls.lineno}–L${cls.end_lineno}</span>
+      <span><strong>class ${escapeHtml(clsName)}</strong> (${escapeHtml(cls.bases.join(", ") || "object")})</span>
+      <span class="pill pill-tier">L${escapeHtml(String(cls.lineno))}–L${escapeHtml(String(cls.end_lineno))}</span>
     `;
     li.onclick = () => {
       state.selectedSymbol = { type: "class", data: cls, module: state.selectedModule };
@@ -2276,8 +2416,8 @@ function renderAstView() {
       mLi.className = "tree-item";
       mLi.style.paddingLeft = "24px";
       mLi.innerHTML = `
-        <span>.${m.name}(${m.args.slice(1, 4).join(", ")})</span>
-        <span class="pill">C:${m.complexity}</span>
+        <span>.${escapeHtml(m.name)}(${escapeHtml(m.args.slice(1, 4).join(", "))})</span>
+        <span class="pill">C:${escapeHtml(String(m.complexity))}</span>
       `;
       mLi.onclick = () => {
         state.selectedSymbol = { type: "method", data: m, className: clsName, module: state.selectedModule };
@@ -2292,8 +2432,8 @@ function renderAstView() {
     const li = document.createElement("li");
     li.className = "tree-item";
     li.innerHTML = `
-      <span>def ${fnName}(...)</span>
-      <span class="pill">L${fn.lineno}–L${fn.end_lineno}</span>
+      <span>def ${escapeHtml(fnName)}(...)</span>
+      <span class="pill">L${escapeHtml(String(fn.lineno))}–L${escapeHtml(String(fn.end_lineno))}</span>
     `;
     li.onclick = () => {
       state.selectedSymbol = { type: "function", data: fn, module: state.selectedModule };
@@ -2323,10 +2463,10 @@ async function renderAstSymbolDetail() {
   container.innerHTML = `
     <div style="margin-bottom: 14px;">
       <div style="font-size: 15px; font-weight: 700; color: var(--ink-primary); font-family: var(--font-mono);">
-        ${type.toUpperCase()}: ${escapeHtml(title)}
+        ${escapeHtml(type.toUpperCase())}: ${escapeHtml(title)}
       </div>
       <div style="font-size: 11px; color: var(--ink-muted); margin-top: 4px; font-family: var(--font-mono);">
-        File: src/click/${module}.py &bull; Range: ${lineSpan} &bull; ${data.methods_count ? `${data.methods_count} methods` : `Complexity: ${data.complexity || 1}`}
+        File: src/click/${escapeHtml(module)}.py &bull; Range: ${escapeHtml(lineSpan)} &bull; ${data.methods_count ? `${Number(data.methods_count)} methods` : `Complexity: ${Number(data.complexity || 1)}`}
       </div>
     </div>
     <div style="margin-bottom: 14px;">
@@ -2335,8 +2475,8 @@ async function renderAstSymbolDetail() {
     </div>
     <div>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-        <strong style="font-size: 11px; text-transform: uppercase; color: var(--ink-muted); font-family: var(--font-mono);">Source Slice (${lineSpan})</strong>
-        <span class="pill pill-success">${data.end_lineno - data.lineno + 1} lines extracted</span>
+        <strong style="font-size: 11px; text-transform: uppercase; color: var(--ink-muted); font-family: var(--font-mono);">Source Slice (${escapeHtml(lineSpan)})</strong>
+        <span class="pill pill-success">${Number(data.end_lineno - data.lineno + 1)} lines extracted</span>
       </div>
       <div id="ast-source-slice" class="code-block" style="max-height: 260px; overflow-y: auto;">Loading source slice...</div>
     </div>
@@ -2415,7 +2555,7 @@ function renderSynthesizeView() {
   document.getElementById("synth-task-meta").innerHTML = `
     <span class="pill">${escapeHtml(td.archetype)}</span>
     <span class="pill pill-tier">${escapeHtml(td.difficulty)}</span>
-    <span class="pill">Target: ${td.target_files.join(", ")}</span>
+    <span class="pill">Target: ${escapeHtml((td.target_files || []).join(", "))}</span>
   `;
 
   document.getElementById("synth-spec-content").textContent = td.specification;
@@ -2521,12 +2661,12 @@ function renderReportView() {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><strong>${escapeHtml(modelName)}</strong></td>
-      <td class="num"><span class="pill pill-success">${s.pass_at_1_pct}%</span></td>
-      <td class="num">${s.regression_free_pct}%</td>
-      <td class="num">${s.regression_break_rate_pct}%</td>
-      <td class="num">${s.syntax_valid_pct}%</td>
-      <td class="num">${s.avg_latency_seconds}s</td>
-      <td class="num">${s.avg_tokens}</td>
+      <td class="num"><span class="pill pill-success">${Number(s.pass_at_1_pct) || 0}%</span></td>
+      <td class="num">${Number(s.regression_free_pct) || 0}%</td>
+      <td class="num">${Number(s.regression_break_rate_pct) || 0}%</td>
+      <td class="num">${Number(s.syntax_valid_pct) || 0}%</td>
+      <td class="num">${Number(s.avg_latency_seconds) || 0}s</td>
+      <td class="num">${Number(s.avg_tokens) || 0}</td>
     `;
     tbody.appendChild(tr);
   });
@@ -2539,10 +2679,10 @@ function renderReportView() {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><strong>${escapeHtml(archKey)}</strong></td>
-      <td class="num">${scores["claude-3-5-sonnet"] || 0.0}%</td>
-      <td class="num">${scores["gpt-4o"] || 0.0}%</td>
-      <td class="num">${scores["gemini-2.5-pro"] || 0.0}%</td>
-      <td class="num">${scores["gpt-4o-mini"] || 0.0}%</td>
+      <td class="num">${Number(scores["claude-3-5-sonnet"]) || 0.0}%</td>
+      <td class="num">${Number(scores["gpt-4o"]) || 0.0}%</td>
+      <td class="num">${Number(scores["gemini-2.5-pro"]) || 0.0}%</td>
+      <td class="num">${Number(scores["gpt-4o-mini"]) || 0.0}%</td>
     `;
     archTbody.appendChild(tr);
   });
@@ -2555,10 +2695,10 @@ function renderReportView() {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><strong>${escapeHtml(tierKey)}</strong></td>
-      <td class="num">${scores["claude-3-5-sonnet"] || 0.0}%</td>
-      <td class="num">${scores["gpt-4o"] || 0.0}%</td>
-      <td class="num">${scores["gemini-2.5-pro"] || 0.0}%</td>
-      <td class="num">${scores["gpt-4o-mini"] || 0.0}%</td>
+      <td class="num">${Number(scores["claude-3-5-sonnet"]) || 0.0}%</td>
+      <td class="num">${Number(scores["gpt-4o"]) || 0.0}%</td>
+      <td class="num">${Number(scores["gemini-2.5-pro"]) || 0.0}%</td>
+      <td class="num">${Number(scores["gpt-4o-mini"]) || 0.0}%</td>
     `;
     tierTbody.appendChild(tr);
   });
@@ -2639,8 +2779,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (state.backendAvailable) {
     logToConsole("init", "FastAPI server ready (/api/health)", "success");
-    await fetchStatus();
-    initSSE();
+    await Promise.all([fetchStatus(), checkAuthStatus()]);
+    if (state.isAdmin) {
+      initSSE();
+    }
   } else {
     logToConsole(
       "init",

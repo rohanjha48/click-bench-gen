@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import html as html_lib
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -388,11 +389,12 @@ class BenchmarkReporter:
         sorted_models = sorted(models.items(), key=lambda kv: kv[1]["pass_at_1_pct"], reverse=True)
         model_rows_html = ""
         for m_name, stats in sorted_models:
-            pass_bar_w = int(stats["pass_at_1_pct"])
-            regr_bar_w = int(stats["regression_free_pct"])
+            pass_bar_w = max(0, min(100, int(stats["pass_at_1_pct"])))
+            regr_bar_w = max(0, min(100, int(stats["regression_free_pct"])))
+            safe_m_name = html_lib.escape(str(m_name), quote=True)
             model_rows_html += f"""
             <tr>
-                <td><span class="mono-bold">{m_name}</span></td>
+                <td><span class="mono-bold">{safe_m_name}</span></td>
                 <td>
                     <div class="bar-cell">
                         <div class="bar-outer">
@@ -429,10 +431,10 @@ class BenchmarkReporter:
 
             task_rows_html += f"""
             <tr>
-                <td><code>{c.task_id}</code></td>
-                <td><strong>{c.title}</strong></td>
-                <td><span class="pill">{c.archetype.value}</span></td>
-                <td><span class="pill pill-tier">{c.difficulty.value}</span></td>
+                <td><code>{html_lib.escape(str(c.task_id), quote=True)}</code></td>
+                <td><strong>{html_lib.escape(str(c.title), quote=True)}</strong></td>
+                <td><span class="pill">{html_lib.escape(str(c.archetype.value), quote=True)}</span></td>
+                <td><span class="pill pill-tier">{html_lib.escape(str(c.difficulty.value), quote=True)}</span></td>
                 <td class="center-cell mono-val">{g1_mark}</td>
                 <td class="center-cell mono-val">{g2_mark}</td>
                 <td class="center-cell mono-val">{g3_mark}</td>
@@ -442,18 +444,18 @@ class BenchmarkReporter:
 
         # Tier & Archetype breakdown HTML
         arch_matrix = metrics.get("archetype_pass_matrix", {})
-        arch_headers = "".join([f"<th>{m}</th>" for m in models.keys()])
+        arch_headers = "".join([f"<th>{html_lib.escape(str(m), quote=True)}</th>" for m in models.keys()])
         arch_rows = ""
         for a_k, m_scores in arch_matrix.items():
             cells = "".join([f"<td class='num-cell'>{m_scores.get(m, 0.0)}%</td>" for m in models.keys()])
-            arch_rows += f"<tr><td><strong>{a_k}</strong></td>{cells}</tr>"
+            arch_rows += f"<tr><td><strong>{html_lib.escape(str(a_k), quote=True)}</strong></td>{cells}</tr>"
 
         tier_matrix = metrics.get("difficulty_pass_matrix", {})
-        tier_headers = "".join([f"<th>{m}</th>" for m in models.keys()])
+        tier_headers = "".join([f"<th>{html_lib.escape(str(m), quote=True)}</th>" for m in models.keys()])
         tier_rows = ""
         for t_k, m_scores in tier_matrix.items():
             cells = "".join([f"<td class='num-cell'>{m_scores.get(m, 0.0)}%</td>" for m in models.keys()])
-            tier_rows += f"<tr><td><strong>{t_k}</strong></td>{cells}</tr>"
+            tier_rows += f"<tr><td><strong>{html_lib.escape(str(t_k), quote=True)}</strong></td>{cells}</tr>"
 
         yield_pct = gv.get("verification_yield_pct", 0.0)
         mean_kill_pct = mut.get("mean_mutation_kill_rate_pct", 0.0)
