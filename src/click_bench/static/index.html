@@ -3,49 +3,60 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>click-bench-gen</title>
+  <title>click-bench-gen · AI Code &amp; Test Verification Studio</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body data-pyodide-url="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js">
 
+  <!-- Top Repository Header (GitHub Primer Style) -->
   <header class="site-header">
     <div class="header-top">
       <div class="brand-group">
-        <span class="brand-title">click-bench-gen</span>
+        <svg class="repo-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25H12v2H5.25a.25.25 0 0 1-.25-.25Z"></path>
+        </svg>
+        <div class="brand-title">
+          <a class="repo-owner" href="https://github.com/rohanjha48" target="_blank" rel="noopener">rohanjha48</a>
+          <span class="repo-divider">/</span>
+          <a class="repo-name" href="https://github.com/rohanjha48/click-bench-gen" target="_blank" rel="noopener">click-bench-gen</a>
+        </div>
+        <span class="pill-public">Public</span>
         <span class="brand-badge">pallets/click @ 874ca2b</span>
         <span class="brand-badge">Seed 42</span>
         <span id="top-status-pill" class="pill pill-success" title="Execution Status">Ready</span>
       </div>
+
       <div class="header-actions">
         <span id="runtime-mode-pill" class="brand-badge" title="Active Python Execution Runtime">Detecting runtime...</span>
-        <button id="btn-admin-auth" class="btn btn-secondary" style="display: none;" onclick="handleAdminAuthClick()">Admin Sign In</button>
-        <button id="btn-run-pipeline" class="btn btn-secondary" onclick="triggerStep('pipeline')">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+        <button id="btn-admin-auth" class="btn btn-secondary btn-sm" style="display: none;" onclick="handleAdminAuthClick()">Admin Sign In</button>
+        <button id="btn-run-pipeline" class="btn btn-secondary btn-sm" onclick="triggerStep('pipeline')">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z"></path></svg>
           Run Pipeline
         </button>
-        <button id="terminal-bar-toggle" class="btn btn-secondary">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+        <button id="terminal-bar-toggle" class="btn btn-secondary btn-sm">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM7.25 8a.75.75 0 0 1-.22.53l-2.25 2.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L5.44 8 3.72 6.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.25 2.25c.141.14.22.331.22.53Zm1.5 1.75h3.5a.75.75 0 0 1 0 1.5h-3.5a.75.75 0 0 1 0-1.5Z"></path></svg>
           Logs
         </button>
       </div>
     </div>
 
-    <nav class="studio-tabs-nav" aria-label="Studio Workbenches">
+    <!-- GitHub UnderlineNav Tab Bar -->
+    <nav class="studio-tabs-nav" aria-label="Repository Navigation">
       <div class="studio-tabs-inner">
         <button class="studio-tab-btn active" data-tab="auditor">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25ZM12 8.75a.75.75 0 0 1-.75.75h-6.5a.75.75 0 0 1 0-1.5h6.5a.75.75 0 0 1 .75.75Zm0-3.5a.75.75 0 0 1-.75.75h-6.5a.75.75 0 0 1 0-1.5h6.5a.75.75 0 0 1 .75.75Z"></path></svg>
           Code &amp; Test Auditor
-          <span class="studio-tab-badge">3-Gate Check</span>
+          <span class="studio-tab-badge">3 Gates</span>
         </button>
 
         <button class="studio-tab-btn" data-tab="generator">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7 3.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM8 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4Z"></path></svg>
           Feature Generator
           <span class="studio-tab-badge">AST Synthesis</span>
         </button>
 
         <button class="studio-tab-btn" data-tab="arena">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 1.75V13.5h13.75a.75.75 0 0 1 0 1.5H.75a.75.75 0 0 1-.75-.75V1.75a.75.75 0 0 1 1.5 0Zm14.28 2.53-5.25 5.25a.75.75 0 0 1-1.06 0L7 7.06 4.53 9.53a.75.75 0 0 1-1.06-1.06l3-3a.75.75 0 0 1 1.06 0L10 7.94l4.72-4.72a.75.75 0 0 1 1.06 1.06Z"></path></svg>
           Pipeline &amp; Benchmarks
           <span class="studio-tab-badge">15 Tasks</span>
         </button>
@@ -55,6 +66,9 @@
 
   <main class="main-content">
 
+    <!-- ======================================================================
+         Tab 1: Code & Test Auditor (PR Checks & Code Review Layout)
+         ====================================================================== -->
     <section id="view-auditor" class="studio-view active">
       <div class="stage-header">
         <div>
@@ -63,7 +77,7 @@
             Validate Python changes with 3-Gate checks and AST mutation tests.
           </p>
         </div>
-        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
           <div class="filter-group">
             <label class="filter-label" for="audit-preset-selector">Preset:</label>
             <select id="audit-preset-selector" class="filter-select" style="min-width: 320px;">
@@ -74,17 +88,18 @@
             </select>
           </div>
           <button id="btn-run-audit" class="btn btn-primary" onclick="runCustomAudit()">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            Run Audit
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg>
+            Run 3-Gate Audit
           </button>
         </div>
       </div>
 
+      <!-- GitHub File Box Pattern (.Box) for Baseline, Modified, and Tests -->
       <div class="editor-grid">
         <div class="editor-pane">
           <div class="editor-pane-header">
             <span class="editor-pane-title">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V4.664a.25.25 0 0 0-.073-.177l-2.914-2.914a.25.25 0 0 0-.177-.073Z"></path></svg>
               1. Baseline Code
             </span>
             <span class="pill">baseline.py</span>
@@ -95,7 +110,7 @@
         <div class="editor-pane">
           <div class="editor-pane-header">
             <span class="editor-pane-title">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354l-1.086-1.086ZM9.75 4.81l-6.286 6.287a.25.25 0 0 0-.064.108l-.558 1.953 1.953-.558a.249.249 0 0 0 .108-.064l6.286-6.286L9.75 4.81Z"></path></svg>
               2. Modified Code
             </span>
             <span class="pill pill-success">target_module.py</span>
@@ -106,7 +121,7 @@
         <div class="editor-pane">
           <div class="editor-pane-header">
             <span class="editor-pane-title">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg>
               3. Unit Tests
             </span>
             <span class="pill pill-warning">test_target_module.py</span>
@@ -117,11 +132,12 @@
 
       <div id="audit-inline-notice" class="inline-notice" style="display: none;"></div>
 
+      <!-- GitHub PR Merge Checks Scorecard Pattern -->
       <div id="audit-results-container" class="audit-scorecard" style="display: none;">
         <div id="audit-verdict-banner" class="audit-verdict-banner">
           <div>
-            <div id="audit-verdict-text" style="font-size: 15px; font-weight: 700; color: var(--ink-primary);">PASSED</div>
-            <div id="audit-verdict-subtitle" style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">3-Gate verification and AST mutation check.</div>
+            <div id="audit-verdict-text" style="font-size: 14px; font-weight: 600; color: var(--fg-default);">All checks have passed</div>
+            <div id="audit-verdict-subtitle" style="font-size: 12px; color: var(--fg-muted); margin-top: 2px;">3 successful verification checks and AST mutation analysis.</div>
           </div>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <span id="audit-runtime-badge" class="pill">Sandbox</span>
@@ -129,17 +145,17 @@
           </div>
         </div>
 
-        <!-- 3 Gates Status Cards -->
+        <!-- PR Check Rows (Gate 1, Gate 2, Gate 3) -->
         <div class="audit-gates-row">
           <!-- Gate 1: Fail-to-Pass -->
           <div class="audit-gate-card" id="audit-g1-card">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <strong>Gate 1: Fail-to-Pass</strong>
+              <strong style="font-size: 13px;">Gate 1: Fail-to-Pass (Regression Baseline)</strong>
               <span id="audit-g1-badge" class="pill pill-success">PASS</span>
             </div>
-            <div id="audit-g1-summary" style="font-size: 12px; color: var(--ink-secondary); line-height: 1.5;"></div>
-            <details style="font-size: 11px; margin-top: 6px;">
-              <summary style="cursor: pointer; color: var(--ink-muted); font-weight: 600;">View Pytest Output</summary>
+            <div id="audit-g1-summary" style="font-size: 12px; color: var(--fg-muted); line-height: 1.5;"></div>
+            <details style="font-size: 11px; margin-top: 4px;">
+              <summary style="cursor: pointer; color: var(--accent-fg); font-weight: 500;">View Pytest Output</summary>
               <pre id="audit-g1-log" class="code-block" style="margin-top: 6px; max-height: 140px;"></pre>
             </details>
           </div>
@@ -147,12 +163,12 @@
           <!-- Gate 2: Correctness -->
           <div class="audit-gate-card" id="audit-g2-card">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <strong>Gate 2: Correctness</strong>
+              <strong style="font-size: 13px;">Gate 2: Correctness &amp; Solvability</strong>
               <span id="audit-g2-badge" class="pill pill-success">PASS</span>
             </div>
-            <div id="audit-g2-summary" style="font-size: 12px; color: var(--ink-secondary); line-height: 1.5;"></div>
-            <details style="font-size: 11px; margin-top: 6px;">
-              <summary style="cursor: pointer; color: var(--ink-muted); font-weight: 600;">View Pytest Output</summary>
+            <div id="audit-g2-summary" style="font-size: 12px; color: var(--fg-muted); line-height: 1.5;"></div>
+            <details style="font-size: 11px; margin-top: 4px;">
+              <summary style="cursor: pointer; color: var(--accent-fg); font-weight: 500;">View Pytest Output</summary>
               <pre id="audit-g2-log" class="code-block" style="margin-top: 6px; max-height: 140px;"></pre>
             </details>
           </div>
@@ -160,24 +176,24 @@
           <!-- Gate 3: Mutation Resistance -->
           <div class="audit-gate-card" id="audit-g3-card">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <strong>Gate 3: Mutation Kill Score</strong>
+              <strong style="font-size: 13px;">Gate 3: Mutation Kill Score</strong>
               <span id="audit-g3-badge" class="pill pill-success">100.0% KILL SCORE</span>
             </div>
-            <div id="audit-g3-summary" style="font-size: 12px; color: var(--ink-secondary); line-height: 1.5;"></div>
-            <div id="audit-g3-stats" style="font-size: 11px; font-weight: 600; font-family: var(--font-mono); color: var(--ink-primary); margin-top: 4px;"></div>
+            <div id="audit-g3-summary" style="font-size: 12px; color: var(--fg-muted); line-height: 1.5;"></div>
+            <div id="audit-g3-stats" style="font-size: 11px; font-weight: 600; font-family: var(--font-mono); color: var(--fg-default); margin-top: 4px;"></div>
           </div>
         </div>
 
         <!-- Actionable Weak-Spot Alert Callout -->
         <div id="audit-weak-spot-alert" class="weak-spot-callout" style="display: none;"></div>
 
-        <!-- Injected Mutants Inspector Table -->
-        <div style="padding: 0 24px 24px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <strong style="font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; font-family: var(--font-mono); color: var(--ink-primary);">AST Mutants</strong>
+        <!-- Injected Mutants Inspector Table (GitHub Commit / Diff Style) -->
+        <div style="padding: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <strong style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; font-family: var(--font-mono); color: var(--fg-default);">Injected AST Mutants</strong>
             <span class="pill">Up to 10 Scoped Mutants</span>
           </div>
-          <div class="table-container" style="border: 1px solid var(--border); border-radius: 6px;">
+          <div class="table-container">
             <table class="mutant-table">
               <thead>
                 <tr>
@@ -196,6 +212,9 @@
       </div>
     </section>
 
+    <!-- ======================================================================
+         Tab 2: Feature Generator (GitHub Issue & PR Layout)
+         ====================================================================== -->
     <section id="view-generator" class="studio-view">
       <div class="stage-header">
         <div>
@@ -244,11 +263,12 @@
         </div>
 
         <button id="btn-generate-single" class="btn btn-primary" onclick="generateSingleFeature()">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7 3.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM8 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4Z"></path></svg>
           Generate Task
         </button>
       </div>
 
+      <!-- GitHub Actions Workflow Stepper Pattern -->
       <div id="gen-tracker" class="gen-tracker" style="display: none;">
         <span id="gen-step-1" class="gen-tracker-step" data-title="1. AST Slicing">1. AST Slicing</span>
         <span class="gen-tracker-arrow">&rarr;</span>
@@ -263,18 +283,19 @@
 
       <div id="gen-inline-notice" class="inline-notice" style="display: none;"></div>
 
+      <!-- Generated Issue & PR Files Changed Layout -->
       <div id="gen-artifacts-container" style="display: none;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
           <div>
-            <h2 id="gen-task-title" style="font-size: 16px; font-weight: 700;">Synthesized Task</h2>
-            <div id="gen-task-meta" style="display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap;"></div>
+            <h2 id="gen-task-title" style="font-size: 16px; font-weight: 600; color: var(--fg-default);">Synthesized Task</h2>
+            <div id="gen-task-meta" style="display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; align-items: center;"></div>
           </div>
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <span id="gen-verified-note" style="font-size: 12px; color: var(--success-ink); font-weight: 600;">
+            <span id="gen-verified-note" style="font-size: 12px; color: var(--success-fg); font-weight: 600;">
               Passed Gates 1-3.
             </span>
             <button id="btn-reverify-pyodide" class="btn btn-secondary btn-sm" onclick="reverifyGeneratedTaskInBrowser()">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z"></path></svg>
               Re-Verify Mutants
             </button>
           </div>
@@ -325,6 +346,9 @@
       </div>
     </section>
 
+    <!-- ======================================================================
+         Tab 3: Pipeline & Benchmarks (Repo Insights & Checks Architecture)
+         ====================================================================== -->
     <section id="view-arena" class="studio-view">
       <div class="stage-header">
         <div>
@@ -400,7 +424,7 @@
         <div class="card">
           <div class="card-header">
             <div class="card-title">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 1.75V13.5h13.75a.75.75 0 0 1 0 1.5H.75a.75.75 0 0 1-.75-.75V1.75a.75.75 0 0 1 1.5 0Zm14.28 2.53-5.25 5.25a.75.75 0 0 1-1.06 0L7 7.06 4.53 9.53a.75.75 0 0 1-1.06-1.06l3-3a.75.75 0 0 1 1.06 0L10 7.94l4.72-4.72a.75.75 0 0 1 1.06 1.06Z"></path></svg>
               Context Efficiency: AST Targeted Slice vs. Full Repository Dump
             </div>
             <span class="pill pill-success">98.6% Token Reduction</span>
@@ -408,34 +432,35 @@
           <div class="card-body">
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
               <div>
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--ink-muted); font-family: var(--font-mono);">Full Repository Context</div>
-                <div id="eff-repo-tokens" style="font-size: 16px; font-weight: 700; color: var(--danger-ink); font-family: var(--font-mono); margin-top: 4px;">~45,550 tokens (10,124 lines)</div>
-                <div style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">All 16 source modules in target_repo/src/click/.</div>
+                <div style="font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono);">Full Repository Context</div>
+                <div id="eff-repo-tokens" style="font-size: 16px; font-weight: 600; color: var(--danger-fg); font-family: var(--font-mono); margin-top: 4px;">~45,550 tokens (10,124 lines)</div>
+                <div style="font-size: 12px; color: var(--fg-muted); margin-top: 2px;">All 16 source modules in target_repo/src/click/.</div>
               </div>
               <div>
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--ink-muted); font-family: var(--font-mono);">AST Targeted Slices (Per Task)</div>
-                <div id="eff-target-tokens" style="font-size: 16px; font-weight: 700; color: var(--success-ink); font-family: var(--font-mono); margin-top: 4px;">~652 tokens (145 lines)</div>
-                <div style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">Target class/method AST nodes and interfaces only.</div>
+                <div style="font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono);">AST Targeted Slices (Per Task)</div>
+                <div id="eff-target-tokens" style="font-size: 16px; font-weight: 600; color: var(--success-fg); font-family: var(--font-mono); margin-top: 4px;">~652 tokens (145 lines)</div>
+                <div style="font-size: 12px; color: var(--fg-muted); margin-top: 2px;">Target class/method AST nodes and interfaces only.</div>
               </div>
               <div>
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--ink-muted); font-family: var(--font-mono);">Token Reduction Factor</div>
-                <div id="eff-reduction-pct" style="font-size: 16px; font-weight: 700; color: var(--ink-primary); font-family: var(--font-mono); margin-top: 4px;">98.6%</div>
-                <div id="eff-speedup" style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">69.8x efficiency multiplier</div>
+                <div style="font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono);">Token Reduction Factor</div>
+                <div id="eff-reduction-pct" style="font-size: 16px; font-weight: 600; color: var(--fg-default); font-family: var(--font-mono); margin-top: 4px;">98.6%</div>
+                <div id="eff-speedup" style="font-size: 12px; color: var(--fg-muted); margin-top: 2px;">69.8x efficiency multiplier</div>
               </div>
             </div>
           </div>
         </div>
 
+        <!-- Authentic Two-Column GitHub Repository File Tree -->
         <div class="ast-layout">
           <div class="card" style="margin-bottom: 0;">
             <div class="card-header"><span class="card-title">Modules (16)</span><span class="pill">src/click/</span></div>
-            <div class="card-body" style="padding: 10px; max-height: 520px; overflow-y: auto;">
+            <div class="card-body" style="padding: 8px; max-height: 520px; overflow-y: auto;">
               <ul id="ast-module-list" class="tree-list"></ul>
             </div>
           </div>
           <div class="card" style="margin-bottom: 0;">
             <div class="card-header"><span id="ast-selected-module-title" class="card-title">src/click/core.py</span><span class="pill">Symbols</span></div>
-            <div class="card-body" style="padding: 10px; max-height: 520px; overflow-y: auto;">
+            <div class="card-body" style="padding: 8px; max-height: 520px; overflow-y: auto;">
               <ul id="ast-symbol-list" class="tree-list"></ul>
             </div>
           </div>
@@ -476,8 +501,8 @@
           </div>
         </div>
 
-        <div style="margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-          <h2 id="synth-task-title" style="font-size: 16px; font-weight: 700;">task_001</h2>
+        <div style="margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <h2 id="synth-task-title" style="font-size: 16px; font-weight: 600; color: var(--fg-default);">task_001</h2>
           <div id="synth-task-meta" style="display: flex; gap: 8px;"></div>
         </div>
 
@@ -505,7 +530,7 @@
             <span id="val-task-badge" class="pill pill-success">VERIFIED</span>
           </div>
           <div class="card-body" style="padding-bottom: 0;">
-            <p style="font-size: 13px; color: var(--ink-secondary); margin-bottom: 16px;">
+            <p style="font-size: 13px; color: var(--fg-muted); margin-bottom: 16px;">
               Executed inside isolated <code>git worktree</code> directories with stripped API credentials.
             </p>
           </div>
@@ -532,6 +557,7 @@
         </div>
       </div>
 
+      <!-- Sub-View 4: Blind Evaluation -->
       <div id="arena-view-step4_benchmark" class="arena-sub-view">
         <div class="card">
           <div class="card-header">
@@ -540,25 +566,25 @@
           </div>
           <div class="card-body">
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 16px;">
-              <div style="background: var(--surface-alt); padding: 12px; border-radius: 6px; border: 1px solid var(--border);">
-                <div style="font-weight: 600; font-size: 12px; margin-bottom: 4px; color: var(--success-ink);">Supplied Inputs</div>
-                <ul style="font-size: 12px; color: var(--ink-secondary); padding-left: 18px; line-height: 1.6;">
+              <div style="background: var(--canvas-subtle); padding: 12px; border-radius: 6px; border: 1px solid var(--border-default);">
+                <div style="font-weight: 600; font-size: 12px; margin-bottom: 4px; color: var(--success-fg);">Supplied Inputs</div>
+                <ul style="font-size: 12px; color: var(--fg-muted); padding-left: 18px; line-height: 1.6;">
                   <li><code>specification.md</code></li>
                   <li>Target file paths in <code>target_repo/src/click/</code></li>
                   <li>Target source file contents</li>
                 </ul>
               </div>
-              <div style="background: var(--surface-alt); padding: 12px; border-radius: 6px; border: 1px solid var(--border);">
-                <div style="font-weight: 600; font-size: 12px; margin-bottom: 4px; color: var(--danger-ink);">Withheld Artifacts</div>
-                <ul style="font-size: 12px; color: var(--ink-secondary); padding-left: 18px; line-height: 1.6;">
+              <div style="background: var(--canvas-subtle); padding: 12px; border-radius: 6px; border: 1px solid var(--border-default);">
+                <div style="font-weight: 600; font-size: 12px; margin-bottom: 4px; color: var(--danger-fg);">Withheld Artifacts</div>
+                <ul style="font-size: 12px; color: var(--fg-muted); padding-left: 18px; line-height: 1.6;">
                   <li><code>solution.patch</code></li>
                   <li><code>test.patch</code></li>
                   <li><code>mutant.patch</code></li>
                 </ul>
               </div>
             </div>
-            <details style="font-size: 12px; color: var(--ink-muted);">
-              <summary style="cursor: pointer; font-weight: 600; color: var(--ink-primary); margin-bottom: 6px;">Inspect Prompt Payload</summary>
+            <details style="font-size: 12px; color: var(--fg-muted);">
+              <summary style="cursor: pointer; font-weight: 600; color: var(--accent-fg); margin-bottom: 6px;">Inspect Prompt Payload</summary>
               <pre id="bench-prompt-preview" class="code-block" style="margin-top: 8px; max-height: 180px;">Loading prompt preview...</pre>
             </details>
           </div>
@@ -583,7 +609,7 @@
               <div>Execution Latency: <strong id="bench-model-latency">1.84s</strong></div>
               <div>Context Tokens: <strong id="bench-model-tokens">720 tokens</strong></div>
             </div>
-            <div style="margin-bottom: 6px; font-size: 11px; text-transform: uppercase; color: var(--ink-muted); font-family: var(--font-mono); font-weight: 600;">
+            <div style="margin-bottom: 6px; font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono); font-weight: 600;">
               LLM-Synthesized Unified Diff
             </div>
             <div id="bench-model-diff" class="diff-viewer" style="max-height: 380px; overflow-y: auto;"></div>
@@ -624,11 +650,11 @@
                 <div id="funnel-g3" class="funnel-step-val">15</div>
                 <div class="funnel-step-pct">100.0% Kill Rate</div>
               </div>
-              <div class="funnel-step-box" style="background: var(--surface); border-color: var(--success-border);">
-                <div class="funnel-step-num" style="color: var(--success-ink);">Verified Suite</div>
-                <div class="funnel-step-name" style="color: var(--success-ink);">Benchmark Tasks</div>
-                <div id="funnel-verified" class="funnel-step-val" style="color: var(--success-ink);">15</div>
-                <div class="funnel-step-pct" style="color: var(--success-ink);">Passed Gates 1-3</div>
+              <div class="funnel-step-box" style="background: var(--canvas-default); border-color: var(--success-border);">
+                <div class="funnel-step-num" style="color: var(--success-fg);">Verified Suite</div>
+                <div class="funnel-step-name" style="color: var(--success-fg);">Benchmark Tasks</div>
+                <div id="funnel-verified" class="funnel-step-val" style="color: var(--success-fg);">15</div>
+                <div class="funnel-step-pct" style="color: var(--success-fg);">Passed Gates 1-3</div>
               </div>
             </div>
           </div>
@@ -657,7 +683,7 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 24px; margin-bottom: 24px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 20px; margin-bottom: 20px;">
           <div class="card" style="margin-bottom: 0;">
             <div class="card-header"><span class="card-title">Pass@1 by Behavioral Archetype</span><span class="pill">5 Archetypes</span></div>
             <div class="table-container">
@@ -698,28 +724,28 @@
         <div class="card">
           <div class="card-header">
             <div class="card-title">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm9 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM6.92 6.085c.081-.16.19-.299.34-.398.145-.097.371-.187.74-.187.28 0 .514.08.674.207.16.129.25.312.25.543 0 .288-.13.56-.343.772l-.76.761c-.347.348-.571.745-.571 1.267v.25a.75.75 0 0 0 1.5 0v-.25c0-.18.068-.328.218-.478l.76-.761c.477-.478.896-1.12.896-1.811 0-.67-.282-1.24-.744-1.611C9.43 3.619 8.766 3.5 8 3.5c-.752 0-1.42.128-1.9.448-.472.314-.775.776-.893 1.353a.75.75 0 0 0 1.468.303c.045-.22.146-.38.245-.519Z"></path></svg>
               System Limitations
             </div>
             <span class="pill pill-warning">Scope &amp; Bounds</span>
           </div>
           <div class="card-body">
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
-              <div style="background: var(--surface-alt); padding: 14px; border-radius: 6px; border: 1px solid var(--border);">
-                <div style="font-weight: 700; font-size: 13px; color: var(--ink-primary); margin-bottom: 6px;">1. Local AST Mutation Scope</div>
-                <div style="font-size: 12px; color: var(--ink-secondary); line-height: 1.6;">
+              <div style="background: var(--canvas-subtle); padding: 14px; border-radius: 6px; border: 1px solid var(--border-default);">
+                <div style="font-weight: 600; font-size: 13px; color: var(--fg-default); margin-bottom: 6px;">1. Local AST Mutation Scope</div>
+                <div style="font-size: 12px; color: var(--fg-muted); line-height: 1.6;">
                   Operator and return mutations enforce local conditional coverage (&ge;80% kill threshold). They do not detect architectural issues, memory leaks, or algorithmic regressions.
                 </div>
               </div>
-              <div style="background: var(--surface-alt); padding: 14px; border-radius: 6px; border: 1px solid var(--border);">
-                <div style="font-weight: 700; font-size: 13px; color: var(--ink-primary); margin-bottom: 6px;">2. Tier 3 Hard Task Invariant Collisions</div>
-                <div style="font-size: 12px; color: var(--ink-secondary); line-height: 1.6;">
+              <div style="background: var(--canvas-subtle); padding: 14px; border-radius: 6px; border: 1px solid var(--border-default);">
+                <div style="font-weight: 600; font-size: 13px; color: var(--fg-default); margin-bottom: 6px;">2. Tier 3 Hard Task Invariant Collisions</div>
+                <div style="font-size: 12px; color: var(--fg-muted); line-height: 1.6;">
                   Multi-method edits in <code>tier_3_hard</code> span parser state machines and lifecycle hooks, increasing conflicts with existing <code>pallets/click</code> regression suites.
                 </div>
               </div>
-              <div style="background: var(--surface-alt); padding: 14px; border-radius: 6px; border: 1px solid var(--border);">
-                <div style="font-weight: 700; font-size: 13px; color: var(--ink-primary); margin-bottom: 6px;">3. Target Repository Domain Scope</div>
-                <div style="font-size: 12px; color: var(--ink-secondary); line-height: 1.6;">
+              <div style="background: var(--canvas-subtle); padding: 14px; border-radius: 6px; border: 1px solid var(--border-default);">
+                <div style="font-weight: 600; font-size: 13px; color: var(--fg-default); margin-bottom: 6px;">3. Target Repository Domain Scope</div>
+                <div style="font-size: 12px; color: var(--fg-muted); line-height: 1.6;">
                   Pinning to <code>pallets/click</code> exercises synchronous CLI parsing, formatting, and type coercion rather than async event loops or network I/O.
                 </div>
               </div>
@@ -731,13 +757,14 @@
 
   </main>
 
+  <!-- GitHub Actions Live Logs Console Drawer -->
   <div id="terminal-drawer" class="terminal-drawer">
     <div id="terminal-bar-toggle" class="terminal-bar">
       <div style="display: flex; align-items: center;">
         <span id="terminal-indicator" class="terminal-indicator"></span>
         <span><strong>click-bench logs</strong> &bull; <span id="terminal-runtime-label">Server-Sent Events</span></span>
       </div>
-      <div style="color: #A1A1AA; font-size: 11px;">
+      <div style="color: #7d8590; font-size: 11px;">
         Toggle Logs
       </div>
     </div>
@@ -750,17 +777,18 @@
     </div>
   </div>
 
+  <!-- Admin Authentication Modal (GitHub Sudo Password Dialog Style) -->
   <dialog id="admin-auth-modal" class="admin-dialog">
     <div class="admin-dialog-header">
-      <strong style="font-size: 13px;">Admin Authentication</strong>
+      <strong style="font-size: 13px; font-weight: 600;">Admin Authentication</strong>
       <button type="button" class="btn btn-secondary btn-sm" onclick="closeAdminLoginModal()">Close</button>
     </div>
     <form id="admin-auth-form" class="admin-dialog-body" onsubmit="submitAdminLogin(event)">
-      <p style="font-size: 12px; color: var(--ink-secondary); line-height: 1.5;">
+      <p style="font-size: 12px; color: var(--fg-muted); line-height: 1.5;">
         Server-side pipeline runs require admin authentication via password or API key.
       </p>
       <div>
-        <label for="admin-secret-input" style="display: block; font-size: 11px; font-weight: 600; color: var(--ink-muted); margin-bottom: 4px;">Admin Password or API Key</label>
+        <label for="admin-secret-input" style="display: block; font-size: 12px; font-weight: 600; color: var(--fg-muted); margin-bottom: 6px;">Admin Password or API Key</label>
         <input id="admin-secret-input" class="admin-input" type="password" autocomplete="current-password" placeholder="Enter password or bearer token" required>
       </div>
       <div id="admin-auth-error" class="inline-notice error" style="display: none; margin-top: 0;"></div>
