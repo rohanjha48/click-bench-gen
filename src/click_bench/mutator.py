@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 import difflib
 import random
-from typing import Any, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 
 def extract_modified_lines_from_patch(patch_str: str) -> Set[int]:

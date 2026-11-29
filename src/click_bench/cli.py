@@ -104,6 +104,10 @@ def generate(
     seed: int = typer.Option(42, "--seed", "-s", help="RNG seed for deterministic synthesis."),
 ) -> None:
     """Statically inspect click via AST and synthesize feature tasks across archetypes."""
+    if count < 1:
+        console.print("[red]Task count must be at least 1.[/red]")
+        raise typer.Exit(code=1)
+
     cfg = get_config(seed=seed)
     console.print(Panel.fit(f"[bold cyan]Synthesizing {count} Tasks (Seed: {seed})[/bold cyan]"))
 
@@ -293,6 +297,10 @@ def pipeline(
     ),
 ) -> None:
     """Run init -> generate -> validate -> benchmark -> report."""
+    if count < 1:
+        console.print("[red]Task count must be at least 1.[/red]")
+        raise typer.Exit(code=1)
+
     console.print(Panel.fit(
         "[bold cyan]click-bench-gen Pipeline[/bold cyan]\n"
         f"Tasks: {count} | Seed: {seed}"
@@ -319,6 +327,10 @@ def serve(
     seed: int = typer.Option(42, "--seed", "-s", help="Default pipeline seed."),
 ) -> None:
     """Start the FastAPI web server."""
+    if not (1 <= port <= 65535):
+        console.print(f"[red]Port must be between 1 and 65535. Got: {port}[/red]")
+        raise typer.Exit(code=1)
+
     import uvicorn
     from click_bench.server import create_app
 

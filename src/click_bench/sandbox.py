@@ -167,6 +167,8 @@ class GitWorktreeSandbox:
         cmd.extend([
             "-o",
             "filterwarnings=ignore",
+            "-o",
+            f"pythonpath={self.worktree_path / 'src'}",
             "-q",
         ])
         if test_path:
@@ -238,7 +240,9 @@ class ThreeGateVerificationEngine:
         self.config = config
         self.mutator = ASTCodeMutator(seed=config.seed)
 
-    def verify_candidate(self, candidate: TaskCandidate) -> TaskValidationRecord:
+    def verify_candidate(
+        self, candidate: TaskCandidate, promote: bool = True
+    ) -> TaskValidationRecord:
         """Execute all 3 gates on a task candidate in isolated worktree sandboxes."""
         gate_1_res = self._run_gate_1(candidate)
         if not gate_1_res.passed:
@@ -297,7 +301,7 @@ class ThreeGateVerificationEngine:
                 record.model_dump_json(indent=2), encoding="utf-8"
             )
 
-        if passed_all:
+        if passed_all and promote:
             self._promote_to_verified(candidate, record)
 
         return record

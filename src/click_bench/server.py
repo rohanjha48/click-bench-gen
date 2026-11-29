@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 from contextlib import asynccontextmanager
 import datetime
@@ -9,6 +10,7 @@ import difflib
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -474,8 +476,14 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
         end: int = Query(100, ge=1),
     ) -> Dict[str, Any]:
         """Extract exact source slice for an AST target from target_repo."""
-        target_path = cfg.target_repo / file
-        if not target_path.exists():
+        try:
+            target_path = (cfg.target_repo / file).resolve()
+            if not target_path.is_relative_to(cfg.target_repo.resolve()):
+                raise HTTPException(status_code=400, detail="Invalid file path: path traversal detected.")
+        except (ValueError, RuntimeError):
+            raise HTTPException(status_code=400, detail="Invalid file path.")
+
+        if not target_path.exists() or not target_path.is_file():
             raise HTTPException(status_code=404, detail=f"Source file not found: {file}")
 
         try:
@@ -505,7 +513,7 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
         if not source_dir.exists():
             return tasks
 
-        for tdir in sorted(source_dir.iterdir()):
+        for tdir in sorted(source_dir.glob("task_*")):
             if tdir.is_dir() and (tdir / "task.json").exists():
                 try:
                     c_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
@@ -537,11 +545,18 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
     @app.get("/api/tasks/{task_id}")
     def get_task_detail(task_id: str) -> Dict[str, Any]:
         """Return complete task detail: specs, patches, 3 gates, mutant check, and prompt."""
+        # Sanitize task_id to prevent path traversal
+        if not re.match(r"^task_[a-zA-Z0-9_\-]+$", task_id):
+            raise HTTPException(status_code=400, detail=f"Invalid task_id format: '{task_id}'. Expected format 'task_001'.")
+
         # Check verified_dir then candidates_dir
-        tdir = cfg.verified_dir / task_id
-        if not tdir.exists():
-            tdir = cfg.candidates_dir / task_id
-        if not tdir.exists() or not (tdir / "task.json").exists():
+        tdir = (cfg.verified_dir / task_id).resolve()
+        if not tdir.is_relative_to(cfg.verified_dir.resolve()) or not tdir.exists():
+            tdir = (cfg.candidates_dir / task_id).resolve()
+            if not tdir.is_relative_to(cfg.candidates_dir.resolve()) or not tdir.exists():
+                raise HTTPException(status_code=404, detail=f"Task {task_id} not found.")
+
+        if not (tdir / "task.json").exists():
             raise HTTPException(status_code=404, detail=f"Task {task_id} not found.")
 
         task_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
@@ -652,6 +667,23 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="modified_code cannot be empty")
         if not req.test_code.strip():
             raise HTTPException(status_code=400, detail="test_code cannot be empty")
+
+        # Validate syntax upfront to return clean HTTP 400 with syntax errors
+        try:
+            ast.parse(req.modified_code, filename="target_module.py")
+        except SyntaxError as e:
+            raise HTTPException(status_code=400, detail=f"Syntax error in modified_code: {e}")
+
+        try:
+            ast.parse(req.test_code, filename="test_target_module.py")
+        except SyntaxError as e:
+            raise HTTPException(status_code=400, detail=f"Syntax error in test_code: {e}")
+
+        if req.original_code and req.original_code.strip():
+            try:
+                ast.parse(req.original_code, filename="original_module.py")
+            except SyntaxError as e:
+                raise HTTPException(status_code=400, detail=f"Syntax error in original_code: {e}")
 
         original_code = req.original_code if req.original_code.strip() else "# Empty baseline\n"
 
@@ -776,7 +808,7 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
         candidate = synth.generate_task(task_id, arch_enum, diff_enum, seed=req.seed)
 
         engine = ThreeGateVerificationEngine(cfg)
-        val_record = engine.verify_candidate(candidate)
+        val_record = engine.verify_candidate(candidate, promote=False)
 
         return {
             "success": True,

@@ -278,6 +278,17 @@ def test_web_server_endpoints(config):
     res_invalid_run = client.post("/api/run/invalid_step_xyz")
     assert res_invalid_run.status_code == 400
 
+    # Path traversal and input validation tests
+    res_traversal_ast = client.get("/api/ast/source?file=../../../../etc/passwd")
+    assert res_traversal_ast.status_code == 400
+    assert "path traversal" in res_traversal_ast.json()["detail"].lower()
+
+    res_traversal_task = client.get("/api/tasks/../../etc/passwd")
+    assert res_traversal_task.status_code in (400, 404)
+
+    res_invalid_task_id = client.get("/api/tasks/invalid!id@#")
+    assert res_invalid_task_id.status_code == 400
+
 
 def test_audit_custom_endpoints(config):
     """Verify POST /api/audit-custom detects weak unit tests and passes strong test suites."""
@@ -357,6 +368,18 @@ def test_discount_boundary():
     assert data_strong["gate_3"]["passed"] is True
     assert data_strong["gate_3"]["mutation_kill_rate_pct"] >= 80.0
     assert data_strong["overall_passed"] is True
+
+    # Test invalid Python syntax returns HTTP 400
+    res_syntax_err = client.post(
+        "/api/audit-custom",
+        json={
+            "original_code": "def f(): return 1\n",
+            "modified_code": "def f() return 1\n",
+            "test_code": "def test_f(): pass\n",
+        },
+    )
+    assert res_syntax_err.status_code == 400
+    assert "Syntax error in modified_code" in res_syntax_err.json()["detail"]
 
 
 def test_generate_single_endpoint(config):
@@ -509,6 +532,12 @@ def test_cli_app_import_and_help():
     res = runner.invoke(app, ["serve", "--help"])
     assert res.exit_code == 0
     assert "--port" in res.output
+
+    res_bad_count = runner.invoke(app, ["generate", "--count", "0"])
+    assert res_bad_count.exit_code != 0
+
+    res_bad_port = runner.invoke(app, ["serve", "--port", "99999"])
+    assert res_bad_port.exit_code != 0
 
 
 
