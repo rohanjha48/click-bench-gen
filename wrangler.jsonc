@@ -1,5 +1,7 @@
 {
-  "name": "your-worker-name",
-  "compatibility_date": "2026-01-01",
-  "previews": {}
+  "name": "click-bench-gen",
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./public"
+  }
 }
