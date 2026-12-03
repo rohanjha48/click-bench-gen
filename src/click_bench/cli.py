@@ -22,6 +22,7 @@ from click_bench.config import (
     PipelineConfig,
     TaskCandidate,
     TaskValidationRecord,
+    load_task_candidate_from_harbor_dir,
 )
 from click_bench.reporter import BenchmarkReporter
 from click_bench.sandbox import ThreeGateVerificationEngine
@@ -148,9 +149,8 @@ def validate(
 
     candidates: List[TaskCandidate] = []
     for tdir in sorted(cfg.candidates_dir.iterdir()):
-        if tdir.is_dir() and (tdir / "task.json").exists():
-            c_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
-            candidates.append(TaskCandidate.model_validate(c_data))
+        if tdir.is_dir() and ((tdir / "task.toml").exists() or (tdir / "task.json").exists()):
+            candidates.append(load_task_candidate_from_harbor_dir(tdir))
 
     if not candidates:
         console.print("[yellow]No candidate tasks found in artifacts/candidates/. Run 'click-bench generate' first.[/yellow]")
@@ -259,8 +259,8 @@ def report(
     candidates: List[TaskCandidate] = []
     if cfg.candidates_dir.exists():
         for tdir in sorted(cfg.candidates_dir.iterdir()):
-            if tdir.is_dir() and (tdir / "task.json").exists():
-                candidates.append(TaskCandidate.model_validate(json.loads((tdir / "task.json").read_text(encoding="utf-8"))))
+            if tdir.is_dir() and ((tdir / "task.toml").exists() or (tdir / "task.json").exists()):
+                candidates.append(load_task_candidate_from_harbor_dir(tdir))
 
     validations: List[TaskValidationRecord] = []
     if cfg.candidates_dir.exists():

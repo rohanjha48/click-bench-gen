@@ -36,6 +36,7 @@ from click_bench.config import (
     PipelineConfig,
     TaskCandidate,
     TaskValidationRecord,
+    load_task_candidate_from_harbor_dir,
 )
 from click_bench.mutator import ASTCodeMutator
 from click_bench.reporter import BenchmarkReporter
@@ -599,12 +600,11 @@ class PipelineRunManager:
         candidates: List[TaskCandidate] = []
         if self.config.candidates_dir.exists():
             for tdir in sorted(self.config.candidates_dir.glob("task_*")):
-                if tdir.is_dir() and (tdir / "task.json").exists():
+                if tdir.is_dir() and ((tdir / "task.toml").exists() or (tdir / "task.json").exists()):
                     if task_id and tdir.name != task_id:
                         continue
                     try:
-                        c_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
-                        candidates.append(TaskCandidate.model_validate(c_data))
+                        candidates.append(load_task_candidate_from_harbor_dir(tdir))
                     except Exception:
                         pass
 
@@ -654,10 +654,9 @@ class PipelineRunManager:
         candidates: List[TaskCandidate] = []
         if self.config.candidates_dir.exists():
             for tdir in sorted(self.config.candidates_dir.glob("task_*")):
-                if tdir.is_dir() and (tdir / "task.json").exists():
+                if tdir.is_dir() and ((tdir / "task.toml").exists() or (tdir / "task.json").exists()):
                     try:
-                        c_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
-                        candidates.append(TaskCandidate.model_validate(c_data))
+                        candidates.append(load_task_candidate_from_harbor_dir(tdir))
                     except Exception:
                         pass
 
@@ -995,9 +994,9 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
             return tasks
 
         for tdir in sorted(source_dir.glob("task_*")):
-            if tdir.is_dir() and (tdir / "task.json").exists():
+            if tdir.is_dir() and ((tdir / "task.toml").exists() or (tdir / "task.json").exists()):
                 try:
-                    c_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
+                    cand = load_task_candidate_from_harbor_dir(tdir)
                     is_verified = (cfg.verified_dir / tdir.name).exists()
 
                     val_record = {}
@@ -1006,12 +1005,12 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
                         val_record = json.loads(val_file.read_text(encoding="utf-8"))
 
                     tasks.append({
-                        "task_id": c_data.get("task_id", tdir.name),
-                        "title": c_data.get("title", ""),
-                        "archetype": c_data.get("archetype", ""),
-                        "difficulty": c_data.get("difficulty", ""),
-                        "target_files": c_data.get("target_files", []),
-                        "target_symbols": c_data.get("target_symbols", []),
+                        "task_id": cand.task_id or tdir.name,
+                        "title": cand.title,
+                        "archetype": cand.archetype.value,
+                        "difficulty": cand.difficulty.value,
+                        "target_files": cand.target_files,
+                        "target_symbols": cand.target_symbols,
                         "verified": is_verified or val_record.get("passed_all_gates", False),
                         "gate_1": val_record.get("gate_1", {}).get("passed", False),
                         "gate_2": val_record.get("gate_2", {}).get("passed", False),
@@ -1035,11 +1034,10 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
             if not tdir.is_relative_to(cfg.candidates_dir.resolve()) or not tdir.exists():
                 raise HTTPException(status_code=404, detail="Task not found.")
 
-        if not (tdir / "task.json").exists():
+        if not (tdir / "task.toml").exists() and not (tdir / "task.json").exists():
             raise HTTPException(status_code=404, detail="Task not found.")
 
-        task_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
-        candidate = TaskCandidate.model_validate(task_data)
+        candidate = load_task_candidate_from_harbor_dir(tdir)
 
         spec_file = (tdir / "instruction.md") if (tdir / "instruction.md").exists() else (tdir / "specification.md")
         sol_file = (tdir / "solution" / "solution.patch") if (tdir / "solution" / "solution.patch").exists() else (tdir / "solution.patch")

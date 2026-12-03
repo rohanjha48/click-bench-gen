@@ -14,7 +14,7 @@ from click_bench.config import (
     get_rng,
 )
 from click_bench.mutator import ASTCodeMutator, extract_modified_lines_from_patch
-from click_bench.sandbox import GitWorktreeSandbox
+from click_bench.worktree_eval import GitWorktreeSandbox
 from click_bench.synthesizer import PatchBuilder, TaskSynthesizer
 
 
@@ -818,11 +818,12 @@ def test_ast_mutator_hard_logical_flaws():
 
 
 def test_harbor_task_package_and_cli_rewards(config, tmp_path, monkeypatch):
-    """Verify Harbor 0.25.* task directory layout, Task.from_dir() loading, and CLI reward parsing."""
+    """Verify Harbor 0.25.* task directory layout (no legacy flat files), TOML loading, and 3-Gate CLI rewards."""
     import json
     import os
     import subprocess
     from harbor.models.task.task import Task
+    from click_bench.config import load_task_candidate_from_harbor_dir
     from click_bench.sandbox import ThreeGateVerificationEngine
     from click_bench.synthesizer import write_harbor_task_package
 
@@ -830,6 +831,7 @@ def test_harbor_task_package_and_cli_rewards(config, tmp_path, monkeypatch):
     cand = synth.generate_task("task_001", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
     task_dir = write_harbor_task_package(tmp_path / "task_001", cand, config.pinned_commit)
 
+    # Assert Harbor v0.25.x layout and absence of legacy flat files
     assert (task_dir / "instruction.md").exists()
     assert (task_dir / "task.toml").exists()
     assert (task_dir / "environment" / "Dockerfile").exists()
@@ -839,37 +841,49 @@ def test_harbor_task_package_and_cli_rewards(config, tmp_path, monkeypatch):
     assert (task_dir / "tests" / "test.sh").exists()
     assert os.access(task_dir / "tests" / "test.sh", os.X_OK)
     assert (task_dir / "tests" / "test.patch").exists()
+    assert not (task_dir / "task.json").exists()
+    assert not (task_dir / "specification.md").exists()
+    assert not (task_dir / "solution.patch").exists()
+    assert not (task_dir / "test.patch").exists()
     f2p = json.loads((task_dir / "tests" / "fail_to_pass.json").read_text(encoding="utf-8"))
     p2p = json.loads((task_dir / "tests" / "pass_to_pass.json").read_text(encoding="utf-8"))
     assert len(f2p) >= 1 and len(p2p) >= 1
 
-    # Validate against Harbor 0.25.* Task model
+    # Validate against Harbor 0.25.* Task model and load_task_candidate_from_harbor_dir
     harbor_task = Task(task_dir)
     assert harbor_task.config.metadata["task_id"] == "task_001"
     assert harbor_task.config.metadata["base_commit"] == config.pinned_commit
+    loaded_cand = load_task_candidate_from_harbor_dir(task_dir)
+    assert loaded_cand.task_id == "task_001"
+    assert loaded_cand.archetype == BehavioralArchetype.CUSTOM_PARAM_TYPE
 
-    # Verify ThreeGateVerificationEngine Harbor CLI reward parsing
+    # Verify ThreeGateVerificationEngine Harbor CLI 3-Gate rewards end-to-end
     iso_cfg = config.model_copy(
         update={"candidates_dir": tmp_path, "worktrees_dir": tmp_path / "wt_harbor"}
     )
     engine = ThreeGateVerificationEngine(iso_cfg)
     monkeypatch.setattr(engine, "_harbor_binary", lambda: "harbor")
-    monkeypatch.setattr(engine, "_docker_running", lambda: True)
 
     def fake_run(cmd, capture_output=True, text=True, timeout=300):
         out_idx = cmd.index("-o") + 1
         agent_idx = cmd.index("-a") + 1
-        out_path = Path(cmd[out_idx]) / "trial_1" / "verifier"
+        out_dir_str = cmd[out_idx]
+        out_path = Path(out_dir_str) / "trial_1" / "verifier"
         out_path.mkdir(parents=True, exist_ok=True)
-        reward = "0" if cmd[agent_idx] == "nop" else "1"
+        if cmd[agent_idx] == "nop" or "gate3" in out_dir_str:
+            reward = "0"
+        else:
+            reward = "1"
         (out_path / "reward.txt").write_text(reward, encoding="utf-8")
         return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    g1 = engine._run_gate_1(cand)
-    g2 = engine._run_gate_2(cand)
-    assert g1.passed is True and g1.details["harbor_reward"] == 0.0
-    assert g2.passed is True and g2.details["harbor_reward"] == 1.0
+    record = engine.verify_candidate(cand, promote=False)
+    assert record.passed_all_gates is True
+    assert record.gate1_nop_reward == 0.0
+    assert record.gate2_oracle_reward == 1.0
+    assert record.gate3_mutated_oracle_reward == 0.0
+    assert record.reward_drop == 1.0
 
 
 

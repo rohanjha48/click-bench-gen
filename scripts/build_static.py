@@ -288,7 +288,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     if str(project_root) not in sys.path:
         sys.path.insert(0, str(project_root))
 
-    from click_bench.config import PipelineConfig
+    from click_bench.config import PipelineConfig, load_task_candidate_from_harbor_dir
     from click_bench.ast_analyzer import ClickASTAnalyzer
 
     cfg = PipelineConfig(
@@ -408,22 +408,22 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
 
     if source_dir.exists():
         for tdir in sorted(source_dir.glob("task_*")):
-            if not tdir.is_dir() or not (tdir / "task.json").exists():
+            if not tdir.is_dir() or (not (tdir / "task.toml").exists() and not (tdir / "task.json").exists()):
                 continue
             try:
-                c_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
+                cand = load_task_candidate_from_harbor_dir(tdir)
                 val_file = tdir / "validation_record.json"
                 val_record = json.loads(val_file.read_text(encoding="utf-8")) if val_file.exists() else {}
                 is_verified = (cfg.verified_dir / tdir.name).exists() or val_record.get("passed_all_gates", False)
 
-                task_id = c_data.get("task_id", tdir.name)
+                task_id = cand.task_id or tdir.name
                 tasks_summary.append({
                     "task_id": task_id,
-                    "title": c_data.get("title", ""),
-                    "archetype": c_data.get("archetype", ""),
-                    "difficulty": c_data.get("difficulty", ""),
-                    "target_files": c_data.get("target_files", []),
-                    "target_symbols": c_data.get("target_symbols", []),
+                    "title": cand.title,
+                    "archetype": cand.archetype.value,
+                    "difficulty": cand.difficulty.value,
+                    "target_files": cand.target_files,
+                    "target_symbols": cand.target_symbols,
                     "verified": is_verified,
                     "gate_1": val_record.get("gate_1", {}).get("passed", False),
                     "gate_2": val_record.get("gate_2", {}).get("passed", False),
@@ -434,9 +434,9 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
                 spec_file = (tdir / "instruction.md") if (tdir / "instruction.md").exists() else (tdir / "specification.md")
                 sol_file = (tdir / "solution" / "solution.patch") if (tdir / "solution" / "solution.patch").exists() else (tdir / "solution.patch")
                 test_file = (tdir / "tests" / "test.patch") if (tdir / "tests" / "test.patch").exists() else (tdir / "test.patch")
-                spec = spec_file.read_text(encoding="utf-8") if spec_file.exists() else c_data.get("specification", "")
-                sol_patch = sol_file.read_text(encoding="utf-8") if sol_file.exists() else c_data.get("solution_patch", "")
-                test_patch = test_file.read_text(encoding="utf-8") if test_file.exists() else c_data.get("test_patch", "")
+                spec = spec_file.read_text(encoding="utf-8") if spec_file.exists() else cand.specification
+                sol_patch = sol_file.read_text(encoding="utf-8") if sol_file.exists() else cand.solution_patch
+                test_patch = test_file.read_text(encoding="utf-8") if test_file.exists() else cand.test_patch
                 mutant_patch = (tdir / "mutant.patch").read_text(encoding="utf-8") if (tdir / "mutant.patch").exists() else ""
 
                 model_evals = {}
@@ -455,18 +455,18 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
 
                 detail = {
                     "task_id": task_id,
-                    "title": c_data.get("title", ""),
-                    "archetype": c_data.get("archetype", ""),
-                    "difficulty": c_data.get("difficulty", ""),
-                    "target_files": c_data.get("target_files", []),
-                    "target_symbols": c_data.get("target_symbols", []),
-                    "test_file_path": c_data.get("test_file_path", ""),
+                    "title": cand.title,
+                    "archetype": cand.archetype.value,
+                    "difficulty": cand.difficulty.value,
+                    "target_files": cand.target_files,
+                    "target_symbols": cand.target_symbols,
+                    "test_file_path": cand.test_file_path,
                     "specification": spec,
                     "solution_patch": sol_patch,
                     "test_patch": test_patch,
                     "mutant_patch": mutant_patch,
                     "validation_record": val_record,
-                    "prompt_context": f"# Task Specification: {c_data.get('title')}\n\n{spec}",
+                    "prompt_context": f"# Task Specification: {cand.title}\n\n{spec}",
                     "model_evaluations": model_evals,
                 }
                 (tasks_dir / f"{task_id}.json").write_text(json.dumps(detail, indent=2), encoding="utf-8")

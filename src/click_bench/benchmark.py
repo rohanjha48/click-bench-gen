@@ -17,8 +17,9 @@ from click_bench.config import (
     DifficultyTier,
     PipelineConfig,
     TaskCandidate,
+    load_task_candidate_from_harbor_dir,
 )
-from click_bench.sandbox import GitWorktreeSandbox
+from click_bench.worktree_eval import GitWorktreeSandbox
 from click_bench.security import redact_secrets
 
 
@@ -280,10 +281,9 @@ class BenchmarkRunner:
             return tasks
 
         for task_dir in sorted(self.config.verified_dir.iterdir()):
-            if task_dir.is_dir() and (task_dir / "task.json").exists():
+            if task_dir.is_dir() and (task_dir / "task.toml").exists():
                 try:
-                    data = json.loads((task_dir / "task.json").read_text(encoding="utf-8"))
-                    tasks.append(TaskCandidate.model_validate(data))
+                    tasks.append(load_task_candidate_from_harbor_dir(task_dir))
                 except Exception:
                     continue
         return tasks

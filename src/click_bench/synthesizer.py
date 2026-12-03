@@ -6,6 +6,7 @@ import datetime
 import difflib
 import json
 import random
+import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -1408,7 +1409,27 @@ def test_preflight_callback_aborts_and_respects_resilient_parsing():
     def save_candidate(self, candidate: TaskCandidate) -> Path:
         """Persist candidate task artifacts in Harbor 0.25.* format into candidates_dir."""
         task_dir = self.config.candidates_dir / candidate.task_id
-        return write_harbor_task_package(task_dir, candidate, self.config.pinned_commit)
+        base_commit = resolve_target_commit(self.config.target_repo, self.config.pinned_commit)
+        return write_harbor_task_package(task_dir, candidate, base_commit)
+
+
+def resolve_target_commit(target_repo: Path, fallback_commit: str) -> str:
+    """Resolve exact 40-char git rev-parse HEAD of target_repo, falling back if flattened."""
+    if (target_repo / ".git").exists():
+        try:
+            res = subprocess.run(
+                ["git", "-C", str(target_repo), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=True,
+            )
+            sha = res.stdout.strip()
+            if len(sha) == 40:
+                return sha
+        except Exception:
+            pass
+    return fallback_commit
 
 
 def write_harbor_task_package(
@@ -1416,7 +1437,7 @@ def write_harbor_task_package(
     candidate: TaskCandidate,
     base_commit: str,
 ) -> Path:
-    """Write a complete Harbor 0.25.* task directory structure."""
+    """Write a pure Harbor v0.25.x task directory structure (no legacy flat files)."""
     env_dir = task_dir / "environment"
     sol_dir = task_dir / "solution"
     tests_dir = task_dir / "tests"
@@ -1424,19 +1445,29 @@ def write_harbor_task_package(
     sol_dir.mkdir(parents=True, exist_ok=True)
     tests_dir.mkdir(parents=True, exist_ok=True)
 
+    # Remove legacy flat files if upgrading an existing folder
+    for legacy_name in ("specification.md", "task.json", "solution.patch", "test.patch"):
+        legacy_path = task_dir / legacy_name
+        if legacy_path.exists():
+            legacy_path.unlink()
+
     (task_dir / "instruction.md").write_text(candidate.specification, encoding="utf-8")
-    (task_dir / "task.json").write_text(candidate.model_dump_json(indent=2), encoding="utf-8")
 
     task_toml = f'''schema_version = "1.4"
 
 [metadata]
-task_id = "{candidate.task_id}"
-archetype = "{candidate.archetype.value}"
-difficulty = "{candidate.difficulty.value}"
+task_id = {json.dumps(candidate.task_id)}
+title = {json.dumps(candidate.title)}
+archetype = {json.dumps(candidate.archetype.value)}
+difficulty = {json.dumps(candidate.difficulty.value)}
 seed = {candidate.seed}
 repo_url = "https://github.com/pallets/click.git"
-base_commit = "{base_commit}"
+base_commit = {json.dumps(base_commit)}
 license = "BSD-3-Clause"
+target_files = {json.dumps(candidate.target_files)}
+target_symbols = {json.dumps(candidate.target_symbols)}
+test_file_path = {json.dumps(candidate.test_file_path)}
+created_at = {json.dumps(candidate.created_at)}
 
 [verifier]
 timeout_sec = 900.0

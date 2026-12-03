@@ -8,12 +8,12 @@
 
 `click-bench-gen` separates container/worktree execution from static web hosting:
 
-1. **Local Execution Factory (Workstation / CI / Docker + Harbor `0.25.*`):**
-   - Emits Harbor `0.25.*` task directories (`instruction.md`, `task.toml` schema `1.4`, `environment/Dockerfile`, `solution/solve.sh`, `solution/solution.patch`, `tests/test.sh`, `tests/test.patch`, `tests/fail_to_pass.json`, `tests/pass_to_pass.json`).
-   - Runs `harbor run` (`nop` baseline and `oracle` solution/mutant) when Docker is available, with automatic `GitWorktreeSandbox` + `pytest` fallback when Docker is unavailable.
+1. **Local Execution Factory (Workstation / CI / Docker + Harbor `v0.25.x`):**
+   - Emits pure Harbor `v0.25.x` task packages (`instruction.md`, `task.toml` schema `1.4`, `environment/Dockerfile`, `solution/solve.sh`, `solution/solution.patch`, `tests/test.sh`, `tests/test.patch`, `tests/fail_to_pass.json`, `tests/pass_to_pass.json`) with zero legacy flat files (`task.json` / `specification.md`).
+   - Runs `harbor run` CLI (`nop` baseline `0.0` → `oracle` solution `1.0` → AST-mutated `oracle` `< 1.0`) for Gate 1–3 verification.
 2. **Cloudflare Workers Static DevTool Viewer (`./public`):**
-   - Configured via `wrangler.jsonc` (`"assets": { "directory": "./public" }`) with zero server-side Python or Docker dependencies.
-   - Renders the Executive Scorecard, 15-task Verification Grid, `Download JSONL Benchmark` CTA, and side-by-side Diff Exploit Modal (`solution.patch` vs. `mutant.patch`) from static `./data/*.json` snapshots.
+   - Configured via `wrangler.jsonc` (`"assets": { "directory": "./public" }`) with zero server-side Python, Docker, or `POST` execution endpoints.
+   - Renders the Executive Scorecard, 15-task Verification Grid, `Download Harbor Benchmark (.zip)` CTA (`public/harbor_click_benchmark.zip`), `Download JSONL Benchmark` CTA, and side-by-side Diff Exploit Modal (`solution.patch` vs. `mutant.patch`) from static `./data/*.json` snapshots.
 
 ---
 
@@ -22,9 +22,9 @@
 | Gate | Name | Enforcement |
 |------|------|-------------|
 | **Gate 0** | `ASTSecurityScanner` (`security.py`) | Parses `solution.patch` and `test.patch` via `ast` before any container or sandbox run. Blocks dangerous imports (`os`, `subprocess`, `shutil`, `socket`, `ctypes`, `pickle`, `importlib`, `urllib`, `http`, `requests`, `pty`), unsafe builtins (`eval`, `exec`, `compile`, `__import__`), dunder reflection, write-mode `open()`, and attribute escapes (`__subclasses__`, `__globals__`, `__builtins__`, `__code__`, `__bases__`). |
-| **Gate 1** | Harbor `nop` Baseline (`reward == 0.0`) | Runs `harbor run -p <task_dir> -a nop -k 1` (or worktree baseline check). New feature tests must fail (`reward = 0.0`) while existing Click regression tests pass. |
-| **Gate 2** | Harbor `oracle` Solution (`reward == 1.0`) | Runs `harbor run -p <task_dir> -a oracle -k 1` (or worktree solution check). All `fail_to_pass` and `pass_to_pass` tests must pass (`reward = 1.0`). |
-| **Gate 3** | AST Mutation Kill (`reward < 1.0`) | `ASTMutator` (`mutator.py`) injects targeted logical defects on `solution.patch` lines (`==` ↔ `!=`, `<` ↔ `<=`, `>` ↔ `>=`, `return True` → `return None`, `@click.pass_context` stripping) and verifies `test.patch` catches the flaw (`mutation_kill_rate >= 0.80`). |
+| **Gate 1** | Harbor `nop` Baseline (`reward == 0.0`) | Runs `harbor run -p <task_dir> -a nop -k 1`. New feature tests must fail (`reward = 0.0`) while existing Click regression tests pass. |
+| **Gate 2** | Harbor `oracle` Solution (`reward == 1.0`) | Runs `harbor run -p <task_dir> -a oracle -k 1`. All `fail_to_pass` and `pass_to_pass` tests must pass (`reward = 1.0`). |
+| **Gate 3** | Harbor AST-Mutated `oracle` (`reward < 1.0`) | `ASTMutator` (`mutator.py`) injects targeted logical defects into `solution/solution.patch` (`==` ↔ `!=`, `<` ↔ `<=`, `>` ↔ `>=`, `return True` → `return None`, `@click.pass_context` stripping) and runs `harbor run -p <mutated_task_dir> -a oracle -k 1`, verifying `reward < 1.0` (`reward_drop > 0.0`). |
 
 ---
 

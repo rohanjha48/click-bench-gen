@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import enum
+import json
 import os
 import random
+import tomllib
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
@@ -118,11 +120,15 @@ class GateResult(BaseModel):
 
 
 class TaskValidationRecord(BaseModel):
-    """Complete 4-Gate (Gate 0 Security + Gates 1-3) verification result for a candidate task."""
+    """Complete 4-Gate (Gate 0 Security + Harbor Gates 1-3) verification result for a candidate task."""
     task_id: str
     archetype: Optional[str] = None
     difficulty: Optional[str] = None
     passed_all_gates: bool
+    gate1_nop_reward: Optional[float] = None
+    gate2_oracle_reward: Optional[float] = None
+    gate3_mutated_oracle_reward: Optional[float] = None
+    reward_drop: Optional[float] = None
     gate_0_security: Dict[str, Any] = Field(default_factory=lambda: {"passed": True, "violations": []})
     gate_1_fail_to_pass: Dict[str, Any] = Field(default_factory=lambda: {"passed": False, "baseline_tests_failed": False})
     gate_2_solvability_regression: Dict[str, Any] = Field(
@@ -184,3 +190,51 @@ class PipelineConfig(BaseModel):
 def get_rng(seed: int) -> random.Random:
     """Return a deterministic Random Number Generator instance."""
     return random.Random(seed)
+
+
+def load_task_candidate_from_harbor_dir(task_dir: Path) -> TaskCandidate:
+    """Reconstruct a TaskCandidate from a Harbor v0.25.x task directory."""
+    toml_path = task_dir / "task.toml"
+    if not toml_path.exists():
+        raise FileNotFoundError(f"Missing Harbor task.toml in {task_dir}")
+
+    toml_data = tomllib.loads(toml_path.read_text(encoding="utf-8"))
+    meta = toml_data.get("metadata", {})
+
+    inst_path = task_dir / "instruction.md"
+    sol_path = task_dir / "solution" / "solution.patch"
+    test_path = task_dir / "tests" / "test.patch"
+    f2p_path = task_dir / "tests" / "fail_to_pass.json"
+
+    specification = inst_path.read_text(encoding="utf-8") if inst_path.exists() else ""
+    solution_patch = sol_path.read_text(encoding="utf-8") if sol_path.exists() else ""
+    test_patch = test_path.read_text(encoding="utf-8") if test_path.exists() else ""
+    f2p_list = json.loads(f2p_path.read_text(encoding="utf-8")) if f2p_path.exists() else []
+
+    task_id = str(meta.get("task_id") or task_dir.name)
+    target_files = meta.get("target_files") or []
+    if not target_files and solution_patch:
+        for line in solution_patch.splitlines():
+            if line.startswith("+++ b/"):
+                target_files.append(line[6:].strip())
+
+    test_file_path = str(
+        meta.get("test_file_path")
+        or (f2p_list[0] if f2p_list else f"tests/test_{task_id}.py")
+    )
+
+    return TaskCandidate(
+        task_id=task_id,
+        title=str(meta.get("title") or task_id),
+        archetype=BehavioralArchetype(str(meta.get("archetype"))),
+        difficulty=DifficultyTier(str(meta.get("difficulty"))),
+        target_files=list(target_files),
+        target_symbols=list(meta.get("target_symbols") or []),
+        specification=specification,
+        solution_patch=solution_patch,
+        test_patch=test_patch,
+        test_file_path=test_file_path,
+        ast_context={},
+        seed=int(meta.get("seed", 42)),
+        created_at=str(meta.get("created_at") or ""),
+    )
