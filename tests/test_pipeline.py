@@ -225,7 +225,7 @@ def test_web_server_endpoints(config):
     res_root = client.get("/")
     assert res_root.status_code == 200
     assert "text/html" in res_root.headers.get("content-type", "")
-    assert "Zero-Trust Task Factory: pallets/click Benchmark" in res_root.text
+    assert "click-bench-gen: pallets/click Benchmark" in res_root.text
 
     res_health = client.get("/api/health")
     assert res_health.status_code == 200
@@ -523,7 +523,7 @@ def test_build_static_and_deployment_configs(config):
         assert not re.search(r"\b(?:window\.)?alert\s*\(", text), f"Blocking alert() found in {asset_path}"
 
     html_text = (public_dir / "index.html").read_text(encoding="utf-8")
-    assert "Zero-Trust Task Factory: pallets/click Benchmark" in html_text
+    assert "click-bench-gen: pallets/click Benchmark" in html_text
     assert "Harbor v0.25.x Compliant" in html_text
     assert "Download Harbor Benchmark (.zip)" in html_text
     assert "harbor_click_benchmark.zip" in html_text
