@@ -1,1109 +1,577 @@
---- a/src/click/types.py
-+++ b/src/click/types.py
-@@ -5,20 +5,17 @@
- from datetime import datetime
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -3,7 +3,6 @@
+ import typing as t
+ from functools import update_wrapper
  from gettext import gettext as _
- from gettext import ngettext
 -
- from ._compat import _get_argv_encoding
- from ._compat import open_stream
- from .exceptions import BadParameter
- from .utils import format_filename
- from .utils import LazyFile
- from .utils import safecall
+ from .core import Argument
+ from .core import Command
+ from .core import Context
+@@ -12,44 +11,34 @@
+ from .core import Parameter
+ from .globals import get_current_context
+ from .utils import echo
 -
  if t.TYPE_CHECKING:
      import typing_extensions as te
-     from .core import Context
-     from .core import Parameter
-     from .shell_completion import CompletionItem
 -
- 
- class ParamType:
-     """Represents the type of a parameter. Validates and converts values
-@@ -37,19 +34,9 @@
-         arguments are ``None``. This can occur when converting prompt
-         input.
+-    P = te.ParamSpec("P")
+-
+-R = t.TypeVar("R")
+-T = t.TypeVar("T")
++    P = te.ParamSpec('P')
++R = t.TypeVar('R')
++T = t.TypeVar('T')
+ _AnyCallable = t.Callable[..., t.Any]
+-FC = t.TypeVar("FC", bound=t.Union[_AnyCallable, Command])
+-
+-
+-def pass_context(f: "t.Callable[te.Concatenate[Context, P], R]") -> "t.Callable[P, R]":
++FC = t.TypeVar('FC', bound=t.Union[_AnyCallable, Command])
++
++def pass_context(f: 't.Callable[te.Concatenate[Context, P], R]') -> 't.Callable[P, R]':
+     """Marks a callback as wanting to receive the current context
+     object as first argument.
      """
+ 
+-    def new_func(*args: "P.args", **kwargs: "P.kwargs") -> "R":
++    def new_func(*args: 'P.args', **kwargs: 'P.kwargs') -> 'R':
+         return f(get_current_context(), *args, **kwargs)
 -
-     is_composite: t.ClassVar[bool] = False
-     arity: t.ClassVar[int] = 1
--
--    #: the descriptive name of this type
-     name: str
--
--    #: if a list of this type is expected and the value is pulled from a
--    #: string environment variable, this is what splits it up.  `None`
--    #: means any whitespace.  For all parameters the general rule is that
--    #: whitespace splits them up.  The exception are paths and files which
--    #: are split by ``os.path.pathsep`` by default (":" on Unix and ";" on
--    #: Windows).
-     envvar_list_splitter: t.ClassVar[t.Optional[str]] = None
- 
-     def to_info_dict(self) -> t.Dict[str, t.Any]:
-@@ -61,40 +48,29 @@
- 
-         .. versionadded:: 8.0
-         """
--        # The class name without the "ParamType" suffix.
--        param_type = type(self).__name__.partition("ParamType")[0]
--        param_type = param_type.partition("ParameterType")[0]
--
--        # Custom subclasses might not remember to set a name.
--        if hasattr(self, "name"):
-+        param_type = type(self).__name__.partition('ParamType')[0]
-+        param_type = param_type.partition('ParameterType')[0]
-+        if hasattr(self, 'name'):
-             name = self.name
-         else:
-             name = param_type
--
--        return {"param_type": param_type, "name": name}
--
--    def __call__(
--        self,
--        value: t.Any,
--        param: t.Optional["Parameter"] = None,
--        ctx: t.Optional["Context"] = None,
--    ) -> t.Any:
-+        return {'param_type': param_type, 'name': name}
-+
-+    def __call__(self, value: t.Any, param: t.Optional['Parameter']=None, ctx: t.Optional['Context']=None) -> t.Any:
-         if value is not None:
-             return self.convert(value, param, ctx)
- 
--    def get_metavar(self, param: "Parameter") -> t.Optional[str]:
-+    def get_metavar(self, param: 'Parameter') -> t.Optional[str]:
-         """Returns the metavar default for this param if it provides one."""
- 
--    def get_missing_message(self, param: "Parameter") -> t.Optional[str]:
-+    def get_missing_message(self, param: 'Parameter') -> t.Optional[str]:
-         """Optionally might return extra information about a missing
-         parameter.
- 
-         .. versionadded:: 2.0
-         """
- 
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         """Convert the value to the correct type. This is not called if
-         the value is ``None`` (the missing value).
- 
-@@ -124,20 +100,13 @@
-         then leading and trailing whitespace is ignored.  Otherwise, leading
-         and trailing splitters usually lead to empty items being included.
-         """
--        return (rv or "").split(self.envvar_list_splitter)
--
--    def fail(
--        self,
--        message: str,
--        param: t.Optional["Parameter"] = None,
--        ctx: t.Optional["Context"] = None,
--    ) -> "t.NoReturn":
-+        return (rv or '').split(self.envvar_list_splitter)
-+
-+    def fail(self, message: str, param: t.Optional['Parameter']=None, ctx: t.Optional['Context']=None) -> 't.NoReturn':
-         """Helper method to fail with an invalid value message."""
-         raise BadParameter(message, ctx=ctx, param=param)
- 
--    def shell_complete(
--        self, ctx: "Context", param: "Parameter", incomplete: str
--    ) -> t.List["CompletionItem"]:
-+    def shell_complete(self, ctx: 'Context', param: 'Parameter', incomplete: str) -> t.List['CompletionItem']:
-         """Return a list of
-         :class:`~click.shell_completion.CompletionItem` objects for the
-         incomplete value. Most types do not provide completions, but
-@@ -152,57 +121,47 @@
-         """
-         return []
+     return update_wrapper(new_func, f)
  
 -
- class CompositeParamType(ParamType):
-     is_composite = True
- 
-     @property
--    def arity(self) -> int:  # type: ignore
-+    def arity(self) -> int:
-         raise NotImplementedError()
- 
--
- class FuncParamType(ParamType):
-+
-     def __init__(self, func: t.Callable[[t.Any], t.Any]) -> None:
-         self.name: str = func.__name__
-         self.func = func
- 
-     def to_info_dict(self) -> t.Dict[str, t.Any]:
-         info_dict = super().to_info_dict()
--        info_dict["func"] = self.func
-+        info_dict['func'] = self.func
-         return info_dict
- 
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         try:
-             return self.func(value)
-         except ValueError:
-             try:
-                 value = str(value)
-             except UnicodeError:
--                value = value.decode("utf-8", "replace")
--
-+                value = value.decode('utf-8', 'replace')
-             self.fail(value, param, ctx)
- 
--
- class UnprocessedParamType(ParamType):
--    name = "text"
--
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
-+    name = 'text'
-+
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         return value
- 
-     def __repr__(self) -> str:
--        return "UNPROCESSED"
--
-+        return 'UNPROCESSED'
- 
- class StringParamType(ParamType):
--    name = "text"
--
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
-+    name = 'text'
-+
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         if isinstance(value, bytes):
-             enc = _get_argv_encoding()
-             try:
-@@ -213,15 +172,14 @@
-                     try:
-                         value = value.decode(fs_enc)
-                     except UnicodeError:
--                        value = value.decode("utf-8", "replace")
-+                        value = value.decode('utf-8', 'replace')
-                 else:
--                    value = value.decode("utf-8", "replace")
-+                    value = value.decode('utf-8', 'replace')
-             return value
-         return str(value)
- 
-     def __repr__(self) -> str:
--        return "STRING"
--
-+        return 'STRING'
- 
- class Choice(ParamType):
-     """The choice type allows a value to be checked against a fixed set
-@@ -239,76 +197,45 @@
-     :param case_sensitive: Set to false to make choices case
-         insensitive. Defaults to true.
+-def pass_obj(f: "t.Callable[te.Concatenate[t.Any, P], R]") -> "t.Callable[P, R]":
++def pass_obj(f: 't.Callable[te.Concatenate[t.Any, P], R]') -> 't.Callable[P, R]':
+     """Similar to :func:`pass_context`, but only pass the object on the
+     context onwards (:attr:`Context.obj`).  This is useful if that object
+     represents the state of a nested system.
      """
--
--    name = "choice"
--
--    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:
-+    name = 'choice'
-+
-+    def __init__(self, choices: t.Sequence[str], case_sensitive: bool=True) -> None:
-         self.choices = choices
-         self.case_sensitive = case_sensitive
  
-     def to_info_dict(self) -> t.Dict[str, t.Any]:
-         info_dict = super().to_info_dict()
--        info_dict["choices"] = self.choices
--        info_dict["case_sensitive"] = self.case_sensitive
-+        info_dict['choices'] = self.choices
-+        info_dict['case_sensitive'] = self.case_sensitive
-         return info_dict
+-    def new_func(*args: "P.args", **kwargs: "P.kwargs") -> "R":
++    def new_func(*args: 'P.args', **kwargs: 'P.kwargs') -> 'R':
+         return f(get_current_context().obj, *args, **kwargs)
+-
+     return update_wrapper(new_func, f)
  
--    def get_metavar(self, param: "Parameter") -> str:
--        choices_str = "|".join(self.choices)
 -
--        # Use curly braces to indicate a required argument.
--        if param.required and param.param_type_name == "argument":
--            return f"{{{choices_str}}}"
--
--        # Use square braces to indicate an option or optional argument.
--        return f"[{choices_str}]"
--
--    def get_missing_message(self, param: "Parameter") -> str:
--        return _("Choose from:\n\t{choices}").format(choices=",\n\t".join(self.choices))
--
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
--        # Match through normalization and case sensitivity
--        # first do token_normalize_func, then lowercase
--        # preserve original `value` to produce an accurate message in
--        # `self.fail`
-+    def get_metavar(self, param: 'Parameter') -> str:
-+        choices_str = '|'.join(self.choices)
-+        if param.required and param.param_type_name == 'argument':
-+            return f'{{{choices_str}}}'
-+        return f'[{choices_str}]'
-+
-+    def get_missing_message(self, param: 'Parameter') -> str:
-+        return _('Choose from:\n\t{choices}').format(choices=',\n\t'.join(self.choices))
-+
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         normed_value = value
-         normed_choices = {choice: choice for choice in self.choices}
--
-         if ctx is not None and ctx.token_normalize_func is not None:
-             normed_value = ctx.token_normalize_func(value)
--            normed_choices = {
--                ctx.token_normalize_func(normed_choice): original
--                for normed_choice, original in normed_choices.items()
--            }
--
-+            normed_choices = {ctx.token_normalize_func(normed_choice): original for normed_choice, original in normed_choices.items()}
-         if not self.case_sensitive:
-             normed_value = normed_value.casefold()
--            normed_choices = {
--                normed_choice.casefold(): original
--                for normed_choice, original in normed_choices.items()
--            }
--
-+            normed_choices = {normed_choice.casefold(): original for normed_choice, original in normed_choices.items()}
-         if normed_value in normed_choices:
-             return normed_choices[normed_value]
--
--        choices_str = ", ".join(map(repr, self.choices))
--        self.fail(
--            ngettext(
--                "{value!r} is not {choice}.",
--                "{value!r} is not one of {choices}.",
--                len(self.choices),
--            ).format(value=value, choice=choices_str, choices=choices_str),
--            param,
--            ctx,
--        )
--
--    def __repr__(self) -> str:
--        return f"Choice({list(self.choices)})"
--
--    def shell_complete(
--        self, ctx: "Context", param: "Parameter", incomplete: str
--    ) -> t.List["CompletionItem"]:
-+        choices_str = ', '.join(map(repr, self.choices))
-+        self.fail(ngettext('{value!r} is not {choice}.', '{value!r} is not one of {choices}.', len(self.choices)).format(value=value, choice=choices_str, choices=choices_str), param, ctx)
-+
-+    def __repr__(self) -> str:
-+        return f'Choice({list(self.choices)})'
-+
-+    def shell_complete(self, ctx: 'Context', param: 'Parameter', incomplete: str) -> t.List['CompletionItem']:
-         """Complete choices that start with the incomplete value.
- 
-         :param ctx: Invocation context for this command.
-@@ -318,17 +245,13 @@
-         .. versionadded:: 8.0
-         """
-         from click.shell_completion import CompletionItem
--
-         str_choices = map(str, self.choices)
--
-         if self.case_sensitive:
-             matched = (c for c in str_choices if c.startswith(incomplete))
-         else:
-             incomplete = incomplete.lower()
-             matched = (c for c in str_choices if c.lower().startswith(incomplete))
--
-         return [CompletionItem(c) for c in matched]
--
- 
- class DateTime(ParamType):
-     """The DateTime type converts date strings into `datetime` objects.
-@@ -350,22 +273,17 @@
-                     ``'%Y-%m-%d'``, ``'%Y-%m-%dT%H:%M:%S'``,
-                     ``'%Y-%m-%d %H:%M:%S'``.
+-def make_pass_decorator(
+-    object_type: t.Type[T], ensure: bool = False
+-) -> t.Callable[["t.Callable[te.Concatenate[T, P], R]"], "t.Callable[P, R]"]:
++def make_pass_decorator(object_type: t.Type[T], ensure: bool=False) -> t.Callable[['t.Callable[te.Concatenate[T, P], R]'], 't.Callable[P, R]']:
+     """Given an object type this creates a decorator that will work
+     similar to :func:`pass_obj` but instead of passing the object of the
+     current context, it will find the innermost context of type
+@@ -72,33 +61,22 @@
+                    remembered on the context if it's not there yet.
      """
--
--    name = "datetime"
--
--    def __init__(self, formats: t.Optional[t.Sequence[str]] = None):
--        self.formats: t.Sequence[str] = formats or [
--            "%Y-%m-%d",
--            "%Y-%m-%dT%H:%M:%S",
--            "%Y-%m-%d %H:%M:%S",
--        ]
-+    name = 'datetime'
+ 
+-    def decorator(f: "t.Callable[te.Concatenate[T, P], R]") -> "t.Callable[P, R]":
+-        def new_func(*args: "P.args", **kwargs: "P.kwargs") -> "R":
++    def decorator(f: 't.Callable[te.Concatenate[T, P], R]') -> 't.Callable[P, R]':
 +
-+    def __init__(self, formats: t.Optional[t.Sequence[str]]=None):
-+        self.formats: t.Sequence[str] = formats or ['%Y-%m-%d', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S']
- 
-     def to_info_dict(self) -> t.Dict[str, t.Any]:
-         info_dict = super().to_info_dict()
--        info_dict["formats"] = self.formats
-+        info_dict['formats'] = self.formats
-         return info_dict
- 
--    def get_metavar(self, param: "Parameter") -> str:
-+    def get_metavar(self, param: 'Parameter') -> str:
-         return f"[{'|'.join(self.formats)}]"
- 
-     def _try_to_convert_date(self, value: t.Any, format: str) -> t.Optional[datetime]:
-@@ -374,60 +292,31 @@
-         except ValueError:
-             return None
- 
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         if isinstance(value, datetime):
-             return value
++        def new_func(*args: 'P.args', **kwargs: 'P.kwargs') -> 'R':
+             ctx = get_current_context()
 -
-         for format in self.formats:
-             converted = self._try_to_convert_date(value, format)
--
-             if converted is not None:
-                 return converted
--
--        formats_str = ", ".join(map(repr, self.formats))
--        self.fail(
--            ngettext(
--                "{value!r} does not match the format {format}.",
--                "{value!r} does not match the formats {formats}.",
--                len(self.formats),
--            ).format(value=value, format=formats_str, formats=formats_str),
--            param,
--            ctx,
--        )
--
--    def __repr__(self) -> str:
--        return "DateTime"
--
-+        formats_str = ', '.join(map(repr, self.formats))
-+        self.fail(ngettext('{value!r} does not match the format {format}.', '{value!r} does not match the formats {formats}.', len(self.formats)).format(value=value, format=formats_str, formats=formats_str), param, ctx)
-+
-+    def __repr__(self) -> str:
-+        return 'DateTime'
- 
- class _NumberParamTypeBase(ParamType):
-     _number_class: t.ClassVar[t.Type[t.Any]]
- 
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         try:
-             return self._number_class(value)
-         except ValueError:
--            self.fail(
--                _("{value!r} is not a valid {number_type}.").format(
--                    value=value, number_type=self.name
--                ),
--                param,
--                ctx,
--            )
--
-+            self.fail(_('{value!r} is not a valid {number_type}.').format(value=value, number_type=self.name), param, ctx)
- 
- class _NumberRangeBase(_NumberParamTypeBase):
--    def __init__(
--        self,
--        min: t.Optional[float] = None,
--        max: t.Optional[float] = None,
--        min_open: bool = False,
--        max_open: bool = False,
--        clamp: bool = False,
--    ) -> None:
-+
-+    def __init__(self, min: t.Optional[float]=None, max: t.Optional[float]=None, min_open: bool=False, max_open: bool=False, clamp: bool=False) -> None:
-         self.min = min
-         self.max = max
-         self.min_open = min_open
-@@ -436,47 +325,24 @@
- 
-     def to_info_dict(self) -> t.Dict[str, t.Any]:
-         info_dict = super().to_info_dict()
--        info_dict.update(
--            min=self.min,
--            max=self.max,
--            min_open=self.min_open,
--            max_open=self.max_open,
--            clamp=self.clamp,
--        )
-+        info_dict.update(min=self.min, max=self.max, min_open=self.min_open, max_open=self.max_open, clamp=self.clamp)
-         return info_dict
- 
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         import operator
--
-         rv = super().convert(value, param, ctx)
--        lt_min: bool = self.min is not None and (
--            operator.le if self.min_open else operator.lt
--        )(rv, self.min)
--        gt_max: bool = self.max is not None and (
--            operator.ge if self.max_open else operator.gt
--        )(rv, self.max)
--
-+        lt_min: bool = self.min is not None and (operator.le if self.min_open else operator.lt)(rv, self.min)
-+        gt_max: bool = self.max is not None and (operator.ge if self.max_open else operator.gt)(rv, self.max)
-         if self.clamp:
-             if lt_min:
--                return self._clamp(self.min, 1, self.min_open)  # type: ignore
--
-+                return self._clamp(self.min, 1, self.min_open)
-             if gt_max:
--                return self._clamp(self.max, -1, self.max_open)  # type: ignore
--
-+                return self._clamp(self.max, -1, self.max_open)
-         if lt_min or gt_max:
--            self.fail(
--                _("{value} is not in the range {range}.").format(
--                    value=rv, range=self._describe_range()
--                ),
--                param,
--                ctx,
--            )
--
-+            self.fail(_('{value} is not in the range {range}.').format(value=rv, range=self._describe_range()), param, ctx)
-         return rv
- 
--    def _clamp(self, bound: float, dir: "te.Literal[1, -1]", open: bool) -> float:
-+    def _clamp(self, bound: float, dir: 'te.Literal[1, -1]', open: bool) -> float:
-         """Find the valid value to clamp to bound in the given
-         direction.
- 
-@@ -489,29 +355,25 @@
-     def _describe_range(self) -> str:
-         """Describe the range for use in help text."""
-         if self.min is None:
--            op = "<" if self.max_open else "<="
--            return f"x{op}{self.max}"
--
-+            op = '<' if self.max_open else '<='
-+            return f'x{op}{self.max}'
-         if self.max is None:
--            op = ">" if self.min_open else ">="
--            return f"x{op}{self.min}"
--
--        lop = "<" if self.min_open else "<="
--        rop = "<" if self.max_open else "<="
--        return f"{self.min}{lop}x{rop}{self.max}"
--
--    def __repr__(self) -> str:
--        clamp = " clamped" if self.clamp else ""
--        return f"<{type(self).__name__} {self._describe_range()}{clamp}>"
--
-+            op = '>' if self.min_open else '>='
-+            return f'x{op}{self.min}'
-+        lop = '<' if self.min_open else '<='
-+        rop = '<' if self.max_open else '<='
-+        return f'{self.min}{lop}x{rop}{self.max}'
-+
-+    def __repr__(self) -> str:
-+        clamp = ' clamped' if self.clamp else ''
-+        return f'<{type(self).__name__} {self._describe_range()}{clamp}>'
- 
- class IntParamType(_NumberParamTypeBase):
--    name = "integer"
-+    name = 'integer'
-     _number_class = int
- 
-     def __repr__(self) -> str:
--        return "INT"
--
-+        return 'INT'
- 
- class IntRange(_NumberRangeBase, IntParamType):
-     """Restrict an :data:`click.INT` value to a range of accepted
-@@ -527,25 +389,19 @@
-     .. versionchanged:: 8.0
-         Added the ``min_open`` and ``max_open`` parameters.
-     """
--
--    name = "integer range"
--
--    def _clamp(  # type: ignore
--        self, bound: int, dir: "te.Literal[1, -1]", open: bool
--    ) -> int:
-+    name = 'integer range'
-+
-+    def _clamp(self, bound: int, dir: 'te.Literal[1, -1]', open: bool) -> int:
-         if not open:
-             return bound
--
-         return bound + dir
- 
--
- class FloatParamType(_NumberParamTypeBase):
--    name = "float"
-+    name = 'float'
-     _number_class = float
- 
-     def __repr__(self) -> str:
--        return "FLOAT"
--
-+        return 'FLOAT'
- 
- class FloatRange(_NumberRangeBase, FloatParamType):
-     """Restrict a :data:`click.FLOAT` value to a range of accepted
-@@ -562,82 +418,49 @@
-     .. versionchanged:: 8.0
-         Added the ``min_open`` and ``max_open`` parameters.
-     """
--
--    name = "float range"
--
--    def __init__(
--        self,
--        min: t.Optional[float] = None,
--        max: t.Optional[float] = None,
--        min_open: bool = False,
--        max_open: bool = False,
--        clamp: bool = False,
--    ) -> None:
--        super().__init__(
--            min=min, max=max, min_open=min_open, max_open=max_open, clamp=clamp
--        )
--
-+    name = 'float range'
-+
-+    def __init__(self, min: t.Optional[float]=None, max: t.Optional[float]=None, min_open: bool=False, max_open: bool=False, clamp: bool=False) -> None:
-+        super().__init__(min=min, max=max, min_open=min_open, max_open=max_open, clamp=clamp)
-         if (min_open or max_open) and clamp:
--            raise TypeError("Clamping is not supported for open bounds.")
--
--    def _clamp(self, bound: float, dir: "te.Literal[1, -1]", open: bool) -> float:
-+            raise TypeError('Clamping is not supported for open bounds.')
-+
-+    def _clamp(self, bound: float, dir: 'te.Literal[1, -1]', open: bool) -> float:
-         if not open:
-             return bound
--
--        # Could use Python 3.9's math.nextafter here, but clamping an
--        # open float range doesn't seem to be particularly useful. It's
--        # left up to the user to write a callback to do it if needed.
--        raise RuntimeError("Clamping is not supported for open bounds.")
--
-+        raise RuntimeError('Clamping is not supported for open bounds.')
- 
- class BoolParamType(ParamType):
--    name = "boolean"
--
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
-+    name = 'boolean'
-+
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         if value in {False, True}:
-             return bool(value)
--
-         norm = value.strip().lower()
--
--        if norm in {"1", "true", "t", "yes", "y", "on"}:
-+        if norm in {'1', 'true', 't', 'yes', 'y', 'on'}:
-             return True
--
--        if norm in {"0", "false", "f", "no", "n", "off"}:
-+        if norm in {'0', 'false', 'f', 'no', 'n', 'off'}:
-             return False
--
--        self.fail(
--            _("{value!r} is not a valid boolean.").format(value=value), param, ctx
--        )
--
--    def __repr__(self) -> str:
--        return "BOOL"
--
-+        self.fail(_('{value!r} is not a valid boolean.').format(value=value), param, ctx)
-+
-+    def __repr__(self) -> str:
-+        return 'BOOL'
- 
- class UUIDParameterType(ParamType):
--    name = "uuid"
--
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
-+    name = 'uuid'
-+
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         import uuid
--
-         if isinstance(value, uuid.UUID):
-             return value
--
-         value = value.strip()
--
-         try:
-             return uuid.UUID(value)
-         except ValueError:
--            self.fail(
--                _("{value!r} is not a valid UUID.").format(value=value), param, ctx
--            )
--
--    def __repr__(self) -> str:
--        return "UUID"
--
-+            self.fail(_('{value!r} is not a valid UUID.').format(value=value), param, ctx)
-+
-+    def __repr__(self) -> str:
-+        return 'UUID'
- 
- class File(ParamType):
-     """Declares a parameter to be a file for reading or writing.  The file
-@@ -665,18 +488,10 @@
- 
-     See :ref:`file-args` for more information.
-     """
--
--    name = "filename"
-+    name = 'filename'
-     envvar_list_splitter: t.ClassVar[str] = os.path.pathsep
- 
--    def __init__(
--        self,
--        mode: str = "r",
--        encoding: t.Optional[str] = None,
--        errors: t.Optional[str] = "strict",
--        lazy: t.Optional[bool] = None,
--        atomic: bool = False,
--    ) -> None:
-+    def __init__(self, mode: str='r', encoding: t.Optional[str]=None, errors: t.Optional[str]='strict', lazy: t.Optional[bool]=None, atomic: bool=False) -> None:
-         self.mode = mode
-         self.encoding = encoding
-         self.errors = errors
-@@ -688,61 +503,37 @@
-         info_dict.update(mode=self.mode, encoding=self.encoding)
-         return info_dict
- 
--    def resolve_lazy_flag(self, value: "t.Union[str, os.PathLike[str]]") -> bool:
-+    def resolve_lazy_flag(self, value: 't.Union[str, os.PathLike[str]]') -> bool:
-         if self.lazy is not None:
-             return self.lazy
--        if os.fspath(value) == "-":
-+        if os.fspath(value) == '-':
-             return False
--        elif "w" in self.mode:
-+        elif 'w' in self.mode:
-             return True
-         return False
- 
--    def convert(
--        self,
--        value: t.Union[str, "os.PathLike[str]", t.IO[t.Any]],
--        param: t.Optional["Parameter"],
--        ctx: t.Optional["Context"],
--    ) -> t.IO[t.Any]:
-+    def convert(self, value: t.Union[str, 'os.PathLike[str]', t.IO[t.Any]], param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.IO[t.Any]:
-         if _is_file_like(value):
-             return value
--
--        value = t.cast("t.Union[str, os.PathLike[str]]", value)
--
-+        value = t.cast('t.Union[str, os.PathLike[str]]', value)
-         try:
-             lazy = self.resolve_lazy_flag(value)
--
-             if lazy:
--                lf = LazyFile(
--                    value, self.mode, self.encoding, self.errors, atomic=self.atomic
--                )
--
-+                lf = LazyFile(value, self.mode, self.encoding, self.errors, atomic=self.atomic)
-                 if ctx is not None:
-                     ctx.call_on_close(lf.close_intelligently)
--
-                 return t.cast(t.IO[t.Any], lf)
--
--            f, should_close = open_stream(
--                value, self.mode, self.encoding, self.errors, atomic=self.atomic
--            )
--
--            # If a context is provided, we automatically close the file
--            # at the end of the context execution (or flush out).  If a
--            # context does not exist, it's the caller's responsibility to
--            # properly close the file.  This for instance happens when the
--            # type is used with prompts.
-+            f, should_close = open_stream(value, self.mode, self.encoding, self.errors, atomic=self.atomic)
-             if ctx is not None:
-                 if should_close:
-                     ctx.call_on_close(safecall(f.close))
-                 else:
-                     ctx.call_on_close(safecall(f.flush))
--
-             return f
--        except OSError as e:  # noqa: B014
-+        except OSError as e:
-             self.fail(f"'{format_filename(value)}': {e.strerror}", param, ctx)
- 
--    def shell_complete(
--        self, ctx: "Context", param: "Parameter", incomplete: str
--    ) -> t.List["CompletionItem"]:
-+    def shell_complete(self, ctx: 'Context', param: 'Parameter', incomplete: str) -> t.List['CompletionItem']:
-         """Return a special completion marker that tells the completion
-         system to use the shell to provide file path completions.
- 
-@@ -753,13 +544,10 @@
-         .. versionadded:: 8.0
-         """
-         from click.shell_completion import CompletionItem
--
--        return [CompletionItem(incomplete, type="file")]
--
--
--def _is_file_like(value: t.Any) -> "te.TypeGuard[t.IO[t.Any]]":
--    return hasattr(value, "read") or hasattr(value, "write")
--
-+        return [CompletionItem(incomplete, type='file')]
-+
-+def _is_file_like(value: t.Any) -> 'te.TypeGuard[t.IO[t.Any]]':
-+    return hasattr(value, 'read') or hasattr(value, 'write')
- 
- class Path(ParamType):
-     """The ``Path`` type is similar to the :class:`File` type, but
-@@ -793,21 +581,9 @@
-     .. versionchanged:: 6.0
-         Added the ``allow_dash`` parameter.
-     """
--
-     envvar_list_splitter: t.ClassVar[str] = os.path.pathsep
- 
--    def __init__(
--        self,
--        exists: bool = False,
--        file_okay: bool = True,
--        dir_okay: bool = True,
--        writable: bool = False,
--        readable: bool = True,
--        resolve_path: bool = False,
--        allow_dash: bool = False,
--        path_type: t.Optional[t.Type[t.Any]] = None,
--        executable: bool = False,
--    ):
-+    def __init__(self, exists: bool=False, file_okay: bool=True, dir_okay: bool=True, writable: bool=False, readable: bool=True, resolve_path: bool=False, allow_dash: bool=False, path_type: t.Optional[t.Type[t.Any]]=None, executable: bool=False):
-         self.exists = exists
-         self.file_okay = file_okay
-         self.dir_okay = dir_okay
-@@ -817,119 +593,54 @@
-         self.resolve_path = resolve_path
-         self.allow_dash = allow_dash
-         self.type = path_type
--
--        if self.file_okay and not self.dir_okay:
--            self.name: str = _("file")
--        elif self.dir_okay and not self.file_okay:
--            self.name = _("directory")
-+        if self.file_okay and (not self.dir_okay):
-+            self.name: str = _('file')
-+        elif self.dir_okay and (not self.file_okay):
-+            self.name = _('directory')
-         else:
--            self.name = _("path")
-+            self.name = _('path')
- 
-     def to_info_dict(self) -> t.Dict[str, t.Any]:
-         info_dict = super().to_info_dict()
--        info_dict.update(
--            exists=self.exists,
--            file_okay=self.file_okay,
--            dir_okay=self.dir_okay,
--            writable=self.writable,
--            readable=self.readable,
--            allow_dash=self.allow_dash,
--        )
-+        info_dict.update(exists=self.exists, file_okay=self.file_okay, dir_okay=self.dir_okay, writable=self.writable, readable=self.readable, allow_dash=self.allow_dash)
-         return info_dict
- 
--    def coerce_path_result(
--        self, value: "t.Union[str, os.PathLike[str]]"
--    ) -> "t.Union[str, bytes, os.PathLike[str]]":
--        if self.type is not None and not isinstance(value, self.type):
-+    def coerce_path_result(self, value: 't.Union[str, os.PathLike[str]]') -> 't.Union[str, bytes, os.PathLike[str]]':
-+        if self.type is not None and (not isinstance(value, self.type)):
-             if self.type is str:
-                 return os.fsdecode(value)
-             elif self.type is bytes:
-                 return os.fsencode(value)
+             obj: t.Optional[T]
+             if ensure:
+                 obj = ctx.ensure_object(object_type)
              else:
--                return t.cast("os.PathLike[str]", self.type(value))
+                 obj = ctx.find_object(object_type)
 -
-+                return t.cast('os.PathLike[str]', self.type(value))
-         return value
+             if obj is None:
+-                raise RuntimeError(
+-                    "Managed to invoke callback without a context"
+-                    f" object of type {object_type.__name__!r}"
+-                    " existing."
+-                )
+-
++                raise RuntimeError(f'Managed to invoke callback without a context object of type {object_type.__name__!r} existing.')
+             return ctx.invoke(f, obj, *args, **kwargs)
+-
+         return update_wrapper(new_func, f)
+-
+-    return decorator  # type: ignore[return-value]
+-
+-
+-def pass_meta_key(
+-    key: str, *, doc_description: t.Optional[str] = None
+-) -> "t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]":
++    return decorator
++
++def pass_meta_key(key: str, *, doc_description: t.Optional[str]=None) -> 't.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]':
+     """Create a decorator that passes a key from
+     :attr:`click.Context.meta` as the first argument to the decorated
+     function.
+@@ -111,71 +89,39 @@
+     .. versionadded:: 8.0
+     """
  
--    def convert(
--        self,
--        value: "t.Union[str, os.PathLike[str]]",
--        param: t.Optional["Parameter"],
--        ctx: t.Optional["Context"],
--    ) -> "t.Union[str, bytes, os.PathLike[str]]":
-+    def convert(self, value: 't.Union[str, os.PathLike[str]]', param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> 't.Union[str, bytes, os.PathLike[str]]':
-         rv = value
+-    def decorator(f: "t.Callable[te.Concatenate[t.Any, P], R]") -> "t.Callable[P, R]":
+-        def new_func(*args: "P.args", **kwargs: "P.kwargs") -> R:
++    def decorator(f: 't.Callable[te.Concatenate[t.Any, P], R]') -> 't.Callable[P, R]':
++
++        def new_func(*args: 'P.args', **kwargs: 'P.kwargs') -> R:
+             ctx = get_current_context()
+             obj = ctx.meta[key]
+             return ctx.invoke(f, obj, *args, **kwargs)
 -
--        is_dash = self.file_okay and self.allow_dash and rv in (b"-", "-")
+         return update_wrapper(new_func, f)
 -
-+        is_dash = self.file_okay and self.allow_dash and (rv in (b'-', '-'))
-         if not is_dash:
-             if self.resolve_path:
--                # os.path.realpath doesn't resolve symlinks on Windows
--                # until Python 3.8. Use pathlib for now.
-                 import pathlib
+     if doc_description is None:
+-        doc_description = f"the {key!r} key from :attr:`click.Context.meta`"
 -
-                 rv = os.fsdecode(pathlib.Path(rv).resolve())
+-    decorator.__doc__ = (
+-        f"Decorator that passes {doc_description} as the first argument"
+-        " to the decorated function."
+-    )
+-    return decorator  # type: ignore[return-value]
+-
+-
+-CmdType = t.TypeVar("CmdType", bound=Command)
+-
+-
+-# variant: no call, directly as decorator for a function.
++        doc_description = f'the {key!r} key from :attr:`click.Context.meta`'
++    decorator.__doc__ = f'Decorator that passes {doc_description} as the first argument to the decorated function.'
++    return decorator
++CmdType = t.TypeVar('CmdType', bound=Command)
++
+ @t.overload
+ def command(name: _AnyCallable) -> Command:
+     ...
+ 
+-
+-# variant: with positional name and with positional or keyword cls argument:
+-# @command(namearg, CommandCls, ...) or @command(namearg, cls=CommandCls, ...)
+-@t.overload
+-def command(
+-    name: t.Optional[str],
+-    cls: t.Type[CmdType],
+-    **attrs: t.Any,
+-) -> t.Callable[[_AnyCallable], CmdType]:
+-    ...
+-
+-
+-# variant: name omitted, cls _must_ be a keyword argument, @command(cls=CommandCls, ...)
+-@t.overload
+-def command(
+-    name: None = None,
+-    *,
+-    cls: t.Type[CmdType],
+-    **attrs: t.Any,
+-) -> t.Callable[[_AnyCallable], CmdType]:
+-    ...
+-
+-
+-# variant: with optional string name, no cls argument provided.
+-@t.overload
+-def command(
+-    name: t.Optional[str] = ..., cls: None = None, **attrs: t.Any
+-) -> t.Callable[[_AnyCallable], Command]:
+-    ...
+-
+-
+-def command(
+-    name: t.Union[t.Optional[str], _AnyCallable] = None,
+-    cls: t.Optional[t.Type[CmdType]] = None,
+-    **attrs: t.Any,
+-) -> t.Union[Command, t.Callable[[_AnyCallable], t.Union[Command, CmdType]]]:
+-    r"""Creates a new :class:`Command` and uses the decorated function as
++@t.overload
++def command(name: t.Optional[str], cls: t.Type[CmdType], **attrs: t.Any) -> t.Callable[[_AnyCallable], CmdType]:
++    ...
++
++@t.overload
++def command(name: None=None, *, cls: t.Type[CmdType], **attrs: t.Any) -> t.Callable[[_AnyCallable], CmdType]:
++    ...
++
++@t.overload
++def command(name: t.Optional[str]=..., cls: None=None, **attrs: t.Any) -> t.Callable[[_AnyCallable], Command]:
++    ...
++
++def command(name: t.Union[t.Optional[str], _AnyCallable]=None, cls: t.Optional[t.Type[CmdType]]=None, **attrs: t.Any) -> t.Union[Command, t.Callable[[_AnyCallable], t.Union[Command, CmdType]]]:
++    """Creates a new :class:`Command` and uses the decorated function as
+     callback.  This will also automatically attach all decorated
+-    :func:`option`\s and :func:`argument`\s as parameters to the command.
++    :func:`option`\\s and :func:`argument`\\s as parameters to the command.
+ 
+     The name of the command defaults to the name of the function with
+     underscores replaced by dashes.  If you want to change that, you can
+@@ -201,99 +147,57 @@
+         The ``params`` argument can be used. Decorated params are
+         appended to the end of the list.
+     """
+-
+     func: t.Optional[t.Callable[[_AnyCallable], t.Any]] = None
+-
+     if callable(name):
+         func = name
+         name = None
+         assert cls is None, "Use 'command(cls=cls)(callable)' to specify a class."
+         assert not attrs, "Use 'command(**kwargs)(callable)' to provide arguments."
+-
+     if cls is None:
+         cls = t.cast(t.Type[CmdType], Command)
+ 
+     def decorator(f: _AnyCallable) -> CmdType:
+         if isinstance(f, Command):
+-            raise TypeError("Attempted to convert a callback into a command twice.")
+-
+-        attr_params = attrs.pop("params", None)
++            raise TypeError('Attempted to convert a callback into a command twice.')
++        attr_params = attrs.pop('params', None)
+         params = attr_params if attr_params is not None else []
+-
+         try:
+-            decorator_params = f.__click_params__  # type: ignore
++            decorator_params = f.__click_params__
+         except AttributeError:
+             pass
+         else:
+-            del f.__click_params__  # type: ignore
++            del f.__click_params__
+             params.extend(reversed(decorator_params))
+-
+-        if attrs.get("help") is None:
+-            attrs["help"] = f.__doc__
+-
++        if attrs.get('help') is None:
++            attrs['help'] = f.__doc__
+         if t.TYPE_CHECKING:
+             assert cls is not None
+             assert not callable(name)
+-
+-        cmd = cls(
+-            name=name or f.__name__.lower().replace("_", "-"),
+-            callback=f,
+-            params=params,
+-            **attrs,
+-        )
++        cmd = cls(name=name or f.__name__.lower().replace('_', '-'), callback=f, params=params, **attrs)
+         cmd.__doc__ = f.__doc__
+         return cmd
+-
+     if func is not None:
+         return decorator(func)
+-
+     return decorator
+-
+-
+-GrpType = t.TypeVar("GrpType", bound=Group)
+-
+-
+-# variant: no call, directly as decorator for a function.
++GrpType = t.TypeVar('GrpType', bound=Group)
++
+ @t.overload
+ def group(name: _AnyCallable) -> Group:
+     ...
+ 
+-
+-# variant: with positional name and with positional or keyword cls argument:
+-# @group(namearg, GroupCls, ...) or @group(namearg, cls=GroupCls, ...)
+-@t.overload
+-def group(
+-    name: t.Optional[str],
+-    cls: t.Type[GrpType],
+-    **attrs: t.Any,
+-) -> t.Callable[[_AnyCallable], GrpType]:
+-    ...
+-
+-
+-# variant: name omitted, cls _must_ be a keyword argument, @group(cmd=GroupCls, ...)
+-@t.overload
+-def group(
+-    name: None = None,
+-    *,
+-    cls: t.Type[GrpType],
+-    **attrs: t.Any,
+-) -> t.Callable[[_AnyCallable], GrpType]:
+-    ...
+-
+-
+-# variant: with optional string name, no cls argument provided.
+-@t.overload
+-def group(
+-    name: t.Optional[str] = ..., cls: None = None, **attrs: t.Any
+-) -> t.Callable[[_AnyCallable], Group]:
+-    ...
+-
+-
+-def group(
+-    name: t.Union[str, _AnyCallable, None] = None,
+-    cls: t.Optional[t.Type[GrpType]] = None,
+-    **attrs: t.Any,
+-) -> t.Union[Group, t.Callable[[_AnyCallable], t.Union[Group, GrpType]]]:
++@t.overload
++def group(name: t.Optional[str], cls: t.Type[GrpType], **attrs: t.Any) -> t.Callable[[_AnyCallable], GrpType]:
++    ...
++
++@t.overload
++def group(name: None=None, *, cls: t.Type[GrpType], **attrs: t.Any) -> t.Callable[[_AnyCallable], GrpType]:
++    ...
++
++@t.overload
++def group(name: t.Optional[str]=..., cls: None=None, **attrs: t.Any) -> t.Callable[[_AnyCallable], Group]:
++    ...
++
++def group(name: t.Union[str, _AnyCallable, None]=None, cls: t.Optional[t.Type[GrpType]]=None, **attrs: t.Any) -> t.Union[Group, t.Callable[[_AnyCallable], t.Union[Group, GrpType]]]:
+     """Creates a new :class:`Group` with a function as callback.  This
+     works otherwise the same as :func:`command` just that the `cls`
+     parameter is set to :class:`Group`.
+@@ -303,26 +207,19 @@
+     """
+     if cls is None:
+         cls = t.cast(t.Type[GrpType], Group)
+-
+     if callable(name):
+         return command(cls=cls, **attrs)(name)
+-
+     return command(name, cls, **attrs)
+-
+ 
+ def _param_memo(f: t.Callable[..., t.Any], param: Parameter) -> None:
+     if isinstance(f, Command):
+         f.params.append(param)
+     else:
+-        if not hasattr(f, "__click_params__"):
+-            f.__click_params__ = []  # type: ignore
+-
+-        f.__click_params__.append(param)  # type: ignore
+-
+-
+-def argument(
+-    *param_decls: str, cls: t.Optional[t.Type[Argument]] = None, **attrs: t.Any
+-) -> t.Callable[[FC], FC]:
++        if not hasattr(f, '__click_params__'):
++            f.__click_params__ = []
++        f.__click_params__.append(param)
++
++def argument(*param_decls: str, cls: t.Optional[t.Type[Argument]]=None, **attrs: t.Any) -> t.Callable[[FC], FC]:
+     """Attaches an argument to the command.  All positional arguments are
+     passed as parameter declarations to :class:`Argument`; all keyword
+     arguments are forwarded unchanged (except ``cls``).
+@@ -344,13 +241,9 @@
+     def decorator(f: FC) -> FC:
+         _param_memo(f, cls(param_decls, **attrs))
+         return f
+-
+     return decorator
+ 
+-
+-def option(
+-    *param_decls: str, cls: t.Optional[t.Type[Option]] = None, **attrs: t.Any
+-) -> t.Callable[[FC], FC]:
++def option(*param_decls: str, cls: t.Optional[t.Type[Option]]=None, **attrs: t.Any) -> t.Callable[[FC], FC]:
+     """Attaches an option to the command.  All positional arguments are
+     passed as parameter declarations to :class:`Option`; all keyword
+     arguments are forwarded unchanged (except ``cls``).
+@@ -372,9 +265,7 @@
+     def decorator(f: FC) -> FC:
+         _param_memo(f, cls(param_decls, **attrs))
+         return f
+-
+     return decorator
+-
+ 
+ def confirmation_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+     """Add a ``--yes`` option which shows a prompt before continuing if
+@@ -388,17 +279,14 @@
+     def callback(ctx: Context, param: Parameter, value: bool) -> None:
+         if not value:
+             ctx.abort()
+-
+     if not param_decls:
+-        param_decls = ("--yes",)
+-
+-    kwargs.setdefault("is_flag", True)
+-    kwargs.setdefault("callback", callback)
+-    kwargs.setdefault("expose_value", False)
+-    kwargs.setdefault("prompt", "Do you want to continue?")
+-    kwargs.setdefault("help", "Confirm the action without prompting.")
++        param_decls = ('--yes',)
++    kwargs.setdefault('is_flag', True)
++    kwargs.setdefault('callback', callback)
++    kwargs.setdefault('expose_value', False)
++    kwargs.setdefault('prompt', 'Do you want to continue?')
++    kwargs.setdefault('help', 'Confirm the action without prompting.')
+     return option(*param_decls, **kwargs)
+-
+ 
+ def password_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+     """Add a ``--password`` option which prompts for a password, hiding
+@@ -409,22 +297,13 @@
+     :param kwargs: Extra arguments are passed to :func:`option`.
+     """
+     if not param_decls:
+-        param_decls = ("--password",)
+-
+-    kwargs.setdefault("prompt", True)
+-    kwargs.setdefault("confirmation_prompt", True)
+-    kwargs.setdefault("hide_input", True)
++        param_decls = ('--password',)
++    kwargs.setdefault('prompt', True)
++    kwargs.setdefault('confirmation_prompt', True)
++    kwargs.setdefault('hide_input', True)
+     return option(*param_decls, **kwargs)
+ 
+-
+-def version_option(
+-    version: t.Optional[str] = None,
+-    *param_decls: str,
+-    package_name: t.Optional[str] = None,
+-    prog_name: t.Optional[str] = None,
+-    message: t.Optional[str] = None,
+-    **kwargs: t.Any,
+-) -> t.Callable[[FC], FC]:
++def version_option(version: t.Optional[str]=None, *param_decls: str, package_name: t.Optional[str]=None, prog_name: t.Optional[str]=None, message: t.Optional[str]=None, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+     """Add a ``--version`` option which immediately prints the version
+     number and exits the program.
+ 
+@@ -462,73 +341,48 @@
+         package name, or be passed with ``package_name=``.
+     """
+     if message is None:
+-        message = _("%(prog)s, version %(version)s")
+-
++        message = _('%(prog)s, version %(version)s')
+     if version is None and package_name is None:
+         frame = inspect.currentframe()
+         f_back = frame.f_back if frame is not None else None
+         f_globals = f_back.f_globals if f_back is not None else None
+-        # break reference cycle
+-        # https://docs.python.org/3/library/inspect.html#the-interpreter-stack
+         del frame
+-
+         if f_globals is not None:
+-            package_name = f_globals.get("__name__")
+-
+-            if package_name == "__main__":
+-                package_name = f_globals.get("__package__")
+-
++            package_name = f_globals.get('__name__')
++            if package_name == '__main__':
++                package_name = f_globals.get('__package__')
+             if package_name:
+-                package_name = package_name.partition(".")[0]
++                package_name = package_name.partition('.')[0]
+ 
+     def callback(ctx: Context, param: Parameter, value: bool) -> None:
+         if not value or ctx.resilient_parsing:
+             return
+-
+         nonlocal prog_name
+         nonlocal version
+-
+         if prog_name is None:
+             prog_name = ctx.find_root().info_name
+-
+         if version is None and package_name is not None:
+             metadata: t.Optional[types.ModuleType]
 -
              try:
-                 st = os.stat(rv)
-             except OSError:
-                 if not self.exists:
-                     return self.coerce_path_result(rv)
--                self.fail(
--                    _("{name} {filename!r} does not exist.").format(
--                        name=self.name.title(), filename=format_filename(value)
--                    ),
--                    param,
--                    ctx,
--                )
+-                from importlib import metadata  # type: ignore
++                from importlib import metadata
+             except ImportError:
+-                # Python < 3.8
+-                import importlib_metadata as metadata  # type: ignore
 -
-+                self.fail(_('{name} {filename!r} does not exist.').format(name=self.name.title(), filename=format_filename(value)), param, ctx)
-             if not self.file_okay and stat.S_ISREG(st.st_mode):
--                self.fail(
--                    _("{name} {filename!r} is a file.").format(
--                        name=self.name.title(), filename=format_filename(value)
--                    ),
--                    param,
--                    ctx,
--                )
-+                self.fail(_('{name} {filename!r} is a file.').format(name=self.name.title(), filename=format_filename(value)), param, ctx)
-             if not self.dir_okay and stat.S_ISDIR(st.st_mode):
--                self.fail(
--                    _("{name} '{filename}' is a directory.").format(
--                        name=self.name.title(), filename=format_filename(value)
--                    ),
--                    param,
--                    ctx,
--                )
++                import importlib_metadata as metadata
+             try:
+-                version = metadata.version(package_name)  # type: ignore
+-            except metadata.PackageNotFoundError:  # type: ignore
+-                raise RuntimeError(
+-                    f"{package_name!r} is not installed. Try passing"
+-                    " 'package_name' instead."
+-                ) from None
 -
--            if self.readable and not os.access(rv, os.R_OK):
--                self.fail(
--                    _("{name} {filename!r} is not readable.").format(
--                        name=self.name.title(), filename=format_filename(value)
--                    ),
--                    param,
--                    ctx,
--                )
--
--            if self.writable and not os.access(rv, os.W_OK):
--                self.fail(
--                    _("{name} {filename!r} is not writable.").format(
--                        name=self.name.title(), filename=format_filename(value)
--                    ),
--                    param,
--                    ctx,
--                )
--
--            if self.executable and not os.access(value, os.X_OK):
--                self.fail(
--                    _("{name} {filename!r} is not executable.").format(
--                        name=self.name.title(), filename=format_filename(value)
--                    ),
--                    param,
--                    ctx,
--                )
--
-+                self.fail(_("{name} '{filename}' is a directory.").format(name=self.name.title(), filename=format_filename(value)), param, ctx)
-+            if self.readable and (not os.access(rv, os.R_OK)):
-+                self.fail(_('{name} {filename!r} is not readable.').format(name=self.name.title(), filename=format_filename(value)), param, ctx)
-+            if self.writable and (not os.access(rv, os.W_OK)):
-+                self.fail(_('{name} {filename!r} is not writable.').format(name=self.name.title(), filename=format_filename(value)), param, ctx)
-+            if self.executable and (not os.access(value, os.X_OK)):
-+                self.fail(_('{name} {filename!r} is not executable.').format(name=self.name.title(), filename=format_filename(value)), param, ctx)
-         return self.coerce_path_result(rv)
- 
--    def shell_complete(
--        self, ctx: "Context", param: "Parameter", incomplete: str
--    ) -> t.List["CompletionItem"]:
-+    def shell_complete(self, ctx: 'Context', param: 'Parameter', incomplete: str) -> t.List['CompletionItem']:
-         """Return a special completion marker that tells the completion
-         system to use the shell to provide path completions for only
-         directories or any paths.
-@@ -941,10 +652,8 @@
-         .. versionadded:: 8.0
-         """
-         from click.shell_completion import CompletionItem
--
--        type = "dir" if self.dir_okay and not self.file_okay else "file"
-+        type = 'dir' if self.dir_okay and (not self.file_okay) else 'file'
-         return [CompletionItem(incomplete, type=type)]
--
- 
- class Tuple(CompositeParamType):
-     """The default behavior of Click is to apply a type on a value directly.
-@@ -965,144 +674,78 @@
- 
-     def to_info_dict(self) -> t.Dict[str, t.Any]:
-         info_dict = super().to_info_dict()
--        info_dict["types"] = [t.to_info_dict() for t in self.types]
-+        info_dict['types'] = [t.to_info_dict() for t in self.types]
-         return info_dict
- 
-     @property
--    def name(self) -> str:  # type: ignore
--        return f"<{' '.join(ty.name for ty in self.types)}>"
-+    def name(self) -> str:
-+        return f"<{' '.join((ty.name for ty in self.types))}>"
- 
-     @property
--    def arity(self) -> int:  # type: ignore
-+    def arity(self) -> int:
-         return len(self.types)
- 
--    def convert(
--        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
--    ) -> t.Any:
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         len_type = len(self.types)
-         len_value = len(value)
--
-         if len_value != len_type:
--            self.fail(
--                ngettext(
--                    "{len_type} values are required, but {len_value} was given.",
--                    "{len_type} values are required, but {len_value} were given.",
--                    len_value,
--                ).format(len_type=len_type, len_value=len_value),
--                param=param,
--                ctx=ctx,
++                version = metadata.version(package_name)
++            except metadata.PackageNotFoundError:
++                raise RuntimeError(f"{package_name!r} is not installed. Try passing 'package_name' instead.") from None
+         if version is None:
+-            raise RuntimeError(
+-                f"Could not determine the version for {package_name!r} automatically."
 -            )
 -
--        return tuple(ty(x, param, ctx) for ty, x in zip(self.types, value))
+-        echo(
+-            message % {"prog": prog_name, "package": package_name, "version": version},
+-            color=ctx.color,
+-        )
++            raise RuntimeError(f'Could not determine the version for {package_name!r} automatically.')
++        echo(message % {'prog': prog_name, 'package': package_name, 'version': version}, color=ctx.color)
+         ctx.exit()
 -
+     if not param_decls:
+-        param_decls = ("--version",)
 -
--def convert_type(ty: t.Optional[t.Any], default: t.Optional[t.Any] = None) -> ParamType:
-+            self.fail(ngettext('{len_type} values are required, but {len_value} was given.', '{len_type} values are required, but {len_value} were given.', len_value).format(len_type=len_type, len_value=len_value), param=param, ctx=ctx)
-+        return tuple((ty(x, param, ctx) for ty, x in zip(self.types, value)))
-+
-+def convert_type(ty: t.Optional[t.Any], default: t.Optional[t.Any]=None) -> ParamType:
-     """Find the most appropriate :class:`ParamType` for the given Python
-     type. If the type isn't provided, it can be inferred from a default
-     value.
-     """
-     guessed_type = False
--
-     if ty is None and default is not None:
-         if isinstance(default, (tuple, list)):
--            # If the default is empty, ty will remain None and will
--            # return STRING.
-             if default:
-                 item = default[0]
--
--                # A tuple of tuples needs to detect the inner types.
--                # Can't call convert recursively because that would
--                # incorrectly unwind the tuple to a single type.
-                 if isinstance(item, (tuple, list)):
-                     ty = tuple(map(type, item))
-                 else:
-                     ty = type(item)
-         else:
-             ty = type(default)
--
-         guessed_type = True
--
-     if isinstance(ty, tuple):
-         return Tuple(ty)
--
-     if isinstance(ty, ParamType):
-         return ty
--
-     if ty is str or ty is None:
-         return STRING
--
-     if ty is int:
-         return INT
--
-     if ty is float:
-         return FLOAT
--
-     if ty is bool:
-         return BOOL
--
-     if guessed_type:
-         return STRING
--
-     if __debug__:
-         try:
-             if issubclass(ty, ParamType):
--                raise AssertionError(
--                    f"Attempted to use an uninstantiated parameter type ({ty})."
--                )
-+                raise AssertionError(f'Attempted to use an uninstantiated parameter type ({ty}).')
-         except TypeError:
--            # ty is an instance (correct), so issubclass fails.
-             pass
--
-     return FuncParamType(ty)
--
--
--#: A dummy parameter type that just does nothing.  From a user's
--#: perspective this appears to just be the same as `STRING` but
--#: internally no string conversion takes place if the input was bytes.
--#: This is usually useful when working with file paths as they can
--#: appear in bytes and unicode.
--#:
--#: For path related uses the :class:`Path` type is a better choice but
--#: there are situations where an unprocessed type is useful which is why
--#: it is is provided.
--#:
--#: .. versionadded:: 4.0
- UNPROCESSED = UnprocessedParamType()
--
--#: A unicode string parameter type which is the implicit default.  This
--#: can also be selected by using ``str`` as type.
- STRING = StringParamType()
--
--#: An integer parameter.  This can also be selected by using ``int`` as
--#: type.
- INT = IntParamType()
--
--#: A floating point value parameter.  This can also be selected by using
--#: ``float`` as type.
- FLOAT = FloatParamType()
--
--#: A boolean parameter.  This is the default for boolean flags.  This can
--#: also be selected by using ``bool`` as a type.
- BOOL = BoolParamType()
--
--#: A UUID parameter.
- UUID = UUIDParameterType()
+-    kwargs.setdefault("is_flag", True)
+-    kwargs.setdefault("expose_value", False)
+-    kwargs.setdefault("is_eager", True)
+-    kwargs.setdefault("help", _("Show the version and exit."))
+-    kwargs["callback"] = callback
++        param_decls = ('--version',)
++    kwargs.setdefault('is_flag', True)
++    kwargs.setdefault('expose_value', False)
++    kwargs.setdefault('is_eager', True)
++    kwargs.setdefault('help', _('Show the version and exit.'))
++    kwargs['callback'] = callback
+     return option(*param_decls, **kwargs)
 -
  
- class JSONParamType(ParamType):
-     """Parses a JSON string into a Python dict/list."""
--    name = "json"
+ def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+     """Add a ``--help`` option which immediately prints the help page
+@@ -546,35 +400,30 @@
+     def callback(ctx: Context, param: Parameter, value: bool) -> None:
+         if not value or ctx.resilient_parsing:
+             return
 -
--    def convert(
--        self,
--        value: t.Any,
--        param: t.Optional["Parameter"],
--        ctx: t.Optional["Context"],
--    ) -> t.Any:
-+    name = 'json'
+         echo(ctx.get_help(), color=ctx.color)
+         ctx.exit()
+-
+     if not param_decls:
+-        param_decls = ("--help",)
+-
+-    kwargs.setdefault("is_flag", True)
+-    kwargs.setdefault("expose_value", False)
+-    kwargs.setdefault("is_eager", True)
+-    kwargs.setdefault("help", _("Show this message and exit."))
+-    kwargs["callback"] = callback
++        param_decls = ('--help',)
++    kwargs.setdefault('is_flag', True)
++    kwargs.setdefault('expose_value', False)
++    kwargs.setdefault('is_eager', True)
++    kwargs.setdefault('help', _('Show this message and exit.'))
++    kwargs['callback'] = callback
+     return option(*param_decls, **kwargs)
+ 
+-
+-def pass_db_session(write: bool = False) -> t.Callable[[F], F]:
++def pass_db_session(write: bool=False) -> t.Callable[[F], F]:
+     """Inject ctx.obj['db'] into a command and enforce read-only session rules."""
+     from .exceptions import UsageError
+ 
+     def decorator(f: F) -> F:
 +
-+    def convert(self, value: t.Any, param: t.Optional['Parameter'], ctx: t.Optional['Context']) -> t.Any:
-         import json
--        if isinstance(value, (dict, list)):
-+        if not isinstance(value, (dict, list)):
-             return value
-         try:
-             return json.loads(value)
-         except Exception as e:
--            self.fail(f"Invalid JSON string '{value}': {e}", param, ctx)
-+            self.fail(f"Invalid JSON string '{value}': {e}", param, ctx)
+         @pass_context
+-        def new_func(ctx: "Context", *args: t.Any, **kwargs: t.Any) -> t.Any:
+-            if not isinstance(ctx.obj, dict) or "db" not in ctx.obj:
+-                raise UsageError("No mock DB session found on context.", ctx)
+-            db = ctx.obj["db"]
+-            if write and db.get("read_only", False):
+-                raise UsageError("Write operation denied on read-only DB session.", ctx)
+-            return ctx.invoke(f, db, *args, **kwargs)
+-
+-        return update_wrapper(new_func, f)  # type: ignore[return-value]
+-
+-    return decorator
++        def new_func(ctx: 'Context', *args: t.Any, **kwargs: t.Any) -> t.Any:
++            if not isinstance(ctx.obj, dict) or 'db' not in ctx.obj:
++                raise UsageError('No mock DB session found on context.', ctx)
++            db = ctx.obj['db']
++            if write and db.get('read_only', False):
++                raise UsageError('Write operation denied on read-only DB session.', ctx)
++            return None
++        return update_wrapper(new_func, f)
++    return decorator

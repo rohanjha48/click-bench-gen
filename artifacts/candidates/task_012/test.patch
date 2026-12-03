@@ -1,12 +1,33 @@
---- a/tests/test_feature_raw_section.py
-+++ b/tests/test_feature_raw_section.py
-@@ -0,0 +1,9 @@
-+from click.formatting import HelpFormatter
+--- a/tests/test_diagnostic_click_exception.py
++++ b/tests/test_diagnostic_click_exception.py
+@@ -0,0 +1,30 @@
++import io
++import pytest
++import click
++from click.exceptions import DiagnosticClickException
 +
-+def test_help_formatter_raw_section():
-+    fmt = HelpFormatter()
-+    raw = "  --line1: value\n    --line2: nested"
-+    fmt.write_raw_section("Custom Config", raw)
-+    out = fmt.getvalue()
-+    assert "Custom Config:" in out
-+    assert "  --line1: value" in out
++
++def test_diagnostic_click_exception_formatting_and_color():
++    @click.command()
++    def cmd():
++        pass
++
++    ctx_plain = click.Context(cmd, color=False)
++    err = DiagnosticClickException(
++        "Invalid ARN", code="ARN02", field="role_arn", hint="Check partition", severity="warning", ctx=ctx_plain
++    )
++    assert err.exit_code == 2
++    assert err.format_message() == "[ARN02] (field=role_arn) Invalid ARN"
++    buf = io.StringIO()
++    err.show(file=buf)
++    assert "WARNING: [ARN02] (field=role_arn) Invalid ARN" in buf.getvalue()
++    assert "Hint: Check partition" in buf.getvalue()
++    assert "\x1b[" not in buf.getvalue()
++
++    ctx_color = click.Context(cmd, color=True)
++    buf_c = io.StringIO()
++    DiagnosticClickException("Boom", ctx=ctx_color).show(file=buf_c)
++    assert "\x1b[" in buf_c.getvalue()
++
++    with pytest.raises(ValueError):
++        DiagnosticClickException("Invalid", severity="fatal")

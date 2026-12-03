@@ -1,15 +1,27 @@
---- a/src/click/shell_completion.py
-+++ b/src/click/shell_completion.py
-@@ -83,6 +83,12 @@
-         self.value: t.Any = value
-         self.type: str = type
-         self.help: t.Optional[str] = help
-+
-+    def matches_query(self, query: str, case_sensitive: bool = False) -> bool:
-+        """Check if completion item matches a search query."""
-+        target = self.value if case_sensitive else self.value.lower()
-+        q = query if case_sensitive else query.lower()
-+        return q in target
-         self._info = kwargs
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3040,3 +3040,24 @@
  
-     def __getattr__(self, name: str) -> t.Any:
+     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:
+         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)
++
++
++def make_mutual_exclusion_callback(
++    conflicts: t.Sequence[str],
++) -> t.Callable[[Context, "Parameter", t.Any], t.Any]:
++    """Build a callback that raises BadParameter if conflicting params are set."""
++
++    def callback(ctx: Context, param: "Parameter", value: t.Any) -> t.Any:
++        if value is None or value is False:
++            return value
++        for other in conflicts:
++            other_val = ctx.params.get(other)
++            if other_val is not None and other_val is not False:
++                raise BadParameter(
++                    f"Cannot be used together with {other!r}.",
++                    ctx=ctx,
++                    param=param,
++                )
++        return value
++
++    return callback

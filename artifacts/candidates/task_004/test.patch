@@ -1,28 +1,42 @@
---- a/tests/test_feature_regex_param_type.py
-+++ b/tests/test_feature_regex_param_type.py
-@@ -0,0 +1,25 @@
+--- a/tests/test_context_db_session.py
++++ b/tests/test_context_db_session.py
+@@ -0,0 +1,39 @@
 +import click
 +from click.testing import CliRunner
 +
-+def test_regex_param_type():
-+    default_type = click.types.Regex(r"\w+")
-+    assert default_type.name == "regex"
 +
-+    semver_type = click.types.Regex(r"\d+\.\d+\.\d+", name="semver")
++def test_nested_group_shared_mock_db_session():
++    observed = {}
 +
++    @click.group()
++    @click.option("--dsn", default="sqlite://memory")
++    @click.pass_context
++    def cli(ctx, dsn):
++        ctx.init_db_session(dsn)
++
++    @cli.command()
++    @click.pass_context
++    def migrate(ctx):
++        count = ctx.record_db_query("CREATE TABLE users (id INT)")
++        observed["count"] = count
++        observed["dsn"] = ctx.obj["db"]["dsn"]
++        observed["queries"] = list(ctx.obj["db"]["queries"])
++
++    res = CliRunner().invoke(cli, ["--dsn", "sqlite://app.db", "migrate"])
++    assert res.exit_code == 0
++    assert observed == {
++        "count": 1,
++        "dsn": "sqlite://app.db",
++        "queries": ["CREATE TABLE users (id INT)"],
++    }
++
++
++def test_record_db_query_without_init_fails():
 +    @click.command()
-+    @click.option("--release", type=semver_type)
-+    def cli(release):
-+        click.echo(f"release={release}")
++    @click.pass_context
++    def orphan(ctx):
++        ctx.record_db_query("SELECT 1")
 +
-+    runner = CliRunner()
-+    
-+    # Matching value passes
-+    res1 = runner.invoke(cli, ["--release", "1.2.3"])
-+    assert res1.exit_code == 0
-+    assert "release=1.2.3" in res1.output
-+
-+    # Non-matching value fails
-+    res2 = runner.invoke(cli, ["--release", "alpha"])
-+    assert res2.exit_code != 0
-+    assert "does not match regex pattern" in res2.output
++    res = CliRunner().invoke(orphan, [])
++    assert res.exit_code != 0
++    assert "No mock DB session" in res.output

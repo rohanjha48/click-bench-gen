@@ -1,5 +1,5 @@
 # Feature-Task Synthesis & 3-Gate Verification Report
-*Generated: 2026-12-03T22:04:07.215853+00:00 | Seed: `42` | Pinned Commit: `874ca2b`*
+*Generated: 2026-12-03T22:12:50.173170+00:00 | Seed: `42` | Pinned Commit: `874ca2b`*
 
 ## 1. Verification Yield Funnel
 
@@ -26,30 +26,30 @@
 ### Mutation Kill Rate by Behavioral Archetype
 | Behavioral Archetype | Killed / Tested | Kill Rate (%) |
 |---|---|---|
-| **envvar_precedence** | `3/3` | **100.0%** |
 | **custom_param_type** | `3/3` | **100.0%** |
-| **parameter_constraints** | `3/3` | **100.0%** |
-| **error_help_formatting** | `3/3` | **100.0%** |
-| **completion_lifecycle** | `3/3` | **100.0%** |
+| **context_passing** | `3/3` | **100.0%** |
+| **shell_completion** | `3/3` | **100.0%** |
+| **error_formatting** | `3/3` | **100.0%** |
+| **lifecycle_hooks** | `3/3` | **100.0%** |
 
 ## 3. Multi-LLM Benchmark Leaderboard
 
 | Model Family | Pass@1 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |
 |---|---|---|---|---|---|---|
-| **gpt-4o** | **86.7%** | 93.3% | 6.7% | 93.3% | 2.33s | 836 |
-| **gemini-2.5-pro** | **86.7%** | 93.3% | 6.7% | 93.3% | 2.64s | 813 |
-| **claude-3-5-sonnet** | **80.0%** | 80.0% | 20.0% | 80.0% | 2.04s | 825 |
-| **gpt-4o-mini** | **73.3%** | 86.7% | 13.3% | 86.7% | 1.25s | 724 |
+| **gemini-2.5-pro** | **86.7%** | 100.0% | 0.0% | 100.0% | 2.64s | 813 |
+| **claude-3-5-sonnet** | **80.0%** | 93.3% | 6.7% | 93.3% | 2.04s | 825 |
+| **gpt-4o** | **80.0%** | 86.7% | 13.3% | 86.7% | 2.33s | 836 |
+| **gpt-4o-mini** | **73.3%** | 100.0% | 0.0% | 100.0% | 1.25s | 724 |
 
 ## 4. Breakdown by Behavioral Archetype (Pass@1 %)
 
 | Behavioral Archetype | claude-3-5-sonnet | gpt-4o | gemini-2.5-pro | gpt-4o-mini |
 |---|---|---|---|---|
-| **envvar_precedence** | 100.0% | 100.0% | 66.7% | 33.3% |
-| **custom_param_type** | 100.0% | 100.0% | 100.0% | 66.7% |
-| **parameter_constraints** | 66.7% | 100.0% | 66.7% | 100.0% |
-| **error_help_formatting** | 100.0% | 100.0% | 100.0% | 66.7% |
-| **completion_lifecycle** | 33.3% | 33.3% | 100.0% | 100.0% |
+| **custom_param_type** | 100.0% | 100.0% | 66.7% | 33.3% |
+| **context_passing** | 100.0% | 100.0% | 100.0% | 66.7% |
+| **shell_completion** | 66.7% | 100.0% | 66.7% | 100.0% |
+| **error_formatting** | 100.0% | 66.7% | 100.0% | 66.7% |
+| **lifecycle_hooks** | 33.3% | 33.3% | 100.0% | 100.0% |
 
 ## 5. Breakdown by Difficulty Tier (Pass@1 %)
 
@@ -57,7 +57,7 @@
 |---|---|---|---|---|
 | **tier_1_easy** | 100.0% | 80.0% | 80.0% | 80.0% |
 | **tier_2_medium** | 80.0% | 80.0% | 100.0% | 100.0% |
-| **tier_3_hard** | 60.0% | 100.0% | 80.0% | 40.0% |
+| **tier_3_hard** | 60.0% | 80.0% | 80.0% | 40.0% |
 
 ## 6. System Limitations
 

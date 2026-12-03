@@ -1,12 +1,8 @@
-# Feature: Mutually Exclusive Options (`mutually_exclusive`)
+# Feature Request: make_prefix_completer() for CompletionItem Filtering
 
-`click.Option` currently has no built-in way to reject conflicting options at parse time without manual checks in `ctx.params`.
+## Problem Statement
+Options needing dynamic `shell_complete` callbacks with help metadata currently re-implement prefix matching on `CompletionItem`.
 
 ## Requirements
-1. Add `mutually_exclusive: Optional[Sequence[str]] = None` to `Option.__init__` in `src/click/core.py`.
-   - Store `self.mutually_exclusive = list(mutually_exclusive or [])`.
-2. In `Parameter.handle_parse_result`, after binding `ctx.params[self.name]`:
-   - When `self.mutually_exclusive` is non-empty and `value` is truthy, check every `conflict` in `self.mutually_exclusive`.
-   - If `ctx.params.get(conflict)` is truthy, raise `click.UsageError(f"Option '{self.name}' is mutually exclusive with '{conflict}'.")`.
-3. Edge cases:
-   - Passing `mutually_exclusive=None` or `[]` leaves parsing behavior unchanged.
+1. Add `make_prefix_completer(choices: t.Mapping[str, str]) -> t.Callable[[Context, Parameter, str], t.List[CompletionItem]]` in `src/click/shell_completion.py`.
+2. Return `CompletionItem(key, help=help_text)` for every key whose lowercase form starts with `incomplete.lower()`.

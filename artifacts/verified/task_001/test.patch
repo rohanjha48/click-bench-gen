@@ -1,27 +1,28 @@
---- a/tests/test_envvar_resolve_name.py
-+++ b/tests/test_envvar_resolve_name.py
-@@ -0,0 +1,24 @@
+--- a/tests/test_arn_param_type.py
++++ b/tests/test_arn_param_type.py
+@@ -0,0 +1,25 @@
++import pytest
 +import click
++from click.types import ARNParamType
 +
 +
-+def test_resolve_envvar_name_normalizes_hyphens():
-+    @click.command()
-+    def cli():
-+        pass
-+
-+    ctx = click.Context(cli, auto_envvar_prefix="my-app")
-+    assert ctx.resolve_envvar_name("log-level") == "MY_APP_LOG_LEVEL"
-+    assert ctx.resolve_envvar_name("  port ") == "MY_APP_PORT"
++def test_arn_param_type_valid_normalization():
++    arn_type = ARNParamType()
++    out = arn_type.convert("ARN:AWS:IAM::123456789012:role/AdminRole", None, None)
++    assert out == "arn:aws:iam::123456789012:role/AdminRole"
 +
 +
-+def test_resolve_envvar_name_missing_prefix_or_empty():
-+    @click.command()
-+    def cli():
-+        pass
-+
-+    ctx_no_prefix = click.Context(cli)
-+    assert ctx_no_prefix.resolve_envvar_name("port") is None
-+
-+    ctx_with_prefix = click.Context(cli, auto_envvar_prefix="APP")
-+    assert ctx_with_prefix.resolve_envvar_name("") is None
-+    assert ctx_with_prefix.resolve_envvar_name("   ") is None
++@pytest.mark.parametrize(
++    "bad_arn",
++    [
++        "not-an-arn",
++        "arn:aws:s3:us-east-1",
++        "arn:azure:s3:us-east-1:123456789012:bucket/data",
++        "arn:aws::us-east-1:123456789012:bucket/data",
++        "arn:aws:s3:us-east-1:123456789012:",
++    ],
++)
++def test_arn_param_type_rejects_malformed(bad_arn):
++    arn_type = ARNParamType()
++    with pytest.raises(click.BadParameter):
++        arn_type.convert(bad_arn, None, None)

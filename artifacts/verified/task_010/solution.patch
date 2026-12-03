@@ -1,31 +1,32 @@
---- a/src/click/formatting.py
-+++ b/src/click/formatting.py
-@@ -191,6 +191,28 @@
-         if self.buffer:
-             self.write("\n")
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -286,3 +286,29 @@
  
-+    def write_box(
-+        self,
-+        text: str,
-+        title: t.Optional[str] = None,
-+    ) -> None:
-+        """Render text inside an ASCII framed box."""
-+        lines = text.splitlines() or [""]
-+        max_len = max(len(line) for line in lines)
-+        if title:
-+            max_len = max(max_len, len(title) + 6)
-+        
-+        inner_width = max_len + 2
-+        top = f"+-{f' [ {title} ] ' if title else ''}".ljust(inner_width + 1, "-") + "+"
-+        bottom = "+" + ("-" * inner_width) + "+"
-+        
-+        box_lines = [top]
-+        for line in lines:
-+            box_lines.append(f"| {line.ljust(max_len)} |")
-+        box_lines.append(bottom)
-+        
-+        self.write("\n".join(box_lines) + "\n")
+     def __init__(self, code: int = 0) -> None:
+         self.exit_code: int = code
 +
-     def write_text(self, text: str) -> None:
-         """Writes re-indented text into the buffer.  This rewraps and
-         preserves paragraphs.
++
++class CodedClickException(ClickException):
++    """ClickException subclass rendering an error code with optional ANSI styling."""
++
++    def __init__(
++        self,
++        message: str,
++        code: str = "E001",
++        ctx: t.Optional["Context"] = None,
++    ) -> None:
++        super().__init__(message)
++        self.code = code
++        self.ctx = ctx
++
++    def format_message(self) -> str:
++        return f"[{self.code}] {self.message}"
++
++    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
++        from .termui import style
++
++        if file is None:
++            file = get_text_stderr()
++        color = self.ctx.color if self.ctx is not None else None
++        prefix = style("Error:", fg="red", bold=True)
++        echo(f"{prefix} {self.format_message()}", file=file, color=color)

@@ -128,10 +128,10 @@ class ComparisonOperatorMutator(ScopeTrackingTransformer):
     OP_MAP = {
         ast.Eq: ast.NotEq,
         ast.NotEq: ast.Eq,
-        ast.Lt: ast.GtE,
-        ast.LtE: ast.Gt,
-        ast.Gt: ast.LtE,
-        ast.GtE: ast.Lt,
+        ast.Lt: ast.LtE,
+        ast.LtE: ast.Lt,
+        ast.Gt: ast.GtE,
+        ast.GtE: ast.Gt,
         ast.In: ast.NotIn,
         ast.NotIn: ast.In,
         ast.Is: ast.IsNot,
@@ -242,15 +242,54 @@ class ReturnValueMutator(ScopeTrackingTransformer):
             if self.current_idx == self.target_idx and not self.applied and node.value is not None:
                 old_desc = ast.unparse(node)
                 self.applied = True
-                if isinstance(node.value, ast.Constant) and isinstance(node.value.value, bool):
-                    node.value = ast.Constant(value=not node.value.value)
-                else:
-                    node.value = ast.Constant(value=None)
+                node.value = ast.Constant(value=None)
                 self.mutation_desc = f"Mutated return statement at line {node.lineno}: '{old_desc}' -> '{ast.unparse(node)}'"
                 ast.fix_missing_locations(node)
                 return node
             self.current_idx += 1
         return self.generic_visit(node)
+
+
+class DecoratorStripper(ScopeTrackingTransformer):
+    """Strips @click.pass_context, @pass_context, or @click.pass_obj decorators."""
+
+    TARGET_DECORATORS = frozenset({"pass_context", "pass_obj"})
+
+    def __init__(
+        self,
+        target_idx: int = 0,
+        target_symbols: Optional[List[str]] = None,
+        target_lines: Optional[Set[int]] = None,
+    ):
+        super().__init__(target_symbols=target_symbols, target_lines=target_lines)
+        self.target_idx = target_idx
+        self.current_idx = 0
+        self.applied = False
+        self.mutation_desc = ""
+
+    def _is_target_decorator(self, dec: ast.AST) -> bool:
+        target = dec.func if isinstance(dec, ast.Call) else dec
+        if isinstance(target, ast.Name):
+            return target.id in self.TARGET_DECORATORS
+        if isinstance(target, ast.Attribute):
+            return target.attr in self.TARGET_DECORATORS
+        return False
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.AST:
+        if node.decorator_list and (self.in_target_scope(node) or any(self.in_target_scope(d) for d in node.decorator_list)):
+            for i, dec in enumerate(node.decorator_list):
+                if self._is_target_decorator(dec):
+                    if self.current_idx == self.target_idx and not self.applied:
+                        removed = ast.unparse(dec)
+                        node.decorator_list.pop(i)
+                        self.applied = True
+                        self.mutation_desc = (
+                            f"Stripped decorator '@{removed}' from {node.name} at line {getattr(dec, 'lineno', node.lineno)}"
+                        )
+                        ast.fix_missing_locations(node)
+                        return node
+                    self.current_idx += 1
+        return super().visit_FunctionDef(node)
 
 
 class AssignMutator(ScopeTrackingTransformer):
@@ -301,11 +340,12 @@ class ASTCodeMutator:
             (mutated_source, mutation_description, unified_diff)
         """
         strategies = [
-            ("condition", ConditionInverter),
+            ("decorator_strip", DecoratorStripper),
             ("comparison", ComparisonOperatorMutator),
+            ("return_val", ReturnValueMutator),
+            ("condition", ConditionInverter),
             ("binary_op", BinaryOperatorMutator),
             ("assign", AssignMutator),
-            ("return_val", ReturnValueMutator),
         ]
 
         if strategy:
@@ -436,9 +476,10 @@ class ASTCodeMutator:
     ) -> List[Dict[str, Any]]:
         """Generate up to max_mutants distinct valid AST mutants."""
         strategies = [
+            ("decorator_strip", DecoratorStripper),
             ("comparison", ComparisonOperatorMutator),
-            ("condition", ConditionInverter),
             ("return_val", ReturnValueMutator),
+            ("condition", ConditionInverter),
             ("binary_op", BinaryOperatorMutator),
             ("assign", AssignMutator),
         ]
@@ -489,3 +530,7 @@ class ASTCodeMutator:
                     continue
 
         return mutants
+
+
+ASTMutator = ASTCodeMutator
+

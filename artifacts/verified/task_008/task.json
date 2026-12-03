@@ -1,136 +1,105 @@
 {
   "task_id": "task_008",
-  "title": "Conditional Required Option via required_if Parameter",
-  "archetype": "parameter_constraints",
+  "title": "Shell Completion: Context-Dependent Target Completer (make_context_completer)",
+  "archetype": "shell_completion",
   "difficulty": "tier_2_medium",
   "target_files": [
-    "src/click/core.py"
+    "src/click/shell_completion.py"
   ],
   "target_symbols": [
-    "Option",
-    "Parameter"
+    "make_context_completer"
   ],
-  "specification": "# Feature: Conditional Required Options (required_if)\n\n## Requirements\n1. Add `required_if: Optional[Tuple[str, Any]] = None` to `click.Option` in `src/click/core.py`.\n2. In `Parameter.handle_parse_result`, if `getattr(self, \"required_if\", None)` is specified:\n   - Tuple format: `(other_param_name, expected_value)`\n   - If `ctx.params.get(other_param_name) == expected_value` and value is None:\n     Raise `click.MissingParameter(ctx=ctx, param=self, message=f\"'{self.name}' is required when '{other_param_name}' is '{expected_value}'.\")`\n",
-  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,15 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"required_if\", None) and value is None:\n+            dep_name, dep_val = self.required_if\n+            if ctx.params.get(dep_name) == dep_val:\n+                raise MissingParameter(\n+                    ctx=ctx,\n+                    param=self,\n+                    message=f\"'{self.name}' is required when '{dep_name}' is '{dep_val}'.\",\n+                )\n+\n \n         return value, args\n \n@@ -2527,6 +2536,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        required_if: t.Optional[t.Tuple[str, t.Any]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2560,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.required_if = required_if\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n",
-  "test_patch": "--- a/tests/test_feature_required_if.py\n+++ b/tests/test_feature_required_if.py\n@@ -0,0 +1,26 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_required_if_option():\n+    @click.command()\n+    @click.option(\"--output-format\", type=click.Choice([\"json\", \"csv\", \"table\"]), default=\"table\")\n+    @click.option(\"--schema-file\", required_if=(\"output_format\", \"json\"))\n+    def cli(output_format, schema_file):\n+        click.echo(f\"format={output_format}, schema={schema_file}\")\n+\n+    runner = CliRunner()\n+    \n+    # Table format does not require schema-file\n+    res = runner.invoke(cli, [\"--output-format\", \"table\"])\n+    assert res.exit_code == 0\n+    assert \"format=table\" in res.output\n+\n+    # JSON format requires schema-file\n+    res_err = runner.invoke(cli, [\"--output-format\", \"json\"])\n+    assert res_err.exit_code != 0\n+    assert \"is required when 'output_format' is 'json'\" in res_err.output\n+\n+    # JSON format with schema-file succeeds\n+    res_ok = runner.invoke(cli, [\"--output-format\", \"json\", \"--schema-file\", \"schema.json\"])\n+    assert res_ok.exit_code == 0\n+    assert \"schema=schema.json\" in res_ok.output\n",
-  "test_file_path": "tests/test_feature_required_if.py",
+  "specification": "# Feature Request: make_context_completer() Reading ctx.params\n\n## Problem Statement\nSubcommands often need autocomplete candidates for one option to depend on the already-parsed value of another parameter in `ctx.params`.\n\n## Requirements\n1. Add `make_context_completer(mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]], param_name: str = \"env\")` in `src/click/shell_completion.py`.\n2. Read `ctx.params.get(param_name)` to select candidate `(value, help)` pairs (returning `[]` if `ctx` is `None` or the key is absent).\n3. Filter by `incomplete` prefix and return `CompletionItem(val, help=desc)` objects.\n",
+  "solution_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,27 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def make_context_completer(\n+    mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]],\n+    param_name: str = \"env\",\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a context-aware shell_complete callback keyed by ctx.params[param_name].\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        if ctx is None:\n+            return []\n+        key = ctx.params.get(param_name)\n+        if key not in mapping:\n+            return []\n+        needle = (incomplete or \"\").lower()\n+        return [\n+            CompletionItem(val, help=desc)\n+            for val, desc in mapping[key]\n+            if val.lower().startswith(needle)\n+        ]\n+\n+    return shell_complete\n",
+  "test_patch": "--- a/tests/test_context_completer.py\n+++ b/tests/test_context_completer.py\n@@ -0,0 +1,26 @@\n+import click\n+from click.shell_completion import make_context_completer\n+\n+\n+def test_make_context_completer_uses_ctx_params():\n+    @click.command()\n+    @click.option(\"--env\")\n+    def deploy(env):\n+        pass\n+\n+    completer = make_context_completer(\n+        {\n+            \"prod\": [(\"us-east-1\", \"Primary\"), (\"eu-west-1\", \"Europe\")],\n+            \"dev\": [(\"local-1\", \"Local mock\")],\n+        },\n+        param_name=\"env\",\n+    )\n+\n+    ctx_prod = click.Context(deploy)\n+    ctx_prod.params[\"env\"] = \"prod\"\n+    items = completer(ctx_prod, None, \"us\")\n+    assert [(i.value, i.help) for i in items] == [(\"us-east-1\", \"Primary\")]\n+\n+    ctx_empty = click.Context(deploy)\n+    assert completer(ctx_empty, None, \"\") == []\n+    assert completer(None, None, \"\") == []\n",
+  "test_file_path": "tests/test_context_completer.py",
   "ast_context": {
     "kind": "class",
-    "module": "parser",
-    "file": "src/click/parser.py",
-    "name": "OptionParser",
+    "module": "shell_completion",
+    "file": "src/click/shell_completion.py",
+    "name": "ShellComplete",
     "bases": [],
-    "docstring": "The option parser is an internal class that is ultimately used to\nparse options and arguments.  It's modelled after optparse and brings\na similar but vastly simplified API.  It should generally not be used\ndirectly as the high level Click classes wrap it for you.\n\nIt's not nearly as extensible as optparse or argparse as it does not\nimplement features that are implemented on a higher level (such as\ntypes or defaults).\n\n:param ctx: optionally the :class:`~click.Context` where this parser\n            should go with.",
+    "docstring": "Base class for providing shell completion support. A subclass for\na given shell will override attributes and methods to implement the\ncompletion instructions (``source`` and ``complete``).\n\n:param cli: Command being called.\n:param prog_name: Name of the executable in the shell.\n:param complete_var: Name of the environment variable that holds\n    the completion instruction.\n\n.. versionadded:: 8.0",
     "lines": [
-      253,
-      529
+      192,
+      295
     ],
     "methods": {
       "__init__": {
         "args": [
           "self",
-          "ctx"
+          "cli",
+          "ctx_args",
+          "prog_name",
+          "complete_var"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 2
-      },
-      "add_option": {
-        "args": [
-          "self",
-          "obj",
-          "opts",
-          "dest",
-          "action",
-          "nargs",
-          "const"
-        ],
-        "decorators": [],
-        "docstring": "Adds a new option named `dest` to the parser.  The destination\nis not inferred (unlike with optparse) and needs to be explicitly\nprovided.  Action can be any of ``store``, ``store_const``,\n``append``, ``append_const`` or ``count``.\n\nThe `obj` can be used to identify the option in the order list\nthat is returned from the parser.",
-        "complexity": 3
-      },
-      "add_argument": {
-        "args": [
-          "self",
-          "obj",
-          "dest",
-          "nargs"
-        ],
-        "decorators": [],
-        "docstring": "Adds a positional argument named `dest` to the parser.\n\nThe `obj` can be used to identify the option in the order list\nthat is returned from the parser.",
         "complexity": 1
       },
-      "parse_args": {
+      "func_name": {
         "args": [
-          "self",
-          "args"
+          "self"
         ],
-        "decorators": [],
-        "docstring": "Parses positional arguments and returns ``(values, args, order)``\nfor the parsed options and arguments as well as the leftover\narguments if there are any.  The order is a list of objects as they\nappear on the command line.  If arguments appear multiple times they\nwill be memorized multiple times as well.",
-        "complexity": 4
+        "decorators": [
+          "property"
+        ],
+        "docstring": "The name of the shell function defined by the completion\nscript.",
+        "complexity": 1
       },
-      "_process_args_for_args": {
+      "source_vars": {
         "args": [
-          "self",
-          "state"
+          "self"
         ],
         "decorators": [],
-        "docstring": null,
-        "complexity": 2
+        "docstring": "Vars for formatting :attr:`source_template`.\n\nBy default this provides ``complete_func``, ``complete_var``,\nand ``prog_name``.",
+        "complexity": 1
       },
-      "_process_args_for_options": {
+      "source": {
         "args": [
-          "self",
-          "state"
+          "self"
         ],
         "decorators": [],
-        "docstring": null,
-        "complexity": 6
+        "docstring": "Produce the shell script that defines the completion\nfunction. By default this ``%``-style formats\n:attr:`source_template` with the dict returned by\n:meth:`source_vars`.",
+        "complexity": 1
       },
-      "_match_long_opt": {
+      "get_completion_args": {
         "args": [
-          "self",
-          "opt",
-          "explicit_value",
-          "state"
+          "self"
         ],
         "decorators": [],
-        "docstring": null,
-        "complexity": 5
+        "docstring": "Use the env vars defined by the shell script to return a\ntuple of ``args, incomplete``. This must be implemented by\nsubclasses.",
+        "complexity": 1
       },
-      "_match_short_opt": {
+      "get_completions": {
         "args": [
           "self",
-          "arg",
-          "state"
+          "args",
+          "incomplete"
         ],
         "decorators": [],
-        "docstring": null,
-        "complexity": 9
+        "docstring": "Determine the context and last complete command or parameter\nfrom the complete args. Call that object's ``shell_complete``\nmethod to get the completions for the incomplete value.\n\n:param args: List of complete args before the incomplete value.\n:param incomplete: Value being completed. May be empty.",
+        "complexity": 1
       },
-      "_get_value_from_state": {
+      "format_completion": {
         "args": [
           "self",
-          "option_name",
-          "option",
-          "state"
+          "item"
         ],
         "decorators": [],
-        "docstring": null,
-        "complexity": 8
+        "docstring": "Format a completion item into the form recognized by the\nshell script. This must be implemented by subclasses.\n\n:param item: Completion item to format.",
+        "complexity": 1
       },
-      "_process_opts": {
+      "complete": {
         "args": [
-          "self",
-          "arg",
-          "state"
+          "self"
         ],
         "decorators": [],
-        "docstring": null,
-        "complexity": 5
+        "docstring": "Produce the completion data to send back to the shell.\n\nBy default this calls :meth:`get_completion_args`, gets the\ncompletions, then calls :meth:`format_completion` for each\ncompletion.",
+        "complexity": 1
       }
     }
   },
   "seed": 742,
-  "created_at": "2026-12-03T22:03:16.810660+00:00"
+  "created_at": "2026-12-03T22:11:55.636442+00:00"
 }

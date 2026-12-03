@@ -5,7 +5,6 @@ from __future__ import annotations
 import datetime
 import difflib
 import json
-import os
 import random
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -92,11 +91,11 @@ class TaskSynthesizer:
         anchor_info = self.analyzer.sample_anchor(archetype, difficulty, rng)
 
         generator_methods = {
-            BehavioralArchetype.ENVVAR_PRECEDENCE: self._synth_envvar_precedence,
-            BehavioralArchetype.CUSTOM_PARAM_TYPE: self._synth_types_coercion,
-            BehavioralArchetype.PARAMETER_CONSTRAINTS: self._synth_option_argument,
-            BehavioralArchetype.ERROR_HELP_FORMATTING: self._synth_formatting_styling,
-            BehavioralArchetype.COMPLETION_LIFECYCLE: self._synth_shell_introspection,
+            BehavioralArchetype.CUSTOM_PARAM_TYPE: self._synth_custom_param_type,
+            BehavioralArchetype.CONTEXT_PASSING: self._synth_context_passing,
+            BehavioralArchetype.SHELL_COMPLETION: self._synth_shell_completion,
+            BehavioralArchetype.ERROR_FORMATTING: self._synth_error_formatting,
+            BehavioralArchetype.LIFECYCLE_HOOKS: self._synth_lifecycle_hooks,
         }
 
         synth_fn = generator_methods[archetype]
@@ -155,813 +154,42 @@ class TaskSynthesizer:
 
         return candidates
 
-    def _synth_envvar_precedence(
+    # -------------------------------------------------------------------------
+    # Archetype 1 (Tasks 001-003): Custom ParamType (Fake AWS ARN Parser)
+    # -------------------------------------------------------------------------
+    def _synth_custom_param_type(
         self,
         tier: DifficultyTier,
         anchor_info: Dict[str, Any],
         rng: random.Random,
         seed: int,
     ) -> Tuple[str, str, List[str], List[str], str, str, str]:
-        core_py_path = self.config.target_repo / "src" / "click" / "core.py"
-        core_src = core_py_path.read_text(encoding="utf-8")
+        types_path = self.config.target_repo / "src" / "click" / "types.py"
+        types_src = types_path.read_text(encoding="utf-8")
 
         if tier == DifficultyTier.TIER_1_EASY:
-            title = "Context Normalized Envvar Name Resolution (Context.resolve_envvar_name)"
-            spec = """# Feature Request: Context.resolve_envvar_name()
+            title = "Custom ParamType: Fake AWS ARN Parser (ARNParamType)"
+            spec = """# Feature Request: ARNParamType for Fake AWS ARN Parsing
 
 ## Problem Statement
-Callers inspecting auto-generated environment variable names currently duplicate `auto_envvar_prefix` uppercasing and hyphen-to-underscore normalization logic outside `Context`.
+CLI options accepting AWS-style ARNs (`arn:<partition>:<service>:<region>:<account-id>:<resource>`) lack a built-in `click.ParamType` to validate structure and normalize casing.
 
 ## Requirements
-1. Add `Context.resolve_envvar_name(self, param_name: str) -> t.Optional[str]`.
-2. Return `None` when `self.auto_envvar_prefix` is `None` or `param_name` is empty/whitespace.
-3. Otherwise return `f"{self.auto_envvar_prefix}_{param_name.strip().upper().replace('-', '_')}"`.
+1. Add `ARNParamType(ParamType)` in `src/click/types.py` with `name = "arn"`.
+2. `convert(self, value, param, ctx)` must:
+   - Require 6 colon-separated segments starting with `"arn"`.
+   - Validate `partition` is in `{"aws", "aws-cn", "aws-us-gov"}`.
+   - Reject empty `service` or empty `resource`.
+   - Return the normalized lowercase string (preserving resource casing after segment 5).
+   - Raise `self.fail(...)` (`click.BadParameter`) on malformed segments, invalid partitions, or missing resource IDs.
 """
-            target_str = '    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:'
-            addition = '''    def resolve_envvar_name(self, param_name: str) -> t.Optional[str]:
-        """Resolve the normalized auto-envvar key for a parameter name."""
-        if self.auto_envvar_prefix is None or not param_name or not param_name.strip():
-            return None
-        normalized = param_name.strip().upper().replace("-", "_")
-        return f"{self.auto_envvar_prefix}_{normalized}"
+            addition = '''
 
-    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:'''
-            mod_src = core_src.replace(target_str, addition, 1)
-            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
+class ARNParamType(ParamType):
+    """Parse and validate fake AWS ARN strings."""
 
-            test_file = "tests/test_envvar_resolve_name.py"
-            test_content = '''import click
-
-
-def test_resolve_envvar_name_normalizes_hyphens():
-    @click.command()
-    def cli():
-        pass
-
-    ctx = click.Context(cli, auto_envvar_prefix="my-app")
-    assert ctx.resolve_envvar_name("log-level") == "MY_APP_LOG_LEVEL"
-    assert ctx.resolve_envvar_name("  port ") == "MY_APP_PORT"
-
-
-def test_resolve_envvar_name_missing_prefix_or_empty():
-    @click.command()
-    def cli():
-        pass
-
-    ctx_no_prefix = click.Context(cli)
-    assert ctx_no_prefix.resolve_envvar_name("port") is None
-
-    ctx_with_prefix = click.Context(cli, auto_envvar_prefix="APP")
-    assert ctx_with_prefix.resolve_envvar_name("") is None
-    assert ctx_with_prefix.resolve_envvar_name("   ") is None
-'''
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
-            return title, spec, ["src/click/core.py"], ["Context"], sol_patch, test_patch, test_file
-
-        elif tier == DifficultyTier.TIER_2_MEDIUM:
-            title = "Nested Dotted Lookup in Context.lookup_default()"
-            spec = """# Feature Request: Nested Dotted Key Lookup in Context.lookup_default()
-
-## Problem Statement
-`Context.lookup_default(name)` currently only performs a flat `default_map.get(name)` lookup, preventing hierarchical `default_map` configurations (e.g. `{"db": {"host": "localhost"}}`) from resolving dotted names such as `"db.host"`.
-
-## Requirements
-1. If `name` exists directly in `self.default_map`, preserve flat-key precedence.
-2. Otherwise, if `"."` is in `name`, traverse nested mappings segment by segment.
-3. Return `None` if any intermediate segment is missing or not a mapping.
-4. Preserve `call=True` / `call=False` callable evaluation behavior on the resolved leaf value.
-"""
-            target_str = '''        if self.default_map is not None:
-            value = self.default_map.get(name)
-
-            if call and callable(value):
-                return value()
-
-            return value'''
-            addition = '''        if self.default_map is not None:
-            if name in self.default_map:
-                value = self.default_map[name]
-            elif "." in name:
-                cur: t.Any = self.default_map
-                for part in name.split("."):
-                    if isinstance(cur, t.Mapping) and part in cur:
-                        cur = cur[part]
-                    else:
-                        cur = None
-                        break
-                value = cur
-            else:
-                value = None
-
-            if call and callable(value):
-                return value()
-
-            return value'''
-            mod_src = core_src.replace(target_str, addition, 1)
-            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
-
-            test_file = "tests/test_envvar_nested_default_map.py"
-            test_content = '''import click
-
-
-def test_lookup_default_nested_and_flat_precedence():
-    @click.command()
-    def cli():
-        pass
-
-    ctx = click.Context(
-        cli,
-        default_map={
-            "db": {"host": "db.internal", "port": lambda: 5432},
-            "flat.key": "direct_value",
-        },
-    )
-    assert ctx.lookup_default("db.host") == "db.internal"
-    assert ctx.lookup_default("db.port", call=True) == 5432
-    assert callable(ctx.lookup_default("db.port", call=False))
-    assert ctx.lookup_default("flat.key") == "direct_value"
-    assert ctx.lookup_default("db.missing.leaf") is None
-'''
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
-            return title, spec, ["src/click/core.py"], ["Context"], sol_patch, test_patch, test_file
-
-        else:
-            title = "Precedence-Aware Parameter Source Resolution (Parameter.resolve_with_precedence)"
-            spec = """# Feature Request: Parameter.resolve_with_precedence()
-
-## Problem Statement
-Parameters need an explicit helper to inspect precedence across `COMMANDLINE`, `ENVIRONMENT`, `DEFAULT_MAP`, and `DEFAULT` without mutating context state.
-
-## Requirements
-1. Add `Parameter.resolve_with_precedence(self, ctx: Context, cli_value: t.Any = None, env: t.Optional[t.Mapping[str, str]] = None) -> t.Tuple[t.Any, ParameterSource]`.
-2. Precedence order:
-   - `cli_value` if not `None` -> `(cli_value, ParameterSource.COMMANDLINE)`
-   - Non-empty envvar from `self.envvar` (str or sequence) or `ctx.auto_envvar_prefix` -> `(val, ParameterSource.ENVIRONMENT)`
-   - `ctx.lookup_default(self.name)` if not `None` -> `(val, ParameterSource.DEFAULT_MAP)`
-   - Fallback `(self.default, ParameterSource.DEFAULT)`
-"""
-            target_str = '    def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:'
-            addition = '''    def resolve_with_precedence(
-        self,
-        ctx: Context,
-        cli_value: t.Any = None,
-        env: t.Optional[t.Mapping[str, str]] = None,
-    ) -> t.Tuple[t.Any, ParameterSource]:
-        """Resolve parameter value and ParameterSource in strict precedence order."""
-        if cli_value is not None:
-            return cli_value, ParameterSource.COMMANDLINE
-
-        env_map = os.environ if env is None else env
-        candidates: t.List[str] = []
-        if isinstance(self.envvar, str):
-            candidates.append(self.envvar)
-        elif self.envvar is not None:
-            candidates.extend(self.envvar)
-        if getattr(self, "allow_from_autoenv", True) and ctx.auto_envvar_prefix and self.name:
-            candidates.append(f"{ctx.auto_envvar_prefix}_{self.name.upper()}")
-
-        for key in candidates:
-            val = env_map.get(key)
-            if val is not None and val != "":
-                return val, ParameterSource.ENVIRONMENT
-
-        if self.name is not None:
-            mapped = ctx.lookup_default(self.name)
-            if mapped is not None:
-                return mapped, ParameterSource.DEFAULT_MAP
-
-        return self.default, ParameterSource.DEFAULT
-
-    def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:'''
-            mod_src = core_src.replace(target_str, addition, 1)
-            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
-
-            test_file = "tests/test_envvar_precedence_source.py"
-            test_content = '''import click
-from click.core import ParameterSource
-
-
-def test_resolve_with_precedence_order():
-    opt = click.Option(["--port"], envvar=["PRIMARY_PORT", "FALLBACK_PORT"], default=8000)
-
-    @click.command()
-    def cli():
-        pass
-
-    ctx = click.Context(cli, auto_envvar_prefix="APP", default_map={"port": 7000})
-
-    val, src = opt.resolve_with_precedence(ctx, cli_value=9000, env={"PRIMARY_PORT": "8080"})
-    assert (val, src) == (9000, ParameterSource.COMMANDLINE)
-
-    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={"PRIMARY_PORT": "", "FALLBACK_PORT": "8081"})
-    assert (val, src) == ("8081", ParameterSource.ENVIRONMENT)
-
-    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={"APP_PORT": "8082"})
-    assert (val, src) == ("8082", ParameterSource.ENVIRONMENT)
-
-    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={})
-    assert (val, src) == (7000, ParameterSource.DEFAULT_MAP)
-
-    ctx_empty = click.Context(cli)
-    val, src = opt.resolve_with_precedence(ctx_empty, cli_value=None, env={})
-    assert (val, src) == (8000, ParameterSource.DEFAULT)
-'''
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
-            return title, spec, ["src/click/core.py"], ["Parameter"], sol_patch, test_patch, test_file
-
-    def _synth_option_argument(
-        self,
-        tier: DifficultyTier,
-        anchor_info: Dict[str, Any],
-        rng: random.Random,
-        seed: int,
-    ) -> Tuple[str, str, List[str], List[str], str, str, str]:
-        core_py_path = self.config.target_repo / "src" / "click" / "core.py"
-        core_src = core_py_path.read_text(encoding="utf-8")
-
-        if tier == DifficultyTier.TIER_1_EASY:
-            title = "Mutually Exclusive Options via mutually_exclusive parameter"
-            spec = """# Feature: Mutually Exclusive Options (`mutually_exclusive`)
-
-`click.Option` currently has no built-in way to reject conflicting options at parse time without manual checks in `ctx.params`.
-
-## Requirements
-1. Add `mutually_exclusive: Optional[Sequence[str]] = None` to `Option.__init__` in `src/click/core.py`.
-   - Store `self.mutually_exclusive = list(mutually_exclusive or [])`.
-2. In `Parameter.handle_parse_result`, after binding `ctx.params[self.name]`:
-   - When `self.mutually_exclusive` is non-empty and `value` is truthy, check every `conflict` in `self.mutually_exclusive`.
-   - If `ctx.params.get(conflict)` is truthy, raise `click.UsageError(f"Option '{self.name}' is mutually exclusive with '{conflict}'.")`.
-3. Edge cases:
-   - Passing `mutually_exclusive=None` or `[]` leaves parsing behavior unchanged.
-"""
-            mod_code = core_src.replace(
-                "show_choices: bool = True,\n        show_envvar: bool = False,\n        **attrs: t.Any,",
-                "show_choices: bool = True,\n        show_envvar: bool = False,\n        mutually_exclusive: t.Optional[t.Sequence[str]] = None,\n        **attrs: t.Any,",
-            )
-            mod_code = self._insert_after(
-                mod_code,
-                "self.hide_input = hide_input\n        self.hidden = hidden",
-                "\n        self.mutually_exclusive = list(mutually_exclusive or [])",
-            )
-            conflict_check = """
-        if getattr(self, "mutually_exclusive", None) and value:
-            for conflict in self.mutually_exclusive:
-                if ctx.params.get(conflict):
-                    raise UsageError(
-                        f"Option '{self.name}' is mutually exclusive with '{conflict}'."
-                    )
-"""
-            mod_code = self._insert_after(
-                mod_code,
-                "ctx.params[self.name] = value  # type: ignore",
-                conflict_check,
-            )
-
-            test_src = """import click
-from click.testing import CliRunner
-
-def test_mutually_exclusive_options():
-    @click.command()
-    @click.option("--json", "as_json", is_flag=True, mutually_exclusive=["as_plain"])
-    @click.option("--plain", "as_plain", is_flag=True, mutually_exclusive=["as_json"])
-    def cli(as_json, as_plain):
-        click.echo(f"json={as_json}, plain={as_plain}")
-
-    runner = CliRunner()
-    
-    # Passing single flag works cleanly
-    res1 = runner.invoke(cli, ["--json"])
-    assert res1.exit_code == 0
-    assert "json=True, plain=False" in res1.output
-
-    res2 = runner.invoke(cli, ["--plain"])
-    assert res2.exit_code == 0
-    assert "json=False, plain=True" in res2.output
-
-    # Passing both flags raises UsageError
-    res3 = runner.invoke(cli, ["--json", "--plain"])
-    assert res3.exit_code != 0
-    assert "is mutually exclusive with" in res3.output
-"""
-            solution_patch = self.patch_builder.create_unified_diff(core_src, mod_code, "src/click/core.py")
-            test_file = "tests/test_feature_mutually_exclusive.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/core.py"], ["Option", "Parameter"], solution_patch, test_patch, test_file
-
-        elif tier == DifficultyTier.TIER_2_MEDIUM:
-            title = "Conditional Required Option via required_if Parameter"
-            spec = """# Feature: Conditional Required Options (required_if)
-
-## Requirements
-1. Add `required_if: Optional[Tuple[str, Any]] = None` to `click.Option` in `src/click/core.py`.
-2. In `Parameter.handle_parse_result`, if `getattr(self, "required_if", None)` is specified:
-   - Tuple format: `(other_param_name, expected_value)`
-   - If `ctx.params.get(other_param_name) == expected_value` and value is None:
-     Raise `click.MissingParameter(ctx=ctx, param=self, message=f"'{self.name}' is required when '{other_param_name}' is '{expected_value}'.")`
-"""
-            mod_code = core_src.replace(
-                "show_choices: bool = True,\n        show_envvar: bool = False,\n        **attrs: t.Any,",
-                "show_choices: bool = True,\n        show_envvar: bool = False,\n        required_if: t.Optional[t.Tuple[str, t.Any]] = None,\n        **attrs: t.Any,",
-            )
-            mod_code = self._insert_after(
-                mod_code,
-                "self.hide_input = hide_input\n        self.hidden = hidden",
-                "\n        self.required_if = required_if",
-            )
-            req_check = """
-        if getattr(self, "required_if", None) and value is None:
-            dep_name, dep_val = self.required_if
-            if ctx.params.get(dep_name) == dep_val:
-                raise MissingParameter(
-                    ctx=ctx,
-                    param=self,
-                    message=f"'{self.name}' is required when '{dep_name}' is '{dep_val}'.",
-                )
-"""
-            mod_code = self._insert_after(
-                mod_code,
-                "ctx.params[self.name] = value  # type: ignore",
-                req_check,
-            )
-            test_src = """import click
-from click.testing import CliRunner
-
-def test_required_if_option():
-    @click.command()
-    @click.option("--output-format", type=click.Choice(["json", "csv", "table"]), default="table")
-    @click.option("--schema-file", required_if=("output_format", "json"))
-    def cli(output_format, schema_file):
-        click.echo(f"format={output_format}, schema={schema_file}")
-
-    runner = CliRunner()
-    
-    # Table format does not require schema-file
-    res = runner.invoke(cli, ["--output-format", "table"])
-    assert res.exit_code == 0
-    assert "format=table" in res.output
-
-    # JSON format requires schema-file
-    res_err = runner.invoke(cli, ["--output-format", "json"])
-    assert res_err.exit_code != 0
-    assert "is required when 'output_format' is 'json'" in res_err.output
-
-    # JSON format with schema-file succeeds
-    res_ok = runner.invoke(cli, ["--output-format", "json", "--schema-file", "schema.json"])
-    assert res_ok.exit_code == 0
-    assert "schema=schema.json" in res_ok.output
-"""
-            solution_patch = self.patch_builder.create_unified_diff(core_src, mod_code, "src/click/core.py")
-            test_file = "tests/test_feature_required_if.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/core.py"], ["Option", "Parameter"], solution_patch, test_patch, test_file
-
-        else:  # TIER_3_HARD
-            title = "Dependent Options Chain with depends_on Validation"
-            spec = """# Feature: Dependent Options Chain with depends_on Validation
-
-## Requirements
-1. Add `depends_on: Optional[Sequence[str]] = None` to `click.Option` in `src/click/core.py`.
-2. In `Parameter.handle_parse_result`, if `getattr(self, "depends_on", None)` is specified and `value` is truthy:
-   - For each dependency name in `self.depends_on`:
-     If not `ctx.params.get(dep)`:
-       Raise `click.UsageError(f"Option '{self.name}' requires '--{dep}' to be specified.")`
-"""
-            mod_code = core_src.replace(
-                "show_choices: bool = True,\n        show_envvar: bool = False,\n        **attrs: t.Any,",
-                "show_choices: bool = True,\n        show_envvar: bool = False,\n        depends_on: t.Optional[t.Sequence[str]] = None,\n        **attrs: t.Any,",
-            )
-            mod_code = self._insert_after(
-                mod_code,
-                "self.hide_input = hide_input\n        self.hidden = hidden",
-                "\n        self.depends_on = list(depends_on or [])",
-            )
-            chain_check = """
-        if getattr(self, "depends_on", None) and value:
-            for dep in self.depends_on:
-                if not ctx.params.get(dep):
-                    raise UsageError(f"Option '{self.name}' requires '--{dep}' to be specified.")
-"""
-            mod_code = self._insert_after(
-                mod_code,
-                "ctx.params[self.name] = value  # type: ignore",
-                chain_check,
-            )
-            test_src = """import click
-from click.testing import CliRunner
-
-def test_dependent_options_chain():
-    @click.command()
-    @click.option("--auth", is_flag=True)
-    @click.option("--token", depends_on=["auth"])
-    def cli(auth, token):
-        click.echo(f"auth={auth}, token={token}")
-
-    runner = CliRunner()
-    
-    # Token without auth fails
-    res1 = runner.invoke(cli, ["--token", "secret123"])
-    assert res1.exit_code != 0
-    assert "requires '--auth'" in res1.output
-
-    # Auth + valid token passes
-    res2 = runner.invoke(cli, ["--auth", "--token", "secret123"])
-    assert res2.exit_code == 0
-    assert "token=secret123" in res2.output
-"""
-            solution_patch = self.patch_builder.create_unified_diff(core_src, mod_code, "src/click/core.py")
-            test_file = "tests/test_feature_dependent_options.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/core.py"], ["Option", "Parameter"], solution_patch, test_patch, test_file
-
-    def _synth_context_flow(
-        self,
-        tier: DifficultyTier,
-        anchor_info: Dict[str, Any],
-        rng: random.Random,
-        seed: int,
-    ) -> Tuple[str, str, List[str], List[str], str, str, str]:
-        core_py_path = self.config.target_repo / "src" / "click" / "core.py"
-        core_src = core_py_path.read_text(encoding="utf-8")
-
-        if tier == DifficultyTier.TIER_1_EASY:
-            title = "Context Error Callbacks via call_on_error"
-            spec = """# Feature: Context Error Callbacks (`Context.call_on_error`)
-
-`Context.call_on_close` fires unconditionally on teardown. Exception-only cleanup or error reporting hooks cannot register cleanly without wrapping the callback.
-
-## Requirements
-1. In `Context.__init__` (`src/click/core.py`), initialize `self._error_callbacks: List[Callable[[Context, Exception], Any]] = []`.
-2. Add `Context.call_on_error(self, f: Callable[..., Any]) -> Callable[..., Any]`:
-   - Append `f` to `self._error_callbacks`.
-   - Return `f` so it works as a decorator.
-3. In `Context.invoke`:
-   - Catch unhandled `Exception` instances raised by `__callback(*args, **kwargs)`.
-   - Invoke each registered callback as `cb(__self, exc)` (ignoring secondary callback exceptions), then re-raise the original exception.
-"""
-            mod_code = self._insert_after(
-                core_src,
-                'self._meta: t.Dict[str, t.Any] = getattr(parent, "meta", {})',
-                "\n        self._error_callbacks: t.List[t.Callable[..., t.Any]] = []",
-            )
-            callback_methods = """
-    def call_on_error(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
-        \"\"\"Register a callback to be called if an error occurs during execution.\"\"\"
-        self._error_callbacks.append(f)
-        return f
-"""
-            mod_code = self._insert_after(
-                mod_code,
-                "return self._exit_stack.callback(f)",
-                callback_methods,
-            )
-            old_invoke_block = """        with augment_usage_errors(__self):
-            with ctx:
-                return __callback(*args, **kwargs)"""
-            new_invoke_block = """        with augment_usage_errors(__self):
-            with ctx:
-                try:
-                    return __callback(*args, **kwargs)
-                except Exception as exc:
-                    for cb in __self._error_callbacks:
-                        try:
-                            cb(__self, exc)
-                        except Exception:
-                            pass
-                    raise"""
-            mod_code = mod_code.replace(old_invoke_block, new_invoke_block)
-
-            test_src = """import click
-from click.testing import CliRunner
-
-def test_context_call_on_error():
-    caught_errors = []
-
-    @click.command(name="failing_cli")
-    @click.pass_context
-    def failing_cli(ctx):
-        @ctx.call_on_error
-        def on_err(ctx, exc):
-            caught_errors.append(f"{ctx.command.name}:{type(exc).__name__}")
-
-        assert callable(on_err)
-        raise RuntimeError("Service failure")
-
-    runner = CliRunner()
-    res = runner.invoke(failing_cli)
-    assert res.exit_code != 0
-    assert caught_errors == ["failing_cli:RuntimeError"]
-"""
-            solution_patch = self.patch_builder.create_unified_diff(core_src, mod_code, "src/click/core.py")
-            test_file = "tests/test_feature_context_error_callbacks.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/core.py"], ["Context"], solution_patch, test_patch, test_file
-
-        elif tier == DifficultyTier.TIER_2_MEDIUM:
-            title = "Context Scoped Meta Context Manager (Context.scoped)"
-            spec = """# Feature: Scoped Context Metadata Manager (Context.scoped)
-
-## Requirements
-1. Add context manager method `Context.scoped(self, **kwargs: Any)` to `src/click/core.py`.
-2. Temporarily updates `ctx.meta` with `kwargs` during the `with` block, and restores original values on exit.
-"""
-            scoped_method = """
-    def scoped(self, **kwargs: t.Any) -> t.Iterator[None]:
-        \"\"\"Context manager to temporarily override ctx.meta keys.\"\"\"
-        import contextlib
-        @contextlib.contextmanager
-        def _scoped():
-            saved = {k: self._meta.get(k) for k in kwargs}
-            had = {k: (k in self._meta) for k in kwargs}
-            self._meta.update(kwargs)
-            try:
-                yield
-            finally:
-                for k in kwargs:
-                    if had[k]:
-                        self._meta[k] = saved[k]
-                    else:
-                        self._meta.pop(k, None)
-        return _scoped()
-"""
-            mod_code = self._insert_after(
-                core_src,
-                "return self._exit_stack.callback(f)",
-                scoped_method,
-            )
-            test_src = """import click
-from click.testing import CliRunner
-
-def test_context_scoped_meta():
-    observed = []
-
-    @click.command()
-    @click.pass_context
-    def cli(ctx):
-        ctx.meta["env"] = "production"
-        observed.append(f"init:{ctx.meta.get('env')}")
-        
-        with ctx.scoped(env="staging", temp_id=42):
-            observed.append(f"inner:{ctx.meta.get('env')}:{ctx.meta.get('temp_id')}")
-            
-        observed.append(f"outer:{ctx.meta.get('env')}:{ctx.meta.get('temp_id')}")
-
-    runner = CliRunner()
-    res = runner.invoke(cli)
-    assert res.exit_code == 0
-    assert observed == ["init:production", "inner:staging:42", "outer:production:None"]
-"""
-            solution_patch = self.patch_builder.create_unified_diff(core_src, mod_code, "src/click/core.py")
-            test_file = "tests/test_feature_context_scoped.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/core.py"], ["Context"], solution_patch, test_patch, test_file
-
-        else:  # TIER_3_HARD
-            title = "Context Execution Result Interceptor Pipeline"
-            spec = """# Feature: Context Execution Result Interceptors
-
-## Requirements
-1. Add `Context.add_result_interceptor(self, fn: Callable[[Context, Any], Any]) -> None`.
-2. Intercept and transform the return value of `Context.invoke`.
-"""
-            interceptor_init = "\n        self._result_interceptors: t.List[t.Callable[..., t.Any]] = []"
-            mod_code = self._insert_after(
-                core_src,
-                'self._meta: t.Dict[str, t.Any] = getattr(parent, "meta", {})',
-                interceptor_init,
-            )
-            interceptor_method = """
-    def add_result_interceptor(self, fn: t.Callable[..., t.Any]) -> None:
-        \"\"\"Register a return value transformation interceptor.\"\"\"
-        self._result_interceptors.append(fn)
-"""
-            mod_code = self._insert_after(
-                mod_code,
-                "return self._exit_stack.callback(f)",
-                interceptor_method,
-            )
-            old_invoke = "return __callback(*args, **kwargs)"
-            new_invoke = """rv = __callback(*args, **kwargs)
-                for interceptor in __self._result_interceptors:
-                    rv = interceptor(__self, rv)
-                return rv"""
-            mod_code = mod_code.replace(old_invoke, new_invoke)
-
-            test_src = """import click
-from click.testing import CliRunner
-
-def test_context_result_interceptors():
-    received = []
-
-    def interceptor(ctx, res):
-        received.append((ctx.command.name, res))
-        return f"intercepted_{res}"
-
-    @click.command(name="my_cmd")
-    @click.pass_context
-    def cli(ctx):
-        ctx.add_result_interceptor(interceptor)
-        return "data"
-
-    runner = CliRunner()
-    res = runner.invoke(cli, standalone_mode=False)
-    assert res.exit_code == 0
-    assert res.return_value == "intercepted_data"
-    assert received == [("my_cmd", "data")]
-"""
-            solution_patch = self.patch_builder.create_unified_diff(core_src, mod_code, "src/click/core.py")
-            test_file = "tests/test_feature_result_interceptors.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/core.py"], ["Context"], solution_patch, test_patch, test_file
-
-    def _synth_formatting_styling(
-        self,
-        tier: DifficultyTier,
-        anchor_info: Dict[str, Any],
-        rng: random.Random,
-        seed: int,
-    ) -> Tuple[str, str, List[str], List[str], str, str, str]:
-        fmt_py_path = self.config.target_repo / "src" / "click" / "formatting.py"
-        fmt_src = fmt_py_path.read_text(encoding="utf-8")
-
-        if tier == DifficultyTier.TIER_1_EASY:
-            title = "HelpFormatter Boxed Text Banner Formatter (write_box)"
-            spec = """# Feature: HelpFormatter Boxed Text Banner Formatter (write_box)
-
-## Requirements
-1. Add method `write_box(self, text: str, title: Optional[str] = None) -> None` to `HelpFormatter` in `src/click/formatting.py`.
-2. Format:
-   - Calculate maximum line length of `text.splitlines()`.
-   - Wrap with border:
-     - Top border: `+---...---+` (or `+- [ Title ] ---+` if title is provided)
-     - Side borders: `| line |`
-     - Bottom border: `+---...---+`
-3. Write rendered box to buffer via `self.write(box_str)`.
-"""
-            target_anchor = "    def write_paragraph(self) -> None:\n        \"\"\"Writes a paragraph into the buffer.\"\"\"\n        if self.buffer:\n            self.write(\"\\n\")"
-            box_method = """
-
-    def write_box(
-        self,
-        text: str,
-        title: t.Optional[str] = None,
-    ) -> None:
-        \"\"\"Render text inside an ASCII framed box.\"\"\"
-        lines = text.splitlines() or [""]
-        max_len = max(len(line) for line in lines)
-        if title:
-            max_len = max(max_len, len(title) + 6)
-        
-        inner_width = max_len + 2
-        top = f"+-{f' [ {title} ] ' if title else ''}".ljust(inner_width + 1, "-") + "+"
-        bottom = "+" + ("-" * inner_width) + "+"
-        
-        box_lines = [top]
-        for line in lines:
-            box_lines.append(f"| {line.ljust(max_len)} |")
-        box_lines.append(bottom)
-        
-        self.write("\\n".join(box_lines) + "\\n")"""
-            mod_code = self._insert_after(fmt_src, target_anchor, box_method)
-
-            test_src = """from click.formatting import HelpFormatter
-
-def test_help_formatter_write_box():
-    fmt = HelpFormatter()
-    fmt.write_box("Hello World\\nWelcome to Click", title="Notice")
-    out = fmt.getvalue()
-    
-    assert "+- [ Notice ]" in out
-    assert "| Hello World" in out
-    assert "| Welcome to Click" in out
-    assert out.endswith("+\\n")
-"""
-            solution_patch = self.patch_builder.create_unified_diff(fmt_src, mod_code, "src/click/formatting.py")
-            test_file = "tests/test_feature_write_box.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/formatting.py"], ["HelpFormatter"], solution_patch, test_patch, test_file
-
-        elif tier == DifficultyTier.TIER_2_MEDIUM:
-            title = "HelpFormatter Structured Key-Value Grid (write_grid)"
-            spec = """# Feature: HelpFormatter Key-Value Grid Formatter (write_grid)
-
-## Requirements
-1. Add `write_grid(self, rows: Sequence[Tuple[str, str]], col_spacing: int = 4) -> None` to `HelpFormatter`.
-2. Format columns evenly based on maximum left-column width, with current indentation.
-"""
-            target_anchor = "    def write_paragraph(self) -> None:\n        \"\"\"Writes a paragraph into the buffer.\"\"\"\n        if self.buffer:\n            self.write(\"\\n\")"
-            grid_method = """
-
-    def write_grid(
-        self,
-        rows: t.Sequence[t.Tuple[str, str]],
-        col_spacing: int = 4,
-    ) -> None:
-        \"\"\"Format aligned key-value pairs in columns.\"\"\"
-        if not rows:
-            return
-        col1_w = max(len(r[0]) for r in rows)
-        indent = " " * self.current_indent
-        spacing = " " * col_spacing
-        for k, v in rows:
-            self.write(f"{indent}{k.ljust(col1_w)}{spacing}{v}\\n")"""
-            mod_code = self._insert_after(fmt_src, target_anchor, grid_method)
-
-            test_src = """from click.formatting import HelpFormatter
-
-def test_help_formatter_write_grid():
-    fmt = HelpFormatter()
-    fmt.indent()
-    fmt.write_grid([
-        ("user", "System username"),
-        ("timeout", "Network socket timeout in seconds"),
-    ])
-    out = fmt.getvalue()
-    lines = out.splitlines()
-    assert len(lines) == 2
-    assert "user" in lines[0] and "System username" in lines[0]
-    assert "timeout" in lines[1] and "socket timeout" in lines[1]
-"""
-            solution_patch = self.patch_builder.create_unified_diff(fmt_src, mod_code, "src/click/formatting.py")
-            test_file = "tests/test_feature_write_grid.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/formatting.py"], ["HelpFormatter"], solution_patch, test_patch, test_file
-
-        else:  # TIER_3_HARD
-            title = "HelpFormatter Raw Text Section Bypass (write_raw_section)"
-            spec = """# Feature: HelpFormatter Raw Text Section Bypass (write_raw_section)
-
-## Requirements
-1. Add `write_raw_section(self, name: str, raw_content: str) -> None` to `HelpFormatter`.
-2. Formats a section heading and writes unmodified raw content preserving exact user formatting.
-"""
-            target_anchor = "    def write_paragraph(self) -> None:\n        \"\"\"Writes a paragraph into the buffer.\"\"\"\n        if self.buffer:\n            self.write(\"\\n\")"
-            raw_sec_method = """
-
-    def write_raw_section(self, name: str, raw_content: str) -> None:
-        \"\"\"Writes a section with unformatted raw content.\"\"\"
-        self.write_heading(name)
-        indent = " " * self.current_indent
-        for line in raw_content.splitlines():
-            self.write(f"{indent}{line}\\n")"""
-            mod_code = self._insert_after(fmt_src, target_anchor, raw_sec_method)
-
-            test_src = """from click.formatting import HelpFormatter
-
-def test_help_formatter_raw_section():
-    fmt = HelpFormatter()
-    raw = "  --line1: value\\n    --line2: nested"
-    fmt.write_raw_section("Custom Config", raw)
-    out = fmt.getvalue()
-    assert "Custom Config:" in out
-    assert "  --line1: value" in out
-"""
-            solution_patch = self.patch_builder.create_unified_diff(fmt_src, mod_code, "src/click/formatting.py")
-            test_file = "tests/test_feature_raw_section.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/formatting.py"], ["HelpFormatter"], solution_patch, test_patch, test_file
-
-    def _synth_types_coercion(
-        self,
-        tier: DifficultyTier,
-        anchor_info: Dict[str, Any],
-        rng: random.Random,
-        seed: int,
-    ) -> Tuple[str, str, List[str], List[str], str, str, str]:
-        types_py_path = self.config.target_repo / "src" / "click" / "types.py"
-        types_src = types_py_path.read_text(encoding="utf-8")
-
-        if tier == DifficultyTier.TIER_1_EASY:
-            title = "Regex-Validated String ParamType (RegexParamType)"
-            spec = """# Feature: Regex-Validated String ParamType (RegexParamType)
-
-## Requirements
-1. Add `RegexParamType` class subclassing `ParamType` to `src/click/types.py`.
-   - Constructor: `__init__(self, pattern: str, flags: int = 0, name: Optional[str] = None)`
-   - Compile pattern with `re.compile(pattern, flags)`.
-   - Name attribute defaults to `"regex"`.
-2. Implement `convert(self, value: Any, param: Optional[Parameter], ctx: Optional[Context]) -> str`:
-   - If `self.compiled.fullmatch(str(value))` is None:
-     `self.fail(f"Value '{value}' does not match regex pattern '{self.pattern}'.", param, ctx)`
-   - Return matched value.
-3. Export alias `Regex = RegexParamType` in `types.py`.
-"""
-            regex_class = """
-
-class RegexParamType(ParamType):
-    \"\"\"A parameter type that validates string values against a regular expression.\"\"\"
-    name = "regex"
-
-    def __init__(
-        self,
-        pattern: str,
-        flags: int = 0,
-        name: t.Optional[str] = None,
-    ) -> None:
-        import re
-        self.pattern = pattern
-        self.compiled = re.compile(pattern, flags)
-        if name is not None:
-            self.name = name
+    name = "arn"
+    VALID_PARTITIONS = frozenset({"aws", "aws-cn", "aws-us-gov"})
 
     def convert(
         self,
@@ -969,347 +197,1205 @@ class RegexParamType(ParamType):
         param: t.Optional["Parameter"],
         ctx: t.Optional["Context"],
     ) -> str:
-        s_val = str(value)
-        if not self.compiled.fullmatch(s_val):
-            self.fail(
-                f"Value '{value}' does not match regex pattern '{self.pattern}'.",
-                param,
-                ctx,
-            )
-        return s_val
+        if not isinstance(value, str):
+            self.fail(f"{value!r} is not a valid ARN string.", param, ctx)
+
+        parts = value.strip().split(":", 5)
+        if len(parts) != 6 or parts[0].lower() != "arn":
+            self.fail(f"{value!r} must have 6 colon-separated ARN segments.", param, ctx)
+
+        partition = parts[1].lower()
+        service = parts[2].lower()
+        region = parts[3].lower()
+        account_id = parts[4]
+        resource = parts[5]
+
+        if partition not in self.VALID_PARTITIONS:
+            self.fail(f"Invalid ARN partition {parts[1]!r}.", param, ctx)
+        if not service:
+            self.fail("ARN service segment cannot be empty.", param, ctx)
+        if not resource:
+            self.fail("ARN resource segment cannot be empty.", param, ctx)
+
+        return f"arn:{partition}:{service}:{region}:{account_id}:{resource}"
+'''
+            mod_src = types_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(types_src, mod_src, "src/click/types.py")
+
+            test_file = "tests/test_arn_param_type.py"
+            test_content = '''import pytest
+import click
+from click.types import ARNParamType
 
 
-Regex = RegexParamType
-"""
-            mod_code = types_src + regex_class
-            test_src = """import click
-from click.testing import CliRunner
+def test_arn_param_type_valid_normalization():
+    arn_type = ARNParamType()
+    out = arn_type.convert("ARN:AWS:IAM::123456789012:role/AdminRole", None, None)
+    assert out == "arn:aws:iam::123456789012:role/AdminRole"
 
-def test_regex_param_type():
-    default_type = click.types.Regex(r"\\w+")
-    assert default_type.name == "regex"
 
-    semver_type = click.types.Regex(r"\\d+\\.\\d+\\.\\d+", name="semver")
-
-    @click.command()
-    @click.option("--release", type=semver_type)
-    def cli(release):
-        click.echo(f"release={release}")
-
-    runner = CliRunner()
-    
-    # Matching value passes
-    res1 = runner.invoke(cli, ["--release", "1.2.3"])
-    assert res1.exit_code == 0
-    assert "release=1.2.3" in res1.output
-
-    # Non-matching value fails
-    res2 = runner.invoke(cli, ["--release", "alpha"])
-    assert res2.exit_code != 0
-    assert "does not match regex pattern" in res2.output
-"""
-            solution_patch = self.patch_builder.create_unified_diff(types_src, mod_code, "src/click/types.py")
-            test_file = "tests/test_feature_regex_param_type.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/types.py"], ["ParamType", "Regex"], solution_patch, test_patch, test_file
+@pytest.mark.parametrize(
+    "bad_arn",
+    [
+        "not-an-arn",
+        "arn:aws:s3:us-east-1",
+        "arn:azure:s3:us-east-1:123456789012:bucket/data",
+        "arn:aws::us-east-1:123456789012:bucket/data",
+        "arn:aws:s3:us-east-1:123456789012:",
+    ],
+)
+def test_arn_param_type_rejects_malformed(bad_arn):
+    arn_type = ARNParamType()
+    with pytest.raises(click.BadParameter):
+        arn_type.convert(bad_arn, None, None)
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/types.py"], ["ARNParamType"], sol_patch, test_patch, test_file
 
         elif tier == DifficultyTier.TIER_2_MEDIUM:
-            title = "Bounded Numeric Range ParamType (BoundedNumber)"
-            spec = """# Feature: Bounded Numeric Range ParamType (BoundedNumber)
+            title = "Custom ParamType: Structured AWS ARN Dict Parser (StrictARNPartsParamType)"
+            spec = """# Feature Request: StrictARNPartsParamType Returning Parsed Components
+
+## Problem Statement
+Commands inspecting account IDs and resource identifiers from ARN options need `convert()` to return a validated component dictionary rather than re-splitting strings.
 
 ## Requirements
-1. Add `BoundedNumber` subclassing `ParamType` in `src/click/types.py`.
-   - Arguments: `min_val: Optional[float] = None`, `max_val: Optional[float] = None`, `num_type: type = int`.
-2. Convert value to `self.num_type`.
-3. If `< min_val` or `> max_val`, raise `self.fail()`.
+1. Add `StrictARNPartsParamType(ParamType)` in `src/click/types.py` with `name = "arn_parts"`.
+2. Support `allow_empty_account: bool = False`.
+3. Validate `account_id` is 12 ASCII digits (unless `allow_empty_account=True` and empty), `partition in {"aws", "aws-cn", "aws-us-gov"}`, and `resource` is non-empty.
+4. Return `{"partition": ..., "service": ..., "region": ..., "account_id": ..., "resource": ...}` or raise `click.BadParameter`.
 """
-            bounded_class = """
+            addition = '''
 
-class BoundedNumber(ParamType):
-    \"\"\"Validate numeric value falls within inclusive min and max bounds.\"\"\"
-    name = "bounded_number"
+class StrictARNPartsParamType(ParamType):
+    """Parse fake AWS ARN strings into validated component dictionaries."""
+
+    name = "arn_parts"
+    VALID_PARTITIONS = frozenset({"aws", "aws-cn", "aws-us-gov"})
+
+    def __init__(self, allow_empty_account: bool = False) -> None:
+        self.allow_empty_account = allow_empty_account
+
+    def convert(
+        self,
+        value: t.Any,
+        param: t.Optional["Parameter"],
+        ctx: t.Optional["Context"],
+    ) -> t.Dict[str, str]:
+        if isinstance(value, dict):
+            return value
+        if not isinstance(value, str):
+            self.fail(f"{value!r} is not a valid ARN string.", param, ctx)
+
+        parts = value.strip().split(":", 5)
+        if len(parts) != 6 or parts[0].lower() != "arn":
+            self.fail(f"Malformed ARN {value!r}.", param, ctx)
+
+        partition = parts[1].lower()
+        service = parts[2].lower()
+        region = parts[3].lower()
+        account_id = parts[4].strip()
+        resource = parts[5].strip()
+
+        if partition not in self.VALID_PARTITIONS:
+            self.fail(f"Unsupported partition {parts[1]!r}.", param, ctx)
+        if not service or not resource:
+            self.fail("ARN service and resource segments are required.", param, ctx)
+        if account_id:
+            if len(account_id) != 12 or not account_id.isdigit():
+                self.fail(f"Invalid 12-digit account ID {account_id!r}.", param, ctx)
+        elif not self.allow_empty_account:
+            self.fail("ARN account ID is required.", param, ctx)
+
+        return {
+            "partition": partition,
+            "service": service,
+            "region": region,
+            "account_id": account_id,
+            "resource": resource,
+        }
+'''
+            mod_src = types_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(types_src, mod_src, "src/click/types.py")
+
+            test_file = "tests/test_strict_arn_parts_type.py"
+            test_content = '''import pytest
+import click
+from click.types import StrictARNPartsParamType
+
+
+def test_strict_arn_parts_valid_and_empty_account():
+    p_strict = StrictARNPartsParamType(allow_empty_account=False)
+    parsed = p_strict.convert("arn:aws:iam:us-east-1:123456789012:user/alice", None, None)
+    assert parsed == {
+        "partition": "aws",
+        "service": "iam",
+        "region": "us-east-1",
+        "account_id": "123456789012",
+        "resource": "user/alice",
+    }
+
+    p_global = StrictARNPartsParamType(allow_empty_account=True)
+    s3_parsed = p_global.convert("arn:aws:s3:::my-bucket/key", None, None)
+    assert s3_parsed["account_id"] == ""
+    assert s3_parsed["resource"] == "my-bucket/key"
+
+
+def test_strict_arn_parts_invalid_account_and_missing():
+    p_strict = StrictARNPartsParamType(allow_empty_account=False)
+    with pytest.raises(click.BadParameter):
+        p_strict.convert("arn:aws:s3:::my-bucket", None, None)
+    with pytest.raises(click.BadParameter):
+        p_strict.convert("arn:aws:iam:us-east-1:12345:user/bob", None, None)
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/types.py"], ["StrictARNPartsParamType"], sol_patch, test_patch, test_file
+
+        else:
+            title = "Custom ParamType: Scoped Multi-ARN List Parser (ScopedARNListParamType)"
+            spec = """# Feature Request: ScopedARNListParamType for Comma-Separated ARNs
+
+## Problem Statement
+Batch deployment commands accept comma-separated ARN lists that require per-item service allowlisting, region enforcement, and order-preserving deduplication.
+
+## Requirements
+1. Add `ScopedARNListParamType(ParamType)` in `src/click/types.py` with `name = "arn_list"`.
+2. Accept `allowed_services: t.Optional[t.Sequence[str]] = None` and `require_region: bool = True`.
+3. Parse comma-separated ARN strings (or lists), validate each item, enforce `allowed_services` and `require_region`, deduplicate normalized ARNs in order, and raise `click.BadParameter` on empty lists or invalid items.
+"""
+            addition = '''
+
+class ScopedARNListParamType(ParamType):
+    """Parse and deduplicate comma-separated fake AWS ARN strings."""
+
+    name = "arn_list"
+    VALID_PARTITIONS = frozenset({"aws", "aws-cn", "aws-us-gov"})
 
     def __init__(
         self,
-        min_val: t.Optional[float] = None,
-        max_val: t.Optional[float] = None,
-        num_type: t.Type = int,
+        allowed_services: t.Optional[t.Sequence[str]] = None,
+        require_region: bool = True,
     ) -> None:
-        self.min_val = min_val
-        self.max_val = max_val
-        self.num_type = num_type
+        self.allowed_services = (
+            frozenset(s.lower() for s in allowed_services)
+            if allowed_services is not None
+            else None
+        )
+        self.require_region = require_region
 
     def convert(
         self,
         value: t.Any,
         param: t.Optional["Parameter"],
         ctx: t.Optional["Context"],
-    ) -> t.Any:
-        try:
-            num = self.num_type(value)
-        except (ValueError, TypeError):
-            self.fail(f"'{value}' is not a valid {self.num_type.__name__}.", param, ctx)
-        if self.min_val is not None and num < self.min_val:
-            self.fail(f"Value {num} is below minimum {self.min_val}.", param, ctx)
-        if self.max_val is not None and num > self.max_val:
-            self.fail(f"Value {num} exceeds maximum {self.max_val}.", param, ctx)
-        return num
-"""
-            mod_code = types_src + bounded_class
-            test_src = """import click
-from click.testing import CliRunner
+    ) -> t.List[str]:
+        raw_items = value if isinstance(value, (list, tuple)) else str(value).split(",")
+        cleaned = [str(item).strip() for item in raw_items if str(item).strip()]
+        if not cleaned:
+            self.fail("At least one ARN is required.", param, ctx)
 
-def test_bounded_number_param_type():
-    port_type = click.types.BoundedNumber(min_val=1024, max_val=65535)
+        results: t.List[str] = []
+        seen: t.Set[str] = set()
+        for idx, raw_arn in enumerate(cleaned):
+            parts = raw_arn.split(":", 5)
+            if len(parts) != 6 or parts[0].lower() != "arn":
+                self.fail(f"ARN at index {idx} is malformed: {raw_arn!r}.", param, ctx)
+            partition = parts[1].lower()
+            service = parts[2].lower()
+            region = parts[3].lower()
+            account_id = parts[4].strip()
+            resource = parts[5].strip()
 
-    @click.command()
-    @click.option("--port", type=port_type)
-    def cli(port):
-        click.echo(f"port={port}")
+            if partition not in self.VALID_PARTITIONS:
+                self.fail(f"Invalid partition at index {idx}: {parts[1]!r}.", param, ctx)
+            if self.allowed_services is not None and service not in self.allowed_services:
+                self.fail(f"Service {service!r} at index {idx} is not allowed.", param, ctx)
+            if self.require_region and not region:
+                self.fail(f"Region is required at index {idx}.", param, ctx)
+            if not resource:
+                self.fail(f"Resource is required at index {idx}.", param, ctx)
 
-    runner = CliRunner()
-    
-    # Valid port
-    res1 = runner.invoke(cli, ["--port", "8080"])
-    assert res1.exit_code == 0
-    assert "port=8080" in res1.output
+            norm = f"arn:{partition}:{service}:{region}:{account_id}:{resource}"
+            if norm not in seen:
+                seen.add(norm)
+                results.append(norm)
 
-    # Below min
-    res2 = runner.invoke(cli, ["--port", "80"])
-    assert res2.exit_code != 0
-    assert "is below minimum 1024" in res2.output
+        return results
+'''
+            mod_src = types_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(types_src, mod_src, "src/click/types.py")
 
-    # Above max
-    res3 = runner.invoke(cli, ["--port", "70000"])
-    assert res3.exit_code != 0
-    assert "exceeds maximum 65535" in res3.output
-"""
-            solution_patch = self.patch_builder.create_unified_diff(types_src, mod_code, "src/click/types.py")
-            test_file = "tests/test_feature_bounded_number.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/types.py"], ["ParamType", "BoundedNumber"], solution_patch, test_patch, test_file
+            test_file = "tests/test_scoped_arn_list_type.py"
+            test_content = '''import pytest
+import click
+from click.types import ScopedARNListParamType
 
-        else:  # TIER_3_HARD
-            title = "JSON Structured ParamType (JSONParamType)"
-            spec = """# Feature: JSON Structured ParamType (JSONParamType)
 
-## Requirements
-1. Add `JSONParamType` to `src/click/types.py`. Parses valid JSON strings, returns deserialized dict/list.
-"""
-            json_class = """
+def test_scoped_arn_list_dedup_and_service_filter():
+    t = ScopedARNListParamType(allowed_services=["lambda", "sqs"], require_region=True)
+    out = t.convert(
+        "ARN:AWS:LAMBDA:US-EAST-1:123456789012:function:fn1, "
+        "arn:aws:lambda:us-east-1:123456789012:function:fn1, "
+        "arn:aws:sqs:us-west-2:123456789012:queue/q1",
+        None,
+        None,
+    )
+    assert out == [
+        "arn:aws:lambda:us-east-1:123456789012:function:fn1",
+        "arn:aws:sqs:us-west-2:123456789012:queue/q1",
+    ]
 
-class JSONParamType(ParamType):
-    \"\"\"Parses a JSON string into a Python dict/list.\"\"\"
-    name = "json"
 
-    def convert(
-        self,
-        value: t.Any,
-        param: t.Optional["Parameter"],
-        ctx: t.Optional["Context"],
-    ) -> t.Any:
-        import json
-        if isinstance(value, (dict, list)):
-            return value
-        try:
-            return json.loads(value)
-        except Exception as e:
-            self.fail(f"Invalid JSON string '{value}': {e}", param, ctx)
-"""
-            mod_code = types_src + json_class
-            test_src = """import click
-from click.testing import CliRunner
+def test_scoped_arn_list_rejects_disallowed_service_or_missing_region():
+    t = ScopedARNListParamType(allowed_services=["lambda"], require_region=True)
+    with pytest.raises(click.BadParameter):
+        t.convert("arn:aws:s3:us-east-1:123456789012:bucket/b", None, None)
+    with pytest.raises(click.BadParameter):
+        t.convert("arn:aws:lambda::123456789012:function:fn1", None, None)
+    with pytest.raises(click.BadParameter):
+        t.convert("   ", None, None)
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/types.py"], ["ScopedARNListParamType"], sol_patch, test_patch, test_file
 
-def test_json_param_type():
-    json_type = click.types.JSONParamType()
-
-    @click.command()
-    @click.option("--payload", type=json_type)
-    def cli(payload):
-        click.echo(f"key={payload.get('key')}")
-
-    runner = CliRunner()
-    res = runner.invoke(cli, ["--payload", '{"key": "value"}'])
-    assert res.exit_code == 0
-    assert "key=value" in res.output
-"""
-            solution_patch = self.patch_builder.create_unified_diff(types_src, mod_code, "src/click/types.py")
-            test_file = "tests/test_feature_json_param.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/types.py"], ["ParamType", "JSONParamType"], solution_patch, test_patch, test_file
-
-    def _synth_shell_introspection(
+    # -------------------------------------------------------------------------
+    # Archetype 2 (Tasks 004-006): Context Passing (Shared Mock DB)
+    # -------------------------------------------------------------------------
+    def _synth_context_passing(
         self,
         tier: DifficultyTier,
         anchor_info: Dict[str, Any],
         rng: random.Random,
         seed: int,
     ) -> Tuple[str, str, List[str], List[str], str, str, str]:
-        core_py_path = self.config.target_repo / "src" / "click" / "core.py"
-        core_src = core_py_path.read_text(encoding="utf-8")
+        core_path = self.config.target_repo / "src" / "click" / "core.py"
+        core_src = core_path.read_text(encoding="utf-8")
 
         if tier == DifficultyTier.TIER_1_EASY:
-            title = "Command Schema Introspection via Command.to_dict()"
-            spec = """# Feature: Command Schema Introspection (`Command.to_dict()`)
+            title = "Context Passing: Shared Mock DB Session Initialization (Context.init_db_session)"
+            spec = """# Feature Request: Shared Mock Database Session on Context
 
-External CLI inspectors and doc generators lack a built-in dictionary export of a Click command tree.
+## Problem Statement
+Nested `click.Group` / `click.Command` trees sharing a database connection in `ctx.obj` need a standardized helper to initialize and record queries on `ctx.ensure_object(dict)["db"]`.
 
 ## Requirements
-1. Add `to_dict(self) -> Dict[str, Any]` to `Command` in `src/click/core.py`, returning:
-   ```python
-   {
-       "name": self.name,
-       "help": self.help,
-       "hidden": self.hidden,
-       "params": [
-           {
-               "name": p.name,
-               "param_type_name": p.param_type_name,
-               "opts": list(p.opts),
-               "required": p.required,
-               "type": getattr(p.type, "name", str(p.type)),
-           }
-           for p in self.params
-       ],
-   }
-   ```
-2. Override `Group.to_dict(self) -> Dict[str, Any]` to include `"commands": {name: cmd.to_dict() for name, cmd in self.commands.items()}`.
+1. Add `Context.init_db_session(self, dsn: str) -> t.Dict[str, t.Any]` in `src/click/core.py`.
+2. Require non-empty `dsn` (raise `UsageError` if blank).
+3. Store `{"dsn": dsn, "connected": True, "queries": []}` into `self.ensure_object(dict)["db"]` and return it.
+4. Add `Context.record_db_query(self, sql: str) -> int` that appends `sql` to `self.obj["db"]["queries"]` and returns the query count (raising `UsageError` if session is not initialized).
 """
-            cmd_anchor = "        self.format_options(ctx, formatter)\n        self.format_epilog(ctx, formatter)"
-            cmd_to_dict = """
+            target_str = '    def ensure_object(self, object_type: t.Type[V]) -> V:'
+            addition = '''    def init_db_session(self, dsn: str) -> t.Dict[str, t.Any]:
+        """Initialize a shared mock database session on ctx.obj['db']."""
+        if not dsn or not dsn.strip():
+            raise UsageError("Database DSN cannot be empty.", self)
+        root_obj = self.ensure_object(dict)
+        session: t.Dict[str, t.Any] = {
+            "dsn": dsn.strip(),
+            "connected": True,
+            "queries": [],
+        }
+        root_obj["db"] = session
+        return session
 
-    def to_dict(self) -> t.Dict[str, t.Any]:
-        \"\"\"Export command schema metadata as a dictionary.\"\"\"
-        return {
-            "name": self.name,
-            "help": self.help,
-            "hidden": self.hidden,
-            "params": [
-                {
-                    "name": p.name,
-                    "param_type_name": p.param_type_name,
-                    "opts": list(p.opts),
-                    "required": p.required,
-                    "type": getattr(p.type, "name", str(p.type)),
-                }
-                for p in self.params
-            ],
-        }"""
-            mod_code = self._insert_after(core_src, cmd_anchor, cmd_to_dict)
+    def record_db_query(self, sql: str) -> int:
+        """Append a query to the shared mock DB session on ctx.obj['db']."""
+        if not isinstance(self.obj, dict) or "db" not in self.obj:
+            raise UsageError("No mock DB session initialized on context.", self)
+        db = self.obj["db"]
+        if not db.get("connected", False):
+            raise UsageError("Mock DB session is closed.", self)
+        db["queries"].append(sql)
+        return len(db["queries"])
 
-            group_anchor = "return cmd_name if cmd else None, cmd, args[1:]"
-            group_to_dict = """
+    def ensure_object(self, object_type: t.Type[V]) -> V:'''
+            mod_src = core_src.replace(target_str, addition, 1)
+            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
 
-    def to_dict(self) -> t.Dict[str, t.Any]:
-        \"\"\"Export group and subcommand schema metadata as a dictionary.\"\"\"
-        data = super().to_dict()
-        data["commands"] = {name: cmd.to_dict() for name, cmd in getattr(self, "commands", {}).items()}
-        return data"""
-            mod_code = self._insert_after(mod_code, group_anchor, group_to_dict)
+            test_file = "tests/test_context_db_session.py"
+            test_content = '''import click
+from click.testing import CliRunner
 
-            test_src = """import click
-import json
 
-def test_command_to_dict_introspection():
-    @click.group(name="root_cli", help="Main CLI application")
-    @click.option("--verbose", "-v", is_flag=True, help="Enable verbose logging")
-    def cli(verbose):
-        pass
+def test_nested_group_shared_mock_db_session():
+    observed = {}
 
-    @cli.command(name="serve", help="Start web server")
-    @click.option("--port", type=int, default=8000, required=True)
-    def serve(port):
-        pass
+    @click.group()
+    @click.option("--dsn", default="sqlite://memory")
+    @click.pass_context
+    def cli(ctx, dsn):
+        ctx.init_db_session(dsn)
 
-    schema = cli.to_dict()
-    assert schema["name"] == "root_cli"
-    assert schema["help"] == "Main CLI application"
-    assert len(schema["params"]) == 1
-    assert schema["params"][0]["name"] == "verbose"
-    
-    assert "commands" in schema
-    assert "serve" in schema["commands"]
-    serve_schema = schema["commands"]["serve"]
-    assert serve_schema["name"] == "serve"
-    assert serve_schema["params"][0]["name"] == "port"
-    assert serve_schema["params"][0]["required"] is True
+    @cli.command()
+    @click.pass_context
+    def migrate(ctx):
+        count = ctx.record_db_query("CREATE TABLE users (id INT)")
+        observed["count"] = count
+        observed["dsn"] = ctx.obj["db"]["dsn"]
+        observed["queries"] = list(ctx.obj["db"]["queries"])
 
-    # Check JSON serializability
-    serialized = json.dumps(schema)
-    assert "root_cli" in serialized
-"""
-            solution_patch = self.patch_builder.create_unified_diff(core_src, mod_code, "src/click/core.py")
-            test_file = "tests/test_feature_command_introspection.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/core.py"], ["Command", "Group"], solution_patch, test_patch, test_file
+    res = CliRunner().invoke(cli, ["--dsn", "sqlite://app.db", "migrate"])
+    assert res.exit_code == 0
+    assert observed == {
+        "count": 1,
+        "dsn": "sqlite://app.db",
+        "queries": ["CREATE TABLE users (id INT)"],
+    }
+
+
+def test_record_db_query_without_init_fails():
+    @click.command()
+    @click.pass_context
+    def orphan(ctx):
+        ctx.record_db_query("SELECT 1")
+
+    res = CliRunner().invoke(orphan, [])
+    assert res.exit_code != 0
+    assert "No mock DB session" in res.output
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/core.py"], ["Context"], sol_patch, test_patch, test_file
 
         elif tier == DifficultyTier.TIER_2_MEDIUM:
-            title = "Dynamic Completion Item Query Matcher"
-            spec = """# Feature: Dynamic Completion Item Query Matcher
+            title = "Context Passing: Transaction Commit & Teardown Hook (Context.begin_db_transaction)"
+            spec = """# Feature Request: Context.begin_db_transaction() with Teardown Commit
+
+## Problem Statement
+Subcommands sharing a mock DB session on `ctx.obj` need automatic commit/rollback and connection teardown when the Click context closes.
 
 ## Requirements
-1. Add `matches_query(self, query: str, case_sensitive: bool = False) -> bool` to `CompletionItem` in `src/click/shell_completion.py`.
+1. Add `Context.begin_db_transaction(self) -> t.Dict[str, t.Any]` in `src/click/core.py`.
+2. Raise `UsageError` if `ctx.obj["db"]` is missing.
+3. Initialize `"pending": []` and `"committed": []` on `db`, and register a `call_on_close` teardown handler that flushes `"pending"` into `"committed"` and marks `"connected": False`.
 """
-            sc_py_path = self.config.target_repo / "src" / "click" / "shell_completion.py"
-            sc_src = sc_py_path.read_text(encoding="utf-8")
-            match_method = """
+            target_str = '    def ensure_object(self, object_type: t.Type[V]) -> V:'
+            addition = '''    def begin_db_transaction(self) -> t.Dict[str, t.Any]:
+        """Begin a mock DB transaction and flush pending ops on context close."""
+        if not isinstance(self.obj, dict) or "db" not in self.obj:
+            raise UsageError("Database session not initialized on context.", self)
+        db = self.obj["db"]
+        db.setdefault("pending", [])
+        db.setdefault("committed", [])
 
-    def matches_query(self, query: str, case_sensitive: bool = False) -> bool:
-        \"\"\"Check if completion item matches a search query.\"\"\"
-        target = self.value if case_sensitive else self.value.lower()
-        q = query if case_sensitive else query.lower()
-        return q in target"""
-            mod_code = self._insert_after(
-                sc_src,
-                "self.help: t.Optional[str] = help",
-                match_method,
-            )
-            test_src = """from click.shell_completion import CompletionItem
+        def _teardown() -> None:
+            if db.get("pending"):
+                db["committed"].extend(db["pending"])
+                db["pending"].clear()
+            db["connected"] = False
 
-def test_completion_item_matches_query():
-    item = CompletionItem("deploy-production", help="Deploy to production")
-    assert item.matches_query("deploy")
-    assert item.matches_query("PROD")
-    assert not item.matches_query("staging")
-"""
-            solution_patch = self.patch_builder.create_unified_diff(sc_src, mod_code, "src/click/shell_completion.py")
-            test_file = "tests/test_feature_completion_match.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/shell_completion.py"], ["CompletionItem"], solution_patch, test_patch, test_file
+        self.call_on_close(_teardown)
+        return db
 
-        else:  # TIER_3_HARD
-            title = "Command Tree Schema Export (Command.get_schema_summary)"
-            spec = """# Feature: Command Tree Schema Export
+    def ensure_object(self, object_type: t.Type[V]) -> V:'''
+            mod_src = core_src.replace(target_str, addition, 1)
+            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
+
+            test_file = "tests/test_context_db_transaction.py"
+            test_content = '''import click
+from click.testing import CliRunner
+
+
+def test_context_db_transaction_commits_and_closes():
+    db_state = {"dsn": "mock://db", "connected": True}
+
+    @click.group()
+    @click.pass_context
+    def cli(ctx):
+        ctx.obj = {"db": db_state}
+        ctx.begin_db_transaction()
+
+    @cli.command()
+    @click.pass_context
+    def seed(ctx):
+        ctx.obj["db"]["pending"].append("INSERT INTO items VALUES (1)")
+        assert ctx.obj["db"]["connected"] is True
+
+    res = CliRunner().invoke(cli, ["seed"])
+    assert res.exit_code == 0
+    assert db_state["committed"] == ["INSERT INTO items VALUES (1)"]
+    assert db_state["pending"] == []
+    assert db_state["connected"] is False
+
+
+def test_context_db_transaction_requires_session():
+    @click.command()
+    @click.pass_context
+    def bad(ctx):
+        ctx.begin_db_transaction()
+
+    res = CliRunner().invoke(bad, [])
+    assert res.exit_code != 0
+    assert "Database session not initialized" in res.output
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/core.py"], ["Context"], sol_patch, test_patch, test_file
+
+        else:
+            title = "Context Passing: Custom pass_db_session Decorator & Read-Only Guard"
+            spec = """# Feature Request: Custom pass_db_session Decorator in decorators.py
+
+## Problem Statement
+Subcommands that consume the shared mock DB session on `ctx.obj["db"]` need a dedicated `@click.pass_db_session(write=False)` decorator that injects the session and enforces read-only guards across nested groups.
 
 ## Requirements
-1. Add `get_schema_summary(self) -> Dict[str, Any]` to `Command`.
+1. Add `pass_db_session(write: bool = False)` in `src/click/decorators.py` using `@pass_context` / `update_wrapper`.
+2. Look up `ctx.obj.get("db")` (raising `UsageError` if missing).
+3. If `write=True` and `db.get("read_only", False)` is `True`, raise `UsageError("Write operation denied on read-only DB session.", ctx)`.
+4. Pass `db` as the first positional argument to the wrapped command callback.
 """
-            cmd_anchor = "        self.format_options(ctx, formatter)\n        self.format_epilog(ctx, formatter)"
-            schema_method = """
+            dec_path = self.config.target_repo / "src" / "click" / "decorators.py"
+            dec_src = dec_path.read_text(encoding="utf-8")
+            addition = '''
 
-    def get_schema_summary(self) -> t.Dict[str, t.Any]:
-        return {
-            "name": self.name,
-            "param_count": len(self.params),
-            "has_callback": self.callback is not None,
-        }"""
-            mod_code = self._insert_after(core_src, cmd_anchor, schema_method)
-            test_src = """import click
+def pass_db_session(write: bool = False) -> t.Callable[[F], F]:
+    """Inject ctx.obj['db'] into a command and enforce read-only session rules."""
+    from .exceptions import UsageError
 
-def test_command_schema_summary():
-    @click.command(name="cli_app")
-    @click.option("--count", type=int)
-    def cli(count):
+    def decorator(f: F) -> F:
+        @pass_context
+        def new_func(ctx: "Context", *args: t.Any, **kwargs: t.Any) -> t.Any:
+            if not isinstance(ctx.obj, dict) or "db" not in ctx.obj:
+                raise UsageError("No mock DB session found on context.", ctx)
+            db = ctx.obj["db"]
+            if write and db.get("read_only", False):
+                raise UsageError("Write operation denied on read-only DB session.", ctx)
+            return ctx.invoke(f, db, *args, **kwargs)
+
+        return update_wrapper(new_func, f)  # type: ignore[return-value]
+
+    return decorator
+'''
+            mod_src = dec_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(dec_src, mod_src, "src/click/decorators.py")
+
+            test_file = "tests/test_pass_db_session_decorator.py"
+            test_content = '''import click
+from click.decorators import pass_db_session
+from click.testing import CliRunner
+
+
+def test_pass_db_session_read_and_write_guards():
+    @click.group()
+    @click.option("--read-only", is_flag=True)
+    @click.pass_context
+    def cli(ctx, read_only):
+        ctx.obj = {"db": {"dsn": "mock://db", "read_only": read_only, "writes": 0}}
+
+    @cli.command()
+    @pass_db_session(write=False)
+    def status(db):
+        click.echo(f"dsn={db['dsn']}")
+
+    @cli.command()
+    @pass_db_session(write=True)
+    def insert(db):
+        db["writes"] += 1
+        click.echo(f"writes={db['writes']}")
+
+    runner = CliRunner()
+    r1 = runner.invoke(cli, ["--read-only", "status"])
+    assert r1.exit_code == 0
+    assert "dsn=mock://db" in r1.output
+
+    r2 = runner.invoke(cli, ["--read-only", "insert"])
+    assert r2.exit_code != 0
+    assert "Write operation denied" in r2.output
+
+    r3 = runner.invoke(cli, ["insert"])
+    assert r3.exit_code == 0
+    assert "writes=1" in r3.output
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/decorators.py"], ["pass_db_session"], sol_patch, test_patch, test_file
+
+    # -------------------------------------------------------------------------
+    # Archetype 3 (Tasks 007-009): Shell Completion (Dynamic Autocomplete)
+    # -------------------------------------------------------------------------
+    def _synth_shell_completion(
+        self,
+        tier: DifficultyTier,
+        anchor_info: Dict[str, Any],
+        rng: random.Random,
+        seed: int,
+    ) -> Tuple[str, str, List[str], List[str], str, str, str]:
+        sc_path = self.config.target_repo / "src" / "click" / "shell_completion.py"
+        sc_src = sc_path.read_text(encoding="utf-8")
+
+        if tier == DifficultyTier.TIER_1_EASY:
+            title = "Shell Completion: Case-Insensitive Prefix Completer (make_prefix_completer)"
+            spec = """# Feature Request: make_prefix_completer() for CompletionItem Filtering
+
+## Problem Statement
+Options needing dynamic `shell_complete` callbacks with help metadata currently re-implement prefix matching on `CompletionItem`.
+
+## Requirements
+1. Add `make_prefix_completer(choices: t.Mapping[str, str]) -> t.Callable[[Context, Parameter, str], t.List[CompletionItem]]` in `src/click/shell_completion.py`.
+2. Return `CompletionItem(key, help=help_text)` for every key whose lowercase form starts with `incomplete.lower()`.
+"""
+            addition = '''
+
+def make_prefix_completer(
+    choices: t.Mapping[str, str],
+) -> t.Callable[["Context", "Parameter", str], t.List[CompletionItem]]:
+    """Build a shell_complete callback filtering CompletionItems by prefix."""
+
+    def shell_complete(
+        ctx: "Context", param: "Parameter", incomplete: str
+    ) -> t.List[CompletionItem]:
+        needle = (incomplete or "").lower()
+        return [
+            CompletionItem(key, help=help_text)
+            for key, help_text in choices.items()
+            if key.lower().startswith(needle)
+        ]
+
+    return shell_complete
+'''
+            mod_src = sc_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(sc_src, mod_src, "src/click/shell_completion.py")
+
+            test_file = "tests/test_prefix_completer.py"
+            test_content = '''import click
+from click.shell_completion import make_prefix_completer
+
+
+def test_make_prefix_completer_case_insensitive():
+    completer = make_prefix_completer({"prod": "Production env", "preview": "Preview env", "dev": "Dev env"})
+    items = completer(None, None, "PR")
+    assert [(i.value, i.help) for i in items] == [
+        ("prod", "Production env"),
+        ("preview", "Preview env"),
+    ]
+    assert len(completer(None, None, "")) == 3
+    assert completer(None, None, "qa") == []
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/shell_completion.py"], ["make_prefix_completer"], sol_patch, test_patch, test_file
+
+        elif tier == DifficultyTier.TIER_2_MEDIUM:
+            title = "Shell Completion: Context-Dependent Target Completer (make_context_completer)"
+            spec = """# Feature Request: make_context_completer() Reading ctx.params
+
+## Problem Statement
+Subcommands often need autocomplete candidates for one option to depend on the already-parsed value of another parameter in `ctx.params`.
+
+## Requirements
+1. Add `make_context_completer(mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]], param_name: str = "env")` in `src/click/shell_completion.py`.
+2. Read `ctx.params.get(param_name)` to select candidate `(value, help)` pairs (returning `[]` if `ctx` is `None` or the key is absent).
+3. Filter by `incomplete` prefix and return `CompletionItem(val, help=desc)` objects.
+"""
+            addition = '''
+
+def make_context_completer(
+    mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]],
+    param_name: str = "env",
+) -> t.Callable[["Context", "Parameter", str], t.List[CompletionItem]]:
+    """Build a context-aware shell_complete callback keyed by ctx.params[param_name]."""
+
+    def shell_complete(
+        ctx: "Context", param: "Parameter", incomplete: str
+    ) -> t.List[CompletionItem]:
+        if ctx is None:
+            return []
+        key = ctx.params.get(param_name)
+        if key not in mapping:
+            return []
+        needle = (incomplete or "").lower()
+        return [
+            CompletionItem(val, help=desc)
+            for val, desc in mapping[key]
+            if val.lower().startswith(needle)
+        ]
+
+    return shell_complete
+'''
+            mod_src = sc_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(sc_src, mod_src, "src/click/shell_completion.py")
+
+            test_file = "tests/test_context_completer.py"
+            test_content = '''import click
+from click.shell_completion import make_context_completer
+
+
+def test_make_context_completer_uses_ctx_params():
+    @click.command()
+    @click.option("--env")
+    def deploy(env):
         pass
-    summary = cli.get_schema_summary()
-    assert summary["name"] == "cli_app"
-    assert summary["param_count"] == 1
-    assert summary["has_callback"] is True
+
+    completer = make_context_completer(
+        {
+            "prod": [("us-east-1", "Primary"), ("eu-west-1", "Europe")],
+            "dev": [("local-1", "Local mock")],
+        },
+        param_name="env",
+    )
+
+    ctx_prod = click.Context(deploy)
+    ctx_prod.params["env"] = "prod"
+    items = completer(ctx_prod, None, "us")
+    assert [(i.value, i.help) for i in items] == [("us-east-1", "Primary")]
+
+    ctx_empty = click.Context(deploy)
+    assert completer(ctx_empty, None, "") == []
+    assert completer(None, None, "") == []
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/shell_completion.py"], ["make_context_completer"], sol_patch, test_patch, test_file
+
+        else:
+            title = "Shell Completion: Key-Value Pair Completer (complete_key_value_pairs)"
+            spec = """# Feature Request: Key=Value Shell Completion Helper
+
+## Problem Statement
+CLI options accepting `key=value` tags need dynamic completion for both keys (excluding already-provided keys in `ctx.params`) and allowed values after `=`.
+
+## Requirements
+1. Add `complete_key_value_pairs(schema: t.Mapping[str, t.Sequence[str]], param_name: str = "tag")` in `src/click/shell_completion.py`.
+2. When `"="` is not in `incomplete`: suggest `f"{k}="` `CompletionItem` entries for keys starting with `incomplete`, excluding keys already present in `ctx.params.get(param_name, ())`.
+3. When `"="` is in `incomplete`: split `key, _, val_prefix = incomplete.partition("=")` and return `CompletionItem(f"{key}={v}", help=f"{key} value")` for matching values.
 """
-            solution_patch = self.patch_builder.create_unified_diff(core_src, mod_code, "src/click/core.py")
-            test_file = "tests/test_feature_schema_summary.py"
-            test_patch = self.patch_builder.create_new_file_diff(test_file, test_src)
-            return title, spec, ["src/click/core.py"], ["Command"], solution_patch, test_patch, test_file
+            addition = '''
+
+def complete_key_value_pairs(
+    schema: t.Mapping[str, t.Sequence[str]],
+    param_name: str = "tag",
+) -> t.Callable[["Context", "Parameter", str], t.List[CompletionItem]]:
+    """Build a shell_complete callback for key=value tag options."""
+
+    def shell_complete(
+        ctx: "Context", param: "Parameter", incomplete: str
+    ) -> t.List[CompletionItem]:
+        inc = incomplete or ""
+        existing_keys: t.Set[str] = set()
+        if ctx is not None:
+            for item in ctx.params.get(param_name) or ():
+                if isinstance(item, str) and "=" in item:
+                    existing_keys.add(item.split("=", 1)[0])
+
+        if "=" not in inc:
+            return [
+                CompletionItem(f"{k}=", help=f"Set {k}")
+                for k in schema
+                if k not in existing_keys and k.startswith(inc)
+            ]
+
+        key, _, val_prefix = inc.partition("=")
+        if key not in schema:
+            return []
+        return [
+            CompletionItem(f"{key}={val}", help=f"{key} value")
+            for val in schema[key]
+            if val.startswith(val_prefix)
+        ]
+
+    return shell_complete
+'''
+            mod_src = sc_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(sc_src, mod_src, "src/click/shell_completion.py")
+
+            test_file = "tests/test_kv_completer.py"
+            test_content = '''import click
+from click.shell_completion import complete_key_value_pairs
+
+
+def test_complete_key_value_pairs_keys_and_values():
+    @click.command()
+    def cmd():
+        pass
+
+    ctx = click.Context(cmd)
+    ctx.params["tag"] = ("env=prod",)
+    completer = complete_key_value_pairs({"env": ["prod", "dev"], "tier": ["web", "db"]})
+
+    key_items = completer(ctx, None, "")
+    assert [i.value for i in key_items] == ["tier="]
+
+    val_items = completer(ctx, None, "tier=w")
+    assert [(i.value, i.help) for i in val_items] == [("tier=web", "tier value")]
+    assert completer(ctx, None, "unknown=x") == []
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/shell_completion.py"], ["complete_key_value_pairs"], sol_patch, test_patch, test_file
+
+    # -------------------------------------------------------------------------
+    # Archetype 4 (Tasks 010-012): Error Formatting (Colored ClickException)
+    # -------------------------------------------------------------------------
+    def _synth_error_formatting(
+        self,
+        tier: DifficultyTier,
+        anchor_info: Dict[str, Any],
+        rng: random.Random,
+        seed: int,
+    ) -> Tuple[str, str, List[str], List[str], str, str, str]:
+        exc_path = self.config.target_repo / "src" / "click" / "exceptions.py"
+        exc_src = exc_path.read_text(encoding="utf-8")
+
+        if tier == DifficultyTier.TIER_1_EASY:
+            title = "Error Formatting: CodedClickException with ANSI Style & ctx.color"
+            spec = """# Feature Request: CodedClickException in exceptions.py
+
+## Problem Statement
+Structured CLI tools need a `ClickException` subclass that prefixes error codes in `format_message()` and styles output with `click.style(..., fg="red")` while respecting `ctx.color`.
+
+## Requirements
+1. Add `CodedClickException(ClickException)` in `src/click/exceptions.py`.
+2. Accept `(self, message: str, code: str = "E001", ctx: t.Optional["Context"] = None)`.
+3. Override `format_message(self) -> str` to return `f"[{self.code}] {self.message}"`.
+4. Override `show(self, file: t.Optional[t.IO[t.Any]] = None) -> None` to emit `Error: ` + `format_message()` styled with `fg="red"` when `color` is enabled on `self.ctx`.
+"""
+            addition = '''
+
+class CodedClickException(ClickException):
+    """ClickException subclass rendering an error code with optional ANSI styling."""
+
+    def __init__(
+        self,
+        message: str,
+        code: str = "E001",
+        ctx: t.Optional["Context"] = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.ctx = ctx
+
+    def format_message(self) -> str:
+        return f"[{self.code}] {self.message}"
+
+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
+        from .termui import style
+
+        if file is None:
+            file = get_text_stderr()
+        color = self.ctx.color if self.ctx is not None else None
+        prefix = style("Error:", fg="red", bold=True)
+        echo(f"{prefix} {self.format_message()}", file=file, color=color)
+'''
+            mod_src = exc_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(exc_src, mod_src, "src/click/exceptions.py")
+
+            test_file = "tests/test_coded_click_exception.py"
+            test_content = '''import io
+import click
+from click.exceptions import CodedClickException
+
+
+def test_coded_click_exception_respects_ctx_color():
+    @click.command()
+    def cmd():
+        pass
+
+    ctx_plain = click.Context(cmd, color=False)
+    buf_plain = io.StringIO()
+    err_plain = CodedClickException("Bad config", code="E404", ctx=ctx_plain)
+    assert err_plain.format_message() == "[E404] Bad config"
+    err_plain.show(file=buf_plain)
+    out_plain = buf_plain.getvalue()
+    assert "[E404] Bad config" in out_plain
+    assert "\\x1b[" not in out_plain
+
+    ctx_color = click.Context(cmd, color=True)
+    buf_color = io.StringIO()
+    CodedClickException("Bad config", code="E404", ctx=ctx_color).show(file=buf_color)
+    assert "\\x1b[" in buf_color.getvalue()
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/exceptions.py"], ["CodedClickException"], sol_patch, test_patch, test_file
+
+        elif tier == DifficultyTier.TIER_2_MEDIUM:
+            title = "Error Formatting: HintedUsageError with Styled Hint Line"
+            spec = """# Feature Request: HintedUsageError Subclassing UsageError
+
+## Problem Statement
+`UsageError` lacks a first-class `hint` field for actionable remediation guidance styled separately from the error banner.
+
+## Requirements
+1. Add `HintedUsageError(UsageError)` in `src/click/exceptions.py`.
+2. Accept `(self, message: str, hint: t.Optional[str] = None, ctx: t.Optional["Context"] = None)`.
+3. Override `show(self, file: t.Optional[t.IO[t.Any]] = None) -> None` to print usage (`ctx.get_usage()`), red `Error: <message>`, and yellow `Hint: <hint>` when `hint` is provided, respecting `ctx.color`.
+"""
+            addition = '''
+
+class HintedUsageError(UsageError):
+    """UsageError subclass displaying a styled remediation hint."""
+
+    def __init__(
+        self,
+        message: str,
+        hint: t.Optional[str] = None,
+        ctx: t.Optional["Context"] = None,
+    ) -> None:
+        super().__init__(message, ctx=ctx)
+        self.hint = hint
+
+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
+        from .termui import style
+
+        if file is None:
+            file = get_text_stderr()
+        color = self.ctx.color if self.ctx is not None else None
+        if self.ctx is not None:
+            echo(f"{self.ctx.get_usage()}\\n", file=file, color=color)
+        echo(f"{style('Error:', fg='red')} {self.format_message()}", file=file, color=color)
+        if self.hint:
+            echo(f"{style('Hint:', fg='yellow')} {self.hint}", file=file, color=color)
+'''
+            mod_src = exc_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(exc_src, mod_src, "src/click/exceptions.py")
+
+            test_file = "tests/test_hinted_usage_error.py"
+            test_content = '''import io
+import click
+from click.exceptions import HintedUsageError
+
+
+def test_hinted_usage_error_output_and_color():
+    @click.command("serve")
+    def serve():
+        pass
+
+    ctx_no_color = click.Context(serve, info_name="serve", color=False)
+    buf = io.StringIO()
+    HintedUsageError("Port busy", hint="Try --port 8080", ctx=ctx_no_color).show(file=buf)
+    text = buf.getvalue()
+    assert "Usage: serve" in text
+    assert "Error: Port busy" in text
+    assert "Hint: Try --port 8080" in text
+    assert "\\x1b[" not in text
+
+    ctx_color = click.Context(serve, info_name="serve", color=True)
+    buf_c = io.StringIO()
+    HintedUsageError("Port busy", hint="Try --port 8080", ctx=ctx_color).show(file=buf_c)
+    assert "\\x1b[" in buf_c.getvalue()
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/exceptions.py"], ["HintedUsageError"], sol_patch, test_patch, test_file
+
+        else:
+            title = "Error Formatting: DiagnosticClickException with Severity & Field Metadata"
+            spec = """# Feature Request: DiagnosticClickException for Structured Colored Diagnostics
+
+## Problem Statement
+Validation pipelines need a `ClickException` subclass supporting `code`, `field`, `hint`, and `severity` (`"error"` or `"warning"`).
+
+## Requirements
+1. Add `DiagnosticClickException(ClickException)` in `src/click/exceptions.py`.
+2. Validate `severity in {"error", "warning"}` (default `"error"`), setting `exit_code = 1` for `"error"` and `2` for `"warning"`.
+3. Override `format_message()` to include `[<code>]` and optional `(field=<field>)`.
+4. Override `show(file=...)` using `click.style` (`fg="red"` for error, `fg="yellow"` for warning) and `echo(..., color=...)` respecting `ctx.color`.
+"""
+            addition = '''
+
+class DiagnosticClickException(ClickException):
+    """Structured ClickException with code, field, hint, and severity color."""
+
+    def __init__(
+        self,
+        message: str,
+        code: str = "DIAG01",
+        field: t.Optional[str] = None,
+        hint: t.Optional[str] = None,
+        severity: str = "error",
+        ctx: t.Optional["Context"] = None,
+    ) -> None:
+        if severity not in ("error", "warning"):
+            raise ValueError(f"Unsupported severity: {severity!r}")
+        super().__init__(message)
+        self.code = code
+        self.field = field
+        self.hint = hint
+        self.severity = severity
+        self.ctx = ctx
+        self.exit_code = 1 if severity == "error" else 2
+
+    def format_message(self) -> str:
+        field_part = f" (field={self.field})" if self.field else ""
+        return f"[{self.code}]{field_part} {self.message}"
+
+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
+        from .termui import style
+
+        if file is None:
+            file = get_text_stderr()
+        color = self.ctx.color if self.ctx is not None else None
+        fg = "red" if self.severity == "error" else "yellow"
+        label = style(f"{self.severity.upper()}:", fg=fg, bold=True)
+        echo(f"{label} {self.format_message()}", file=file, color=color)
+        if self.hint:
+            echo(f"  {style('Hint:', fg='cyan')} {self.hint}", file=file, color=color)
+'''
+            mod_src = exc_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(exc_src, mod_src, "src/click/exceptions.py")
+
+            test_file = "tests/test_diagnostic_click_exception.py"
+            test_content = '''import io
+import pytest
+import click
+from click.exceptions import DiagnosticClickException
+
+
+def test_diagnostic_click_exception_formatting_and_color():
+    @click.command()
+    def cmd():
+        pass
+
+    ctx_plain = click.Context(cmd, color=False)
+    err = DiagnosticClickException(
+        "Invalid ARN", code="ARN02", field="role_arn", hint="Check partition", severity="warning", ctx=ctx_plain
+    )
+    assert err.exit_code == 2
+    assert err.format_message() == "[ARN02] (field=role_arn) Invalid ARN"
+    buf = io.StringIO()
+    err.show(file=buf)
+    assert "WARNING: [ARN02] (field=role_arn) Invalid ARN" in buf.getvalue()
+    assert "Hint: Check partition" in buf.getvalue()
+    assert "\\x1b[" not in buf.getvalue()
+
+    ctx_color = click.Context(cmd, color=True)
+    buf_c = io.StringIO()
+    DiagnosticClickException("Boom", ctx=ctx_color).show(file=buf_c)
+    assert "\\x1b[" in buf_c.getvalue()
+
+    with pytest.raises(ValueError):
+        DiagnosticClickException("Invalid", severity="fatal")
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/exceptions.py"], ["DiagnosticClickException"], sol_patch, test_patch, test_file
+
+    # -------------------------------------------------------------------------
+    # Archetype 5 (Tasks 013-015): Lifecycle Hooks (callback= Validation)
+    # -------------------------------------------------------------------------
+    def _synth_lifecycle_hooks(
+        self,
+        tier: DifficultyTier,
+        anchor_info: Dict[str, Any],
+        rng: random.Random,
+        seed: int,
+    ) -> Tuple[str, str, List[str], List[str], str, str, str]:
+        core_path = self.config.target_repo / "src" / "click" / "core.py"
+        core_src = core_path.read_text(encoding="utf-8")
+
+        if tier == DifficultyTier.TIER_1_EASY:
+            title = "Lifecycle Hooks: String Normalization Option Callback (make_normalize_callback)"
+            spec = """# Feature Request: make_normalize_callback() for Option Pre-Execution Normalization
+
+## Problem Statement
+Option callbacks frequently strip whitespace, lowercase identifiers, and reject blank strings before the command callback executes.
+
+## Requirements
+1. Add `make_normalize_callback(strip: bool = True, lower: bool = True, allow_empty: bool = False)` in `src/click/core.py`.
+2. Return a `callback(ctx: Context, param: Parameter, value: t.Any) -> t.Any`.
+3. Pass `None` through unchanged; for `str`, apply `strip()` and `lower()` as configured, raising `BadParameter` if empty and `not allow_empty`.
+4. For `tuple`/`list`, normalize each string element and return a `tuple`.
+"""
+            addition = '''
+
+def make_normalize_callback(
+    strip: bool = True,
+    lower: bool = True,
+    allow_empty: bool = False,
+) -> t.Callable[[Context, "Parameter", t.Any], t.Any]:
+    """Build an Option/Argument callback that normalizes string inputs."""
+
+    def _normalize(val: str, ctx: Context, param: "Parameter") -> str:
+        out = val.strip() if strip else val
+        if lower:
+            out = out.lower()
+        if not out and not allow_empty:
+            raise BadParameter("Value cannot be blank.", ctx=ctx, param=param)
+        return out
+
+    def callback(ctx: Context, param: "Parameter", value: t.Any) -> t.Any:
+        if value is None:
+            return None
+        if isinstance(value, str):
+            return _normalize(value, ctx, param)
+        if isinstance(value, (tuple, list)):
+            return tuple(_normalize(v, ctx, param) if isinstance(v, str) else v for v in value)
+        return value
+
+    return callback
+'''
+            mod_src = core_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
+
+            test_file = "tests/test_normalize_callback.py"
+            test_content = '''import click
+from click.core import make_normalize_callback
+from click.testing import CliRunner
+
+
+def test_make_normalize_callback_strips_and_rejects_blank():
+    @click.command()
+    @click.option("--env", callback=make_normalize_callback(strip=True, lower=True, allow_empty=False))
+    def cmd(env):
+        click.echo(f"env={env}")
+
+    runner = CliRunner()
+    res = runner.invoke(cmd, ["--env", "  PROD  "])
+    assert res.exit_code == 0
+    assert "env=prod" in res.output
+
+    bad = runner.invoke(cmd, ["--env", "   "])
+    assert bad.exit_code != 0
+    assert "cannot be blank" in bad.output
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/core.py"], ["make_normalize_callback"], sol_patch, test_patch, test_file
+
+        elif tier == DifficultyTier.TIER_2_MEDIUM:
+            title = "Lifecycle Hooks: Cross-Parameter Conflict Callback (make_mutual_exclusion_callback)"
+            spec = """# Feature Request: make_mutual_exclusion_callback() for Option Validation
+
+## Problem Statement
+Commands need an eager or standard `callback=` factory to prevent conflicting options in `ctx.params` from reaching the command body.
+
+## Requirements
+1. Add `make_mutual_exclusion_callback(conflicts: t.Sequence[str])` in `src/click/core.py`.
+2. Return `callback(ctx: Context, param: Parameter, value: t.Any) -> t.Any`.
+3. When `value` is truthy/non-`None`, inspect `ctx.params` for any name in `conflicts` whose value is not `None` and not `False`, and raise `BadParameter(f"Cannot be used together with {other!r}.", ctx=ctx, param=param)`.
+"""
+            addition = '''
+
+def make_mutual_exclusion_callback(
+    conflicts: t.Sequence[str],
+) -> t.Callable[[Context, "Parameter", t.Any], t.Any]:
+    """Build a callback that raises BadParameter if conflicting params are set."""
+
+    def callback(ctx: Context, param: "Parameter", value: t.Any) -> t.Any:
+        if value is None or value is False:
+            return value
+        for other in conflicts:
+            other_val = ctx.params.get(other)
+            if other_val is not None and other_val is not False:
+                raise BadParameter(
+                    f"Cannot be used together with {other!r}.",
+                    ctx=ctx,
+                    param=param,
+                )
+        return value
+
+    return callback
+'''
+            mod_src = core_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
+
+            test_file = "tests/test_mutual_exclusion_callback.py"
+            test_content = '''import click
+from click.core import make_mutual_exclusion_callback
+from click.testing import CliRunner
+
+
+def test_mutual_exclusion_callback_blocks_conflict():
+    @click.command()
+    @click.option("--json", "as_json", is_flag=True)
+    @click.option("--yaml", "as_yaml", is_flag=True, callback=make_mutual_exclusion_callback(["as_json"]))
+    def export(as_json, as_yaml):
+        click.echo(f"json={as_json},yaml={as_yaml}")
+
+    runner = CliRunner()
+    ok = runner.invoke(export, ["--yaml"])
+    assert ok.exit_code == 0
+    assert "yaml=True" in ok.output
+
+    bad = runner.invoke(export, ["--json", "--yaml"])
+    assert bad.exit_code != 0
+    assert "Cannot be used together" in bad.output
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/core.py"], ["make_mutual_exclusion_callback"], sol_patch, test_patch, test_file
+
+        else:
+            title = "Lifecycle Hooks: Pre-Flight Abort Callback (make_preflight_abort_callback)"
+            spec = """# Feature Request: make_preflight_abort_callback() with Resilient Parsing Guard
+
+## Problem Statement
+Pre-execution validation callbacks that abort or reject dangerous parameter combinations must skip checks during `ctx.resilient_parsing` (shell completion) and abort cleanly before command execution.
+
+## Requirements
+1. Add `make_preflight_abort_callback(predicate: t.Callable[[Context, t.Any], bool], abort_on_fail: bool = False, message: str = "Pre-execution check failed.")` in `src/click/core.py`.
+2. Return `value` immediately if `ctx.resilient_parsing` is `True` or `value is None`.
+3. Evaluate `predicate(ctx, value)`. If `False`:
+   - Call `ctx.abort()` when `abort_on_fail=True`.
+   - Raise `BadParameter(message, ctx=ctx, param=param)` when `abort_on_fail=False`.
+"""
+            addition = '''
+
+def make_preflight_abort_callback(
+    predicate: t.Callable[[Context, t.Any], bool],
+    abort_on_fail: bool = False,
+    message: str = "Pre-execution check failed.",
+) -> t.Callable[[Context, "Parameter", t.Any], t.Any]:
+    """Build a pre-execution callback supporting resilient_parsing and ctx.abort()."""
+
+    def callback(ctx: Context, param: "Parameter", value: t.Any) -> t.Any:
+        if ctx.resilient_parsing or value is None:
+            return value
+        if not predicate(ctx, value):
+            if abort_on_fail:
+                ctx.abort()
+            raise BadParameter(message, ctx=ctx, param=param)
+        return value
+
+    return callback
+'''
+            mod_src = core_src + addition
+            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
+
+            test_file = "tests/test_preflight_abort_callback.py"
+            test_content = '''import click
+from click.core import make_preflight_abort_callback
+from click.testing import CliRunner
+
+
+def test_preflight_callback_aborts_and_respects_resilient_parsing():
+    executed = []
+
+    def positive_only(ctx, val):
+        return int(val) > 0
+
+    @click.command()
+    @click.option(
+        "--workers",
+        type=int,
+        callback=make_preflight_abort_callback(positive_only, abort_on_fail=False, message="Must be > 0"),
+    )
+    def run(workers):
+        executed.append(workers)
+        click.echo(f"workers={workers}")
+
+    runner = CliRunner()
+    ok = runner.invoke(run, ["--workers", "4"])
+    assert ok.exit_code == 0
+    assert executed == [4]
+
+    bad = runner.invoke(run, ["--workers", "0"])
+    assert bad.exit_code != 0
+    assert "Must be > 0" in bad.output
+    assert executed == [4]
+
+    @click.command()
+    @click.option(
+        "--force",
+        type=int,
+        callback=make_preflight_abort_callback(positive_only, abort_on_fail=True),
+    )
+    def run_abort(force):
+        executed.append(force)
+
+    aborted = runner.invoke(run_abort, ["--force", "-1"])
+    assert aborted.exit_code != 0
+    assert "Aborted!" in aborted.output
+
+    # Both resilient_parsing=True (even with failing value) and value=None must pass through
+    cb = make_preflight_abort_callback(positive_only, abort_on_fail=False)
+    ctx_resilient = click.Context(run, resilient_parsing=True)
+    assert cb(ctx_resilient, None, -5) == -5
+    ctx_normal = click.Context(run, resilient_parsing=False)
+    assert cb(ctx_normal, None, None) is None
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/core.py"], ["make_preflight_abort_callback"], sol_patch, test_patch, test_file
 
     def _insert_after(self, text: str, target: str, insertion: str) -> str:
         """Helper to insert snippet immediately after target string."""

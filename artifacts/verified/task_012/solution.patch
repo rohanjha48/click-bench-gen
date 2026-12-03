@@ -1,16 +1,45 @@
---- a/src/click/formatting.py
-+++ b/src/click/formatting.py
-@@ -191,6 +191,13 @@
-         if self.buffer:
-             self.write("\n")
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -286,3 +286,42 @@
  
-+    def write_raw_section(self, name: str, raw_content: str) -> None:
-+        """Writes a section with unformatted raw content."""
-+        self.write_heading(name)
-+        indent = " " * self.current_indent
-+        for line in raw_content.splitlines():
-+            self.write(f"{indent}{line}\n")
+     def __init__(self, code: int = 0) -> None:
+         self.exit_code: int = code
 +
-     def write_text(self, text: str) -> None:
-         """Writes re-indented text into the buffer.  This rewraps and
-         preserves paragraphs.
++
++class DiagnosticClickException(ClickException):
++    """Structured ClickException with code, field, hint, and severity color."""
++
++    def __init__(
++        self,
++        message: str,
++        code: str = "DIAG01",
++        field: t.Optional[str] = None,
++        hint: t.Optional[str] = None,
++        severity: str = "error",
++        ctx: t.Optional["Context"] = None,
++    ) -> None:
++        if severity not in ("error", "warning"):
++            raise ValueError(f"Unsupported severity: {severity!r}")
++        super().__init__(message)
++        self.code = code
++        self.field = field
++        self.hint = hint
++        self.severity = severity
++        self.ctx = ctx
++        self.exit_code = 1 if severity == "error" else 2
++
++    def format_message(self) -> str:
++        field_part = f" (field={self.field})" if self.field else ""
++        return f"[{self.code}]{field_part} {self.message}"
++
++    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
++        from .termui import style
++
++        if file is None:
++            file = get_text_stderr()
++        color = self.ctx.color if self.ctx is not None else None
++        fg = "red" if self.severity == "error" else "yellow"
++        label = style(f"{self.severity.upper()}:", fg=fg, bold=True)
++        echo(f"{label} {self.format_message()}", file=file, color=color)
++        if self.hint:
++            echo(f"  {style('Hint:', fg='cyan')} {self.hint}", file=file, color=color)

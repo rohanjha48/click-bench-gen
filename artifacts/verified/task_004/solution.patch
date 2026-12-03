@@ -1,41 +1,32 @@
---- a/src/click/types.py
-+++ b/src/click/types.py
-@@ -1087,3 +1087,38 @@
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -634,6 +634,29 @@
  
- #: A UUID parameter.
- UUID = UUIDParameterType()
+         return None
+ 
++    def init_db_session(self, dsn: str) -> t.Dict[str, t.Any]:
++        """Initialize a shared mock database session on ctx.obj['db']."""
++        if not dsn or not dsn.strip():
++            raise UsageError("Database DSN cannot be empty.", self)
++        root_obj = self.ensure_object(dict)
++        session: t.Dict[str, t.Any] = {
++            "dsn": dsn.strip(),
++            "connected": True,
++            "queries": [],
++        }
++        root_obj["db"] = session
++        return session
 +
++    def record_db_query(self, sql: str) -> int:
++        """Append a query to the shared mock DB session on ctx.obj['db']."""
++        if not isinstance(self.obj, dict) or "db" not in self.obj:
++            raise UsageError("No mock DB session initialized on context.", self)
++        db = self.obj["db"]
++        if not db.get("connected", False):
++            raise UsageError("Mock DB session is closed.", self)
++        db["queries"].append(sql)
++        return len(db["queries"])
 +
-+class RegexParamType(ParamType):
-+    """A parameter type that validates string values against a regular expression."""
-+    name = "regex"
-+
-+    def __init__(
-+        self,
-+        pattern: str,
-+        flags: int = 0,
-+        name: t.Optional[str] = None,
-+    ) -> None:
-+        import re
-+        self.pattern = pattern
-+        self.compiled = re.compile(pattern, flags)
-+        if name is not None:
-+            self.name = name
-+
-+    def convert(
-+        self,
-+        value: t.Any,
-+        param: t.Optional["Parameter"],
-+        ctx: t.Optional["Context"],
-+    ) -> str:
-+        s_val = str(value)
-+        if not self.compiled.fullmatch(s_val):
-+            self.fail(
-+                f"Value '{value}' does not match regex pattern '{self.pattern}'.",
-+                param,
-+                ctx,
-+            )
-+        return s_val
-+
-+
-+Regex = RegexParamType
+     def ensure_object(self, object_type: t.Type[V]) -> V:
+         """Like :meth:`find_object` but sets the innermost object to a
+         new instance of `object_type` if it does not exist.

@@ -1,14 +1,14 @@
 [
   {
     "task_id": "task_001",
-    "title": "Context Normalized Envvar Name Resolution (Context.resolve_envvar_name)",
-    "archetype": "envvar_precedence",
+    "title": "Custom ParamType: Fake AWS ARN Parser (ARNParamType)",
+    "archetype": "custom_param_type",
     "difficulty": "tier_1_easy",
     "target_files": [
-      "src/click/core.py"
+      "src/click/types.py"
     ],
     "target_symbols": [
-      "Context"
+      "ARNParamType"
     ],
     "verified": true,
     "gate_1": true,
@@ -18,8 +18,59 @@
   },
   {
     "task_id": "task_002",
-    "title": "Nested Dotted Lookup in Context.lookup_default()",
-    "archetype": "envvar_precedence",
+    "title": "Custom ParamType: Structured AWS ARN Dict Parser (StrictARNPartsParamType)",
+    "archetype": "custom_param_type",
+    "difficulty": "tier_2_medium",
+    "target_files": [
+      "src/click/types.py"
+    ],
+    "target_symbols": [
+      "StrictARNPartsParamType"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_003",
+    "title": "Custom ParamType: Scoped Multi-ARN List Parser (ScopedARNListParamType)",
+    "archetype": "custom_param_type",
+    "difficulty": "tier_3_hard",
+    "target_files": [
+      "src/click/types.py"
+    ],
+    "target_symbols": [
+      "ScopedARNListParamType"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_004",
+    "title": "Context Passing: Shared Mock DB Session Initialization (Context.init_db_session)",
+    "archetype": "context_passing",
+    "difficulty": "tier_1_easy",
+    "target_files": [
+      "src/click/core.py"
+    ],
+    "target_symbols": [
+      "Context"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_005",
+    "title": "Context Passing: Transaction Commit & Teardown Hook (Context.begin_db_transaction)",
+    "archetype": "context_passing",
     "difficulty": "tier_2_medium",
     "target_files": [
       "src/click/core.py"
@@ -34,69 +85,15 @@
     "kill_rate_pct": 100.0
   },
   {
-    "task_id": "task_003",
-    "title": "Precedence-Aware Parameter Source Resolution (Parameter.resolve_with_precedence)",
-    "archetype": "envvar_precedence",
-    "difficulty": "tier_3_hard",
-    "target_files": [
-      "src/click/core.py"
-    ],
-    "target_symbols": [
-      "Parameter"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_004",
-    "title": "Regex-Validated String ParamType (RegexParamType)",
-    "archetype": "custom_param_type",
-    "difficulty": "tier_1_easy",
-    "target_files": [
-      "src/click/types.py"
-    ],
-    "target_symbols": [
-      "ParamType",
-      "Regex"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_005",
-    "title": "Bounded Numeric Range ParamType (BoundedNumber)",
-    "archetype": "custom_param_type",
-    "difficulty": "tier_2_medium",
-    "target_files": [
-      "src/click/types.py"
-    ],
-    "target_symbols": [
-      "ParamType",
-      "BoundedNumber"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
     "task_id": "task_006",
-    "title": "JSON Structured ParamType (JSONParamType)",
-    "archetype": "custom_param_type",
+    "title": "Context Passing: Custom pass_db_session Decorator & Read-Only Guard",
+    "archetype": "context_passing",
     "difficulty": "tier_3_hard",
     "target_files": [
-      "src/click/types.py"
+      "src/click/decorators.py"
     ],
     "target_symbols": [
-      "ParamType",
-      "JSONParamType"
+      "pass_db_session"
     ],
     "verified": true,
     "gate_1": true,
@@ -106,15 +103,14 @@
   },
   {
     "task_id": "task_007",
-    "title": "Mutually Exclusive Options via mutually_exclusive parameter",
-    "archetype": "parameter_constraints",
+    "title": "Shell Completion: Case-Insensitive Prefix Completer (make_prefix_completer)",
+    "archetype": "shell_completion",
     "difficulty": "tier_1_easy",
     "target_files": [
-      "src/click/core.py"
+      "src/click/shell_completion.py"
     ],
     "target_symbols": [
-      "Option",
-      "Parameter"
+      "make_prefix_completer"
     ],
     "verified": true,
     "gate_1": true,
@@ -124,15 +120,14 @@
   },
   {
     "task_id": "task_008",
-    "title": "Conditional Required Option via required_if Parameter",
-    "archetype": "parameter_constraints",
+    "title": "Shell Completion: Context-Dependent Target Completer (make_context_completer)",
+    "archetype": "shell_completion",
     "difficulty": "tier_2_medium",
     "target_files": [
-      "src/click/core.py"
+      "src/click/shell_completion.py"
     ],
     "target_symbols": [
-      "Option",
-      "Parameter"
+      "make_context_completer"
     ],
     "verified": true,
     "gate_1": true,
@@ -142,15 +137,14 @@
   },
   {
     "task_id": "task_009",
-    "title": "Dependent Options Chain with depends_on Validation",
-    "archetype": "parameter_constraints",
+    "title": "Shell Completion: Key-Value Pair Completer (complete_key_value_pairs)",
+    "archetype": "shell_completion",
     "difficulty": "tier_3_hard",
     "target_files": [
-      "src/click/core.py"
+      "src/click/shell_completion.py"
     ],
     "target_symbols": [
-      "Option",
-      "Parameter"
+      "complete_key_value_pairs"
     ],
     "verified": true,
     "gate_1": true,
@@ -160,14 +154,14 @@
   },
   {
     "task_id": "task_010",
-    "title": "HelpFormatter Boxed Text Banner Formatter (write_box)",
-    "archetype": "error_help_formatting",
+    "title": "Error Formatting: CodedClickException with ANSI Style & ctx.color",
+    "archetype": "error_formatting",
     "difficulty": "tier_1_easy",
     "target_files": [
-      "src/click/formatting.py"
+      "src/click/exceptions.py"
     ],
     "target_symbols": [
-      "HelpFormatter"
+      "CodedClickException"
     ],
     "verified": true,
     "gate_1": true,
@@ -177,14 +171,14 @@
   },
   {
     "task_id": "task_011",
-    "title": "HelpFormatter Structured Key-Value Grid (write_grid)",
-    "archetype": "error_help_formatting",
+    "title": "Error Formatting: HintedUsageError with Styled Hint Line",
+    "archetype": "error_formatting",
     "difficulty": "tier_2_medium",
     "target_files": [
-      "src/click/formatting.py"
+      "src/click/exceptions.py"
     ],
     "target_symbols": [
-      "HelpFormatter"
+      "HintedUsageError"
     ],
     "verified": true,
     "gate_1": true,
@@ -194,14 +188,14 @@
   },
   {
     "task_id": "task_012",
-    "title": "HelpFormatter Raw Text Section Bypass (write_raw_section)",
-    "archetype": "error_help_formatting",
+    "title": "Error Formatting: DiagnosticClickException with Severity & Field Metadata",
+    "archetype": "error_formatting",
     "difficulty": "tier_3_hard",
     "target_files": [
-      "src/click/formatting.py"
+      "src/click/exceptions.py"
     ],
     "target_symbols": [
-      "HelpFormatter"
+      "DiagnosticClickException"
     ],
     "verified": true,
     "gate_1": true,
@@ -211,15 +205,14 @@
   },
   {
     "task_id": "task_013",
-    "title": "Command Schema Introspection via Command.to_dict()",
-    "archetype": "completion_lifecycle",
+    "title": "Lifecycle Hooks: String Normalization Option Callback (make_normalize_callback)",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/core.py"
     ],
     "target_symbols": [
-      "Command",
-      "Group"
+      "make_normalize_callback"
     ],
     "verified": true,
     "gate_1": true,
@@ -229,14 +222,14 @@
   },
   {
     "task_id": "task_014",
-    "title": "Dynamic Completion Item Query Matcher",
-    "archetype": "completion_lifecycle",
+    "title": "Lifecycle Hooks: Cross-Parameter Conflict Callback (make_mutual_exclusion_callback)",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_2_medium",
     "target_files": [
-      "src/click/shell_completion.py"
+      "src/click/core.py"
     ],
     "target_symbols": [
-      "CompletionItem"
+      "make_mutual_exclusion_callback"
     ],
     "verified": true,
     "gate_1": true,
@@ -246,14 +239,14 @@
   },
   {
     "task_id": "task_015",
-    "title": "Command Tree Schema Export (Command.get_schema_summary)",
-    "archetype": "completion_lifecycle",
+    "title": "Lifecycle Hooks: Pre-Flight Abort Callback (make_preflight_abort_callback)",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_3_hard",
     "target_files": [
       "src/click/core.py"
     ],
     "target_symbols": [
-      "Command"
+      "make_preflight_abort_callback"
     ],
     "verified": true,
     "gate_1": true,

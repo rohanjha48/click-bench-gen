@@ -1,29 +1,29 @@
---- a/tests/test_feature_required_if.py
-+++ b/tests/test_feature_required_if.py
+--- a/tests/test_context_completer.py
++++ b/tests/test_context_completer.py
 @@ -0,0 +1,26 @@
 +import click
-+from click.testing import CliRunner
++from click.shell_completion import make_context_completer
 +
-+def test_required_if_option():
++
++def test_make_context_completer_uses_ctx_params():
 +    @click.command()
-+    @click.option("--output-format", type=click.Choice(["json", "csv", "table"]), default="table")
-+    @click.option("--schema-file", required_if=("output_format", "json"))
-+    def cli(output_format, schema_file):
-+        click.echo(f"format={output_format}, schema={schema_file}")
++    @click.option("--env")
++    def deploy(env):
++        pass
 +
-+    runner = CliRunner()
-+    
-+    # Table format does not require schema-file
-+    res = runner.invoke(cli, ["--output-format", "table"])
-+    assert res.exit_code == 0
-+    assert "format=table" in res.output
++    completer = make_context_completer(
++        {
++            "prod": [("us-east-1", "Primary"), ("eu-west-1", "Europe")],
++            "dev": [("local-1", "Local mock")],
++        },
++        param_name="env",
++    )
 +
-+    # JSON format requires schema-file
-+    res_err = runner.invoke(cli, ["--output-format", "json"])
-+    assert res_err.exit_code != 0
-+    assert "is required when 'output_format' is 'json'" in res_err.output
++    ctx_prod = click.Context(deploy)
++    ctx_prod.params["env"] = "prod"
++    items = completer(ctx_prod, None, "us")
++    assert [(i.value, i.help) for i in items] == [("us-east-1", "Primary")]
 +
-+    # JSON format with schema-file succeeds
-+    res_ok = runner.invoke(cli, ["--output-format", "json", "--schema-file", "schema.json"])
-+    assert res_ok.exit_code == 0
-+    assert "schema=schema.json" in res_ok.output
++    ctx_empty = click.Context(deploy)
++    assert completer(ctx_empty, None, "") == []
++    assert completer(None, None, "") == []

@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_at": "2026-12-03T22:04:07.215853+00:00",
+    "generated_at": "2026-12-03T22:12:50.173170+00:00",
     "pinned_commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
     "seed": 42
   },
@@ -322,11 +322,11 @@
   "synthesis": {
     "total_candidates": 15,
     "archetype_distribution": {
-      "envvar_precedence": 3,
       "custom_param_type": 3,
-      "parameter_constraints": 3,
-      "error_help_formatting": 3,
-      "completion_lifecycle": 3
+      "context_passing": 3,
+      "shell_completion": 3,
+      "error_formatting": 3,
+      "lifecycle_hooks": 3
     },
     "difficulty_distribution": {
       "tier_1_easy": 5,
@@ -346,27 +346,27 @@
       "total_mutants": 15,
       "killed_mutants": 15,
       "by_archetype": {
-        "envvar_precedence": {
-          "total_mutants": 3,
-          "killed_mutants": 3,
-          "kill_rate_pct": 100.0
-        },
         "custom_param_type": {
           "total_mutants": 3,
           "killed_mutants": 3,
           "kill_rate_pct": 100.0
         },
-        "parameter_constraints": {
+        "context_passing": {
           "total_mutants": 3,
           "killed_mutants": 3,
           "kill_rate_pct": 100.0
         },
-        "error_help_formatting": {
+        "shell_completion": {
           "total_mutants": 3,
           "killed_mutants": 3,
           "kill_rate_pct": 100.0
         },
-        "completion_lifecycle": {
+        "error_formatting": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        },
+        "lifecycle_hooks": {
           "total_mutants": 3,
           "killed_mutants": 3,
           "kill_rate_pct": 100.0
@@ -394,105 +394,105 @@
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated assignment at line 662: value set to None",
+          "mutant_desc": "Inverted conditional at line 1104: not isinstance(value, str)",
           "status": "KILLED"
         },
         "task_002": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated assignment at line 670: value set to None",
+          "mutant_desc": "Inverted conditional at line 1107: isinstance(value, dict)",
           "status": "KILLED"
         },
         "task_003": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated assignment at line 2376: value set to None",
+          "mutant_desc": "Inverted conditional at line 1118: not cleaned",
           "status": "KILLED"
         },
         "task_004": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated comparison at line 1105: 'name is not None' -> 'name is None'",
+          "mutant_desc": "Mutated comparison at line 652: ''db' not in self.obj' -> ''db' in self.obj'",
           "status": "KILLED"
         },
         "task_005": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated return statement at line 1120: 'return num' -> 'return None'",
+          "mutant_desc": "Mutated comparison at line 639: ''db' not in self.obj' -> ''db' in self.obj'",
           "status": "KILLED"
         },
         "task_006": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Inverted conditional at line 1103: isinstance(value, (dict, list))",
+          "mutant_desc": "Mutated return statement at line 576: 'return ctx.invoke(f, db, *args, **kwargs)' -> 'return None'",
           "status": "KILLED"
         },
         "task_007": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated assignment at line 2561: value set to None",
+          "mutant_desc": "Mutated assignment at line 607: value set to None",
           "status": "KILLED"
         },
         "task_008": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Inverted conditional at line 2409: getattr(self, 'required_if', None) and value is None",
+          "mutant_desc": "Mutated boolean op at line 613: 'incomplete or ''' -> 'incomplete and '''",
           "status": "KILLED"
         },
         "task_009": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated assignment at line 2559: value set to None",
+          "mutant_desc": "Mutated return statement at line 616: 'return [CompletionItem(f'{k}=', help=f'Set {k}') for k in schema if k not in existing_keys and k.startswith(inc)]' -> 'return None'",
           "status": "KILLED"
         },
         "task_010": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated boolean op at line 200: 'text.splitlines() or ['']' -> 'text.splitlines() and ['']'",
+          "mutant_desc": "Inverted conditional at line 310: file is None",
           "status": "KILLED"
         },
         "task_011": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated assignment at line 202: value set to None",
+          "mutant_desc": "Mutated comparison at line 306: 'file is None' -> 'file is not None'",
           "status": "KILLED"
         },
         "task_012": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated binary op at line 197: '' ' * self.current_indent' -> '' ' // self.current_indent'",
+          "mutant_desc": "Mutated comparison at line 303: 'severity not in ('error', 'warning')' -> 'severity in ('error', 'warning')'",
           "status": "KILLED"
         },
         "task_013": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated assignment at line 1769: value set to None",
+          "mutant_desc": "Mutated comparison at line 3061: 'value is None' -> 'value is not None'",
           "status": "KILLED"
         },
         "task_014": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated assignment at line 89: value set to None",
+          "mutant_desc": "Mutated assignment at line 3054: value set to None",
           "status": "KILLED"
         },
         "task_015": {
           "total_mutants": 1,
           "killed_mutants": 1,
           "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated return statement at line 1362: 'return {'name': self.name, 'param_count': len(self.params), 'has_callback': self.callback is not None}' -> 'return None'",
+          "mutant_desc": "Mutated boolean op at line 3053: 'ctx.resilient_parsing or value is None' -> 'ctx.resilient_parsing and value is None'",
           "status": "KILLED"
         }
       }
@@ -502,66 +502,66 @@
     "claude-3-5-sonnet": {
       "eval_count": 15,
       "pass_at_1_pct": 80.0,
-      "regression_free_pct": 80.0,
-      "regression_break_rate_pct": 20.0,
-      "syntax_valid_pct": 80.0,
+      "regression_free_pct": 93.3,
+      "regression_break_rate_pct": 6.7,
+      "syntax_valid_pct": 93.3,
       "avg_latency_seconds": 2.04,
       "avg_tokens": 825
     },
     "gpt-4o": {
       "eval_count": 15,
-      "pass_at_1_pct": 86.7,
-      "regression_free_pct": 93.3,
-      "regression_break_rate_pct": 6.7,
-      "syntax_valid_pct": 93.3,
+      "pass_at_1_pct": 80.0,
+      "regression_free_pct": 86.7,
+      "regression_break_rate_pct": 13.3,
+      "syntax_valid_pct": 86.7,
       "avg_latency_seconds": 2.33,
       "avg_tokens": 836
     },
     "gemini-2.5-pro": {
       "eval_count": 15,
       "pass_at_1_pct": 86.7,
-      "regression_free_pct": 93.3,
-      "regression_break_rate_pct": 6.7,
-      "syntax_valid_pct": 93.3,
+      "regression_free_pct": 100.0,
+      "regression_break_rate_pct": 0.0,
+      "syntax_valid_pct": 100.0,
       "avg_latency_seconds": 2.64,
       "avg_tokens": 813
     },
     "gpt-4o-mini": {
       "eval_count": 15,
       "pass_at_1_pct": 73.3,
-      "regression_free_pct": 86.7,
-      "regression_break_rate_pct": 13.3,
-      "syntax_valid_pct": 86.7,
+      "regression_free_pct": 100.0,
+      "regression_break_rate_pct": 0.0,
+      "syntax_valid_pct": 100.0,
       "avg_latency_seconds": 1.25,
       "avg_tokens": 724
     }
   },
   "archetype_pass_matrix": {
-    "envvar_precedence": {
+    "custom_param_type": {
       "claude-3-5-sonnet": 100.0,
       "gpt-4o": 100.0,
       "gemini-2.5-pro": 66.7,
       "gpt-4o-mini": 33.3
     },
-    "custom_param_type": {
+    "context_passing": {
       "claude-3-5-sonnet": 100.0,
       "gpt-4o": 100.0,
       "gemini-2.5-pro": 100.0,
       "gpt-4o-mini": 66.7
     },
-    "parameter_constraints": {
+    "shell_completion": {
       "claude-3-5-sonnet": 66.7,
       "gpt-4o": 100.0,
       "gemini-2.5-pro": 66.7,
       "gpt-4o-mini": 100.0
     },
-    "error_help_formatting": {
+    "error_formatting": {
       "claude-3-5-sonnet": 100.0,
-      "gpt-4o": 100.0,
+      "gpt-4o": 66.7,
       "gemini-2.5-pro": 100.0,
       "gpt-4o-mini": 66.7
     },
-    "completion_lifecycle": {
+    "lifecycle_hooks": {
       "claude-3-5-sonnet": 33.3,
       "gpt-4o": 33.3,
       "gemini-2.5-pro": 100.0,
@@ -583,7 +583,7 @@
     },
     "tier_3_hard": {
       "claude-3-5-sonnet": 60.0,
-      "gpt-4o": 100.0,
+      "gpt-4o": 80.0,
       "gemini-2.5-pro": 80.0,
       "gpt-4o-mini": 40.0
     }

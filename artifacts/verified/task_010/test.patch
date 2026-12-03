@@ -1,14 +1,26 @@
---- a/tests/test_feature_write_box.py
-+++ b/tests/test_feature_write_box.py
-@@ -0,0 +1,11 @@
-+from click.formatting import HelpFormatter
+--- a/tests/test_coded_click_exception.py
++++ b/tests/test_coded_click_exception.py
+@@ -0,0 +1,23 @@
++import io
++import click
++from click.exceptions import CodedClickException
 +
-+def test_help_formatter_write_box():
-+    fmt = HelpFormatter()
-+    fmt.write_box("Hello World\nWelcome to Click", title="Notice")
-+    out = fmt.getvalue()
-+    
-+    assert "+- [ Notice ]" in out
-+    assert "| Hello World" in out
-+    assert "| Welcome to Click" in out
-+    assert out.endswith("+\n")
++
++def test_coded_click_exception_respects_ctx_color():
++    @click.command()
++    def cmd():
++        pass
++
++    ctx_plain = click.Context(cmd, color=False)
++    buf_plain = io.StringIO()
++    err_plain = CodedClickException("Bad config", code="E404", ctx=ctx_plain)
++    assert err_plain.format_message() == "[E404] Bad config"
++    err_plain.show(file=buf_plain)
++    out_plain = buf_plain.getvalue()
++    assert "[E404] Bad config" in out_plain
++    assert "\x1b[" not in out_plain
++
++    ctx_color = click.Context(cmd, color=True)
++    buf_color = io.StringIO()
++    CodedClickException("Bad config", code="E404", ctx=ctx_color).show(file=buf_color)
++    assert "\x1b[" in buf_color.getvalue()

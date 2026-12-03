@@ -1,28 +1,16 @@
---- a/tests/test_feature_mutually_exclusive.py
-+++ b/tests/test_feature_mutually_exclusive.py
-@@ -0,0 +1,25 @@
+--- a/tests/test_prefix_completer.py
++++ b/tests/test_prefix_completer.py
+@@ -0,0 +1,13 @@
 +import click
-+from click.testing import CliRunner
++from click.shell_completion import make_prefix_completer
 +
-+def test_mutually_exclusive_options():
-+    @click.command()
-+    @click.option("--json", "as_json", is_flag=True, mutually_exclusive=["as_plain"])
-+    @click.option("--plain", "as_plain", is_flag=True, mutually_exclusive=["as_json"])
-+    def cli(as_json, as_plain):
-+        click.echo(f"json={as_json}, plain={as_plain}")
 +
-+    runner = CliRunner()
-+    
-+    # Passing single flag works cleanly
-+    res1 = runner.invoke(cli, ["--json"])
-+    assert res1.exit_code == 0
-+    assert "json=True, plain=False" in res1.output
-+
-+    res2 = runner.invoke(cli, ["--plain"])
-+    assert res2.exit_code == 0
-+    assert "json=False, plain=True" in res2.output
-+
-+    # Passing both flags raises UsageError
-+    res3 = runner.invoke(cli, ["--json", "--plain"])
-+    assert res3.exit_code != 0
-+    assert "is mutually exclusive with" in res3.output
++def test_make_prefix_completer_case_insensitive():
++    completer = make_prefix_completer({"prod": "Production env", "preview": "Preview env", "dev": "Dev env"})
++    items = completer(None, None, "PR")
++    assert [(i.value, i.help) for i in items] == [
++        ("prod", "Production env"),
++        ("preview", "Preview env"),
++    ]
++    assert len(completer(None, None, "")) == 3
++    assert completer(None, None, "qa") == []

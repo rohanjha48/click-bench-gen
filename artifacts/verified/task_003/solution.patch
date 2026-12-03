@@ -1,40 +1,64 @@
---- a/src/click/core.py
-+++ b/src/click/core.py
-@@ -2363,6 +2363,37 @@
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1087,3 +1087,61 @@
  
-         return value
- 
-+    def resolve_with_precedence(
+ #: A UUID parameter.
+ UUID = UUIDParameterType()
++
++
++class ScopedARNListParamType(ParamType):
++    """Parse and deduplicate comma-separated fake AWS ARN strings."""
++
++    name = "arn_list"
++    VALID_PARTITIONS = frozenset({"aws", "aws-cn", "aws-us-gov"})
++
++    def __init__(
 +        self,
-+        ctx: Context,
-+        cli_value: t.Any = None,
-+        env: t.Optional[t.Mapping[str, str]] = None,
-+    ) -> t.Tuple[t.Any, ParameterSource]:
-+        """Resolve parameter value and ParameterSource in strict precedence order."""
-+        if cli_value is not None:
-+            return cli_value, ParameterSource.COMMANDLINE
++        allowed_services: t.Optional[t.Sequence[str]] = None,
++        require_region: bool = True,
++    ) -> None:
++        self.allowed_services = (
++            frozenset(s.lower() for s in allowed_services)
++            if allowed_services is not None
++            else None
++        )
++        self.require_region = require_region
 +
-+        env_map = os.environ if env is None else env
-+        candidates: t.List[str] = []
-+        if isinstance(self.envvar, str):
-+            candidates.append(self.envvar)
-+        elif self.envvar is not None:
-+            candidates.extend(self.envvar)
-+        if getattr(self, "allow_from_autoenv", True) and ctx.auto_envvar_prefix and self.name:
-+            candidates.append(f"{ctx.auto_envvar_prefix}_{self.name.upper()}")
++    def convert(
++        self,
++        value: t.Any,
++        param: t.Optional["Parameter"],
++        ctx: t.Optional["Context"],
++    ) -> t.List[str]:
++        raw_items = value if isinstance(value, (list, tuple)) else str(value).split(",")
++        cleaned = [str(item).strip() for item in raw_items if str(item).strip()]
++        if not cleaned:
++            self.fail("At least one ARN is required.", param, ctx)
 +
-+        for key in candidates:
-+            val = env_map.get(key)
-+            if val is not None and val != "":
-+                return val, ParameterSource.ENVIRONMENT
++        results: t.List[str] = []
++        seen: t.Set[str] = set()
++        for idx, raw_arn in enumerate(cleaned):
++            parts = raw_arn.split(":", 5)
++            if len(parts) != 6 or parts[0].lower() != "arn":
++                self.fail(f"ARN at index {idx} is malformed: {raw_arn!r}.", param, ctx)
++            partition = parts[1].lower()
++            service = parts[2].lower()
++            region = parts[3].lower()
++            account_id = parts[4].strip()
++            resource = parts[5].strip()
 +
-+        if self.name is not None:
-+            mapped = ctx.lookup_default(self.name)
-+            if mapped is not None:
-+                return mapped, ParameterSource.DEFAULT_MAP
++            if partition not in self.VALID_PARTITIONS:
++                self.fail(f"Invalid partition at index {idx}: {parts[1]!r}.", param, ctx)
++            if self.allowed_services is not None and service not in self.allowed_services:
++                self.fail(f"Service {service!r} at index {idx} is not allowed.", param, ctx)
++            if self.require_region and not region:
++                self.fail(f"Region is required at index {idx}.", param, ctx)
++            if not resource:
++                self.fail(f"Resource is required at index {idx}.", param, ctx)
 +
-+        return self.default, ParameterSource.DEFAULT
++            norm = f"arn:{partition}:{service}:{region}:{account_id}:{resource}"
++            if norm not in seen:
++                seen.add(norm)
++                results.append(norm)
 +
-     def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:
-         if self.envvar is None:
-             return None
++        return results

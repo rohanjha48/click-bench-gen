@@ -12,40 +12,40 @@ from pydantic import BaseModel, Field
 
 class BehavioralArchetype(str, enum.Enum):
     """5 Behavioral Archetypes for click feature-development tasks."""
-    ENVVAR_PRECEDENCE = "envvar_precedence"
     CUSTOM_PARAM_TYPE = "custom_param_type"
-    PARAMETER_CONSTRAINTS = "parameter_constraints"
-    ERROR_HELP_FORMATTING = "error_help_formatting"
-    COMPLETION_LIFECYCLE = "completion_lifecycle"
+    CONTEXT_PASSING = "context_passing"
+    SHELL_COMPLETION = "shell_completion"
+    ERROR_FORMATTING = "error_formatting"
+    LIFECYCLE_HOOKS = "lifecycle_hooks"
 
     @property
     def title(self) -> str:
         titles = {
-            self.ENVVAR_PRECEDENCE: "Envvar & Context Precedence",
-            self.CUSTOM_PARAM_TYPE: "Custom ParamType Coercion",
-            self.PARAMETER_CONSTRAINTS: "Parameter Arity & Constraints",
-            self.ERROR_HELP_FORMATTING: "Error & Help Formatting",
-            self.COMPLETION_LIFECYCLE: "Completion & Lifecycle Hooks",
+            self.CUSTOM_PARAM_TYPE: "Custom ParamType (Fake AWS ARN Parser)",
+            self.CONTEXT_PASSING: "Context Passing (Shared Mock DB)",
+            self.SHELL_COMPLETION: "Shell Completion (Dynamic Autocomplete)",
+            self.ERROR_FORMATTING: "Error Formatting (Colored ClickException)",
+            self.LIFECYCLE_HOOKS: "Lifecycle Hooks (Callback Validation)",
         }
         return titles[self]
 
     @property
     def description(self) -> str:
         descriptions = {
-            self.ENVVAR_PRECEDENCE: (
-                "Context and environment variable resolution (envvar, auto_envvar_prefix, default_map)."
-            ),
             self.CUSTOM_PARAM_TYPE: (
-                "Custom ParamType.convert() coercion, type validation, and BadParameter handling."
+                "Custom click.ParamType subclasses (convert) parsing fake AWS ARN strings and raising BadParameter."
             ),
-            self.PARAMETER_CONSTRAINTS: (
-                "Option/Argument arity, nargs, multiple, required, and callback constraints."
+            self.CONTEXT_PASSING: (
+                "Nested Group/Command hierarchies using @click.pass_context and ctx.obj mock DB sessions."
             ),
-            self.ERROR_HELP_FORMATTING: (
-                "ClickException, UsageError, and HelpFormatter output structure."
+            self.SHELL_COMPLETION: (
+                "Custom shell_complete(ctx, param, incomplete) handlers returning CompletionItem objects."
             ),
-            self.COMPLETION_LIFECYCLE: (
-                "ShellComplete candidate generation and Group/Context lifecycle callbacks."
+            self.ERROR_FORMATTING: (
+                "ClickException/UsageError subclasses overriding format_message/show with click.style and ctx.color."
+            ),
+            self.LIFECYCLE_HOOKS: (
+                "Option/Argument callback(ctx, param, value) hooks for normalization, cross-param checks, and early abort."
             ),
         }
         return descriptions[self]

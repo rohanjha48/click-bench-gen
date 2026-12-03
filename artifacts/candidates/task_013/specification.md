@@ -1,24 +1,10 @@
-# Feature: Command Schema Introspection (`Command.to_dict()`)
+# Feature Request: make_normalize_callback() for Option Pre-Execution Normalization
 
-External CLI inspectors and doc generators lack a built-in dictionary export of a Click command tree.
+## Problem Statement
+Option callbacks frequently strip whitespace, lowercase identifiers, and reject blank strings before the command callback executes.
 
 ## Requirements
-1. Add `to_dict(self) -> Dict[str, Any]` to `Command` in `src/click/core.py`, returning:
-   ```python
-   {
-       "name": self.name,
-       "help": self.help,
-       "hidden": self.hidden,
-       "params": [
-           {
-               "name": p.name,
-               "param_type_name": p.param_type_name,
-               "opts": list(p.opts),
-               "required": p.required,
-               "type": getattr(p.type, "name", str(p.type)),
-           }
-           for p in self.params
-       ],
-   }
-   ```
-2. Override `Group.to_dict(self) -> Dict[str, Any]` to include `"commands": {name: cmd.to_dict() for name, cmd in self.commands.items()}`.
+1. Add `make_normalize_callback(strip: bool = True, lower: bool = True, allow_empty: bool = False)` in `src/click/core.py`.
+2. Return a `callback(ctx: Context, param: Parameter, value: t.Any) -> t.Any`.
+3. Pass `None` through unchanged; for `str`, apply `strip()` and `lower()` as configured, raising `BadParameter` if empty and `not allow_empty`.
+4. For `tuple`/`list`, normalize each string element and return a `tuple`.

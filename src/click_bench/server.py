@@ -381,7 +381,7 @@ class CustomAuditRequest(BaseModel):
 
 class GenerateSingleRequest(BaseModel):
     module_name: str = Field(default="core")
-    archetype: str = Field(default="envvar_precedence")
+    archetype: str = Field(default="custom_param_type")
     difficulty: str = Field(default="tier_1_easy")
     seed: int = Field(default=42, ge=0, le=2_147_483_647)
 

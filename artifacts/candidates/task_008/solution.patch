@@ -1,34 +1,30 @@
---- a/src/click/core.py
-+++ b/src/click/core.py
-@@ -2406,6 +2406,15 @@
- 
-         if self.expose_value:
-             ctx.params[self.name] = value  # type: ignore
-+        if getattr(self, "required_if", None) and value is None:
-+            dep_name, dep_val = self.required_if
-+            if ctx.params.get(dep_name) == dep_val:
-+                raise MissingParameter(
-+                    ctx=ctx,
-+                    param=self,
-+                    message=f"'{self.name}' is required when '{dep_name}' is '{dep_val}'.",
-+                )
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -594,3 +594,27 @@
+     # There were no unparsed arguments, the command may be a group that
+     # will provide command name completions.
+     return ctx.command, incomplete
 +
- 
-         return value, args
- 
-@@ -2527,6 +2536,7 @@
-         hidden: bool = False,
-         show_choices: bool = True,
-         show_envvar: bool = False,
-+        required_if: t.Optional[t.Tuple[str, t.Any]] = None,
-         **attrs: t.Any,
-     ) -> None:
-         if help:
-@@ -2550,6 +2560,7 @@
-         self.prompt_required = prompt_required
-         self.hide_input = hide_input
-         self.hidden = hidden
-+        self.required_if = required_if
- 
-         # If prompt is enabled but not required, then the option can be
-         # used as a flag to indicate using prompt or flag_value.
++
++def make_context_completer(
++    mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]],
++    param_name: str = "env",
++) -> t.Callable[["Context", "Parameter", str], t.List[CompletionItem]]:
++    """Build a context-aware shell_complete callback keyed by ctx.params[param_name]."""
++
++    def shell_complete(
++        ctx: "Context", param: "Parameter", incomplete: str
++    ) -> t.List[CompletionItem]:
++        if ctx is None:
++            return []
++        key = ctx.params.get(param_name)
++        if key not in mapping:
++            return []
++        needle = (incomplete or "").lower()
++        return [
++            CompletionItem(val, help=desc)
++            for val, desc in mapping[key]
++            if val.lower().startswith(needle)
++        ]
++
++    return shell_complete

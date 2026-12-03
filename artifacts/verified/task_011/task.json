@@ -1,18 +1,18 @@
 {
   "task_id": "task_011",
-  "title": "HelpFormatter Structured Key-Value Grid (write_grid)",
-  "archetype": "error_help_formatting",
+  "title": "Error Formatting: HintedUsageError with Styled Hint Line",
+  "archetype": "error_formatting",
   "difficulty": "tier_2_medium",
   "target_files": [
-    "src/click/formatting.py"
+    "src/click/exceptions.py"
   ],
   "target_symbols": [
-    "HelpFormatter"
+    "HintedUsageError"
   ],
-  "specification": "# Feature: HelpFormatter Key-Value Grid Formatter (write_grid)\n\n## Requirements\n1. Add `write_grid(self, rows: Sequence[Tuple[str, str]], col_spacing: int = 4) -> None` to `HelpFormatter`.\n2. Format columns evenly based on maximum left-column width, with current indentation.\n",
-  "solution_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,20 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_grid(\n+        self,\n+        rows: t.Sequence[t.Tuple[str, str]],\n+        col_spacing: int = 4,\n+    ) -> None:\n+        \"\"\"Format aligned key-value pairs in columns.\"\"\"\n+        if not rows:\n+            return\n+        col1_w = max(len(r[0]) for r in rows)\n+        indent = \" \" * self.current_indent\n+        spacing = \" \" * col_spacing\n+        for k, v in rows:\n+            self.write(f\"{indent}{k.ljust(col1_w)}{spacing}{v}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n",
-  "test_patch": "--- a/tests/test_feature_write_grid.py\n+++ b/tests/test_feature_write_grid.py\n@@ -0,0 +1,14 @@\n+from click.formatting import HelpFormatter\n+\n+def test_help_formatter_write_grid():\n+    fmt = HelpFormatter()\n+    fmt.indent()\n+    fmt.write_grid([\n+        (\"user\", \"System username\"),\n+        (\"timeout\", \"Network socket timeout in seconds\"),\n+    ])\n+    out = fmt.getvalue()\n+    lines = out.splitlines()\n+    assert len(lines) == 2\n+    assert \"user\" in lines[0] and \"System username\" in lines[0]\n+    assert \"timeout\" in lines[1] and \"socket timeout\" in lines[1]\n",
-  "test_file_path": "tests/test_feature_write_grid.py",
+  "specification": "# Feature Request: HintedUsageError Subclassing UsageError\n\n## Problem Statement\n`UsageError` lacks a first-class `hint` field for actionable remediation guidance styled separately from the error banner.\n\n## Requirements\n1. Add `HintedUsageError(UsageError)` in `src/click/exceptions.py`.\n2. Accept `(self, message: str, hint: t.Optional[str] = None, ctx: t.Optional[\"Context\"] = None)`.\n3. Override `show(self, file: t.Optional[t.IO[t.Any]] = None) -> None` to print usage (`ctx.get_usage()`), red `Error: <message>`, and yellow `Hint: <hint>` when `hint` is provided, respecting `ctx.color`.\n",
+  "solution_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,28 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class HintedUsageError(UsageError):\n+    \"\"\"UsageError subclass displaying a styled remediation hint.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        hint: t.Optional[str] = None,\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        super().__init__(message, ctx=ctx)\n+        self.hint = hint\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        if self.ctx is not None:\n+            echo(f\"{self.ctx.get_usage()}\\n\", file=file, color=color)\n+        echo(f\"{style('Error:', fg='red')} {self.format_message()}\", file=file, color=color)\n+        if self.hint:\n+            echo(f\"{style('Hint:', fg='yellow')} {self.hint}\", file=file, color=color)\n",
+  "test_patch": "--- a/tests/test_hinted_usage_error.py\n+++ b/tests/test_hinted_usage_error.py\n@@ -0,0 +1,23 @@\n+import io\n+import click\n+from click.exceptions import HintedUsageError\n+\n+\n+def test_hinted_usage_error_output_and_color():\n+    @click.command(\"serve\")\n+    def serve():\n+        pass\n+\n+    ctx_no_color = click.Context(serve, info_name=\"serve\", color=False)\n+    buf = io.StringIO()\n+    HintedUsageError(\"Port busy\", hint=\"Try --port 8080\", ctx=ctx_no_color).show(file=buf)\n+    text = buf.getvalue()\n+    assert \"Usage: serve\" in text\n+    assert \"Error: Port busy\" in text\n+    assert \"Hint: Try --port 8080\" in text\n+    assert \"\\x1b[\" not in text\n+\n+    ctx_color = click.Context(serve, info_name=\"serve\", color=True)\n+    buf_c = io.StringIO()\n+    HintedUsageError(\"Port busy\", hint=\"Try --port 8080\", ctx=ctx_color).show(file=buf_c)\n+    assert \"\\x1b[\" in buf_c.getvalue()\n",
+  "test_file_path": "tests/test_hinted_usage_error.py",
   "ast_context": {
     "kind": "class",
     "module": "exceptions",
@@ -64,5 +64,5 @@
     }
   },
   "seed": 1042,
-  "created_at": "2026-12-03T22:03:16.812852+00:00"
+  "created_at": "2026-12-03T22:11:55.637688+00:00"
 }

@@ -1,16 +1,41 @@
---- a/src/click/core.py
-+++ b/src/click/core.py
-@@ -655,6 +655,13 @@
-     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:
-         ...
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1087,3 +1087,38 @@
  
-+    def resolve_envvar_name(self, param_name: str) -> t.Optional[str]:
-+        """Resolve the normalized auto-envvar key for a parameter name."""
-+        if self.auto_envvar_prefix is None or not param_name or not param_name.strip():
-+            return None
-+        normalized = param_name.strip().upper().replace("-", "_")
-+        return f"{self.auto_envvar_prefix}_{normalized}"
+ #: A UUID parameter.
+ UUID = UUIDParameterType()
 +
-     def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
-         """Get the default for a parameter from :attr:`default_map`.
- 
++
++class ARNParamType(ParamType):
++    """Parse and validate fake AWS ARN strings."""
++
++    name = "arn"
++    VALID_PARTITIONS = frozenset({"aws", "aws-cn", "aws-us-gov"})
++
++    def convert(
++        self,
++        value: t.Any,
++        param: t.Optional["Parameter"],
++        ctx: t.Optional["Context"],
++    ) -> str:
++        if not isinstance(value, str):
++            self.fail(f"{value!r} is not a valid ARN string.", param, ctx)
++
++        parts = value.strip().split(":", 5)
++        if len(parts) != 6 or parts[0].lower() != "arn":
++            self.fail(f"{value!r} must have 6 colon-separated ARN segments.", param, ctx)
++
++        partition = parts[1].lower()
++        service = parts[2].lower()
++        region = parts[3].lower()
++        account_id = parts[4]
++        resource = parts[5]
++
++        if partition not in self.VALID_PARTITIONS:
++            self.fail(f"Invalid ARN partition {parts[1]!r}.", param, ctx)
++        if not service:
++            self.fail("ARN service segment cannot be empty.", param, ctx)
++        if not resource:
++            self.fail("ARN resource segment cannot be empty.", param, ctx)
++
++        return f"arn:{partition}:{service}:{region}:{account_id}:{resource}"

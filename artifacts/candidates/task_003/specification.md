@@ -1,12 +1,9 @@
-# Feature Request: Parameter.resolve_with_precedence()
+# Feature Request: ScopedARNListParamType for Comma-Separated ARNs
 
 ## Problem Statement
-Parameters need an explicit helper to inspect precedence across `COMMANDLINE`, `ENVIRONMENT`, `DEFAULT_MAP`, and `DEFAULT` without mutating context state.
+Batch deployment commands accept comma-separated ARN lists that require per-item service allowlisting, region enforcement, and order-preserving deduplication.
 
 ## Requirements
-1. Add `Parameter.resolve_with_precedence(self, ctx: Context, cli_value: t.Any = None, env: t.Optional[t.Mapping[str, str]] = None) -> t.Tuple[t.Any, ParameterSource]`.
-2. Precedence order:
-   - `cli_value` if not `None` -> `(cli_value, ParameterSource.COMMANDLINE)`
-   - Non-empty envvar from `self.envvar` (str or sequence) or `ctx.auto_envvar_prefix` -> `(val, ParameterSource.ENVIRONMENT)`
-   - `ctx.lookup_default(self.name)` if not `None` -> `(val, ParameterSource.DEFAULT_MAP)`
-   - Fallback `(self.default, ParameterSource.DEFAULT)`
+1. Add `ScopedARNListParamType(ParamType)` in `src/click/types.py` with `name = "arn_list"`.
+2. Accept `allowed_services: t.Optional[t.Sequence[str]] = None` and `require_region: bool = True`.
+3. Parse comma-separated ARN strings (or lists), validate each item, enforce `allowed_services` and `require_region`, deduplicate normalized ARNs in order, and raise `click.BadParameter` on empty lists or invalid items.

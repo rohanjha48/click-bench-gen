@@ -256,34 +256,30 @@ class ClickASTAnalyzer:
     def get_archetype_anchors(self, archetype: BehavioralArchetype) -> List[Dict[str, Any]]:
         """Return candidate AST anchors mapped to a behavioral archetype."""
         mapping = {
-            BehavioralArchetype.ENVVAR_PRECEDENCE: [
-                {"module": "core", "symbol": "Parameter", "file": "src/click/core.py"},
-                {"module": "core", "symbol": "Context", "file": "src/click/core.py"},
-                {"module": "core", "symbol": "Option", "file": "src/click/core.py"},
-            ],
             BehavioralArchetype.CUSTOM_PARAM_TYPE: [
                 {"module": "types", "symbol": "ParamType", "file": "src/click/types.py"},
                 {"module": "types", "symbol": "CompositeParamType", "file": "src/click/types.py"},
                 {"module": "types", "symbol": "Choice", "file": "src/click/types.py"},
-                {"module": "types", "symbol": "Path", "file": "src/click/types.py"},
             ],
-            BehavioralArchetype.PARAMETER_CONSTRAINTS: [
-                {"module": "core", "symbol": "Option", "file": "src/click/core.py"},
-                {"module": "core", "symbol": "Parameter", "file": "src/click/core.py"},
-                {"module": "core", "symbol": "Argument", "file": "src/click/core.py"},
-                {"module": "parser", "symbol": "OptionParser", "file": "src/click/parser.py"},
-            ],
-            BehavioralArchetype.ERROR_HELP_FORMATTING: [
-                {"module": "formatting", "symbol": "HelpFormatter", "file": "src/click/formatting.py"},
-                {"module": "exceptions", "symbol": "ClickException", "file": "src/click/exceptions.py"},
-                {"module": "exceptions", "symbol": "UsageError", "file": "src/click/exceptions.py"},
-                {"module": "formatting", "symbol": "wrap_text", "file": "src/click/formatting.py"},
-            ],
-            BehavioralArchetype.COMPLETION_LIFECYCLE: [
-                {"module": "shell_completion", "symbol": "CompletionItem", "file": "src/click/shell_completion.py"},
-                {"module": "shell_completion", "symbol": "ShellComplete", "file": "src/click/shell_completion.py"},
+            BehavioralArchetype.CONTEXT_PASSING: [
                 {"module": "core", "symbol": "Context", "file": "src/click/core.py"},
                 {"module": "core", "symbol": "Group", "file": "src/click/core.py"},
+                {"module": "decorators", "symbol": "pass_context", "file": "src/click/decorators.py"},
+            ],
+            BehavioralArchetype.SHELL_COMPLETION: [
+                {"module": "shell_completion", "symbol": "CompletionItem", "file": "src/click/shell_completion.py"},
+                {"module": "shell_completion", "symbol": "ShellComplete", "file": "src/click/shell_completion.py"},
+                {"module": "core", "symbol": "Parameter", "file": "src/click/core.py"},
+            ],
+            BehavioralArchetype.ERROR_FORMATTING: [
+                {"module": "exceptions", "symbol": "ClickException", "file": "src/click/exceptions.py"},
+                {"module": "exceptions", "symbol": "UsageError", "file": "src/click/exceptions.py"},
+                {"module": "termui", "symbol": "style", "file": "src/click/termui.py"},
+            ],
+            BehavioralArchetype.LIFECYCLE_HOOKS: [
+                {"module": "core", "symbol": "Option", "file": "src/click/core.py"},
+                {"module": "core", "symbol": "Argument", "file": "src/click/core.py"},
+                {"module": "core", "symbol": "Parameter", "file": "src/click/core.py"},
             ],
         }
         return mapping.get(archetype, [])

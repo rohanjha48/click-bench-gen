@@ -1,10 +1,10 @@
-# Feature Request: Nested Dotted Key Lookup in Context.lookup_default()
+# Feature Request: StrictARNPartsParamType Returning Parsed Components
 
 ## Problem Statement
-`Context.lookup_default(name)` currently only performs a flat `default_map.get(name)` lookup, preventing hierarchical `default_map` configurations (e.g. `{"db": {"host": "localhost"}}`) from resolving dotted names such as `"db.host"`.
+Commands inspecting account IDs and resource identifiers from ARN options need `convert()` to return a validated component dictionary rather than re-splitting strings.
 
 ## Requirements
-1. If `name` exists directly in `self.default_map`, preserve flat-key precedence.
-2. Otherwise, if `"."` is in `name`, traverse nested mappings segment by segment.
-3. Return `None` if any intermediate segment is missing or not a mapping.
-4. Preserve `call=True` / `call=False` callable evaluation behavior on the resolved leaf value.
+1. Add `StrictARNPartsParamType(ParamType)` in `src/click/types.py` with `name = "arn_parts"`.
+2. Support `allow_empty_account: bool = False`.
+3. Validate `account_id` is 12 ASCII digits (unless `allow_empty_account=True` and empty), `partition in {"aws", "aws-cn", "aws-us-gov"}`, and `resource` is non-empty.
+4. Return `{"partition": ..., "service": ..., "region": ..., "account_id": ..., "resource": ...}` or raise `click.BadParameter`.

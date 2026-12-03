@@ -1,31 +1,31 @@
---- a/tests/test_envvar_precedence_source.py
-+++ b/tests/test_envvar_precedence_source.py
+--- a/tests/test_scoped_arn_list_type.py
++++ b/tests/test_scoped_arn_list_type.py
 @@ -0,0 +1,28 @@
++import pytest
 +import click
-+from click.core import ParameterSource
++from click.types import ScopedARNListParamType
 +
 +
-+def test_resolve_with_precedence_order():
-+    opt = click.Option(["--port"], envvar=["PRIMARY_PORT", "FALLBACK_PORT"], default=8000)
++def test_scoped_arn_list_dedup_and_service_filter():
++    t = ScopedARNListParamType(allowed_services=["lambda", "sqs"], require_region=True)
++    out = t.convert(
++        "ARN:AWS:LAMBDA:US-EAST-1:123456789012:function:fn1, "
++        "arn:aws:lambda:us-east-1:123456789012:function:fn1, "
++        "arn:aws:sqs:us-west-2:123456789012:queue/q1",
++        None,
++        None,
++    )
++    assert out == [
++        "arn:aws:lambda:us-east-1:123456789012:function:fn1",
++        "arn:aws:sqs:us-west-2:123456789012:queue/q1",
++    ]
 +
-+    @click.command()
-+    def cli():
-+        pass
 +
-+    ctx = click.Context(cli, auto_envvar_prefix="APP", default_map={"port": 7000})
-+
-+    val, src = opt.resolve_with_precedence(ctx, cli_value=9000, env={"PRIMARY_PORT": "8080"})
-+    assert (val, src) == (9000, ParameterSource.COMMANDLINE)
-+
-+    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={"PRIMARY_PORT": "", "FALLBACK_PORT": "8081"})
-+    assert (val, src) == ("8081", ParameterSource.ENVIRONMENT)
-+
-+    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={"APP_PORT": "8082"})
-+    assert (val, src) == ("8082", ParameterSource.ENVIRONMENT)
-+
-+    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={})
-+    assert (val, src) == (7000, ParameterSource.DEFAULT_MAP)
-+
-+    ctx_empty = click.Context(cli)
-+    val, src = opt.resolve_with_precedence(ctx_empty, cli_value=None, env={})
-+    assert (val, src) == (8000, ParameterSource.DEFAULT)
++def test_scoped_arn_list_rejects_disallowed_service_or_missing_region():
++    t = ScopedARNListParamType(allowed_services=["lambda"], require_region=True)
++    with pytest.raises(click.BadParameter):
++        t.convert("arn:aws:s3:us-east-1:123456789012:bucket/b", None, None)
++    with pytest.raises(click.BadParameter):
++        t.convert("arn:aws:lambda::123456789012:function:fn1", None, None)
++    with pytest.raises(click.BadParameter):
++        t.convert("   ", None, None)

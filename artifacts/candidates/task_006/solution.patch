@@ -1,25 +1,25 @@
---- a/src/click/types.py
-+++ b/src/click/types.py
-@@ -1087,3 +1087,22 @@
- 
- #: A UUID parameter.
- UUID = UUIDParameterType()
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -559,3 +559,22 @@
+     kwargs.setdefault("help", _("Show this message and exit."))
+     kwargs["callback"] = callback
+     return option(*param_decls, **kwargs)
 +
 +
-+class JSONParamType(ParamType):
-+    """Parses a JSON string into a Python dict/list."""
-+    name = "json"
++def pass_db_session(write: bool = False) -> t.Callable[[F], F]:
++    """Inject ctx.obj['db'] into a command and enforce read-only session rules."""
++    from .exceptions import UsageError
 +
-+    def convert(
-+        self,
-+        value: t.Any,
-+        param: t.Optional["Parameter"],
-+        ctx: t.Optional["Context"],
-+    ) -> t.Any:
-+        import json
-+        if isinstance(value, (dict, list)):
-+            return value
-+        try:
-+            return json.loads(value)
-+        except Exception as e:
-+            self.fail(f"Invalid JSON string '{value}': {e}", param, ctx)
++    def decorator(f: F) -> F:
++        @pass_context
++        def new_func(ctx: "Context", *args: t.Any, **kwargs: t.Any) -> t.Any:
++            if not isinstance(ctx.obj, dict) or "db" not in ctx.obj:
++                raise UsageError("No mock DB session found on context.", ctx)
++            db = ctx.obj["db"]
++            if write and db.get("read_only", False):
++                raise UsageError("Write operation denied on read-only DB session.", ctx)
++            return ctx.invoke(f, db, *args, **kwargs)
++
++        return update_wrapper(new_func, f)  # type: ignore[return-value]
++
++    return decorator

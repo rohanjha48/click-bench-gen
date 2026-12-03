@@ -501,6 +501,16 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     (data_dir / "presets_audit.json").write_text(json.dumps(PRECOMPUTED_PRESET_AUDITS, indent=2), encoding="utf-8")
     logger.info("Exported precomputed preset audits to public/data/presets_audit.json")
 
+    # 8b. Export SWE-bench JSONL dataset to artifacts/reports/ and public/
+    scripts_dir = project_root / "scripts"
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    # pyrefly: ignore[missing-import]
+    from export_swe_bench import export_swe_bench_jsonl
+
+    jsonl_paths = export_swe_bench_jsonl(project_root)
+    logger.info("Exported SWE-bench JSONL dataset (%s)", ", ".join(str(p.name) for p in jsonl_paths))
+
     # 9. Emit Cloudflare static security headers (_headers)
     cf_headers = "\n".join([
         "/*",

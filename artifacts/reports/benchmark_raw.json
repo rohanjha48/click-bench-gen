@@ -2,7 +2,7 @@
   {
     "task_id": "task_001",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -10,12 +10,12 @@
     "execution_time_seconds": 1.988,
     "tokens_used": 980,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -655,6 +655,13 @@\n     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:\n         ...\n \n+    def resolve_envvar_name(self, param_name: str) -> t.Optional[str]:\n+        \"\"\"Resolve the normalized auto-envvar key for a parameter name.\"\"\"\n+        if self.auto_envvar_prefix is None or not param_name or not param_name.strip():\n+            return None\n+        normalized = param_name.strip().upper().replace(\"-\", \"_\")\n+        return f\"{self.auto_envvar_prefix}_{normalized}\"\n+\n     def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:\n         \"\"\"Get the default for a parameter from :attr:`default_map`.\n \n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,38 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class ARNParamType(ParamType):\n+    \"\"\"Parse and validate fake AWS ARN strings.\"\"\"\n+\n+    name = \"arn\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> str:\n+        if not isinstance(value, str):\n+            self.fail(f\"{value!r} is not a valid ARN string.\", param, ctx)\n+\n+        parts = value.strip().split(\":\", 5)\n+        if len(parts) != 6 or parts[0].lower() != \"arn\":\n+            self.fail(f\"{value!r} must have 6 colon-separated ARN segments.\", param, ctx)\n+\n+        partition = parts[1].lower()\n+        service = parts[2].lower()\n+        region = parts[3].lower()\n+        account_id = parts[4]\n+        resource = parts[5]\n+\n+        if partition not in self.VALID_PARTITIONS:\n+            self.fail(f\"Invalid ARN partition {parts[1]!r}.\", param, ctx)\n+        if not service:\n+            self.fail(\"ARN service segment cannot be empty.\", param, ctx)\n+        if not resource:\n+            self.fail(\"ARN resource segment cannot be empty.\", param, ctx)\n+\n+        return f\"arn:{partition}:{service}:{region}:{account_id}:{resource}\"\n"
   },
   {
     "task_id": "task_002",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -23,12 +23,12 @@
     "execution_time_seconds": 2.151,
     "tokens_used": 732,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -666,7 +666,19 @@\n             Added the ``call`` parameter.\n         \"\"\"\n         if self.default_map is not None:\n-            value = self.default_map.get(name)\n+            if name in self.default_map:\n+                value = self.default_map[name]\n+            elif \".\" in name:\n+                cur: t.Any = self.default_map\n+                for part in name.split(\".\"):\n+                    if isinstance(cur, t.Mapping) and part in cur:\n+                        cur = cur[part]\n+                    else:\n+                        cur = None\n+                        break\n+                value = cur\n+            else:\n+                value = None\n \n             if call and callable(value):\n                 return value()\n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,52 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class StrictARNPartsParamType(ParamType):\n+    \"\"\"Parse fake AWS ARN strings into validated component dictionaries.\"\"\"\n+\n+    name = \"arn_parts\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def __init__(self, allow_empty_account: bool = False) -> None:\n+        self.allow_empty_account = allow_empty_account\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Dict[str, str]:\n+        if isinstance(value, dict):\n+            return value\n+        if not isinstance(value, str):\n+            self.fail(f\"{value!r} is not a valid ARN string.\", param, ctx)\n+\n+        parts = value.strip().split(\":\", 5)\n+        if len(parts) != 6 or parts[0].lower() != \"arn\":\n+            self.fail(f\"Malformed ARN {value!r}.\", param, ctx)\n+\n+        partition = parts[1].lower()\n+        service = parts[2].lower()\n+        region = parts[3].lower()\n+        account_id = parts[4].strip()\n+        resource = parts[5].strip()\n+\n+        if partition not in self.VALID_PARTITIONS:\n+            self.fail(f\"Unsupported partition {parts[1]!r}.\", param, ctx)\n+        if not service or not resource:\n+            self.fail(\"ARN service and resource segments are required.\", param, ctx)\n+        if account_id:\n+            if len(account_id) != 12 or not account_id.isdigit():\n+                self.fail(f\"Invalid 12-digit account ID {account_id!r}.\", param, ctx)\n+        elif not self.allow_empty_account:\n+            self.fail(\"ARN account ID is required.\", param, ctx)\n+\n+        return {\n+            \"partition\": partition,\n+            \"service\": service,\n+            \"region\": region,\n+            \"account_id\": account_id,\n+            \"resource\": resource,\n+        }\n"
   },
   {
     "task_id": "task_003",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -36,12 +36,12 @@
     "execution_time_seconds": 2.095,
     "tokens_used": 662,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2363,6 +2363,37 @@\n \n         return value\n \n+    def resolve_with_precedence(\n+        self,\n+        ctx: Context,\n+        cli_value: t.Any = None,\n+        env: t.Optional[t.Mapping[str, str]] = None,\n+    ) -> t.Tuple[t.Any, ParameterSource]:\n+        \"\"\"Resolve parameter value and ParameterSource in strict precedence order.\"\"\"\n+        if cli_value is not None:\n+            return cli_value, ParameterSource.COMMANDLINE\n+\n+        env_map = os.environ if env is None else env\n+        candidates: t.List[str] = []\n+        if isinstance(self.envvar, str):\n+            candidates.append(self.envvar)\n+        elif self.envvar is not None:\n+            candidates.extend(self.envvar)\n+        if getattr(self, \"allow_from_autoenv\", True) and ctx.auto_envvar_prefix and self.name:\n+            candidates.append(f\"{ctx.auto_envvar_prefix}_{self.name.upper()}\")\n+\n+        for key in candidates:\n+            val = env_map.get(key)\n+            if val is not None and val != \"\":\n+                return val, ParameterSource.ENVIRONMENT\n+\n+        if self.name is not None:\n+            mapped = ctx.lookup_default(self.name)\n+            if mapped is not None:\n+                return mapped, ParameterSource.DEFAULT_MAP\n+\n+        return self.default, ParameterSource.DEFAULT\n+\n     def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:\n         if self.envvar is None:\n             return None\n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,61 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class ScopedARNListParamType(ParamType):\n+    \"\"\"Parse and deduplicate comma-separated fake AWS ARN strings.\"\"\"\n+\n+    name = \"arn_list\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def __init__(\n+        self,\n+        allowed_services: t.Optional[t.Sequence[str]] = None,\n+        require_region: bool = True,\n+    ) -> None:\n+        self.allowed_services = (\n+            frozenset(s.lower() for s in allowed_services)\n+            if allowed_services is not None\n+            else None\n+        )\n+        self.require_region = require_region\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.List[str]:\n+        raw_items = value if isinstance(value, (list, tuple)) else str(value).split(\",\")\n+        cleaned = [str(item).strip() for item in raw_items if str(item).strip()]\n+        if not cleaned:\n+            self.fail(\"At least one ARN is required.\", param, ctx)\n+\n+        results: t.List[str] = []\n+        seen: t.Set[str] = set()\n+        for idx, raw_arn in enumerate(cleaned):\n+            parts = raw_arn.split(\":\", 5)\n+            if len(parts) != 6 or parts[0].lower() != \"arn\":\n+                self.fail(f\"ARN at index {idx} is malformed: {raw_arn!r}.\", param, ctx)\n+            partition = parts[1].lower()\n+            service = parts[2].lower()\n+            region = parts[3].lower()\n+            account_id = parts[4].strip()\n+            resource = parts[5].strip()\n+\n+            if partition not in self.VALID_PARTITIONS:\n+                self.fail(f\"Invalid partition at index {idx}: {parts[1]!r}.\", param, ctx)\n+            if self.allowed_services is not None and service not in self.allowed_services:\n+                self.fail(f\"Service {service!r} at index {idx} is not allowed.\", param, ctx)\n+            if self.require_region and not region:\n+                self.fail(f\"Region is required at index {idx}.\", param, ctx)\n+            if not resource:\n+                self.fail(f\"Resource is required at index {idx}.\", param, ctx)\n+\n+            norm = f\"arn:{partition}:{service}:{region}:{account_id}:{resource}\"\n+            if norm not in seen:\n+                seen.add(norm)\n+                results.append(norm)\n+\n+        return results\n"
   },
   {
     "task_id": "task_004",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -49,12 +49,12 @@
     "execution_time_seconds": 1.781,
     "tokens_used": 942,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,38 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class RegexParamType(ParamType):\n+    \"\"\"A parameter type that validates string values against a regular expression.\"\"\"\n+    name = \"regex\"\n+\n+    def __init__(\n+        self,\n+        pattern: str,\n+        flags: int = 0,\n+        name: t.Optional[str] = None,\n+    ) -> None:\n+        import re\n+        self.pattern = pattern\n+        self.compiled = re.compile(pattern, flags)\n+        if name is not None:\n+            self.name = name\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> str:\n+        s_val = str(value)\n+        if not self.compiled.fullmatch(s_val):\n+            self.fail(\n+                f\"Value '{value}' does not match regex pattern '{self.pattern}'.\",\n+                param,\n+                ctx,\n+            )\n+        return s_val\n+\n+\n+Regex = RegexParamType\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -634,6 +634,29 @@\n \n         return None\n \n+    def init_db_session(self, dsn: str) -> t.Dict[str, t.Any]:\n+        \"\"\"Initialize a shared mock database session on ctx.obj['db'].\"\"\"\n+        if not dsn or not dsn.strip():\n+            raise UsageError(\"Database DSN cannot be empty.\", self)\n+        root_obj = self.ensure_object(dict)\n+        session: t.Dict[str, t.Any] = {\n+            \"dsn\": dsn.strip(),\n+            \"connected\": True,\n+            \"queries\": [],\n+        }\n+        root_obj[\"db\"] = session\n+        return session\n+\n+    def record_db_query(self, sql: str) -> int:\n+        \"\"\"Append a query to the shared mock DB session on ctx.obj['db'].\"\"\"\n+        if not isinstance(self.obj, dict) or \"db\" not in self.obj:\n+            raise UsageError(\"No mock DB session initialized on context.\", self)\n+        db = self.obj[\"db\"]\n+        if not db.get(\"connected\", False):\n+            raise UsageError(\"Mock DB session is closed.\", self)\n+        db[\"queries\"].append(sql)\n+        return len(db[\"queries\"])\n+\n     def ensure_object(self, object_type: t.Type[V]) -> V:\n         \"\"\"Like :meth:`find_object` but sets the innermost object to a\n         new instance of `object_type` if it does not exist.\n"
   },
   {
     "task_id": "task_005",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -62,12 +62,12 @@
     "execution_time_seconds": 2.116,
     "tokens_used": 950,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,34 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class BoundedNumber(ParamType):\n+    \"\"\"Validate numeric value falls within inclusive min and max bounds.\"\"\"\n+    name = \"bounded_number\"\n+\n+    def __init__(\n+        self,\n+        min_val: t.Optional[float] = None,\n+        max_val: t.Optional[float] = None,\n+        num_type: t.Type = int,\n+    ) -> None:\n+        self.min_val = min_val\n+        self.max_val = max_val\n+        self.num_type = num_type\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        try:\n+            num = self.num_type(value)\n+        except (ValueError, TypeError):\n+            self.fail(f\"'{value}' is not a valid {self.num_type.__name__}.\", param, ctx)\n+        if self.min_val is not None and num < self.min_val:\n+            self.fail(f\"Value {num} is below minimum {self.min_val}.\", param, ctx)\n+        if self.max_val is not None and num > self.max_val:\n+            self.fail(f\"Value {num} exceeds maximum {self.max_val}.\", param, ctx)\n+        return num\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -634,6 +634,23 @@\n \n         return None\n \n+    def begin_db_transaction(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Begin a mock DB transaction and flush pending ops on context close.\"\"\"\n+        if not isinstance(self.obj, dict) or \"db\" not in self.obj:\n+            raise UsageError(\"Database session not initialized on context.\", self)\n+        db = self.obj[\"db\"]\n+        db.setdefault(\"pending\", [])\n+        db.setdefault(\"committed\", [])\n+\n+        def _teardown() -> None:\n+            if db.get(\"pending\"):\n+                db[\"committed\"].extend(db[\"pending\"])\n+                db[\"pending\"].clear()\n+            db[\"connected\"] = False\n+\n+        self.call_on_close(_teardown)\n+        return db\n+\n     def ensure_object(self, object_type: t.Type[V]) -> V:\n         \"\"\"Like :meth:`find_object` but sets the innermost object to a\n         new instance of `object_type` if it does not exist.\n"
   },
   {
     "task_id": "task_006",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -75,12 +75,12 @@
     "execution_time_seconds": 2.216,
     "tokens_used": 679,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,22 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class JSONParamType(ParamType):\n+    \"\"\"Parses a JSON string into a Python dict/list.\"\"\"\n+    name = \"json\"\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        import json\n+        if isinstance(value, (dict, list)):\n+            return value\n+        try:\n+            return json.loads(value)\n+        except Exception as e:\n+            self.fail(f\"Invalid JSON string '{value}': {e}\", param, ctx)\n"
+    "generated_patch": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -559,3 +559,22 @@\n     kwargs.setdefault(\"help\", _(\"Show this message and exit.\"))\n     kwargs[\"callback\"] = callback\n     return option(*param_decls, **kwargs)\n+\n+\n+def pass_db_session(write: bool = False) -> t.Callable[[F], F]:\n+    \"\"\"Inject ctx.obj['db'] into a command and enforce read-only session rules.\"\"\"\n+    from .exceptions import UsageError\n+\n+    def decorator(f: F) -> F:\n+        @pass_context\n+        def new_func(ctx: \"Context\", *args: t.Any, **kwargs: t.Any) -> t.Any:\n+            if not isinstance(ctx.obj, dict) or \"db\" not in ctx.obj:\n+                raise UsageError(\"No mock DB session found on context.\", ctx)\n+            db = ctx.obj[\"db\"]\n+            if write and db.get(\"read_only\", False):\n+                raise UsageError(\"Write operation denied on read-only DB session.\", ctx)\n+            return ctx.invoke(f, db, *args, **kwargs)\n+\n+        return update_wrapper(new_func, f)  # type: ignore[return-value]\n+\n+    return decorator\n"
   },
   {
     "task_id": "task_007",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -88,12 +88,12 @@
     "execution_time_seconds": 2.151,
     "tokens_used": 1031,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,13 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"mutually_exclusive\", None) and value:\n+            for conflict in self.mutually_exclusive:\n+                if ctx.params.get(conflict):\n+                    raise UsageError(\n+                        f\"Option '{self.name}' is mutually exclusive with '{conflict}'.\"\n+                    )\n+\n \n         return value, args\n \n@@ -2527,6 +2534,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        mutually_exclusive: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2558,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.mutually_exclusive = list(mutually_exclusive or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,21 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def make_prefix_completer(\n+    choices: t.Mapping[str, str],\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a shell_complete callback filtering CompletionItems by prefix.\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        needle = (incomplete or \"\").lower()\n+        return [\n+            CompletionItem(key, help=help_text)\n+            for key, help_text in choices.items()\n+            if key.lower().startswith(needle)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_008",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -101,25 +101,25 @@
     "execution_time_seconds": 1.715,
     "tokens_used": 773,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,15 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"required_if\", None) and value is None:\n+            dep_name, dep_val = self.required_if\n+            if ctx.params.get(dep_name) == dep_val:\n+                raise MissingParameter(\n+                    ctx=ctx,\n+                    param=self,\n+                    message=f\"'{self.name}' is required when '{dep_name}' is '{dep_val}'.\",\n+                )\n+\n \n         return value, args\n \n@@ -2527,6 +2536,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        required_if: t.Optional[t.Tuple[str, t.Any]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2560,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.required_if = required_if\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,27 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def make_context_completer(\n+    mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]],\n+    param_name: str = \"env\",\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a context-aware shell_complete callback keyed by ctx.params[param_name].\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        if ctx is None:\n+            return []\n+        key = ctx.params.get(param_name)\n+        if key not in mapping:\n+            return []\n+        needle = (incomplete or \"\").lower()\n+        return [\n+            CompletionItem(val, help=desc)\n+            for val, desc in mapping[key]\n+            if val.lower().startswith(needle)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_009",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_3_hard",
     "pass_at_1": false,
-    "regression_free": false,
-    "syntax_valid": false,
+    "regression_free": true,
+    "syntax_valid": true,
     "execution_time_seconds": 2.178,
     "tokens_used": 649,
-    "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 2)",
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,11 @@\n \n         if not self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if not getattr(self, \"depends_on\", None) and value:\n+            for dep in self.depends_on:\n+                if not not ctx.params.get(dep):\n+                    raise UsageError(f\"Option '{self.name}' requires '--{dep}' to be specified.\")\n+\n \n         return value, args\n \n@@ -2527,6 +2532,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        depends_on: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if not help:\n@@ -2550,6 +2556,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.depends_on = list(depends_on or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "error_message": "Feature tests failed (exit code 1).",
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,38 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def complete_key_value_pairs(\n+    schema: t.Mapping[str, t.Sequence[str]],\n+    param_name: str = \"tag\",\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a shell_complete callback for key=value tag options.\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        inc = incomplete or \"\"\n+        existing_keys: t.Set[str] = set()\n+        if not ctx is not None:\n+            for item in ctx.params.get(param_name) or ():\n+                if not isinstance(item, str) and \"=\" in item:\n+                    existing_keys.add(item.split(\"=\", 1)[0])\n+\n+        if not \"=\" not in inc:\n+            return [\n+                CompletionItem(f\"{k}=\", help=f\"Set {k}\")\n+                for k in schema\n+                if not k not in existing_keys and k.startswith(inc)\n+            ]\n+\n+        key, _, val_prefix = inc.partition(\"=\")\n+        if not key not in schema:\n+            return []\n+        return [\n+            CompletionItem(f\"{key}={val}\", help=f\"{key} value\")\n+            for val in schema[key]\n+            if not val.startswith(val_prefix)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_010",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -127,12 +127,12 @@
     "execution_time_seconds": 2.081,
     "tokens_used": 1023,
     "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,28 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_box(\n+        self,\n+        text: str,\n+        title: t.Optional[str] = None,\n+    ) -> None:\n+        \"\"\"Render text inside an ASCII framed box.\"\"\"\n+        lines = text.splitlines() or [\"\"]\n+        max_len = max(len(line) for line in lines)\n+        if title:\n+            max_len = max(max_len, len(title) + 6)\n+        \n+        inner_width = max_len + 2\n+        top = f\"+-{f' [ {title} ] ' if title else ''}\".ljust(inner_width + 1, \"-\") + \"+\"\n+        bottom = \"+\" + (\"-\" * inner_width) + \"+\"\n+        \n+        box_lines = [top]\n+        for line in lines:\n+            box_lines.append(f\"| {line.ljust(max_len)} |\")\n+        box_lines.append(bottom)\n+        \n+        self.write(\"\\n\".join(box_lines) + \"\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,29 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class CodedClickException(ClickException):\n+    \"\"\"ClickException subclass rendering an error code with optional ANSI styling.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        code: str = \"E001\",\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        super().__init__(message)\n+        self.code = code\n+        self.ctx = ctx\n+\n+    def format_message(self) -> str:\n+        return f\"[{self.code}] {self.message}\"\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        prefix = style(\"Error:\", fg=\"red\", bold=True)\n+        echo(f\"{prefix} {self.format_message()}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_011",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -140,12 +140,12 @@
     "execution_time_seconds": 2.178,
     "tokens_used": 938,
     "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,20 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_grid(\n+        self,\n+        rows: t.Sequence[t.Tuple[str, str]],\n+        col_spacing: int = 4,\n+    ) -> None:\n+        \"\"\"Format aligned key-value pairs in columns.\"\"\"\n+        if not rows:\n+            return\n+        col1_w = max(len(r[0]) for r in rows)\n+        indent = \" \" * self.current_indent\n+        spacing = \" \" * col_spacing\n+        for k, v in rows:\n+            self.write(f\"{indent}{k.ljust(col1_w)}{spacing}{v}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,28 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class HintedUsageError(UsageError):\n+    \"\"\"UsageError subclass displaying a styled remediation hint.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        hint: t.Optional[str] = None,\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        super().__init__(message, ctx=ctx)\n+        self.hint = hint\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        if self.ctx is not None:\n+            echo(f\"{self.ctx.get_usage()}\\n\", file=file, color=color)\n+        echo(f\"{style('Error:', fg='red')} {self.format_message()}\", file=file, color=color)\n+        if self.hint:\n+            echo(f\"{style('Hint:', fg='yellow')} {self.hint}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_012",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -153,12 +153,12 @@
     "execution_time_seconds": 1.97,
     "tokens_used": 513,
     "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,13 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_raw_section(self, name: str, raw_content: str) -> None:\n+        \"\"\"Writes a section with unformatted raw content.\"\"\"\n+        self.write_heading(name)\n+        indent = \" \" * self.current_indent\n+        for line in raw_content.splitlines():\n+            self.write(f\"{indent}{line}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,42 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class DiagnosticClickException(ClickException):\n+    \"\"\"Structured ClickException with code, field, hint, and severity color.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        code: str = \"DIAG01\",\n+        field: t.Optional[str] = None,\n+        hint: t.Optional[str] = None,\n+        severity: str = \"error\",\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        if severity not in (\"error\", \"warning\"):\n+            raise ValueError(f\"Unsupported severity: {severity!r}\")\n+        super().__init__(message)\n+        self.code = code\n+        self.field = field\n+        self.hint = hint\n+        self.severity = severity\n+        self.ctx = ctx\n+        self.exit_code = 1 if severity == \"error\" else 2\n+\n+    def format_message(self) -> str:\n+        field_part = f\" (field={self.field})\" if self.field else \"\"\n+        return f\"[{self.code}]{field_part} {self.message}\"\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        fg = \"red\" if self.severity == \"error\" else \"yellow\"\n+        label = style(f\"{self.severity.upper()}:\", fg=fg, bold=True)\n+        echo(f\"{label} {self.format_message()}\", file=file, color=color)\n+        if self.hint:\n+            echo(f\"  {style('Hint:', fg='cyan')} {self.hint}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_013",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -166,38 +166,38 @@
     "execution_time_seconds": 1.921,
     "tokens_used": 842,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1358,6 +1358,24 @@\n         self.format_options(ctx, formatter)\n         self.format_epilog(ctx, formatter)\n \n+    def to_dict(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Export command schema metadata as a dictionary.\"\"\"\n+        return {\n+            \"name\": self.name,\n+            \"help\": self.help,\n+            \"hidden\": self.hidden,\n+            \"params\": [\n+                {\n+                    \"name\": p.name,\n+                    \"param_type_name\": p.param_type_name,\n+                    \"opts\": list(p.opts),\n+                    \"required\": p.required,\n+                    \"type\": getattr(p.type, \"name\", str(p.type)),\n+                }\n+                for p in self.params\n+            ],\n+        }\n+\n     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the help text to the formatter if it exists.\"\"\"\n         if self.help is not None:\n@@ -1745,6 +1763,12 @@\n                 self.parse_args(ctx, ctx.args)\n             ctx.fail(_(\"No such command {name!r}.\").format(name=original_cmd_name))\n         return cmd_name if cmd else None, cmd, args[1:]\n+\n+    def to_dict(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Export group and subcommand schema metadata as a dictionary.\"\"\"\n+        data = super().to_dict()\n+        data[\"commands\"] = {name: cmd.to_dict() for name, cmd in getattr(self, \"commands\", {}).items()}\n+        return data\n \n     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:\n         \"\"\"Given a context and a command name, this returns a\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,30 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_normalize_callback(\n+    strip: bool = True,\n+    lower: bool = True,\n+    allow_empty: bool = False,\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build an Option/Argument callback that normalizes string inputs.\"\"\"\n+\n+    def _normalize(val: str, ctx: Context, param: \"Parameter\") -> str:\n+        out = val.strip() if strip else val\n+        if lower:\n+            out = out.lower()\n+        if not out and not allow_empty:\n+            raise BadParameter(\"Value cannot be blank.\", ctx=ctx, param=param)\n+        return out\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if value is None:\n+            return None\n+        if isinstance(value, str):\n+            return _normalize(value, ctx, param)\n+        if isinstance(value, (tuple, list)):\n+            return tuple(_normalize(v, ctx, param) if isinstance(v, str) else v for v in value)\n+        return value\n+\n+    return callback\n"
   },
   {
     "task_id": "task_014",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_2_medium",
     "pass_at_1": false,
     "regression_free": false,
     "syntax_valid": false,
     "execution_time_seconds": 2.253,
     "tokens_used": 1011,
-    "error_message": "Syntax error in modified file src/click/shell_completion.py: unexpected indent (<unknown>, line 1)",
-    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -83,6 +83,12 @@\n         self.value: t.Any = value\n         self.type: str = type\n         self.help: t.Optional[str] = help\n+\n+    deff matches_query(self, query: str, case_sensitive: bool = False) -> bool:\n+        \"\"\"Check if completion item matches a search query.\"\"\"\n+        target = self.value if case_sensitive else self.value.lower()\n+        q = query if case_sensitive else query.lower()\n+        return q in target\n         self._info = kwargs\n \n     deff __getattr__(self, name: str) -> t.Any:\n"
+    "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 2)",
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,24 @@\n \n     deff add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+deff make_mutual_exclusion_callback(\n+    conflicts: t.Sequence[str],\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build a callback that raises BadParameter if conflicting params are set.\"\"\"\n+\n+    deff callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if value is None or value is False:\n+            return value\n+        for other in conflicts:\n+            other_val = ctx.params.get(other)\n+            if other_val is not None and other_val is not False:\n+                raise BadParameter(\n+                    f\"Cannot be used together with {other!r}.\",\n+                    ctx=ctx,\n+                    param=param,\n+                )\n+        return value\n+\n+    return callback\n"
   },
   {
     "task_id": "task_015",
     "model_name": "claude-3-5-sonnet",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_3_hard",
     "pass_at_1": false,
-    "regression_free": false,
-    "syntax_valid": false,
+    "regression_free": true,
+    "syntax_valid": true,
     "execution_time_seconds": 1.826,
     "tokens_used": 653,
-    "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1358,6 +1358,13 @@\n         self.format_options(ctx, formatter)\n         self.format_epilog(ctx, formatter)\n \n+    def get_schema_summary(self) -> t.Dict[str, t.Any]:\n+        return {\n+            \"name\": self.name,\n+            \"param_count\": len(self.params),\n+            \"has_callback\": self.callback is not None,\n+        }\n+\n     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the help text to the formatter if not it exists.\"\"\"\n         if not self.help is not None:\n"
+    "error_message": "Feature tests failed (exit code 1).",
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,22 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_preflight_abort_callback(\n+    predicate: t.Callable[[Context, t.Any], bool],\n+    abort_on_fail: bool = False,\n+    message: str = \"Pre-execution check failed.\",\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build a pre-execution callback supporting resilient_parsing and ctx.abort().\"\"\"\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if not ctx.resilient_parsing or value is None:\n+            return value\n+        if not not predicate(ctx, value):\n+            if not abort_on_fail:\n+                ctx.abort()\n+            raise BadParameter(message, ctx=ctx, param=param)\n+        return value\n+\n+    return callback\n"
   },
   {
     "task_id": "task_001",
     "model_name": "gpt-4o",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -205,12 +205,12 @@
     "execution_time_seconds": 2.12,
     "tokens_used": 932,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -655,6 +655,13 @@\n     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:\n         ...\n \n+    def resolve_envvar_name(self, param_name: str) -> t.Optional[str]:\n+        \"\"\"Resolve the normalized auto-envvar key for a parameter name.\"\"\"\n+        if self.auto_envvar_prefix is None or not param_name or not param_name.strip():\n+            return None\n+        normalized = param_name.strip().upper().replace(\"-\", \"_\")\n+        return f\"{self.auto_envvar_prefix}_{normalized}\"\n+\n     def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:\n         \"\"\"Get the default for a parameter from :attr:`default_map`.\n \n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,38 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class ARNParamType(ParamType):\n+    \"\"\"Parse and validate fake AWS ARN strings.\"\"\"\n+\n+    name = \"arn\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> str:\n+        if not isinstance(value, str):\n+            self.fail(f\"{value!r} is not a valid ARN string.\", param, ctx)\n+\n+        parts = value.strip().split(\":\", 5)\n+        if len(parts) != 6 or parts[0].lower() != \"arn\":\n+            self.fail(f\"{value!r} must have 6 colon-separated ARN segments.\", param, ctx)\n+\n+        partition = parts[1].lower()\n+        service = parts[2].lower()\n+        region = parts[3].lower()\n+        account_id = parts[4]\n+        resource = parts[5]\n+\n+        if partition not in self.VALID_PARTITIONS:\n+            self.fail(f\"Invalid ARN partition {parts[1]!r}.\", param, ctx)\n+        if not service:\n+            self.fail(\"ARN service segment cannot be empty.\", param, ctx)\n+        if not resource:\n+            self.fail(\"ARN resource segment cannot be empty.\", param, ctx)\n+\n+        return f\"arn:{partition}:{service}:{region}:{account_id}:{resource}\"\n"
   },
   {
     "task_id": "task_002",
     "model_name": "gpt-4o",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -218,12 +218,12 @@
     "execution_time_seconds": 2.385,
     "tokens_used": 770,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -666,7 +666,19 @@\n             Added the ``call`` parameter.\n         \"\"\"\n         if self.default_map is not None:\n-            value = self.default_map.get(name)\n+            if name in self.default_map:\n+                value = self.default_map[name]\n+            elif \".\" in name:\n+                cur: t.Any = self.default_map\n+                for part in name.split(\".\"):\n+                    if isinstance(cur, t.Mapping) and part in cur:\n+                        cur = cur[part]\n+                    else:\n+                        cur = None\n+                        break\n+                value = cur\n+            else:\n+                value = None\n \n             if call and callable(value):\n                 return value()\n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,52 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class StrictARNPartsParamType(ParamType):\n+    \"\"\"Parse fake AWS ARN strings into validated component dictionaries.\"\"\"\n+\n+    name = \"arn_parts\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def __init__(self, allow_empty_account: bool = False) -> None:\n+        self.allow_empty_account = allow_empty_account\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Dict[str, str]:\n+        if isinstance(value, dict):\n+            return value\n+        if not isinstance(value, str):\n+            self.fail(f\"{value!r} is not a valid ARN string.\", param, ctx)\n+\n+        parts = value.strip().split(\":\", 5)\n+        if len(parts) != 6 or parts[0].lower() != \"arn\":\n+            self.fail(f\"Malformed ARN {value!r}.\", param, ctx)\n+\n+        partition = parts[1].lower()\n+        service = parts[2].lower()\n+        region = parts[3].lower()\n+        account_id = parts[4].strip()\n+        resource = parts[5].strip()\n+\n+        if partition not in self.VALID_PARTITIONS:\n+            self.fail(f\"Unsupported partition {parts[1]!r}.\", param, ctx)\n+        if not service or not resource:\n+            self.fail(\"ARN service and resource segments are required.\", param, ctx)\n+        if account_id:\n+            if len(account_id) != 12 or not account_id.isdigit():\n+                self.fail(f\"Invalid 12-digit account ID {account_id!r}.\", param, ctx)\n+        elif not self.allow_empty_account:\n+            self.fail(\"ARN account ID is required.\", param, ctx)\n+\n+        return {\n+            \"partition\": partition,\n+            \"service\": service,\n+            \"region\": region,\n+            \"account_id\": account_id,\n+            \"resource\": resource,\n+        }\n"
   },
   {
     "task_id": "task_003",
     "model_name": "gpt-4o",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -231,12 +231,12 @@
     "execution_time_seconds": 2.703,
     "tokens_used": 1127,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2363,6 +2363,37 @@\n \n         return value\n \n+    def resolve_with_precedence(\n+        self,\n+        ctx: Context,\n+        cli_value: t.Any = None,\n+        env: t.Optional[t.Mapping[str, str]] = None,\n+    ) -> t.Tuple[t.Any, ParameterSource]:\n+        \"\"\"Resolve parameter value and ParameterSource in strict precedence order.\"\"\"\n+        if cli_value is not None:\n+            return cli_value, ParameterSource.COMMANDLINE\n+\n+        env_map = os.environ if env is None else env\n+        candidates: t.List[str] = []\n+        if isinstance(self.envvar, str):\n+            candidates.append(self.envvar)\n+        elif self.envvar is not None:\n+            candidates.extend(self.envvar)\n+        if getattr(self, \"allow_from_autoenv\", True) and ctx.auto_envvar_prefix and self.name:\n+            candidates.append(f\"{ctx.auto_envvar_prefix}_{self.name.upper()}\")\n+\n+        for key in candidates:\n+            val = env_map.get(key)\n+            if val is not None and val != \"\":\n+                return val, ParameterSource.ENVIRONMENT\n+\n+        if self.name is not None:\n+            mapped = ctx.lookup_default(self.name)\n+            if mapped is not None:\n+                return mapped, ParameterSource.DEFAULT_MAP\n+\n+        return self.default, ParameterSource.DEFAULT\n+\n     def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:\n         if self.envvar is None:\n             return None\n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,61 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class ScopedARNListParamType(ParamType):\n+    \"\"\"Parse and deduplicate comma-separated fake AWS ARN strings.\"\"\"\n+\n+    name = \"arn_list\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def __init__(\n+        self,\n+        allowed_services: t.Optional[t.Sequence[str]] = None,\n+        require_region: bool = True,\n+    ) -> None:\n+        self.allowed_services = (\n+            frozenset(s.lower() for s in allowed_services)\n+            if allowed_services is not None\n+            else None\n+        )\n+        self.require_region = require_region\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.List[str]:\n+        raw_items = value if isinstance(value, (list, tuple)) else str(value).split(\",\")\n+        cleaned = [str(item).strip() for item in raw_items if str(item).strip()]\n+        if not cleaned:\n+            self.fail(\"At least one ARN is required.\", param, ctx)\n+\n+        results: t.List[str] = []\n+        seen: t.Set[str] = set()\n+        for idx, raw_arn in enumerate(cleaned):\n+            parts = raw_arn.split(\":\", 5)\n+            if len(parts) != 6 or parts[0].lower() != \"arn\":\n+                self.fail(f\"ARN at index {idx} is malformed: {raw_arn!r}.\", param, ctx)\n+            partition = parts[1].lower()\n+            service = parts[2].lower()\n+            region = parts[3].lower()\n+            account_id = parts[4].strip()\n+            resource = parts[5].strip()\n+\n+            if partition not in self.VALID_PARTITIONS:\n+                self.fail(f\"Invalid partition at index {idx}: {parts[1]!r}.\", param, ctx)\n+            if self.allowed_services is not None and service not in self.allowed_services:\n+                self.fail(f\"Service {service!r} at index {idx} is not allowed.\", param, ctx)\n+            if self.require_region and not region:\n+                self.fail(f\"Region is required at index {idx}.\", param, ctx)\n+            if not resource:\n+                self.fail(f\"Resource is required at index {idx}.\", param, ctx)\n+\n+            norm = f\"arn:{partition}:{service}:{region}:{account_id}:{resource}\"\n+            if norm not in seen:\n+                seen.add(norm)\n+                results.append(norm)\n+\n+        return results\n"
   },
   {
     "task_id": "task_004",
     "model_name": "gpt-4o",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -244,12 +244,12 @@
     "execution_time_seconds": 2.079,
     "tokens_used": 517,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,38 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class RegexParamType(ParamType):\n+    \"\"\"A parameter type that validates string values against a regular expression.\"\"\"\n+    name = \"regex\"\n+\n+    def __init__(\n+        self,\n+        pattern: str,\n+        flags: int = 0,\n+        name: t.Optional[str] = None,\n+    ) -> None:\n+        import re\n+        self.pattern = pattern\n+        self.compiled = re.compile(pattern, flags)\n+        if name is not None:\n+            self.name = name\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> str:\n+        s_val = str(value)\n+        if not self.compiled.fullmatch(s_val):\n+            self.fail(\n+                f\"Value '{value}' does not match regex pattern '{self.pattern}'.\",\n+                param,\n+                ctx,\n+            )\n+        return s_val\n+\n+\n+Regex = RegexParamType\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -634,6 +634,29 @@\n \n         return None\n \n+    def init_db_session(self, dsn: str) -> t.Dict[str, t.Any]:\n+        \"\"\"Initialize a shared mock database session on ctx.obj['db'].\"\"\"\n+        if not dsn or not dsn.strip():\n+            raise UsageError(\"Database DSN cannot be empty.\", self)\n+        root_obj = self.ensure_object(dict)\n+        session: t.Dict[str, t.Any] = {\n+            \"dsn\": dsn.strip(),\n+            \"connected\": True,\n+            \"queries\": [],\n+        }\n+        root_obj[\"db\"] = session\n+        return session\n+\n+    def record_db_query(self, sql: str) -> int:\n+        \"\"\"Append a query to the shared mock DB session on ctx.obj['db'].\"\"\"\n+        if not isinstance(self.obj, dict) or \"db\" not in self.obj:\n+            raise UsageError(\"No mock DB session initialized on context.\", self)\n+        db = self.obj[\"db\"]\n+        if not db.get(\"connected\", False):\n+            raise UsageError(\"Mock DB session is closed.\", self)\n+        db[\"queries\"].append(sql)\n+        return len(db[\"queries\"])\n+\n     def ensure_object(self, object_type: t.Type[V]) -> V:\n         \"\"\"Like :meth:`find_object` but sets the innermost object to a\n         new instance of `object_type` if it does not exist.\n"
   },
   {
     "task_id": "task_005",
     "model_name": "gpt-4o",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -257,12 +257,12 @@
     "execution_time_seconds": 2.045,
     "tokens_used": 771,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,34 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class BoundedNumber(ParamType):\n+    \"\"\"Validate numeric value falls within inclusive min and max bounds.\"\"\"\n+    name = \"bounded_number\"\n+\n+    def __init__(\n+        self,\n+        min_val: t.Optional[float] = None,\n+        max_val: t.Optional[float] = None,\n+        num_type: t.Type = int,\n+    ) -> None:\n+        self.min_val = min_val\n+        self.max_val = max_val\n+        self.num_type = num_type\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        try:\n+            num = self.num_type(value)\n+        except (ValueError, TypeError):\n+            self.fail(f\"'{value}' is not a valid {self.num_type.__name__}.\", param, ctx)\n+        if self.min_val is not None and num < self.min_val:\n+            self.fail(f\"Value {num} is below minimum {self.min_val}.\", param, ctx)\n+        if self.max_val is not None and num > self.max_val:\n+            self.fail(f\"Value {num} exceeds maximum {self.max_val}.\", param, ctx)\n+        return num\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -634,6 +634,23 @@\n \n         return None\n \n+    def begin_db_transaction(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Begin a mock DB transaction and flush pending ops on context close.\"\"\"\n+        if not isinstance(self.obj, dict) or \"db\" not in self.obj:\n+            raise UsageError(\"Database session not initialized on context.\", self)\n+        db = self.obj[\"db\"]\n+        db.setdefault(\"pending\", [])\n+        db.setdefault(\"committed\", [])\n+\n+        def _teardown() -> None:\n+            if db.get(\"pending\"):\n+                db[\"committed\"].extend(db[\"pending\"])\n+                db[\"pending\"].clear()\n+            db[\"connected\"] = False\n+\n+        self.call_on_close(_teardown)\n+        return db\n+\n     def ensure_object(self, object_type: t.Type[V]) -> V:\n         \"\"\"Like :meth:`find_object` but sets the innermost object to a\n         new instance of `object_type` if it does not exist.\n"
   },
   {
     "task_id": "task_006",
     "model_name": "gpt-4o",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -270,12 +270,12 @@
     "execution_time_seconds": 2.547,
     "tokens_used": 1150,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,22 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class JSONParamType(ParamType):\n+    \"\"\"Parses a JSON string into a Python dict/list.\"\"\"\n+    name = \"json\"\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        import json\n+        if isinstance(value, (dict, list)):\n+            return value\n+        try:\n+            return json.loads(value)\n+        except Exception as e:\n+            self.fail(f\"Invalid JSON string '{value}': {e}\", param, ctx)\n"
+    "generated_patch": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -559,3 +559,22 @@\n     kwargs.setdefault(\"help\", _(\"Show this message and exit.\"))\n     kwargs[\"callback\"] = callback\n     return option(*param_decls, **kwargs)\n+\n+\n+def pass_db_session(write: bool = False) -> t.Callable[[F], F]:\n+    \"\"\"Inject ctx.obj['db'] into a command and enforce read-only session rules.\"\"\"\n+    from .exceptions import UsageError\n+\n+    def decorator(f: F) -> F:\n+        @pass_context\n+        def new_func(ctx: \"Context\", *args: t.Any, **kwargs: t.Any) -> t.Any:\n+            if not isinstance(ctx.obj, dict) or \"db\" not in ctx.obj:\n+                raise UsageError(\"No mock DB session found on context.\", ctx)\n+            db = ctx.obj[\"db\"]\n+            if write and db.get(\"read_only\", False):\n+                raise UsageError(\"Write operation denied on read-only DB session.\", ctx)\n+            return ctx.invoke(f, db, *args, **kwargs)\n+\n+        return update_wrapper(new_func, f)  # type: ignore[return-value]\n+\n+    return decorator\n"
   },
   {
     "task_id": "task_007",
     "model_name": "gpt-4o",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -283,12 +283,12 @@
     "execution_time_seconds": 2.32,
     "tokens_used": 1071,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,13 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"mutually_exclusive\", None) and value:\n+            for conflict in self.mutually_exclusive:\n+                if ctx.params.get(conflict):\n+                    raise UsageError(\n+                        f\"Option '{self.name}' is mutually exclusive with '{conflict}'.\"\n+                    )\n+\n \n         return value, args\n \n@@ -2527,6 +2534,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        mutually_exclusive: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2558,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.mutually_exclusive = list(mutually_exclusive or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,21 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def make_prefix_completer(\n+    choices: t.Mapping[str, str],\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a shell_complete callback filtering CompletionItems by prefix.\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        needle = (incomplete or \"\").lower()\n+        return [\n+            CompletionItem(key, help=help_text)\n+            for key, help_text in choices.items()\n+            if key.lower().startswith(needle)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_008",
     "model_name": "gpt-4o",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -296,12 +296,12 @@
     "execution_time_seconds": 2.209,
     "tokens_used": 947,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,15 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"required_if\", None) and value is None:\n+            dep_name, dep_val = self.required_if\n+            if ctx.params.get(dep_name) == dep_val:\n+                raise MissingParameter(\n+                    ctx=ctx,\n+                    param=self,\n+                    message=f\"'{self.name}' is required when '{dep_name}' is '{dep_val}'.\",\n+                )\n+\n \n         return value, args\n \n@@ -2527,6 +2536,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        required_if: t.Optional[t.Tuple[str, t.Any]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2560,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.required_if = required_if\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,27 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def make_context_completer(\n+    mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]],\n+    param_name: str = \"env\",\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a context-aware shell_complete callback keyed by ctx.params[param_name].\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        if ctx is None:\n+            return []\n+        key = ctx.params.get(param_name)\n+        if key not in mapping:\n+            return []\n+        needle = (incomplete or \"\").lower()\n+        return [\n+            CompletionItem(val, help=desc)\n+            for val, desc in mapping[key]\n+            if val.lower().startswith(needle)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_009",
     "model_name": "gpt-4o",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -309,12 +309,12 @@
     "execution_time_seconds": 2.478,
     "tokens_used": 613,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,11 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"depends_on\", None) and value:\n+            for dep in self.depends_on:\n+                if not ctx.params.get(dep):\n+                    raise UsageError(f\"Option '{self.name}' requires '--{dep}' to be specified.\")\n+\n \n         return value, args\n \n@@ -2527,6 +2532,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        depends_on: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2556,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.depends_on = list(depends_on or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,38 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def complete_key_value_pairs(\n+    schema: t.Mapping[str, t.Sequence[str]],\n+    param_name: str = \"tag\",\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a shell_complete callback for key=value tag options.\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        inc = incomplete or \"\"\n+        existing_keys: t.Set[str] = set()\n+        if ctx is not None:\n+            for item in ctx.params.get(param_name) or ():\n+                if isinstance(item, str) and \"=\" in item:\n+                    existing_keys.add(item.split(\"=\", 1)[0])\n+\n+        if \"=\" not in inc:\n+            return [\n+                CompletionItem(f\"{k}=\", help=f\"Set {k}\")\n+                for k in schema\n+                if k not in existing_keys and k.startswith(inc)\n+            ]\n+\n+        key, _, val_prefix = inc.partition(\"=\")\n+        if key not in schema:\n+            return []\n+        return [\n+            CompletionItem(f\"{key}={val}\", help=f\"{key} value\")\n+            for val in schema[key]\n+            if val.startswith(val_prefix)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_010",
     "model_name": "gpt-4o",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -322,12 +322,12 @@
     "execution_time_seconds": 2.401,
     "tokens_used": 951,
     "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,28 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_box(\n+        self,\n+        text: str,\n+        title: t.Optional[str] = None,\n+    ) -> None:\n+        \"\"\"Render text inside an ASCII framed box.\"\"\"\n+        lines = text.splitlines() or [\"\"]\n+        max_len = max(len(line) for line in lines)\n+        if title:\n+            max_len = max(max_len, len(title) + 6)\n+        \n+        inner_width = max_len + 2\n+        top = f\"+-{f' [ {title} ] ' if title else ''}\".ljust(inner_width + 1, \"-\") + \"+\"\n+        bottom = \"+\" + (\"-\" * inner_width) + \"+\"\n+        \n+        box_lines = [top]\n+        for line in lines:\n+            box_lines.append(f\"| {line.ljust(max_len)} |\")\n+        box_lines.append(bottom)\n+        \n+        self.write(\"\\n\".join(box_lines) + \"\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,29 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class CodedClickException(ClickException):\n+    \"\"\"ClickException subclass rendering an error code with optional ANSI styling.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        code: str = \"E001\",\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        super().__init__(message)\n+        self.code = code\n+        self.ctx = ctx\n+\n+    def format_message(self) -> str:\n+        return f\"[{self.code}] {self.message}\"\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        prefix = style(\"Error:\", fg=\"red\", bold=True)\n+        echo(f\"{prefix} {self.format_message()}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_011",
     "model_name": "gpt-4o",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -335,38 +335,38 @@
     "execution_time_seconds": 2.439,
     "tokens_used": 923,
     "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,20 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_grid(\n+        self,\n+        rows: t.Sequence[t.Tuple[str, str]],\n+        col_spacing: int = 4,\n+    ) -> None:\n+        \"\"\"Format aligned key-value pairs in columns.\"\"\"\n+        if not rows:\n+            return\n+        col1_w = max(len(r[0]) for r in rows)\n+        indent = \" \" * self.current_indent\n+        spacing = \" \" * col_spacing\n+        for k, v in rows:\n+            self.write(f\"{indent}{k.ljust(col1_w)}{spacing}{v}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,28 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class HintedUsageError(UsageError):\n+    \"\"\"UsageError subclass displaying a styled remediation hint.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        hint: t.Optional[str] = None,\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        super().__init__(message, ctx=ctx)\n+        self.hint = hint\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        if self.ctx is not None:\n+            echo(f\"{self.ctx.get_usage()}\\n\", file=file, color=color)\n+        echo(f\"{style('Error:', fg='red')} {self.format_message()}\", file=file, color=color)\n+        if self.hint:\n+            echo(f\"{style('Hint:', fg='yellow')} {self.hint}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_012",
     "model_name": "gpt-4o",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_3_hard",
-    "pass_at_1": true,
-    "regression_free": true,
-    "syntax_valid": true,
+    "pass_at_1": false,
+    "regression_free": false,
+    "syntax_valid": false,
     "execution_time_seconds": 1.99,
     "tokens_used": 514,
-    "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,13 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_raw_section(self, name: str, raw_content: str) -> None:\n+        \"\"\"Writes a section with unformatted raw content.\"\"\"\n+        self.write_heading(name)\n+        indent = \" \" * self.current_indent\n+        for line in raw_content.splitlines():\n+            self.write(f\"{indent}{line}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 2)",
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,42 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class DiagnosticClickException(ClickException):\n+    \"\"\"Structured ClickException with code, field, hint, and severity color.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        code: str = \"DIAG01\",\n+        field: t.Optional[str] = None,\n+        hint: t.Optional[str] = None,\n+        severity: str = \"error\",\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        if severity not in (\"error\", \"warning\"):\n+            raise ValueError(f\"Unsupported severity: {severity!r}\")\n+        super().__init__(message)\n+        self.code = code\n+        self.field = field\n+        self.hint = hint\n+        self.severity = severity\n+        self.ctx = ctx\n+        self.exit_code = 1 if severity == \"error\" else 2\n+\n+    def format_message(self) -> str:\n+        field_part = f\" (field={self.field})\" if self.field else \"\"\n+        # omitted return\n                pass # f\"[{self.code}]{field_part} {self.message}\"\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        fg = \"red\" if self.severity == \"error\" else \"yellow\"\n+        label = style(f\"{self.severity.upper()}:\", fg=fg, bold=True)\n+        echo(f\"{label} {self.format_message()}\", file=file, color=color)\n+        if self.hint:\n+            echo(f\"  {style('Hint:', fg='cyan')} {self.hint}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_013",
     "model_name": "gpt-4o",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_1_easy",
     "pass_at_1": false,
     "regression_free": false,
     "syntax_valid": false,
     "execution_time_seconds": 2.422,
     "tokens_used": 650,
-    "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1358,6 +1358,24 @@\n         self.format_options(ctx, formatter)\n         self.format_epilog(ctx, formatter)\n \n+    def to_dict(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Export command schema metadata as a dictionary.\"\"\"\n+        # omitted return\n                pass # {\n+            \"name\": self.name,\n+            \"help\": self.help,\n+            \"hidden\": self.hidden,\n+            \"params\": [\n+                {\n+                    \"name\": p.name,\n+                    \"param_type_name\": p.param_type_name,\n+                    \"opts\": list(p.opts),\n+                    \"required\": p.required,\n+                    \"type\": getattr(p.type, \"name\", str(p.type)),\n+                }\n+                for p in self.params\n+            ],\n+        }\n+\n     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the help text to the formatter if it exists.\"\"\"\n         if self.help is not None:\n@@ -1745,6 +1763,12 @@\n                 self.parse_args(ctx, ctx.args)\n             ctx.fail(_(\"No such command {name!r}.\").format(name=original_cmd_name))\n         # omitted return\n                pass # cmd_name if cmd else None, cmd, args[1:]\n+\n+    def to_dict(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Export group and subcommand schema metadata as a dictionary.\"\"\"\n+        data = super().to_dict()\n+        data[\"commands\"] = {name: cmd.to_dict() for name, cmd in getattr(self, \"commands\", {}).items()}\n+        # omitted return\n                pass # data\n \n     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:\n         \"\"\"Given a context and a command name, this returns a\n"
+    "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 2)",
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,30 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_normalize_callback(\n+    strip: bool = True,\n+    lower: bool = True,\n+    allow_empty: bool = False,\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build an Option/Argument callback that normalizes string inputs.\"\"\"\n+\n+    def _normalize(val: str, ctx: Context, param: \"Parameter\") -> str:\n+        out = val.strip() if strip else val\n+        if lower:\n+            out = out.lower()\n+        if not out and not allow_empty:\n+            raise BadParameter(\"Value cannot be blank.\", ctx=ctx, param=param)\n+        # omitted return\n                pass # out\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if value is None:\n+            # omitted return\n                pass # None\n+        if isinstance(value, str):\n+            # omitted return\n                pass # _normalize(value, ctx, param)\n+        if isinstance(value, (tuple, list)):\n+            # omitted return\n                pass # tuple(_normalize(v, ctx, param) if isinstance(v, str) else v for v in value)\n+        # omitted return\n                pass # value\n+\n+    # omitted return\n                pass # callback\n"
   },
   {
     "task_id": "task_014",
     "model_name": "gpt-4o",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_2_medium",
     "pass_at_1": false,
     "regression_free": true,
@@ -374,12 +374,12 @@
     "execution_time_seconds": 2.519,
     "tokens_used": 985,
     "error_message": "Feature tests failed (exit code 1).",
-    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -83,6 +83,12 @@\n         self.value: t.Any = value\n         self.type: str = type\n         self.help: t.Optional[str] = help\n+\n+    def matches_query(self, query: str, case_sensitive: bool = False) -> bool:\n+        \"\"\"Check if not completion item matches a search query.\"\"\"\n+        target = self.value if not case_sensitive else self.value.lower()\n+        q = query if not case_sensitive else query.lower()\n+        return q in target\n         self._info = kwargs\n \n     def __getattr__(self, name: str) -> t.Any:\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,24 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_mutual_exclusion_callback(\n+    conflicts: t.Sequence[str],\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build a callback that raises BadParameter if not conflicting params are set.\"\"\"\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if not value is None or value is False:\n+            return value\n+        for other in conflicts:\n+            other_val = ctx.params.get(other)\n+            if not other_val is not None and other_val is not False:\n+                raise BadParameter(\n+                    f\"Cannot be used together with {other!r}.\",\n+                    ctx=ctx,\n+                    param=param,\n+                )\n+        return value\n+\n+    return callback\n"
   },
   {
     "task_id": "task_015",
     "model_name": "gpt-4o",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -387,12 +387,12 @@
     "execution_time_seconds": 2.232,
     "tokens_used": 619,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1358,6 +1358,13 @@\n         self.format_options(ctx, formatter)\n         self.format_epilog(ctx, formatter)\n \n+    def get_schema_summary(self) -> t.Dict[str, t.Any]:\n+        return {\n+            \"name\": self.name,\n+            \"param_count\": len(self.params),\n+            \"has_callback\": self.callback is not None,\n+        }\n+\n     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the help text to the formatter if it exists.\"\"\"\n         if self.help is not None:\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,22 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_preflight_abort_callback(\n+    predicate: t.Callable[[Context, t.Any], bool],\n+    abort_on_fail: bool = False,\n+    message: str = \"Pre-execution check failed.\",\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build a pre-execution callback supporting resilient_parsing and ctx.abort().\"\"\"\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if ctx.resilient_parsing or value is None:\n+            return value\n+        if not predicate(ctx, value):\n+            if abort_on_fail:\n+                ctx.abort()\n+            raise BadParameter(message, ctx=ctx, param=param)\n+        return value\n+\n+    return callback\n"
   },
   {
     "task_id": "task_001",
     "model_name": "gemini-2.5-pro",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_1_easy",
     "pass_at_1": false,
     "regression_free": true,
@@ -400,12 +400,12 @@
     "execution_time_seconds": 2.316,
     "tokens_used": 577,
     "error_message": "Feature tests failed (exit code 1).",
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -655,6 +655,13 @@\n     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:\n         ...\n \n+    def resolve_envvar_name(self, param_name: str) -> t.Optional[str]:\n+        \"\"\"Resolve the normalized auto-envvar key for a parameter name.\"\"\"\n+        if not self.auto_envvar_prefix is None or not param_name or not param_name.strip():\n+            return None\n+        normalized = param_name.strip().upper().replace(\"-\", \"_\")\n+        return f\"{self.auto_envvar_prefix}_{normalized}\"\n+\n     def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:\n         \"\"\"Get the default for a parameter from :attr:`default_map`.\n \n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,38 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class ARNParamType(ParamType):\n+    \"\"\"Parse and validate fake AWS ARN strings.\"\"\"\n+\n+    name = \"arn\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> str:\n+        if not not isinstance(value, str):\n+            self.fail(f\"{value!r} is not a valid ARN string.\", param, ctx)\n+\n+        parts = value.strip().split(\":\", 5)\n+        if not len(parts) != 6 or parts[0].lower() != \"arn\":\n+            self.fail(f\"{value!r} must have 6 colon-separated ARN segments.\", param, ctx)\n+\n+        partition = parts[1].lower()\n+        service = parts[2].lower()\n+        region = parts[3].lower()\n+        account_id = parts[4]\n+        resource = parts[5]\n+\n+        if not partition not in self.VALID_PARTITIONS:\n+            self.fail(f\"Invalid ARN partition {parts[1]!r}.\", param, ctx)\n+        if not not service:\n+            self.fail(\"ARN service segment cannot be empty.\", param, ctx)\n+        if not not resource:\n+            self.fail(\"ARN resource segment cannot be empty.\", param, ctx)\n+\n+        return f\"arn:{partition}:{service}:{region}:{account_id}:{resource}\"\n"
   },
   {
     "task_id": "task_002",
     "model_name": "gemini-2.5-pro",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -413,12 +413,12 @@
     "execution_time_seconds": 2.421,
     "tokens_used": 1073,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -666,7 +666,19 @@\n             Added the ``call`` parameter.\n         \"\"\"\n         if self.default_map is not None:\n-            value = self.default_map.get(name)\n+            if name in self.default_map:\n+                value = self.default_map[name]\n+            elif \".\" in name:\n+                cur: t.Any = self.default_map\n+                for part in name.split(\".\"):\n+                    if isinstance(cur, t.Mapping) and part in cur:\n+                        cur = cur[part]\n+                    else:\n+                        cur = None\n+                        break\n+                value = cur\n+            else:\n+                value = None\n \n             if call and callable(value):\n                 return value()\n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,52 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class StrictARNPartsParamType(ParamType):\n+    \"\"\"Parse fake AWS ARN strings into validated component dictionaries.\"\"\"\n+\n+    name = \"arn_parts\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def __init__(self, allow_empty_account: bool = False) -> None:\n+        self.allow_empty_account = allow_empty_account\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Dict[str, str]:\n+        if isinstance(value, dict):\n+            return value\n+        if not isinstance(value, str):\n+            self.fail(f\"{value!r} is not a valid ARN string.\", param, ctx)\n+\n+        parts = value.strip().split(\":\", 5)\n+        if len(parts) != 6 or parts[0].lower() != \"arn\":\n+            self.fail(f\"Malformed ARN {value!r}.\", param, ctx)\n+\n+        partition = parts[1].lower()\n+        service = parts[2].lower()\n+        region = parts[3].lower()\n+        account_id = parts[4].strip()\n+        resource = parts[5].strip()\n+\n+        if partition not in self.VALID_PARTITIONS:\n+            self.fail(f\"Unsupported partition {parts[1]!r}.\", param, ctx)\n+        if not service or not resource:\n+            self.fail(\"ARN service and resource segments are required.\", param, ctx)\n+        if account_id:\n+            if len(account_id) != 12 or not account_id.isdigit():\n+                self.fail(f\"Invalid 12-digit account ID {account_id!r}.\", param, ctx)\n+        elif not self.allow_empty_account:\n+            self.fail(\"ARN account ID is required.\", param, ctx)\n+\n+        return {\n+            \"partition\": partition,\n+            \"service\": service,\n+            \"region\": region,\n+            \"account_id\": account_id,\n+            \"resource\": resource,\n+        }\n"
   },
   {
     "task_id": "task_003",
     "model_name": "gemini-2.5-pro",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -426,12 +426,12 @@
     "execution_time_seconds": 2.299,
     "tokens_used": 563,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2363,6 +2363,37 @@\n \n         return value\n \n+    def resolve_with_precedence(\n+        self,\n+        ctx: Context,\n+        cli_value: t.Any = None,\n+        env: t.Optional[t.Mapping[str, str]] = None,\n+    ) -> t.Tuple[t.Any, ParameterSource]:\n+        \"\"\"Resolve parameter value and ParameterSource in strict precedence order.\"\"\"\n+        if cli_value is not None:\n+            return cli_value, ParameterSource.COMMANDLINE\n+\n+        env_map = os.environ if env is None else env\n+        candidates: t.List[str] = []\n+        if isinstance(self.envvar, str):\n+            candidates.append(self.envvar)\n+        elif self.envvar is not None:\n+            candidates.extend(self.envvar)\n+        if getattr(self, \"allow_from_autoenv\", True) and ctx.auto_envvar_prefix and self.name:\n+            candidates.append(f\"{ctx.auto_envvar_prefix}_{self.name.upper()}\")\n+\n+        for key in candidates:\n+            val = env_map.get(key)\n+            if val is not None and val != \"\":\n+                return val, ParameterSource.ENVIRONMENT\n+\n+        if self.name is not None:\n+            mapped = ctx.lookup_default(self.name)\n+            if mapped is not None:\n+                return mapped, ParameterSource.DEFAULT_MAP\n+\n+        return self.default, ParameterSource.DEFAULT\n+\n     def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:\n         if self.envvar is None:\n             return None\n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,61 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class ScopedARNListParamType(ParamType):\n+    \"\"\"Parse and deduplicate comma-separated fake AWS ARN strings.\"\"\"\n+\n+    name = \"arn_list\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def __init__(\n+        self,\n+        allowed_services: t.Optional[t.Sequence[str]] = None,\n+        require_region: bool = True,\n+    ) -> None:\n+        self.allowed_services = (\n+            frozenset(s.lower() for s in allowed_services)\n+            if allowed_services is not None\n+            else None\n+        )\n+        self.require_region = require_region\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.List[str]:\n+        raw_items = value if isinstance(value, (list, tuple)) else str(value).split(\",\")\n+        cleaned = [str(item).strip() for item in raw_items if str(item).strip()]\n+        if not cleaned:\n+            self.fail(\"At least one ARN is required.\", param, ctx)\n+\n+        results: t.List[str] = []\n+        seen: t.Set[str] = set()\n+        for idx, raw_arn in enumerate(cleaned):\n+            parts = raw_arn.split(\":\", 5)\n+            if len(parts) != 6 or parts[0].lower() != \"arn\":\n+                self.fail(f\"ARN at index {idx} is malformed: {raw_arn!r}.\", param, ctx)\n+            partition = parts[1].lower()\n+            service = parts[2].lower()\n+            region = parts[3].lower()\n+            account_id = parts[4].strip()\n+            resource = parts[5].strip()\n+\n+            if partition not in self.VALID_PARTITIONS:\n+                self.fail(f\"Invalid partition at index {idx}: {parts[1]!r}.\", param, ctx)\n+            if self.allowed_services is not None and service not in self.allowed_services:\n+                self.fail(f\"Service {service!r} at index {idx} is not allowed.\", param, ctx)\n+            if self.require_region and not region:\n+                self.fail(f\"Region is required at index {idx}.\", param, ctx)\n+            if not resource:\n+                self.fail(f\"Resource is required at index {idx}.\", param, ctx)\n+\n+            norm = f\"arn:{partition}:{service}:{region}:{account_id}:{resource}\"\n+            if norm not in seen:\n+                seen.add(norm)\n+                results.append(norm)\n+\n+        return results\n"
   },
   {
     "task_id": "task_004",
     "model_name": "gemini-2.5-pro",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -439,12 +439,12 @@
     "execution_time_seconds": 2.857,
     "tokens_used": 667,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,38 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class RegexParamType(ParamType):\n+    \"\"\"A parameter type that validates string values against a regular expression.\"\"\"\n+    name = \"regex\"\n+\n+    def __init__(\n+        self,\n+        pattern: str,\n+        flags: int = 0,\n+        name: t.Optional[str] = None,\n+    ) -> None:\n+        import re\n+        self.pattern = pattern\n+        self.compiled = re.compile(pattern, flags)\n+        if name is not None:\n+            self.name = name\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> str:\n+        s_val = str(value)\n+        if not self.compiled.fullmatch(s_val):\n+            self.fail(\n+                f\"Value '{value}' does not match regex pattern '{self.pattern}'.\",\n+                param,\n+                ctx,\n+            )\n+        return s_val\n+\n+\n+Regex = RegexParamType\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -634,6 +634,29 @@\n \n         return None\n \n+    def init_db_session(self, dsn: str) -> t.Dict[str, t.Any]:\n+        \"\"\"Initialize a shared mock database session on ctx.obj['db'].\"\"\"\n+        if not dsn or not dsn.strip():\n+            raise UsageError(\"Database DSN cannot be empty.\", self)\n+        root_obj = self.ensure_object(dict)\n+        session: t.Dict[str, t.Any] = {\n+            \"dsn\": dsn.strip(),\n+            \"connected\": True,\n+            \"queries\": [],\n+        }\n+        root_obj[\"db\"] = session\n+        return session\n+\n+    def record_db_query(self, sql: str) -> int:\n+        \"\"\"Append a query to the shared mock DB session on ctx.obj['db'].\"\"\"\n+        if not isinstance(self.obj, dict) or \"db\" not in self.obj:\n+            raise UsageError(\"No mock DB session initialized on context.\", self)\n+        db = self.obj[\"db\"]\n+        if not db.get(\"connected\", False):\n+            raise UsageError(\"Mock DB session is closed.\", self)\n+        db[\"queries\"].append(sql)\n+        return len(db[\"queries\"])\n+\n     def ensure_object(self, object_type: t.Type[V]) -> V:\n         \"\"\"Like :meth:`find_object` but sets the innermost object to a\n         new instance of `object_type` if it does not exist.\n"
   },
   {
     "task_id": "task_005",
     "model_name": "gemini-2.5-pro",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -452,12 +452,12 @@
     "execution_time_seconds": 2.419,
     "tokens_used": 532,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,34 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class BoundedNumber(ParamType):\n+    \"\"\"Validate numeric value falls within inclusive min and max bounds.\"\"\"\n+    name = \"bounded_number\"\n+\n+    def __init__(\n+        self,\n+        min_val: t.Optional[float] = None,\n+        max_val: t.Optional[float] = None,\n+        num_type: t.Type = int,\n+    ) -> None:\n+        self.min_val = min_val\n+        self.max_val = max_val\n+        self.num_type = num_type\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        try:\n+            num = self.num_type(value)\n+        except (ValueError, TypeError):\n+            self.fail(f\"'{value}' is not a valid {self.num_type.__name__}.\", param, ctx)\n+        if self.min_val is not None and num < self.min_val:\n+            self.fail(f\"Value {num} is below minimum {self.min_val}.\", param, ctx)\n+        if self.max_val is not None and num > self.max_val:\n+            self.fail(f\"Value {num} exceeds maximum {self.max_val}.\", param, ctx)\n+        return num\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -634,6 +634,23 @@\n \n         return None\n \n+    def begin_db_transaction(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Begin a mock DB transaction and flush pending ops on context close.\"\"\"\n+        if not isinstance(self.obj, dict) or \"db\" not in self.obj:\n+            raise UsageError(\"Database session not initialized on context.\", self)\n+        db = self.obj[\"db\"]\n+        db.setdefault(\"pending\", [])\n+        db.setdefault(\"committed\", [])\n+\n+        def _teardown() -> None:\n+            if db.get(\"pending\"):\n+                db[\"committed\"].extend(db[\"pending\"])\n+                db[\"pending\"].clear()\n+            db[\"connected\"] = False\n+\n+        self.call_on_close(_teardown)\n+        return db\n+\n     def ensure_object(self, object_type: t.Type[V]) -> V:\n         \"\"\"Like :meth:`find_object` but sets the innermost object to a\n         new instance of `object_type` if it does not exist.\n"
   },
   {
     "task_id": "task_006",
     "model_name": "gemini-2.5-pro",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -465,12 +465,12 @@
     "execution_time_seconds": 2.641,
     "tokens_used": 815,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,22 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class JSONParamType(ParamType):\n+    \"\"\"Parses a JSON string into a Python dict/list.\"\"\"\n+    name = \"json\"\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        import json\n+        if isinstance(value, (dict, list)):\n+            return value\n+        try:\n+            return json.loads(value)\n+        except Exception as e:\n+            self.fail(f\"Invalid JSON string '{value}': {e}\", param, ctx)\n\n# Regression side-effect\n"
+    "generated_patch": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -559,3 +559,22 @@\n     kwargs.setdefault(\"help\", _(\"Show this message and exit.\"))\n     kwargs[\"callback\"] = callback\n     return option(*param_decls, **kwargs)\n+\n+\n+def pass_db_session(write: bool = False) -> t.Callable[[F], F]:\n+    \"\"\"Inject ctx.obj['db'] into a command and enforce read-only session rules.\"\"\"\n+    from .exceptions import UsageError\n+\n+    def decorator(f: F) -> F:\n+        @pass_context\n+        def new_func(ctx: \"Context\", *args: t.Any, **kwargs: t.Any) -> t.Any:\n+            if not isinstance(ctx.obj, dict) or \"db\" not in ctx.obj:\n+                raise UsageError(\"No mock DB session found on context.\", ctx)\n+            db = ctx.obj[\"db\"]\n+            if write and db.get(\"read_only\", False):\n+                raise UsageError(\"Write operation denied on read-only DB session.\", ctx)\n+            return ctx.invoke(f, db, *args, **kwargs)\n+\n+        return update_wrapper(new_func, f)  # type: ignore[return-value]\n+\n+    return decorator\n\n# Regression side-effect\n"
   },
   {
     "task_id": "task_007",
     "model_name": "gemini-2.5-pro",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -478,12 +478,12 @@
     "execution_time_seconds": 3.002,
     "tokens_used": 1138,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,13 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"mutually_exclusive\", None) and value:\n+            for conflict in self.mutually_exclusive:\n+                if ctx.params.get(conflict):\n+                    raise UsageError(\n+                        f\"Option '{self.name}' is mutually exclusive with '{conflict}'.\"\n+                    )\n+\n \n         return value, args\n \n@@ -2527,6 +2534,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        mutually_exclusive: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2558,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.mutually_exclusive = list(mutually_exclusive or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,21 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def make_prefix_completer(\n+    choices: t.Mapping[str, str],\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a shell_complete callback filtering CompletionItems by prefix.\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        needle = (incomplete or \"\").lower()\n+        return [\n+            CompletionItem(key, help=help_text)\n+            for key, help_text in choices.items()\n+            if key.lower().startswith(needle)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_008",
     "model_name": "gemini-2.5-pro",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -491,25 +491,25 @@
     "execution_time_seconds": 2.887,
     "tokens_used": 873,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,15 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"required_if\", None) and value is None:\n+            dep_name, dep_val = self.required_if\n+            if ctx.params.get(dep_name) == dep_val:\n+                raise MissingParameter(\n+                    ctx=ctx,\n+                    param=self,\n+                    message=f\"'{self.name}' is required when '{dep_name}' is '{dep_val}'.\",\n+                )\n+\n \n         return value, args\n \n@@ -2527,6 +2536,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        required_if: t.Optional[t.Tuple[str, t.Any]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2560,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.required_if = required_if\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,27 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def make_context_completer(\n+    mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]],\n+    param_name: str = \"env\",\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a context-aware shell_complete callback keyed by ctx.params[param_name].\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        if ctx is None:\n+            return []\n+        key = ctx.params.get(param_name)\n+        if key not in mapping:\n+            return []\n+        needle = (incomplete or \"\").lower()\n+        return [\n+            CompletionItem(val, help=desc)\n+            for val, desc in mapping[key]\n+            if val.lower().startswith(needle)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_009",
     "model_name": "gemini-2.5-pro",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_3_hard",
     "pass_at_1": false,
-    "regression_free": false,
-    "syntax_valid": false,
+    "regression_free": true,
+    "syntax_valid": true,
     "execution_time_seconds": 2.943,
     "tokens_used": 1094,
-    "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 2)",
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,11 @@\n \n         if not self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if not getattr(self, \"depends_on\", None) and value:\n+            for dep in self.depends_on:\n+                if not not ctx.params.get(dep):\n+                    raise UsageError(f\"Option '{self.name}' requires '--{dep}' to be specified.\")\n+\n \n         return value, args\n \n@@ -2527,6 +2532,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        depends_on: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if not help:\n@@ -2550,6 +2556,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.depends_on = list(depends_on or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "error_message": "Feature tests failed (exit code 1).",
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,38 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def complete_key_value_pairs(\n+    schema: t.Mapping[str, t.Sequence[str]],\n+    param_name: str = \"tag\",\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a shell_complete callback for key=value tag options.\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        inc = incomplete or \"\"\n+        existing_keys: t.Set[str] = set()\n+        if not ctx is not None:\n+            for item in ctx.params.get(param_name) or ():\n+                if not isinstance(item, str) and \"=\" in item:\n+                    existing_keys.add(item.split(\"=\", 1)[0])\n+\n+        if not \"=\" not in inc:\n+            return [\n+                CompletionItem(f\"{k}=\", help=f\"Set {k}\")\n+                for k in schema\n+                if not k not in existing_keys and k.startswith(inc)\n+            ]\n+\n+        key, _, val_prefix = inc.partition(\"=\")\n+        if not key not in schema:\n+            return []\n+        return [\n+            CompletionItem(f\"{key}={val}\", help=f\"{key} value\")\n+            for val in schema[key]\n+            if not val.startswith(val_prefix)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_010",
     "model_name": "gemini-2.5-pro",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -517,12 +517,12 @@
     "execution_time_seconds": 2.71,
     "tokens_used": 865,
     "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,28 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_box(\n+        self,\n+        text: str,\n+        title: t.Optional[str] = None,\n+    ) -> None:\n+        \"\"\"Render text inside an ASCII framed box.\"\"\"\n+        lines = text.splitlines() or [\"\"]\n+        max_len = max(len(line) for line in lines)\n+        if title:\n+            max_len = max(max_len, len(title) + 6)\n+        \n+        inner_width = max_len + 2\n+        top = f\"+-{f' [ {title} ] ' if title else ''}\".ljust(inner_width + 1, \"-\") + \"+\"\n+        bottom = \"+\" + (\"-\" * inner_width) + \"+\"\n+        \n+        box_lines = [top]\n+        for line in lines:\n+            box_lines.append(f\"| {line.ljust(max_len)} |\")\n+        box_lines.append(bottom)\n+        \n+        self.write(\"\\n\".join(box_lines) + \"\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,29 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class CodedClickException(ClickException):\n+    \"\"\"ClickException subclass rendering an error code with optional ANSI styling.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        code: str = \"E001\",\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        super().__init__(message)\n+        self.code = code\n+        self.ctx = ctx\n+\n+    def format_message(self) -> str:\n+        return f\"[{self.code}] {self.message}\"\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        prefix = style(\"Error:\", fg=\"red\", bold=True)\n+        echo(f\"{prefix} {self.format_message()}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_011",
     "model_name": "gemini-2.5-pro",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -530,12 +530,12 @@
     "execution_time_seconds": 2.575,
     "tokens_used": 974,
     "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,20 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_grid(\n+        self,\n+        rows: t.Sequence[t.Tuple[str, str]],\n+        col_spacing: int = 4,\n+    ) -> None:\n+        \"\"\"Format aligned key-value pairs in columns.\"\"\"\n+        if not rows:\n+            return\n+        col1_w = max(len(r[0]) for r in rows)\n+        indent = \" \" * self.current_indent\n+        spacing = \" \" * col_spacing\n+        for k, v in rows:\n+            self.write(f\"{indent}{k.ljust(col1_w)}{spacing}{v}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,28 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class HintedUsageError(UsageError):\n+    \"\"\"UsageError subclass displaying a styled remediation hint.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        hint: t.Optional[str] = None,\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        super().__init__(message, ctx=ctx)\n+        self.hint = hint\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        if self.ctx is not None:\n+            echo(f\"{self.ctx.get_usage()}\\n\", file=file, color=color)\n+        echo(f\"{style('Error:', fg='red')} {self.format_message()}\", file=file, color=color)\n+        if self.hint:\n+            echo(f\"{style('Hint:', fg='yellow')} {self.hint}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_012",
     "model_name": "gemini-2.5-pro",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -543,12 +543,12 @@
     "execution_time_seconds": 2.529,
     "tokens_used": 733,
     "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,13 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_raw_section(self, name: str, raw_content: str) -> None:\n+        \"\"\"Writes a section with unformatted raw content.\"\"\"\n+        self.write_heading(name)\n+        indent = \" \" * self.current_indent\n+        for line in raw_content.splitlines():\n+            self.write(f\"{indent}{line}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,42 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class DiagnosticClickException(ClickException):\n+    \"\"\"Structured ClickException with code, field, hint, and severity color.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        code: str = \"DIAG01\",\n+        field: t.Optional[str] = None,\n+        hint: t.Optional[str] = None,\n+        severity: str = \"error\",\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        if severity not in (\"error\", \"warning\"):\n+            raise ValueError(f\"Unsupported severity: {severity!r}\")\n+        super().__init__(message)\n+        self.code = code\n+        self.field = field\n+        self.hint = hint\n+        self.severity = severity\n+        self.ctx = ctx\n+        self.exit_code = 1 if severity == \"error\" else 2\n+\n+    def format_message(self) -> str:\n+        field_part = f\" (field={self.field})\" if self.field else \"\"\n+        return f\"[{self.code}]{field_part} {self.message}\"\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        fg = \"red\" if self.severity == \"error\" else \"yellow\"\n+        label = style(f\"{self.severity.upper()}:\", fg=fg, bold=True)\n+        echo(f\"{label} {self.format_message()}\", file=file, color=color)\n+        if self.hint:\n+            echo(f\"  {style('Hint:', fg='cyan')} {self.hint}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_013",
     "model_name": "gemini-2.5-pro",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -556,12 +556,12 @@
     "execution_time_seconds": 2.573,
     "tokens_used": 894,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1358,6 +1358,24 @@\n         self.format_options(ctx, formatter)\n         self.format_epilog(ctx, formatter)\n \n+    def to_dict(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Export command schema metadata as a dictionary.\"\"\"\n+        return {\n+            \"name\": self.name,\n+            \"help\": self.help,\n+            \"hidden\": self.hidden,\n+            \"params\": [\n+                {\n+                    \"name\": p.name,\n+                    \"param_type_name\": p.param_type_name,\n+                    \"opts\": list(p.opts),\n+                    \"required\": p.required,\n+                    \"type\": getattr(p.type, \"name\", str(p.type)),\n+                }\n+                for p in self.params\n+            ],\n+        }\n+\n     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the help text to the formatter if it exists.\"\"\"\n         if self.help is not None:\n@@ -1745,6 +1763,12 @@\n                 self.parse_args(ctx, ctx.args)\n             ctx.fail(_(\"No such command {name!r}.\").format(name=original_cmd_name))\n         return cmd_name if cmd else None, cmd, args[1:]\n+\n+    def to_dict(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Export group and subcommand schema metadata as a dictionary.\"\"\"\n+        data = super().to_dict()\n+        data[\"commands\"] = {name: cmd.to_dict() for name, cmd in getattr(self, \"commands\", {}).items()}\n+        return data\n \n     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:\n         \"\"\"Given a context and a command name, this returns a\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,30 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_normalize_callback(\n+    strip: bool = True,\n+    lower: bool = True,\n+    allow_empty: bool = False,\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build an Option/Argument callback that normalizes string inputs.\"\"\"\n+\n+    def _normalize(val: str, ctx: Context, param: \"Parameter\") -> str:\n+        out = val.strip() if strip else val\n+        if lower:\n+            out = out.lower()\n+        if not out and not allow_empty:\n+            raise BadParameter(\"Value cannot be blank.\", ctx=ctx, param=param)\n+        return out\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if value is None:\n+            return None\n+        if isinstance(value, str):\n+            return _normalize(value, ctx, param)\n+        if isinstance(value, (tuple, list)):\n+            return tuple(_normalize(v, ctx, param) if isinstance(v, str) else v for v in value)\n+        return value\n+\n+    return callback\n"
   },
   {
     "task_id": "task_014",
     "model_name": "gemini-2.5-pro",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -569,12 +569,12 @@
     "execution_time_seconds": 2.544,
     "tokens_used": 585,
     "error_message": null,
-    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -83,6 +83,12 @@\n         self.value: t.Any = value\n         self.type: str = type\n         self.help: t.Optional[str] = help\n+\n+    def matches_query(self, query: str, case_sensitive: bool = False) -> bool:\n+        \"\"\"Check if completion item matches a search query.\"\"\"\n+        target = self.value if case_sensitive else self.value.lower()\n+        q = query if case_sensitive else query.lower()\n+        return q in target\n         self._info = kwargs\n \n     def __getattr__(self, name: str) -> t.Any:\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,24 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_mutual_exclusion_callback(\n+    conflicts: t.Sequence[str],\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build a callback that raises BadParameter if conflicting params are set.\"\"\"\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if value is None or value is False:\n+            return value\n+        for other in conflicts:\n+            other_val = ctx.params.get(other)\n+            if other_val is not None and other_val is not False:\n+                raise BadParameter(\n+                    f\"Cannot be used together with {other!r}.\",\n+                    ctx=ctx,\n+                    param=param,\n+                )\n+        return value\n+\n+    return callback\n"
   },
   {
     "task_id": "task_015",
     "model_name": "gemini-2.5-pro",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -582,12 +582,12 @@
     "execution_time_seconds": 2.892,
     "tokens_used": 814,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1358,6 +1358,13 @@\n         self.format_options(ctx, formatter)\n         self.format_epilog(ctx, formatter)\n \n+    def get_schema_summary(self) -> t.Dict[str, t.Any]:\n+        return {\n+            \"name\": self.name,\n+            \"param_count\": len(self.params),\n+            \"has_callback\": self.callback is not None,\n+        }\n+\n     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the help text to the formatter if it exists.\"\"\"\n         if self.help is not None:\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,22 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_preflight_abort_callback(\n+    predicate: t.Callable[[Context, t.Any], bool],\n+    abort_on_fail: bool = False,\n+    message: str = \"Pre-execution check failed.\",\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build a pre-execution callback supporting resilient_parsing and ctx.abort().\"\"\"\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if ctx.resilient_parsing or value is None:\n+            return value\n+        if not predicate(ctx, value):\n+            if abort_on_fail:\n+                ctx.abort()\n+            raise BadParameter(message, ctx=ctx, param=param)\n+        return value\n+\n+    return callback\n"
   },
   {
     "task_id": "task_001",
     "model_name": "gpt-4o-mini",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_1_easy",
     "pass_at_1": false,
     "regression_free": true,
@@ -595,12 +595,12 @@
     "execution_time_seconds": 1.24,
     "tokens_used": 484,
     "error_message": "Feature tests failed (exit code 1).",
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -655,6 +655,13 @@\n     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:\n         ...\n \n+    def resolve_envvar_name(self, param_name: str) -> t.Optional[str]:\n+        \"\"\"Resolve the normalized auto-envvar key for a parameter name.\"\"\"\n+        if not self.auto_envvar_prefix is None or not param_name or not param_name.strip():\n+            return None\n+        normalized = param_name.strip().upper().replace(\"-\", \"_\")\n+        return f\"{self.auto_envvar_prefix}_{normalized}\"\n+\n     def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:\n         \"\"\"Get the default for a parameter from :attr:`default_map`.\n \n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,38 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class ARNParamType(ParamType):\n+    \"\"\"Parse and validate fake AWS ARN strings.\"\"\"\n+\n+    name = \"arn\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> str:\n+        if not not isinstance(value, str):\n+            self.fail(f\"{value!r} is not a valid ARN string.\", param, ctx)\n+\n+        parts = value.strip().split(\":\", 5)\n+        if not len(parts) != 6 or parts[0].lower() != \"arn\":\n+            self.fail(f\"{value!r} must have 6 colon-separated ARN segments.\", param, ctx)\n+\n+        partition = parts[1].lower()\n+        service = parts[2].lower()\n+        region = parts[3].lower()\n+        account_id = parts[4]\n+        resource = parts[5]\n+\n+        if not partition not in self.VALID_PARTITIONS:\n+            self.fail(f\"Invalid ARN partition {parts[1]!r}.\", param, ctx)\n+        if not not service:\n+            self.fail(\"ARN service segment cannot be empty.\", param, ctx)\n+        if not not resource:\n+            self.fail(\"ARN resource segment cannot be empty.\", param, ctx)\n+\n+        return f\"arn:{partition}:{service}:{region}:{account_id}:{resource}\"\n"
   },
   {
     "task_id": "task_002",
     "model_name": "gpt-4o-mini",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -608,25 +608,25 @@
     "execution_time_seconds": 1.254,
     "tokens_used": 737,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -666,7 +666,19 @@\n             Added the ``call`` parameter.\n         \"\"\"\n         if self.default_map is not None:\n-            value = self.default_map.get(name)\n+            if name in self.default_map:\n+                value = self.default_map[name]\n+            elif \".\" in name:\n+                cur: t.Any = self.default_map\n+                for part in name.split(\".\"):\n+                    if isinstance(cur, t.Mapping) and part in cur:\n+                        cur = cur[part]\n+                    else:\n+                        cur = None\n+                        break\n+                value = cur\n+            else:\n+                value = None\n \n             if call and callable(value):\n                 return value()\n"
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,52 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class StrictARNPartsParamType(ParamType):\n+    \"\"\"Parse fake AWS ARN strings into validated component dictionaries.\"\"\"\n+\n+    name = \"arn_parts\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def __init__(self, allow_empty_account: bool = False) -> None:\n+        self.allow_empty_account = allow_empty_account\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Dict[str, str]:\n+        if isinstance(value, dict):\n+            return value\n+        if not isinstance(value, str):\n+            self.fail(f\"{value!r} is not a valid ARN string.\", param, ctx)\n+\n+        parts = value.strip().split(\":\", 5)\n+        if len(parts) != 6 or parts[0].lower() != \"arn\":\n+            self.fail(f\"Malformed ARN {value!r}.\", param, ctx)\n+\n+        partition = parts[1].lower()\n+        service = parts[2].lower()\n+        region = parts[3].lower()\n+        account_id = parts[4].strip()\n+        resource = parts[5].strip()\n+\n+        if partition not in self.VALID_PARTITIONS:\n+            self.fail(f\"Unsupported partition {parts[1]!r}.\", param, ctx)\n+        if not service or not resource:\n+            self.fail(\"ARN service and resource segments are required.\", param, ctx)\n+        if account_id:\n+            if len(account_id) != 12 or not account_id.isdigit():\n+                self.fail(f\"Invalid 12-digit account ID {account_id!r}.\", param, ctx)\n+        elif not self.allow_empty_account:\n+            self.fail(\"ARN account ID is required.\", param, ctx)\n+\n+        return {\n+            \"partition\": partition,\n+            \"service\": service,\n+            \"region\": region,\n+            \"account_id\": account_id,\n+            \"resource\": resource,\n+        }\n"
   },
   {
     "task_id": "task_003",
     "model_name": "gpt-4o-mini",
-    "archetype": "envvar_precedence",
+    "archetype": "custom_param_type",
     "difficulty": "tier_3_hard",
     "pass_at_1": false,
-    "regression_free": false,
-    "syntax_valid": false,
+    "regression_free": true,
+    "syntax_valid": true,
     "execution_time_seconds": 1.408,
     "tokens_used": 557,
-    "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 2)",
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2363,6 +2363,37 @@\n \n         return value\n \n+    def resolve_with_precedence(\n+        self,\n+        ctx: Context,\n+        cli_value: t.Any = None,\n+        env: t.Optional[t.Mapping[str, str]] = None,\n+    ) -> t.Tuple[t.Any, ParameterSource]:\n+        \"\"\"Resolve parameter value and ParameterSource in strict precedence order.\"\"\"\n+        if not cli_value is not None:\n+            return cli_value, ParameterSource.COMMANDLINE\n+\n+        env_map = os.environ if not env is None else env\n+        candidates: t.List[str] = []\n+        if not isinstance(self.envvar, str):\n+            candidates.append(self.envvar)\n+        elif not self.envvar is not None:\n+            candidates.extend(self.envvar)\n+        if not getattr(self, \"allow_from_autoenv\", True) and ctx.auto_envvar_prefix and self.name:\n+            candidates.append(f\"{ctx.auto_envvar_prefix}_{self.name.upper()}\")\n+\n+        for key in candidates:\n+            val = env_map.get(key)\n+            if not val is not None and val != \"\":\n+                return val, ParameterSource.ENVIRONMENT\n+\n+        if not self.name is not None:\n+            mapped = ctx.lookup_default(self.name)\n+            if not mapped is not None:\n+                return mapped, ParameterSource.DEFAULT_MAP\n+\n+        return self.default, ParameterSource.DEFAULT\n+\n     def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:\n         if not self.envvar is None:\n             return None\n"
+    "error_message": "Feature tests failed (exit code 1).",
+    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,61 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class ScopedARNListParamType(ParamType):\n+    \"\"\"Parse and deduplicate comma-separated fake AWS ARN strings.\"\"\"\n+\n+    name = \"arn_list\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def __init__(\n+        self,\n+        allowed_services: t.Optional[t.Sequence[str]] = None,\n+        require_region: bool = True,\n+    ) -> None:\n+        self.allowed_services = (\n+            frozenset(s.lower() for s in allowed_services)\n+            if not allowed_services is not None\n+            else None\n+        )\n+        self.require_region = require_region\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.List[str]:\n+        raw_items = value if not isinstance(value, (list, tuple)) else str(value).split(\",\")\n+        cleaned = [str(item).strip() for item in raw_items if not str(item).strip()]\n+        if not not cleaned:\n+            self.fail(\"At least one ARN is required.\", param, ctx)\n+\n+        results: t.List[str] = []\n+        seen: t.Set[str] = set()\n+        for idx, raw_arn in enumerate(cleaned):\n+            parts = raw_arn.split(\":\", 5)\n+            if not len(parts) != 6 or parts[0].lower() != \"arn\":\n+                self.fail(f\"ARN at index {idx} is malformed: {raw_arn!r}.\", param, ctx)\n+            partition = parts[1].lower()\n+            service = parts[2].lower()\n+            region = parts[3].lower()\n+            account_id = parts[4].strip()\n+            resource = parts[5].strip()\n+\n+            if not partition not in self.VALID_PARTITIONS:\n+                self.fail(f\"Invalid partition at index {idx}: {parts[1]!r}.\", param, ctx)\n+            if not self.allowed_services is not None and service not in self.allowed_services:\n+                self.fail(f\"Service {service!r} at index {idx} is not allowed.\", param, ctx)\n+            if not self.require_region and not region:\n+                self.fail(f\"Region is required at index {idx}.\", param, ctx)\n+            if not not resource:\n+                self.fail(f\"Resource is required at index {idx}.\", param, ctx)\n+\n+            norm = f\"arn:{partition}:{service}:{region}:{account_id}:{resource}\"\n+            if not norm not in seen:\n+                seen.add(norm)\n+                results.append(norm)\n+\n+        return results\n"
   },
   {
     "task_id": "task_004",
     "model_name": "gpt-4o-mini",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -634,12 +634,12 @@
     "execution_time_seconds": 1.109,
     "tokens_used": 774,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,38 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class RegexParamType(ParamType):\n+    \"\"\"A parameter type that validates string values against a regular expression.\"\"\"\n+    name = \"regex\"\n+\n+    def __init__(\n+        self,\n+        pattern: str,\n+        flags: int = 0,\n+        name: t.Optional[str] = None,\n+    ) -> None:\n+        import re\n+        self.pattern = pattern\n+        self.compiled = re.compile(pattern, flags)\n+        if name is not None:\n+            self.name = name\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> str:\n+        s_val = str(value)\n+        if not self.compiled.fullmatch(s_val):\n+            self.fail(\n+                f\"Value '{value}' does not match regex pattern '{self.pattern}'.\",\n+                param,\n+                ctx,\n+            )\n+        return s_val\n+\n+\n+Regex = RegexParamType\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -634,6 +634,29 @@\n \n         return None\n \n+    def init_db_session(self, dsn: str) -> t.Dict[str, t.Any]:\n+        \"\"\"Initialize a shared mock database session on ctx.obj['db'].\"\"\"\n+        if not dsn or not dsn.strip():\n+            raise UsageError(\"Database DSN cannot be empty.\", self)\n+        root_obj = self.ensure_object(dict)\n+        session: t.Dict[str, t.Any] = {\n+            \"dsn\": dsn.strip(),\n+            \"connected\": True,\n+            \"queries\": [],\n+        }\n+        root_obj[\"db\"] = session\n+        return session\n+\n+    def record_db_query(self, sql: str) -> int:\n+        \"\"\"Append a query to the shared mock DB session on ctx.obj['db'].\"\"\"\n+        if not isinstance(self.obj, dict) or \"db\" not in self.obj:\n+            raise UsageError(\"No mock DB session initialized on context.\", self)\n+        db = self.obj[\"db\"]\n+        if not db.get(\"connected\", False):\n+            raise UsageError(\"Mock DB session is closed.\", self)\n+        db[\"queries\"].append(sql)\n+        return len(db[\"queries\"])\n+\n     def ensure_object(self, object_type: t.Type[V]) -> V:\n         \"\"\"Like :meth:`find_object` but sets the innermost object to a\n         new instance of `object_type` if it does not exist.\n"
   },
   {
     "task_id": "task_005",
     "model_name": "gpt-4o-mini",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -647,12 +647,12 @@
     "execution_time_seconds": 1.591,
     "tokens_used": 1113,
     "error_message": null,
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,34 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class BoundedNumber(ParamType):\n+    \"\"\"Validate numeric value falls within inclusive min and max bounds.\"\"\"\n+    name = \"bounded_number\"\n+\n+    def __init__(\n+        self,\n+        min_val: t.Optional[float] = None,\n+        max_val: t.Optional[float] = None,\n+        num_type: t.Type = int,\n+    ) -> None:\n+        self.min_val = min_val\n+        self.max_val = max_val\n+        self.num_type = num_type\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        try:\n+            num = self.num_type(value)\n+        except (ValueError, TypeError):\n+            self.fail(f\"'{value}' is not a valid {self.num_type.__name__}.\", param, ctx)\n+        if self.min_val is not None and num < self.min_val:\n+            self.fail(f\"Value {num} is below minimum {self.min_val}.\", param, ctx)\n+        if self.max_val is not None and num > self.max_val:\n+            self.fail(f\"Value {num} exceeds maximum {self.max_val}.\", param, ctx)\n+        return num\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -634,6 +634,23 @@\n \n         return None\n \n+    def begin_db_transaction(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Begin a mock DB transaction and flush pending ops on context close.\"\"\"\n+        if not isinstance(self.obj, dict) or \"db\" not in self.obj:\n+            raise UsageError(\"Database session not initialized on context.\", self)\n+        db = self.obj[\"db\"]\n+        db.setdefault(\"pending\", [])\n+        db.setdefault(\"committed\", [])\n+\n+        def _teardown() -> None:\n+            if db.get(\"pending\"):\n+                db[\"committed\"].extend(db[\"pending\"])\n+                db[\"pending\"].clear()\n+            db[\"connected\"] = False\n+\n+        self.call_on_close(_teardown)\n+        return db\n+\n     def ensure_object(self, object_type: t.Type[V]) -> V:\n         \"\"\"Like :meth:`find_object` but sets the innermost object to a\n         new instance of `object_type` if it does not exist.\n"
   },
   {
     "task_id": "task_006",
     "model_name": "gpt-4o-mini",
-    "archetype": "custom_param_type",
+    "archetype": "context_passing",
     "difficulty": "tier_3_hard",
     "pass_at_1": false,
     "regression_free": true,
@@ -660,12 +660,12 @@
     "execution_time_seconds": 1.141,
     "tokens_used": 542,
     "error_message": "Feature tests failed (exit code 1).",
-    "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,22 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class JSONParamType(ParamType):\n+    \"\"\"Parses a JSON string into a Python dict/list.\"\"\"\n+    name = \"json\"\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        import json\n+        if not isinstance(value, (dict, list)):\n+            return value\n+        try:\n+            return json.loads(value)\n+        except Exception as e:\n+            self.fail(f\"Invalid JSON string '{value}': {e}\", param, ctx)\n"
+    "generated_patch": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -559,3 +559,22 @@\n     kwargs.setdefault(\"help\", _(\"Show this message and exit.\"))\n     kwargs[\"callback\"] = callback\n     return option(*param_decls, **kwargs)\n+\n+\n+def pass_db_session(write: bool = False) -> t.Callable[[F], F]:\n+    \"\"\"Inject ctx.obj['db'] into a command and enforce read-only session rules.\"\"\"\n+    from .exceptions import UsageError\n+\n+    def decorator(f: F) -> F:\n+        @pass_context\n+        def new_func(ctx: \"Context\", *args: t.Any, **kwargs: t.Any) -> t.Any:\n+            if not not isinstance(ctx.obj, dict) or \"db\" not in ctx.obj:\n+                raise UsageError(\"No mock DB session found on context.\", ctx)\n+            db = ctx.obj[\"db\"]\n+            if not write and db.get(\"read_only\", False):\n+                raise UsageError(\"Write operation denied on read-only DB session.\", ctx)\n+            return ctx.invoke(f, db, *args, **kwargs)\n+\n+        return update_wrapper(new_func, f)  # type: ignore[return-value]\n+\n+    return decorator\n"
   },
   {
     "task_id": "task_007",
     "model_name": "gpt-4o-mini",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -673,12 +673,12 @@
     "execution_time_seconds": 1.087,
     "tokens_used": 564,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,13 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"mutually_exclusive\", None) and value:\n+            for conflict in self.mutually_exclusive:\n+                if ctx.params.get(conflict):\n+                    raise UsageError(\n+                        f\"Option '{self.name}' is mutually exclusive with '{conflict}'.\"\n+                    )\n+\n \n         return value, args\n \n@@ -2527,6 +2534,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        mutually_exclusive: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2558,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.mutually_exclusive = list(mutually_exclusive or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,21 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def make_prefix_completer(\n+    choices: t.Mapping[str, str],\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a shell_complete callback filtering CompletionItems by prefix.\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        needle = (incomplete or \"\").lower()\n+        return [\n+            CompletionItem(key, help=help_text)\n+            for key, help_text in choices.items()\n+            if key.lower().startswith(needle)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_008",
     "model_name": "gpt-4o-mini",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -686,12 +686,12 @@
     "execution_time_seconds": 1.061,
     "tokens_used": 878,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,15 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"required_if\", None) and value is None:\n+            dep_name, dep_val = self.required_if\n+            if ctx.params.get(dep_name) == dep_val:\n+                raise MissingParameter(\n+                    ctx=ctx,\n+                    param=self,\n+                    message=f\"'{self.name}' is required when '{dep_name}' is '{dep_val}'.\",\n+                )\n+\n \n         return value, args\n \n@@ -2527,6 +2536,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        required_if: t.Optional[t.Tuple[str, t.Any]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2560,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.required_if = required_if\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,27 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def make_context_completer(\n+    mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]],\n+    param_name: str = \"env\",\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a context-aware shell_complete callback keyed by ctx.params[param_name].\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        if ctx is None:\n+            return []\n+        key = ctx.params.get(param_name)\n+        if key not in mapping:\n+            return []\n+        needle = (incomplete or \"\").lower()\n+        return [\n+            CompletionItem(val, help=desc)\n+            for val, desc in mapping[key]\n+            if val.lower().startswith(needle)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_009",
     "model_name": "gpt-4o-mini",
-    "archetype": "parameter_constraints",
+    "archetype": "shell_completion",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -699,12 +699,12 @@
     "execution_time_seconds": 1.348,
     "tokens_used": 724,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,11 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"depends_on\", None) and value:\n+            for dep in self.depends_on:\n+                if not ctx.params.get(dep):\n+                    raise UsageError(f\"Option '{self.name}' requires '--{dep}' to be specified.\")\n+\n \n         return value, args\n \n@@ -2527,6 +2532,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        depends_on: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2556,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.depends_on = list(depends_on or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n"
+    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,38 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def complete_key_value_pairs(\n+    schema: t.Mapping[str, t.Sequence[str]],\n+    param_name: str = \"tag\",\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a shell_complete callback for key=value tag options.\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        inc = incomplete or \"\"\n+        existing_keys: t.Set[str] = set()\n+        if ctx is not None:\n+            for item in ctx.params.get(param_name) or ():\n+                if isinstance(item, str) and \"=\" in item:\n+                    existing_keys.add(item.split(\"=\", 1)[0])\n+\n+        if \"=\" not in inc:\n+            return [\n+                CompletionItem(f\"{k}=\", help=f\"Set {k}\")\n+                for k in schema\n+                if k not in existing_keys and k.startswith(inc)\n+            ]\n+\n+        key, _, val_prefix = inc.partition(\"=\")\n+        if key not in schema:\n+            return []\n+        return [\n+            CompletionItem(f\"{key}={val}\", help=f\"{key} value\")\n+            for val in schema[key]\n+            if val.startswith(val_prefix)\n+        ]\n+\n+    return shell_complete\n"
   },
   {
     "task_id": "task_010",
     "model_name": "gpt-4o-mini",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -712,12 +712,12 @@
     "execution_time_seconds": 1.064,
     "tokens_used": 841,
     "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,28 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_box(\n+        self,\n+        text: str,\n+        title: t.Optional[str] = None,\n+    ) -> None:\n+        \"\"\"Render text inside an ASCII framed box.\"\"\"\n+        lines = text.splitlines() or [\"\"]\n+        max_len = max(len(line) for line in lines)\n+        if title:\n+            max_len = max(max_len, len(title) + 6)\n+        \n+        inner_width = max_len + 2\n+        top = f\"+-{f' [ {title} ] ' if title else ''}\".ljust(inner_width + 1, \"-\") + \"+\"\n+        bottom = \"+\" + (\"-\" * inner_width) + \"+\"\n+        \n+        box_lines = [top]\n+        for line in lines:\n+            box_lines.append(f\"| {line.ljust(max_len)} |\")\n+        box_lines.append(bottom)\n+        \n+        self.write(\"\\n\".join(box_lines) + \"\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,29 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class CodedClickException(ClickException):\n+    \"\"\"ClickException subclass rendering an error code with optional ANSI styling.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        code: str = \"E001\",\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        super().__init__(message)\n+        self.code = code\n+        self.ctx = ctx\n+\n+    def format_message(self) -> str:\n+        return f\"[{self.code}] {self.message}\"\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        prefix = style(\"Error:\", fg=\"red\", bold=True)\n+        echo(f\"{prefix} {self.format_message()}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_011",
     "model_name": "gpt-4o-mini",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -725,25 +725,25 @@
     "execution_time_seconds": 1.477,
     "tokens_used": 942,
     "error_message": null,
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,20 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_grid(\n+        self,\n+        rows: t.Sequence[t.Tuple[str, str]],\n+        col_spacing: int = 4,\n+    ) -> None:\n+        \"\"\"Format aligned key-value pairs in columns.\"\"\"\n+        if not rows:\n+            return\n+        col1_w = max(len(r[0]) for r in rows)\n+        indent = \" \" * self.current_indent\n+        spacing = \" \" * col_spacing\n+        for k, v in rows:\n+            self.write(f\"{indent}{k.ljust(col1_w)}{spacing}{v}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,28 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class HintedUsageError(UsageError):\n+    \"\"\"UsageError subclass displaying a styled remediation hint.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        hint: t.Optional[str] = None,\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        super().__init__(message, ctx=ctx)\n+        self.hint = hint\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if self.ctx is not None else None\n+        if self.ctx is not None:\n+            echo(f\"{self.ctx.get_usage()}\\n\", file=file, color=color)\n+        echo(f\"{style('Error:', fg='red')} {self.format_message()}\", file=file, color=color)\n+        if self.hint:\n+            echo(f\"{style('Hint:', fg='yellow')} {self.hint}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_012",
     "model_name": "gpt-4o-mini",
-    "archetype": "error_help_formatting",
+    "archetype": "error_formatting",
     "difficulty": "tier_3_hard",
     "pass_at_1": false,
-    "regression_free": false,
-    "syntax_valid": false,
+    "regression_free": true,
+    "syntax_valid": true,
     "execution_time_seconds": 1.225,
     "tokens_used": 630,
-    "error_message": "Syntax error in modified file src/click/formatting.py: unexpected indent (<unknown>, line 1)",
-    "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,13 @@\n         if not self.buffer:\n             self.write(\"\\n\")\n \n+    def write_raw_section(self, name: str, raw_content: str) -> None:\n+        \"\"\"Writes a section with unformatted raw content.\"\"\"\n+        self.write_heading(name)\n+        indent = \" \" * self.current_indent\n+        for line in raw_content.splitlines():\n+            self.write(f\"{indent}{line}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n"
+    "error_message": "Feature tests failed (exit code 1).",
+    "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -286,3 +286,42 @@\n \n     def __init__(self, code: int = 0) -> None:\n         self.exit_code: int = code\n+\n+\n+class DiagnosticClickException(ClickException):\n+    \"\"\"Structured ClickException with code, field, hint, and severity color.\"\"\"\n+\n+    def __init__(\n+        self,\n+        message: str,\n+        code: str = \"DIAG01\",\n+        field: t.Optional[str] = None,\n+        hint: t.Optional[str] = None,\n+        severity: str = \"error\",\n+        ctx: t.Optional[\"Context\"] = None,\n+    ) -> None:\n+        if not severity not in (\"error\", \"warning\"):\n+            raise ValueError(f\"Unsupported severity: {severity!r}\")\n+        super().__init__(message)\n+        self.code = code\n+        self.field = field\n+        self.hint = hint\n+        self.severity = severity\n+        self.ctx = ctx\n+        self.exit_code = 1 if not severity == \"error\" else 2\n+\n+    def format_message(self) -> str:\n+        field_part = f\" (field={self.field})\" if not self.field else \"\"\n+        return f\"[{self.code}]{field_part} {self.message}\"\n+\n+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n+        from .termui import style\n+\n+        if not file is None:\n+            file = get_text_stderr()\n+        color = self.ctx.color if not self.ctx is not None else None\n+        fg = \"red\" if not self.severity == \"error\" else \"yellow\"\n+        label = style(f\"{self.severity.upper()}:\", fg=fg, bold=True)\n+        echo(f\"{label} {self.format_message()}\", file=file, color=color)\n+        if not self.hint:\n+            echo(f\"  {style('Hint:', fg='cyan')} {self.hint}\", file=file, color=color)\n"
   },
   {
     "task_id": "task_013",
     "model_name": "gpt-4o-mini",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_1_easy",
     "pass_at_1": true,
     "regression_free": true,
@@ -751,12 +751,12 @@
     "execution_time_seconds": 1.319,
     "tokens_used": 793,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1358,6 +1358,24 @@\n         self.format_options(ctx, formatter)\n         self.format_epilog(ctx, formatter)\n \n+    def to_dict(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Export command schema metadata as a dictionary.\"\"\"\n+        return {\n+            \"name\": self.name,\n+            \"help\": self.help,\n+            \"hidden\": self.hidden,\n+            \"params\": [\n+                {\n+                    \"name\": p.name,\n+                    \"param_type_name\": p.param_type_name,\n+                    \"opts\": list(p.opts),\n+                    \"required\": p.required,\n+                    \"type\": getattr(p.type, \"name\", str(p.type)),\n+                }\n+                for p in self.params\n+            ],\n+        }\n+\n     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the help text to the formatter if it exists.\"\"\"\n         if self.help is not None:\n@@ -1745,6 +1763,12 @@\n                 self.parse_args(ctx, ctx.args)\n             ctx.fail(_(\"No such command {name!r}.\").format(name=original_cmd_name))\n         return cmd_name if cmd else None, cmd, args[1:]\n+\n+    def to_dict(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Export group and subcommand schema metadata as a dictionary.\"\"\"\n+        data = super().to_dict()\n+        data[\"commands\"] = {name: cmd.to_dict() for name, cmd in getattr(self, \"commands\", {}).items()}\n+        return data\n \n     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:\n         \"\"\"Given a context and a command name, this returns a\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,30 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_normalize_callback(\n+    strip: bool = True,\n+    lower: bool = True,\n+    allow_empty: bool = False,\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build an Option/Argument callback that normalizes string inputs.\"\"\"\n+\n+    def _normalize(val: str, ctx: Context, param: \"Parameter\") -> str:\n+        out = val.strip() if strip else val\n+        if lower:\n+            out = out.lower()\n+        if not out and not allow_empty:\n+            raise BadParameter(\"Value cannot be blank.\", ctx=ctx, param=param)\n+        return out\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if value is None:\n+            return None\n+        if isinstance(value, str):\n+            return _normalize(value, ctx, param)\n+        if isinstance(value, (tuple, list)):\n+            return tuple(_normalize(v, ctx, param) if isinstance(v, str) else v for v in value)\n+        return value\n+\n+    return callback\n"
   },
   {
     "task_id": "task_014",
     "model_name": "gpt-4o-mini",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_2_medium",
     "pass_at_1": true,
     "regression_free": true,
@@ -764,12 +764,12 @@
     "execution_time_seconds": 1.407,
     "tokens_used": 561,
     "error_message": null,
-    "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -83,6 +83,12 @@\n         self.value: t.Any = value\n         self.type: str = type\n         self.help: t.Optional[str] = help\n+\n+    def matches_query(self, query: str, case_sensitive: bool = False) -> bool:\n+        \"\"\"Check if completion item matches a search query.\"\"\"\n+        target = self.value if case_sensitive else self.value.lower()\n+        q = query if case_sensitive else query.lower()\n+        return q in target\n         self._info = kwargs\n \n     def __getattr__(self, name: str) -> t.Any:\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,24 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_mutual_exclusion_callback(\n+    conflicts: t.Sequence[str],\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build a callback that raises BadParameter if conflicting params are set.\"\"\"\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if value is None or value is False:\n+            return value\n+        for other in conflicts:\n+            other_val = ctx.params.get(other)\n+            if other_val is not None and other_val is not False:\n+                raise BadParameter(\n+                    f\"Cannot be used together with {other!r}.\",\n+                    ctx=ctx,\n+                    param=param,\n+                )\n+        return value\n+\n+    return callback\n"
   },
   {
     "task_id": "task_015",
     "model_name": "gpt-4o-mini",
-    "archetype": "completion_lifecycle",
+    "archetype": "lifecycle_hooks",
     "difficulty": "tier_3_hard",
     "pass_at_1": true,
     "regression_free": true,
@@ -777,6 +777,6 @@
     "execution_time_seconds": 1.029,
     "tokens_used": 723,
     "error_message": null,
-    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1358,6 +1358,13 @@\n         self.format_options(ctx, formatter)\n         self.format_epilog(ctx, formatter)\n \n+    def get_schema_summary(self) -> t.Dict[str, t.Any]:\n+        return {\n+            \"name\": self.name,\n+            \"param_count\": len(self.params),\n+            \"has_callback\": self.callback is not None,\n+        }\n+\n     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the help text to the formatter if it exists.\"\"\"\n         if self.help is not None:\n"
+    "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,22 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_preflight_abort_callback(\n+    predicate: t.Callable[[Context, t.Any], bool],\n+    abort_on_fail: bool = False,\n+    message: str = \"Pre-execution check failed.\",\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build a pre-execution callback supporting resilient_parsing and ctx.abort().\"\"\"\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if ctx.resilient_parsing or value is None:\n+            return value\n+        if not predicate(ctx, value):\n+            if abort_on_fail:\n+                ctx.abort()\n+            raise BadParameter(message, ctx=ctx, param=param)\n+        return value\n+\n+    return callback\n"
   }
 ]

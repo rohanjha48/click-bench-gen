@@ -1,23 +1,31 @@
---- a/tests/test_envvar_nested_default_map.py
-+++ b/tests/test_envvar_nested_default_map.py
-@@ -0,0 +1,20 @@
+--- a/tests/test_strict_arn_parts_type.py
++++ b/tests/test_strict_arn_parts_type.py
+@@ -0,0 +1,28 @@
++import pytest
 +import click
++from click.types import StrictARNPartsParamType
 +
 +
-+def test_lookup_default_nested_and_flat_precedence():
-+    @click.command()
-+    def cli():
-+        pass
++def test_strict_arn_parts_valid_and_empty_account():
++    p_strict = StrictARNPartsParamType(allow_empty_account=False)
++    parsed = p_strict.convert("arn:aws:iam:us-east-1:123456789012:user/alice", None, None)
++    assert parsed == {
++        "partition": "aws",
++        "service": "iam",
++        "region": "us-east-1",
++        "account_id": "123456789012",
++        "resource": "user/alice",
++    }
 +
-+    ctx = click.Context(
-+        cli,
-+        default_map={
-+            "db": {"host": "db.internal", "port": lambda: 5432},
-+            "flat.key": "direct_value",
-+        },
-+    )
-+    assert ctx.lookup_default("db.host") == "db.internal"
-+    assert ctx.lookup_default("db.port", call=True) == 5432
-+    assert callable(ctx.lookup_default("db.port", call=False))
-+    assert ctx.lookup_default("flat.key") == "direct_value"
-+    assert ctx.lookup_default("db.missing.leaf") is None
++    p_global = StrictARNPartsParamType(allow_empty_account=True)
++    s3_parsed = p_global.convert("arn:aws:s3:::my-bucket/key", None, None)
++    assert s3_parsed["account_id"] == ""
++    assert s3_parsed["resource"] == "my-bucket/key"
++
++
++def test_strict_arn_parts_invalid_account_and_missing():
++    p_strict = StrictARNPartsParamType(allow_empty_account=False)
++    with pytest.raises(click.BadParameter):
++        p_strict.convert("arn:aws:s3:::my-bucket", None, None)
++    with pytest.raises(click.BadParameter):
++        p_strict.convert("arn:aws:iam:us-east-1:12345:user/bob", None, None)

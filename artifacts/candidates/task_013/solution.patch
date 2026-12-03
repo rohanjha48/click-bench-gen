@@ -1,40 +1,33 @@
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -1358,6 +1358,24 @@
-         self.format_options(ctx, formatter)
-         self.format_epilog(ctx, formatter)
+@@ -3040,3 +3040,30 @@
  
-+    def to_dict(self) -> t.Dict[str, t.Any]:
-+        """Export command schema metadata as a dictionary."""
-+        return {
-+            "name": self.name,
-+            "help": self.help,
-+            "hidden": self.hidden,
-+            "params": [
-+                {
-+                    "name": p.name,
-+                    "param_type_name": p.param_type_name,
-+                    "opts": list(p.opts),
-+                    "required": p.required,
-+                    "type": getattr(p.type, "name", str(p.type)),
-+                }
-+                for p in self.params
-+            ],
-+        }
+     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:
+         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)
 +
-     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
-         """Writes the help text to the formatter if it exists."""
-         if self.help is not None:
-@@ -1745,6 +1763,12 @@
-                 self.parse_args(ctx, ctx.args)
-             ctx.fail(_("No such command {name!r}.").format(name=original_cmd_name))
-         return cmd_name if cmd else None, cmd, args[1:]
 +
-+    def to_dict(self) -> t.Dict[str, t.Any]:
-+        """Export group and subcommand schema metadata as a dictionary."""
-+        data = super().to_dict()
-+        data["commands"] = {name: cmd.to_dict() for name, cmd in getattr(self, "commands", {}).items()}
-+        return data
- 
-     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:
-         """Given a context and a command name, this returns a
++def make_normalize_callback(
++    strip: bool = True,
++    lower: bool = True,
++    allow_empty: bool = False,
++) -> t.Callable[[Context, "Parameter", t.Any], t.Any]:
++    """Build an Option/Argument callback that normalizes string inputs."""
++
++    def _normalize(val: str, ctx: Context, param: "Parameter") -> str:
++        out = val.strip() if strip else val
++        if lower:
++            out = out.lower()
++        if not out and not allow_empty:
++            raise BadParameter("Value cannot be blank.", ctx=ctx, param=param)
++        return out
++
++    def callback(ctx: Context, param: "Parameter", value: t.Any) -> t.Any:
++        if value is None:
++            return None
++        if isinstance(value, str):
++            return _normalize(value, ctx, param)
++        if isinstance(value, (tuple, list)):
++            return tuple(_normalize(v, ctx, param) if isinstance(v, str) else v for v in value)
++        return value
++
++    return callback

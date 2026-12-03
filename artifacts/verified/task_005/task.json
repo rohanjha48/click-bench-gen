@@ -1,101 +1,89 @@
 {
   "task_id": "task_005",
-  "title": "Bounded Numeric Range ParamType (BoundedNumber)",
-  "archetype": "custom_param_type",
+  "title": "Context Passing: Transaction Commit & Teardown Hook (Context.begin_db_transaction)",
+  "archetype": "context_passing",
   "difficulty": "tier_2_medium",
   "target_files": [
-    "src/click/types.py"
+    "src/click/core.py"
   ],
   "target_symbols": [
-    "ParamType",
-    "BoundedNumber"
+    "Context"
   ],
-  "specification": "# Feature: Bounded Numeric Range ParamType (BoundedNumber)\n\n## Requirements\n1. Add `BoundedNumber` subclassing `ParamType` in `src/click/types.py`.\n   - Arguments: `min_val: Optional[float] = None`, `max_val: Optional[float] = None`, `num_type: type = int`.\n2. Convert value to `self.num_type`.\n3. If `< min_val` or `> max_val`, raise `self.fail()`.\n",
-  "solution_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,34 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class BoundedNumber(ParamType):\n+    \"\"\"Validate numeric value falls within inclusive min and max bounds.\"\"\"\n+    name = \"bounded_number\"\n+\n+    def __init__(\n+        self,\n+        min_val: t.Optional[float] = None,\n+        max_val: t.Optional[float] = None,\n+        num_type: t.Type = int,\n+    ) -> None:\n+        self.min_val = min_val\n+        self.max_val = max_val\n+        self.num_type = num_type\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        try:\n+            num = self.num_type(value)\n+        except (ValueError, TypeError):\n+            self.fail(f\"'{value}' is not a valid {self.num_type.__name__}.\", param, ctx)\n+        if self.min_val is not None and num < self.min_val:\n+            self.fail(f\"Value {num} is below minimum {self.min_val}.\", param, ctx)\n+        if self.max_val is not None and num > self.max_val:\n+            self.fail(f\"Value {num} exceeds maximum {self.max_val}.\", param, ctx)\n+        return num\n",
-  "test_patch": "--- a/tests/test_feature_bounded_number.py\n+++ b/tests/test_feature_bounded_number.py\n@@ -0,0 +1,27 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_bounded_number_param_type():\n+    port_type = click.types.BoundedNumber(min_val=1024, max_val=65535)\n+\n+    @click.command()\n+    @click.option(\"--port\", type=port_type)\n+    def cli(port):\n+        click.echo(f\"port={port}\")\n+\n+    runner = CliRunner()\n+    \n+    # Valid port\n+    res1 = runner.invoke(cli, [\"--port\", \"8080\"])\n+    assert res1.exit_code == 0\n+    assert \"port=8080\" in res1.output\n+\n+    # Below min\n+    res2 = runner.invoke(cli, [\"--port\", \"80\"])\n+    assert res2.exit_code != 0\n+    assert \"is below minimum 1024\" in res2.output\n+\n+    # Above max\n+    res3 = runner.invoke(cli, [\"--port\", \"70000\"])\n+    assert res3.exit_code != 0\n+    assert \"exceeds maximum 65535\" in res3.output\n",
-  "test_file_path": "tests/test_feature_bounded_number.py",
+  "specification": "# Feature Request: Context.begin_db_transaction() with Teardown Commit\n\n## Problem Statement\nSubcommands sharing a mock DB session on `ctx.obj` need automatic commit/rollback and connection teardown when the Click context closes.\n\n## Requirements\n1. Add `Context.begin_db_transaction(self) -> t.Dict[str, t.Any]` in `src/click/core.py`.\n2. Raise `UsageError` if `ctx.obj[\"db\"]` is missing.\n3. Initialize `\"pending\": []` and `\"committed\": []` on `db`, and register a `call_on_close` teardown handler that flushes `\"pending\"` into `\"committed\"` and marks `\"connected\": False`.\n",
+  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -634,6 +634,23 @@\n \n         return None\n \n+    def begin_db_transaction(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Begin a mock DB transaction and flush pending ops on context close.\"\"\"\n+        if not isinstance(self.obj, dict) or \"db\" not in self.obj:\n+            raise UsageError(\"Database session not initialized on context.\", self)\n+        db = self.obj[\"db\"]\n+        db.setdefault(\"pending\", [])\n+        db.setdefault(\"committed\", [])\n+\n+        def _teardown() -> None:\n+            if db.get(\"pending\"):\n+                db[\"committed\"].extend(db[\"pending\"])\n+                db[\"pending\"].clear()\n+            db[\"connected\"] = False\n+\n+        self.call_on_close(_teardown)\n+        return db\n+\n     def ensure_object(self, object_type: t.Type[V]) -> V:\n         \"\"\"Like :meth:`find_object` but sets the innermost object to a\n         new instance of `object_type` if it does not exist.\n",
+  "test_patch": "--- a/tests/test_context_db_transaction.py\n+++ b/tests/test_context_db_transaction.py\n@@ -0,0 +1,35 @@\n+import click\n+from click.testing import CliRunner\n+\n+\n+def test_context_db_transaction_commits_and_closes():\n+    db_state = {\"dsn\": \"mock://db\", \"connected\": True}\n+\n+    @click.group()\n+    @click.pass_context\n+    def cli(ctx):\n+        ctx.obj = {\"db\": db_state}\n+        ctx.begin_db_transaction()\n+\n+    @cli.command()\n+    @click.pass_context\n+    def seed(ctx):\n+        ctx.obj[\"db\"][\"pending\"].append(\"INSERT INTO items VALUES (1)\")\n+        assert ctx.obj[\"db\"][\"connected\"] is True\n+\n+    res = CliRunner().invoke(cli, [\"seed\"])\n+    assert res.exit_code == 0\n+    assert db_state[\"committed\"] == [\"INSERT INTO items VALUES (1)\"]\n+    assert db_state[\"pending\"] == []\n+    assert db_state[\"connected\"] is False\n+\n+\n+def test_context_db_transaction_requires_session():\n+    @click.command()\n+    @click.pass_context\n+    def bad(ctx):\n+        ctx.begin_db_transaction()\n+\n+    res = CliRunner().invoke(bad, [])\n+    assert res.exit_code != 0\n+    assert \"Database session not initialized\" in res.output\n",
+  "test_file_path": "tests/test_context_db_transaction.py",
   "ast_context": {
     "kind": "class",
-    "module": "types",
-    "file": "src/click/types.py",
-    "name": "Choice",
+    "module": "core",
+    "file": "src/click/core.py",
+    "name": "Group",
     "bases": [
-      "ParamType"
+      "MultiCommand"
     ],
-    "docstring": "The choice type allows a value to be checked against a fixed set\nof supported values. All of these values have to be strings.\n\nYou should only pass a list or tuple of choices. Other iterables\n(like generators) may lead to surprising results.\n\nThe resulting value will always be one of the originally passed choices\nregardless of ``case_sensitive`` or any ``ctx.token_normalize_func``\nbeing specified.\n\nSee :ref:`choice-opts` for an example.\n\n:param case_sensitive: Set to false to make choices case\n    insensitive. Defaults to true.",
+    "docstring": "A group allows a command to have subcommands attached. This is\nthe most common way to implement nesting in Click.\n\n:param name: The name of the group command.\n:param commands: A dict mapping names to :class:`Command` objects.\n    Can also be a list of :class:`Command`, which will use\n    :attr:`Command.name` to create the dict.\n:param attrs: Other command arguments described in\n    :class:`MultiCommand`, :class:`Command`, and\n    :class:`BaseCommand`.\n\n.. versionchanged:: 8.0\n    The ``commands`` argument can be a list of command objects.",
     "lines": [
-      226,
-      330
+      1781,
+      1954
     ],
     "methods": {
       "__init__": {
         "args": [
           "self",
-          "choices",
-          "case_sensitive"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 1
-      },
-      "to_info_dict": {
-        "args": [
-          "self"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 1
-      },
-      "get_metavar": {
-        "args": [
-          "self",
-          "param"
+          "name",
+          "commands"
         ],
         "decorators": [],
         "docstring": null,
         "complexity": 3
       },
-      "get_missing_message": {
+      "add_command": {
         "args": [
           "self",
-          "param"
+          "cmd",
+          "name"
         ],
         "decorators": [],
-        "docstring": null,
-        "complexity": 1
+        "docstring": "Registers another :class:`Command` with this group.  If the name\nis not provided, the name of the command is used.",
+        "complexity": 3
       },
-      "convert": {
-        "args": [
-          "self",
-          "value",
-          "param",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 5
-      },
-      "__repr__": {
+      "command": {
         "args": [
           "self"
         ],
         "decorators": [],
-        "docstring": null,
-        "complexity": 1
+        "docstring": "A shortcut decorator for declaring and attaching a command to\nthe group. This takes the same arguments as :func:`command` and\nimmediately registers the created command with this group by\ncalling :meth:`add_command`.\n\nTo customize the command class used, set the\n:attr:`command_class` attribute.\n\n.. versionchanged:: 8.1\n    This decorator can be applied without parentheses.\n\n.. versionchanged:: 8.0\n    Added the :attr:`command_class` attribute.",
+        "complexity": 8
       },
-      "shell_complete": {
+      "group": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": "A shortcut decorator for declaring and attaching a group to\nthe group. This takes the same arguments as :func:`group` and\nimmediately registers the created group with this group by\ncalling :meth:`add_command`.\n\nTo customize the group class used, set the :attr:`group_class`\nattribute.\n\n.. versionchanged:: 8.1\n    This decorator can be applied without parentheses.\n\n.. versionchanged:: 8.0\n    Added the :attr:`group_class` attribute.",
+        "complexity": 9
+      },
+      "get_command": {
         "args": [
           "self",
           "ctx",
-          "param",
-          "incomplete"
+          "cmd_name"
         ],
         "decorators": [],
-        "docstring": "Complete choices that start with the incomplete value.\n\n:param ctx: Invocation context for this command.\n:param param: The parameter that is requesting completion.\n:param incomplete: Value being completed. May be empty.\n\n.. versionadded:: 8.0",
-        "complexity": 2
+        "docstring": null,
+        "complexity": 1
+      },
+      "list_commands": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 1
       }
     }
   },
   "seed": 442,
-  "created_at": "2026-12-03T22:03:16.807248+00:00"
+  "created_at": "2026-12-03T22:11:55.634990+00:00"
 }

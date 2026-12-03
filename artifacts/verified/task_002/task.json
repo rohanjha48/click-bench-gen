@@ -1,55 +1,41 @@
 {
   "task_id": "task_002",
-  "title": "Nested Dotted Lookup in Context.lookup_default()",
-  "archetype": "envvar_precedence",
+  "title": "Custom ParamType: Structured AWS ARN Dict Parser (StrictARNPartsParamType)",
+  "archetype": "custom_param_type",
   "difficulty": "tier_2_medium",
   "target_files": [
-    "src/click/core.py"
+    "src/click/types.py"
   ],
   "target_symbols": [
-    "Context"
+    "StrictARNPartsParamType"
   ],
-  "specification": "# Feature Request: Nested Dotted Key Lookup in Context.lookup_default()\n\n## Problem Statement\n`Context.lookup_default(name)` currently only performs a flat `default_map.get(name)` lookup, preventing hierarchical `default_map` configurations (e.g. `{\"db\": {\"host\": \"localhost\"}}`) from resolving dotted names such as `\"db.host\"`.\n\n## Requirements\n1. If `name` exists directly in `self.default_map`, preserve flat-key precedence.\n2. Otherwise, if `\".\"` is in `name`, traverse nested mappings segment by segment.\n3. Return `None` if any intermediate segment is missing or not a mapping.\n4. Preserve `call=True` / `call=False` callable evaluation behavior on the resolved leaf value.\n",
-  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -666,7 +666,19 @@\n             Added the ``call`` parameter.\n         \"\"\"\n         if self.default_map is not None:\n-            value = self.default_map.get(name)\n+            if name in self.default_map:\n+                value = self.default_map[name]\n+            elif \".\" in name:\n+                cur: t.Any = self.default_map\n+                for part in name.split(\".\"):\n+                    if isinstance(cur, t.Mapping) and part in cur:\n+                        cur = cur[part]\n+                    else:\n+                        cur = None\n+                        break\n+                value = cur\n+            else:\n+                value = None\n \n             if call and callable(value):\n                 return value()\n",
-  "test_patch": "--- a/tests/test_envvar_nested_default_map.py\n+++ b/tests/test_envvar_nested_default_map.py\n@@ -0,0 +1,20 @@\n+import click\n+\n+\n+def test_lookup_default_nested_and_flat_precedence():\n+    @click.command()\n+    def cli():\n+        pass\n+\n+    ctx = click.Context(\n+        cli,\n+        default_map={\n+            \"db\": {\"host\": \"db.internal\", \"port\": lambda: 5432},\n+            \"flat.key\": \"direct_value\",\n+        },\n+    )\n+    assert ctx.lookup_default(\"db.host\") == \"db.internal\"\n+    assert ctx.lookup_default(\"db.port\", call=True) == 5432\n+    assert callable(ctx.lookup_default(\"db.port\", call=False))\n+    assert ctx.lookup_default(\"flat.key\") == \"direct_value\"\n+    assert ctx.lookup_default(\"db.missing.leaf\") is None\n",
-  "test_file_path": "tests/test_envvar_nested_default_map.py",
+  "specification": "# Feature Request: StrictARNPartsParamType Returning Parsed Components\n\n## Problem Statement\nCommands inspecting account IDs and resource identifiers from ARN options need `convert()` to return a validated component dictionary rather than re-splitting strings.\n\n## Requirements\n1. Add `StrictARNPartsParamType(ParamType)` in `src/click/types.py` with `name = \"arn_parts\"`.\n2. Support `allow_empty_account: bool = False`.\n3. Validate `account_id` is 12 ASCII digits (unless `allow_empty_account=True` and empty), `partition in {\"aws\", \"aws-cn\", \"aws-us-gov\"}`, and `resource` is non-empty.\n4. Return `{\"partition\": ..., \"service\": ..., \"region\": ..., \"account_id\": ..., \"resource\": ...}` or raise `click.BadParameter`.\n",
+  "solution_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,52 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class StrictARNPartsParamType(ParamType):\n+    \"\"\"Parse fake AWS ARN strings into validated component dictionaries.\"\"\"\n+\n+    name = \"arn_parts\"\n+    VALID_PARTITIONS = frozenset({\"aws\", \"aws-cn\", \"aws-us-gov\"})\n+\n+    def __init__(self, allow_empty_account: bool = False) -> None:\n+        self.allow_empty_account = allow_empty_account\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Dict[str, str]:\n+        if isinstance(value, dict):\n+            return value\n+        if not isinstance(value, str):\n+            self.fail(f\"{value!r} is not a valid ARN string.\", param, ctx)\n+\n+        parts = value.strip().split(\":\", 5)\n+        if len(parts) != 6 or parts[0].lower() != \"arn\":\n+            self.fail(f\"Malformed ARN {value!r}.\", param, ctx)\n+\n+        partition = parts[1].lower()\n+        service = parts[2].lower()\n+        region = parts[3].lower()\n+        account_id = parts[4].strip()\n+        resource = parts[5].strip()\n+\n+        if partition not in self.VALID_PARTITIONS:\n+            self.fail(f\"Unsupported partition {parts[1]!r}.\", param, ctx)\n+        if not service or not resource:\n+            self.fail(\"ARN service and resource segments are required.\", param, ctx)\n+        if account_id:\n+            if len(account_id) != 12 or not account_id.isdigit():\n+                self.fail(f\"Invalid 12-digit account ID {account_id!r}.\", param, ctx)\n+        elif not self.allow_empty_account:\n+            self.fail(\"ARN account ID is required.\", param, ctx)\n+\n+        return {\n+            \"partition\": partition,\n+            \"service\": service,\n+            \"region\": region,\n+            \"account_id\": account_id,\n+            \"resource\": resource,\n+        }\n",
+  "test_patch": "--- a/tests/test_strict_arn_parts_type.py\n+++ b/tests/test_strict_arn_parts_type.py\n@@ -0,0 +1,28 @@\n+import pytest\n+import click\n+from click.types import StrictARNPartsParamType\n+\n+\n+def test_strict_arn_parts_valid_and_empty_account():\n+    p_strict = StrictARNPartsParamType(allow_empty_account=False)\n+    parsed = p_strict.convert(\"arn:aws:iam:us-east-1:123456789012:user/alice\", None, None)\n+    assert parsed == {\n+        \"partition\": \"aws\",\n+        \"service\": \"iam\",\n+        \"region\": \"us-east-1\",\n+        \"account_id\": \"123456789012\",\n+        \"resource\": \"user/alice\",\n+    }\n+\n+    p_global = StrictARNPartsParamType(allow_empty_account=True)\n+    s3_parsed = p_global.convert(\"arn:aws:s3:::my-bucket/key\", None, None)\n+    assert s3_parsed[\"account_id\"] == \"\"\n+    assert s3_parsed[\"resource\"] == \"my-bucket/key\"\n+\n+\n+def test_strict_arn_parts_invalid_account_and_missing():\n+    p_strict = StrictARNPartsParamType(allow_empty_account=False)\n+    with pytest.raises(click.BadParameter):\n+        p_strict.convert(\"arn:aws:s3:::my-bucket\", None, None)\n+    with pytest.raises(click.BadParameter):\n+        p_strict.convert(\"arn:aws:iam:us-east-1:12345:user/bob\", None, None)\n",
+  "test_file_path": "tests/test_strict_arn_parts_type.py",
   "ast_context": {
     "kind": "class",
-    "module": "core",
-    "file": "src/click/core.py",
-    "name": "Option",
+    "module": "types",
+    "file": "src/click/types.py",
+    "name": "Choice",
     "bases": [
-      "Parameter"
+      "ParamType"
     ],
-    "docstring": "Options are usually optional values on the command line and\nhave some extra features that arguments don't have.\n\nAll other parameters are passed onwards to the parameter constructor.\n\n:param show_default: Show the default value for this option in its\n    help text. Values are not shown by default, unless\n    :attr:`Context.show_default` is ``True``. If this value is a\n    string, it shows that string in parentheses instead of the\n    actual value. This is particularly useful for dynamic options.\n    For single option boolean flags, the default remains hidden if\n    its value is ``False``.\n:param show_envvar: Controls if an environment variable should be\n    shown on the help page. Normally, environment variables are not\n    shown.\n:param prompt: If set to ``True`` or a non empty string then the\n    user will be prompted for input. If set to ``True`` the prompt\n    will be the option name capitalized.\n:param confirmation_prompt: Prompt a second time to confirm the\n    value if it was prompted for. Can be set to a string instead of\n    ``True`` to customize the message.\n:param prompt_required: If set to ``False``, the user will be\n    prompted for input only when the option was specified as a flag\n    without a value.\n:param hide_input: If this is ``True`` then the input on the prompt\n    will be hidden from the user. This is useful for password input.\n:param is_flag: forces this option to act as a flag.  The default is\n                auto detection.\n:param flag_value: which value should be used for this flag if it's\n                   enabled.  This is set to a boolean automatically if\n                   the option string contains a slash to mark two options.\n:param multiple: if this is set to `True` then the argument is accepted\n                 multiple times and recorded.  This is similar to ``nargs``\n                 in how it works but supports arbitrary number of\n                 arguments.\n:param count: this flag makes an option increment an integer.\n:param allow_from_autoenv: if this is enabled then the value of this\n                           parameter will be pulled from an environment\n                           variable in case a prefix is defined on the\n                           context.\n:param help: the help string.\n:param hidden: hide this option from help outputs.\n:param attrs: Other command arguments described in :class:`Parameter`.\n\n.. versionchanged:: 8.1.0\n    Help text indentation is cleaned here instead of only in the\n    ``@option`` decorator.\n\n.. versionchanged:: 8.1.0\n    The ``show_default`` parameter overrides\n    ``Context.show_default``.\n\n.. versionchanged:: 8.1.0\n    The default of a single option boolean flag is not shown if the\n    default value is ``False``.\n\n.. versionchanged:: 8.0.1\n    ``type`` is detected from ``flag_value`` if given.",
+    "docstring": "The choice type allows a value to be checked against a fixed set\nof supported values. All of these values have to be strings.\n\nYou should only pass a list or tuple of choices. Other iterables\n(like generators) may lead to surprising results.\n\nThe resulting value will always be one of the originally passed choices\nregardless of ``case_sensitive`` or any ``ctx.token_normalize_func``\nbeing specified.\n\nSee :ref:`choice-opts` for an example.\n\n:param case_sensitive: Set to false to make choices case\n    insensitive. Defaults to true.",
     "lines": [
-      2449,
-      2966
+      226,
+      330
     ],
     "methods": {
       "__init__": {
         "args": [
           "self",
-          "param_decls",
-          "show_default",
-          "prompt",
-          "confirmation_prompt",
-          "prompt_required",
-          "hide_input",
-          "is_flag",
-          "flag_value",
-          "multiple",
-          "count",
-          "allow_from_autoenv",
-          "type",
-          "help",
-          "hidden",
-          "show_choices",
-          "show_envvar"
+          "choices",
+          "case_sensitive"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 35
+        "complexity": 1
       },
       "to_info_dict": {
         "args": [
@@ -59,84 +45,56 @@
         "docstring": null,
         "complexity": 1
       },
-      "_parse_decls": {
+      "get_metavar": {
         "args": [
           "self",
-          "decls",
-          "expose_value"
+          "param"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 15
-      },
-      "add_to_parser": {
-        "args": [
-          "self",
-          "parser",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 6
-      },
-      "get_help_record": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 35
-      },
-      "get_default": {
-        "args": [
-          "self",
-          "ctx",
-          "call"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 6
-      },
-      "prompt_for_value": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "This is an alternative flow that can be activated in the full\nvalue processing if a value does not exist.  It will prompt the\nuser until a valid value exists and then returns the processed\nvalue as result.",
         "complexity": 3
       },
-      "resolve_envvar_value": {
+      "get_missing_message": {
         "args": [
           "self",
-          "ctx"
+          "param"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 6
+        "complexity": 1
       },
-      "value_from_envvar": {
+      "convert": {
         "args": [
           "self",
+          "value",
+          "param",
           "ctx"
         ],
         "decorators": [],
         "docstring": null,
         "complexity": 5
       },
-      "consume_value": {
+      "__repr__": {
         "args": [
-          "self",
-          "ctx",
-          "opts"
+          "self"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 12
+        "complexity": 1
+      },
+      "shell_complete": {
+        "args": [
+          "self",
+          "ctx",
+          "param",
+          "incomplete"
+        ],
+        "decorators": [],
+        "docstring": "Complete choices that start with the incomplete value.\n\n:param ctx: Invocation context for this command.\n:param param: The parameter that is requesting completion.\n:param incomplete: Value being completed. May be empty.\n\n.. versionadded:: 8.0",
+        "complexity": 2
       }
     }
   },
   "seed": 142,
-  "created_at": "2026-12-03T22:03:16.804614+00:00"
+  "created_at": "2026-12-03T22:11:55.630860+00:00"
 }

@@ -1,32 +1,24 @@
---- a/src/click/core.py
-+++ b/src/click/core.py
-@@ -2406,6 +2406,13 @@
- 
-         if self.expose_value:
-             ctx.params[self.name] = value  # type: ignore
-+        if getattr(self, "mutually_exclusive", None) and value:
-+            for conflict in self.mutually_exclusive:
-+                if ctx.params.get(conflict):
-+                    raise UsageError(
-+                        f"Option '{self.name}' is mutually exclusive with '{conflict}'."
-+                    )
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -594,3 +594,21 @@
+     # There were no unparsed arguments, the command may be a group that
+     # will provide command name completions.
+     return ctx.command, incomplete
 +
- 
-         return value, args
- 
-@@ -2527,6 +2534,7 @@
-         hidden: bool = False,
-         show_choices: bool = True,
-         show_envvar: bool = False,
-+        mutually_exclusive: t.Optional[t.Sequence[str]] = None,
-         **attrs: t.Any,
-     ) -> None:
-         if help:
-@@ -2550,6 +2558,7 @@
-         self.prompt_required = prompt_required
-         self.hide_input = hide_input
-         self.hidden = hidden
-+        self.mutually_exclusive = list(mutually_exclusive or [])
- 
-         # If prompt is enabled but not required, then the option can be
-         # used as a flag to indicate using prompt or flag_value.
++
++def make_prefix_completer(
++    choices: t.Mapping[str, str],
++) -> t.Callable[["Context", "Parameter", str], t.List[CompletionItem]]:
++    """Build a shell_complete callback filtering CompletionItems by prefix."""
++
++    def shell_complete(
++        ctx: "Context", param: "Parameter", incomplete: str
++    ) -> t.List[CompletionItem]:
++        needle = (incomplete or "").lower()
++        return [
++            CompletionItem(key, help=help_text)
++            for key, help_text in choices.items()
++            if key.lower().startswith(needle)
++        ]
++
++    return shell_complete

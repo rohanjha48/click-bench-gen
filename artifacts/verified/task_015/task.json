@@ -1,52 +1,221 @@
 {
   "task_id": "task_015",
-  "title": "Command Tree Schema Export (Command.get_schema_summary)",
-  "archetype": "completion_lifecycle",
+  "title": "Lifecycle Hooks: Pre-Flight Abort Callback (make_preflight_abort_callback)",
+  "archetype": "lifecycle_hooks",
   "difficulty": "tier_3_hard",
   "target_files": [
     "src/click/core.py"
   ],
   "target_symbols": [
-    "Command"
+    "make_preflight_abort_callback"
   ],
-  "specification": "# Feature: Command Tree Schema Export\n\n## Requirements\n1. Add `get_schema_summary(self) -> Dict[str, Any]` to `Command`.\n",
-  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1358,6 +1358,13 @@\n         self.format_options(ctx, formatter)\n         self.format_epilog(ctx, formatter)\n \n+    def get_schema_summary(self) -> t.Dict[str, t.Any]:\n+        return {\n+            \"name\": self.name,\n+            \"param_count\": len(self.params),\n+            \"has_callback\": self.callback is not None,\n+        }\n+\n     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the help text to the formatter if it exists.\"\"\"\n         if self.help is not None:\n",
-  "test_patch": "--- a/tests/test_feature_schema_summary.py\n+++ b/tests/test_feature_schema_summary.py\n@@ -0,0 +1,11 @@\n+import click\n+\n+def test_command_schema_summary():\n+    @click.command(name=\"cli_app\")\n+    @click.option(\"--count\", type=int)\n+    def cli(count):\n+        pass\n+    summary = cli.get_schema_summary()\n+    assert summary[\"name\"] == \"cli_app\"\n+    assert summary[\"param_count\"] == 1\n+    assert summary[\"has_callback\"] is True\n",
-  "test_file_path": "tests/test_feature_schema_summary.py",
+  "specification": "# Feature Request: make_preflight_abort_callback() with Resilient Parsing Guard\n\n## Problem Statement\nPre-execution validation callbacks that abort or reject dangerous parameter combinations must skip checks during `ctx.resilient_parsing` (shell completion) and abort cleanly before command execution.\n\n## Requirements\n1. Add `make_preflight_abort_callback(predicate: t.Callable[[Context, t.Any], bool], abort_on_fail: bool = False, message: str = \"Pre-execution check failed.\")` in `src/click/core.py`.\n2. Return `value` immediately if `ctx.resilient_parsing` is `True` or `value is None`.\n3. Evaluate `predicate(ctx, value)`. If `False`:\n   - Call `ctx.abort()` when `abort_on_fail=True`.\n   - Raise `BadParameter(message, ctx=ctx, param=param)` when `abort_on_fail=False`.\n",
+  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3040,3 +3040,22 @@\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)\n+\n+\n+def make_preflight_abort_callback(\n+    predicate: t.Callable[[Context, t.Any], bool],\n+    abort_on_fail: bool = False,\n+    message: str = \"Pre-execution check failed.\",\n+) -> t.Callable[[Context, \"Parameter\", t.Any], t.Any]:\n+    \"\"\"Build a pre-execution callback supporting resilient_parsing and ctx.abort().\"\"\"\n+\n+    def callback(ctx: Context, param: \"Parameter\", value: t.Any) -> t.Any:\n+        if ctx.resilient_parsing or value is None:\n+            return value\n+        if not predicate(ctx, value):\n+            if abort_on_fail:\n+                ctx.abort()\n+            raise BadParameter(message, ctx=ctx, param=param)\n+        return value\n+\n+    return callback\n",
+  "test_patch": "--- a/tests/test_preflight_abort_callback.py\n+++ b/tests/test_preflight_abort_callback.py\n@@ -0,0 +1,50 @@\n+import click\n+from click.core import make_preflight_abort_callback\n+from click.testing import CliRunner\n+\n+\n+def test_preflight_callback_aborts_and_respects_resilient_parsing():\n+    executed = []\n+\n+    def positive_only(ctx, val):\n+        return int(val) > 0\n+\n+    @click.command()\n+    @click.option(\n+        \"--workers\",\n+        type=int,\n+        callback=make_preflight_abort_callback(positive_only, abort_on_fail=False, message=\"Must be > 0\"),\n+    )\n+    def run(workers):\n+        executed.append(workers)\n+        click.echo(f\"workers={workers}\")\n+\n+    runner = CliRunner()\n+    ok = runner.invoke(run, [\"--workers\", \"4\"])\n+    assert ok.exit_code == 0\n+    assert executed == [4]\n+\n+    bad = runner.invoke(run, [\"--workers\", \"0\"])\n+    assert bad.exit_code != 0\n+    assert \"Must be > 0\" in bad.output\n+    assert executed == [4]\n+\n+    @click.command()\n+    @click.option(\n+        \"--force\",\n+        type=int,\n+        callback=make_preflight_abort_callback(positive_only, abort_on_fail=True),\n+    )\n+    def run_abort(force):\n+        executed.append(force)\n+\n+    aborted = runner.invoke(run_abort, [\"--force\", \"-1\"])\n+    assert aborted.exit_code != 0\n+    assert \"Aborted!\" in aborted.output\n+\n+    # Both resilient_parsing=True (even with failing value) and value=None must pass through\n+    cb = make_preflight_abort_callback(positive_only, abort_on_fail=False)\n+    ctx_resilient = click.Context(run, resilient_parsing=True)\n+    assert cb(ctx_resilient, None, -5) == -5\n+    ctx_normal = click.Context(run, resilient_parsing=False)\n+    assert cb(ctx_normal, None, None) is None\n",
+  "test_file_path": "tests/test_preflight_abort_callback.py",
   "ast_context": {
     "kind": "class",
-    "module": "shell_completion",
-    "file": "src/click/shell_completion.py",
-    "name": "CompletionItem",
+    "module": "core",
+    "file": "src/click/core.py",
+    "name": "Parameter",
     "bases": [],
-    "docstring": "Represents a completion value and metadata about the value. The\ndefault metadata is ``type`` to indicate special shell handling,\nand ``help`` if a shell supports showing a help string next to the\nvalue.\n\nArbitrary parameters can be passed when creating the object, and\naccessed using ``item.attr``. If an attribute wasn't passed,\naccessing it returns ``None``.\n\n:param value: The completion suggestion.\n:param type: Tells the shell script to provide special completion\n    support for the type. Click uses ``\"dir\"`` and ``\"file\"``.\n:param help: String shown next to the value if supported.\n:param kwargs: Arbitrary metadata. The built-in implementations\n    don't use this, but custom type completions paired with custom\n    shell support could use it.",
+    "docstring": "A parameter to a command comes in two versions: they are either\n:class:`Option`\\s or :class:`Argument`\\s.  Other subclasses are currently\nnot supported by design as some of the internals for parsing are\nintentionally not finalized.\n\nSome settings are supported by both options and arguments.\n\n:param param_decls: the parameter declarations for this option or\n                    argument.  This is a list of flags or argument\n                    names.\n:param type: the type that should be used.  Either a :class:`ParamType`\n             or a Python type.  The latter is converted into the former\n             automatically if supported.\n:param required: controls if this is optional or not.\n:param default: the default value if omitted.  This can also be a callable,\n                in which case it's invoked when the default is needed\n                without any arguments.\n:param callback: A function to further process or validate the value\n    after type conversion. It is called as ``f(ctx, param, value)``\n    and must return the value. It is called for all sources,\n    including prompts.\n:param nargs: the number of arguments to match.  If not ``1`` the return\n              value is a tuple instead of single value.  The default for\n              nargs is ``1`` (except if the type is a tuple, then it's\n              the arity of the tuple). If ``nargs=-1``, all remaining\n              parameters are collected.\n:param metavar: how the value is represented in the help page.\n:param expose_value: if this is `True` then the value is passed onwards\n                     to the command callback and stored on the context,\n                     otherwise it's skipped.\n:param is_eager: eager values are processed before non eager ones.  This\n                 should not be set for arguments or it will inverse the\n                 order of processing.\n:param envvar: a string or list of strings that are environment variables\n               that should be checked.\n:param shell_complete: A function that returns custom shell\n    completions. Used instead of the param's type completion if\n    given. Takes ``ctx, param, incomplete`` and must return a list\n    of :class:`~click.shell_completion.CompletionItem` or a list of\n    strings.\n\n.. versionchanged:: 8.0\n    ``process_value`` validates required parameters and bounded\n    ``nargs``, and invokes the parameter callback before returning\n    the value. This allows the callback to validate prompts.\n    ``full_process_value`` is removed.\n\n.. versionchanged:: 8.0\n    ``autocompletion`` is renamed to ``shell_complete`` and has new\n    semantics described above. The old name is deprecated and will\n    be removed in 8.1, until then it will be wrapped to match the\n    new requirements.\n\n.. versionchanged:: 8.0\n    For ``multiple=True, nargs>1``, the default must be a list of\n    tuples.\n\n.. versionchanged:: 8.0\n    Setting a default is no longer required for ``nargs>1``, it will\n    default to ``None``. ``multiple=True`` or ``nargs=-1`` will\n    default to ``()``.\n\n.. versionchanged:: 7.1\n    Empty environment variables are ignored rather than taking the\n    empty string value. This makes it possible for scripts to clear\n    variables if they can't unset them.\n\n.. versionchanged:: 2.0\n    Changed signature for parameter callback to also be passed the\n    parameter. The old callback format will still work, but it will\n    raise a warning to give you a chance to migrate the code easier.",
     "lines": [
-      55,
-      89
+      2012,
+      2446
     ],
     "methods": {
       "__init__": {
         "args": [
           "self",
-          "value",
+          "param_decls",
           "type",
-          "help"
+          "required",
+          "default",
+          "callback",
+          "nargs",
+          "multiple",
+          "metavar",
+          "expose_value",
+          "is_eager",
+          "envvar",
+          "shell_complete"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 16
+      },
+      "to_info_dict": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": "Gather information that could be useful for a tool generating\nuser-facing documentation.\n\nUse :meth:`click.Context.to_info_dict` to traverse the entire\nCLI structure.\n\n.. versionadded:: 8.0",
+        "complexity": 1
+      },
+      "__repr__": {
+        "args": [
+          "self"
         ],
         "decorators": [],
         "docstring": null,
         "complexity": 1
       },
-      "__getattr__": {
+      "_parse_decls": {
         "args": [
           "self",
-          "name"
+          "decls",
+          "expose_value"
         ],
         "decorators": [],
         "docstring": null,
         "complexity": 1
+      },
+      "human_readable_name": {
+        "args": [
+          "self"
+        ],
+        "decorators": [
+          "property"
+        ],
+        "docstring": "Returns the human readable name of this parameter.  This is the\nsame as the name for options, but the metavar for arguments.",
+        "complexity": 1
+      },
+      "make_metavar": {
+        "args": [
+          "self"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 4
+      },
+      "get_default": {
+        "args": [
+          "self",
+          "ctx",
+          "call"
+        ],
+        "decorators": [],
+        "docstring": "Get the default for the parameter. Tries\n:meth:`Context.lookup_default` first, then the local default.\n\n:param ctx: Current context.\n:param call: If the default is a callable, call it. Disable to\n    return the callable instead.\n\n.. versionchanged:: 8.0.2\n    Type casting is no longer performed when getting a default.\n\n.. versionchanged:: 8.0.1\n    Type casting can fail in resilient parsing mode. Invalid\n    defaults will not prevent showing help text.\n\n.. versionchanged:: 8.0\n    Looks at ``ctx.default_map`` first.\n\n.. versionchanged:: 8.0\n    Added the ``call`` parameter.",
+        "complexity": 4
+      },
+      "add_to_parser": {
+        "args": [
+          "self",
+          "parser",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 1
+      },
+      "consume_value": {
+        "args": [
+          "self",
+          "ctx",
+          "opts"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 4
+      },
+      "type_cast_value": {
+        "args": [
+          "self",
+          "ctx",
+          "value"
+        ],
+        "decorators": [],
+        "docstring": "Convert and validate a value against the option's\n:attr:`type`, :attr:`multiple`, and :attr:`nargs`.",
+        "complexity": 9
+      },
+      "value_is_missing": {
+        "args": [
+          "self",
+          "value"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 5
+      },
+      "process_value": {
+        "args": [
+          "self",
+          "ctx",
+          "value"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 4
+      },
+      "resolve_envvar_value": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 6
+      },
+      "value_from_envvar": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 3
+      },
+      "handle_parse_result": {
+        "args": [
+          "self",
+          "ctx",
+          "opts",
+          "args"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 5
+      },
+      "get_help_record": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 1
+      },
+      "get_usage_pieces": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 1
+      },
+      "get_error_hint": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": "Get a stringified version of the param for use in error messages to\nindicate which param caused the error.",
+        "complexity": 2
+      },
+      "shell_complete": {
+        "args": [
+          "self",
+          "ctx",
+          "incomplete"
+        ],
+        "decorators": [],
+        "docstring": "Return a list of completions for the incomplete value. If a\n``shell_complete`` function was given during init, it is used.\nOtherwise, the :attr:`type`\n:meth:`~click.types.ParamType.shell_complete` function is used.\n\n:param ctx: Invocation context for this command.\n:param incomplete: Value being completed. May be empty.\n\n.. versionadded:: 8.0",
+        "complexity": 4
       }
     }
   },
   "seed": 1442,
-  "created_at": "2026-12-03T22:03:16.816892+00:00"
+  "created_at": "2026-12-03T22:11:55.642030+00:00"
 }

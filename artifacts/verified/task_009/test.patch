@@ -1,24 +1,22 @@
---- a/tests/test_feature_dependent_options.py
-+++ b/tests/test_feature_dependent_options.py
-@@ -0,0 +1,21 @@
+--- a/tests/test_kv_completer.py
++++ b/tests/test_kv_completer.py
+@@ -0,0 +1,19 @@
 +import click
-+from click.testing import CliRunner
++from click.shell_completion import complete_key_value_pairs
 +
-+def test_dependent_options_chain():
++
++def test_complete_key_value_pairs_keys_and_values():
 +    @click.command()
-+    @click.option("--auth", is_flag=True)
-+    @click.option("--token", depends_on=["auth"])
-+    def cli(auth, token):
-+        click.echo(f"auth={auth}, token={token}")
++    def cmd():
++        pass
 +
-+    runner = CliRunner()
-+    
-+    # Token without auth fails
-+    res1 = runner.invoke(cli, ["--token", "secret123"])
-+    assert res1.exit_code != 0
-+    assert "requires '--auth'" in res1.output
++    ctx = click.Context(cmd)
++    ctx.params["tag"] = ("env=prod",)
++    completer = complete_key_value_pairs({"env": ["prod", "dev"], "tier": ["web", "db"]})
 +
-+    # Auth + valid token passes
-+    res2 = runner.invoke(cli, ["--auth", "--token", "secret123"])
-+    assert res2.exit_code == 0
-+    assert "token=secret123" in res2.output
++    key_items = completer(ctx, None, "")
++    assert [i.value for i in key_items] == ["tier="]
++
++    val_items = completer(ctx, None, "tier=w")
++    assert [(i.value, i.help) for i in val_items] == [("tier=web", "tier value")]
++    assert completer(ctx, None, "unknown=x") == []

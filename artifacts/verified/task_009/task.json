@@ -1,143 +1,52 @@
 {
   "task_id": "task_009",
-  "title": "Dependent Options Chain with depends_on Validation",
-  "archetype": "parameter_constraints",
+  "title": "Shell Completion: Key-Value Pair Completer (complete_key_value_pairs)",
+  "archetype": "shell_completion",
   "difficulty": "tier_3_hard",
   "target_files": [
-    "src/click/core.py"
+    "src/click/shell_completion.py"
   ],
   "target_symbols": [
-    "Option",
-    "Parameter"
+    "complete_key_value_pairs"
   ],
-  "specification": "# Feature: Dependent Options Chain with depends_on Validation\n\n## Requirements\n1. Add `depends_on: Optional[Sequence[str]] = None` to `click.Option` in `src/click/core.py`.\n2. In `Parameter.handle_parse_result`, if `getattr(self, \"depends_on\", None)` is specified and `value` is truthy:\n   - For each dependency name in `self.depends_on`:\n     If not `ctx.params.get(dep)`:\n       Raise `click.UsageError(f\"Option '{self.name}' requires '--{dep}' to be specified.\")`\n",
-  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,11 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"depends_on\", None) and value:\n+            for dep in self.depends_on:\n+                if not ctx.params.get(dep):\n+                    raise UsageError(f\"Option '{self.name}' requires '--{dep}' to be specified.\")\n+\n \n         return value, args\n \n@@ -2527,6 +2532,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        depends_on: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2556,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.depends_on = list(depends_on or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n",
-  "test_patch": "--- a/tests/test_feature_dependent_options.py\n+++ b/tests/test_feature_dependent_options.py\n@@ -0,0 +1,21 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_dependent_options_chain():\n+    @click.command()\n+    @click.option(\"--auth\", is_flag=True)\n+    @click.option(\"--token\", depends_on=[\"auth\"])\n+    def cli(auth, token):\n+        click.echo(f\"auth={auth}, token={token}\")\n+\n+    runner = CliRunner()\n+    \n+    # Token without auth fails\n+    res1 = runner.invoke(cli, [\"--token\", \"secret123\"])\n+    assert res1.exit_code != 0\n+    assert \"requires '--auth'\" in res1.output\n+\n+    # Auth + valid token passes\n+    res2 = runner.invoke(cli, [\"--auth\", \"--token\", \"secret123\"])\n+    assert res2.exit_code == 0\n+    assert \"token=secret123\" in res2.output\n",
-  "test_file_path": "tests/test_feature_dependent_options.py",
+  "specification": "# Feature Request: Key=Value Shell Completion Helper\n\n## Problem Statement\nCLI options accepting `key=value` tags need dynamic completion for both keys (excluding already-provided keys in `ctx.params`) and allowed values after `=`.\n\n## Requirements\n1. Add `complete_key_value_pairs(schema: t.Mapping[str, t.Sequence[str]], param_name: str = \"tag\")` in `src/click/shell_completion.py`.\n2. When `\"=\"` is not in `incomplete`: suggest `f\"{k}=\"` `CompletionItem` entries for keys starting with `incomplete`, excluding keys already present in `ctx.params.get(param_name, ())`.\n3. When `\"=\"` is in `incomplete`: split `key, _, val_prefix = incomplete.partition(\"=\")` and return `CompletionItem(f\"{key}={v}\", help=f\"{key} value\")` for matching values.\n",
+  "solution_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -594,3 +594,38 @@\n     # There were no unparsed arguments, the command may be a group that\n     # will provide command name completions.\n     return ctx.command, incomplete\n+\n+\n+def complete_key_value_pairs(\n+    schema: t.Mapping[str, t.Sequence[str]],\n+    param_name: str = \"tag\",\n+) -> t.Callable[[\"Context\", \"Parameter\", str], t.List[CompletionItem]]:\n+    \"\"\"Build a shell_complete callback for key=value tag options.\"\"\"\n+\n+    def shell_complete(\n+        ctx: \"Context\", param: \"Parameter\", incomplete: str\n+    ) -> t.List[CompletionItem]:\n+        inc = incomplete or \"\"\n+        existing_keys: t.Set[str] = set()\n+        if ctx is not None:\n+            for item in ctx.params.get(param_name) or ():\n+                if isinstance(item, str) and \"=\" in item:\n+                    existing_keys.add(item.split(\"=\", 1)[0])\n+\n+        if \"=\" not in inc:\n+            return [\n+                CompletionItem(f\"{k}=\", help=f\"Set {k}\")\n+                for k in schema\n+                if k not in existing_keys and k.startswith(inc)\n+            ]\n+\n+        key, _, val_prefix = inc.partition(\"=\")\n+        if key not in schema:\n+            return []\n+        return [\n+            CompletionItem(f\"{key}={val}\", help=f\"{key} value\")\n+            for val in schema[key]\n+            if val.startswith(val_prefix)\n+        ]\n+\n+    return shell_complete\n",
+  "test_patch": "--- a/tests/test_kv_completer.py\n+++ b/tests/test_kv_completer.py\n@@ -0,0 +1,19 @@\n+import click\n+from click.shell_completion import complete_key_value_pairs\n+\n+\n+def test_complete_key_value_pairs_keys_and_values():\n+    @click.command()\n+    def cmd():\n+        pass\n+\n+    ctx = click.Context(cmd)\n+    ctx.params[\"tag\"] = (\"env=prod\",)\n+    completer = complete_key_value_pairs({\"env\": [\"prod\", \"dev\"], \"tier\": [\"web\", \"db\"]})\n+\n+    key_items = completer(ctx, None, \"\")\n+    assert [i.value for i in key_items] == [\"tier=\"]\n+\n+    val_items = completer(ctx, None, \"tier=w\")\n+    assert [(i.value, i.help) for i in val_items] == [(\"tier=web\", \"tier value\")]\n+    assert completer(ctx, None, \"unknown=x\") == []\n",
+  "test_file_path": "tests/test_kv_completer.py",
   "ast_context": {
     "kind": "class",
-    "module": "core",
-    "file": "src/click/core.py",
-    "name": "Option",
-    "bases": [
-      "Parameter"
-    ],
-    "docstring": "Options are usually optional values on the command line and\nhave some extra features that arguments don't have.\n\nAll other parameters are passed onwards to the parameter constructor.\n\n:param show_default: Show the default value for this option in its\n    help text. Values are not shown by default, unless\n    :attr:`Context.show_default` is ``True``. If this value is a\n    string, it shows that string in parentheses instead of the\n    actual value. This is particularly useful for dynamic options.\n    For single option boolean flags, the default remains hidden if\n    its value is ``False``.\n:param show_envvar: Controls if an environment variable should be\n    shown on the help page. Normally, environment variables are not\n    shown.\n:param prompt: If set to ``True`` or a non empty string then the\n    user will be prompted for input. If set to ``True`` the prompt\n    will be the option name capitalized.\n:param confirmation_prompt: Prompt a second time to confirm the\n    value if it was prompted for. Can be set to a string instead of\n    ``True`` to customize the message.\n:param prompt_required: If set to ``False``, the user will be\n    prompted for input only when the option was specified as a flag\n    without a value.\n:param hide_input: If this is ``True`` then the input on the prompt\n    will be hidden from the user. This is useful for password input.\n:param is_flag: forces this option to act as a flag.  The default is\n                auto detection.\n:param flag_value: which value should be used for this flag if it's\n                   enabled.  This is set to a boolean automatically if\n                   the option string contains a slash to mark two options.\n:param multiple: if this is set to `True` then the argument is accepted\n                 multiple times and recorded.  This is similar to ``nargs``\n                 in how it works but supports arbitrary number of\n                 arguments.\n:param count: this flag makes an option increment an integer.\n:param allow_from_autoenv: if this is enabled then the value of this\n                           parameter will be pulled from an environment\n                           variable in case a prefix is defined on the\n                           context.\n:param help: the help string.\n:param hidden: hide this option from help outputs.\n:param attrs: Other command arguments described in :class:`Parameter`.\n\n.. versionchanged:: 8.1.0\n    Help text indentation is cleaned here instead of only in the\n    ``@option`` decorator.\n\n.. versionchanged:: 8.1.0\n    The ``show_default`` parameter overrides\n    ``Context.show_default``.\n\n.. versionchanged:: 8.1.0\n    The default of a single option boolean flag is not shown if the\n    default value is ``False``.\n\n.. versionchanged:: 8.0.1\n    ``type`` is detected from ``flag_value`` if given.",
+    "module": "shell_completion",
+    "file": "src/click/shell_completion.py",
+    "name": "CompletionItem",
+    "bases": [],
+    "docstring": "Represents a completion value and metadata about the value. The\ndefault metadata is ``type`` to indicate special shell handling,\nand ``help`` if a shell supports showing a help string next to the\nvalue.\n\nArbitrary parameters can be passed when creating the object, and\naccessed using ``item.attr``. If an attribute wasn't passed,\naccessing it returns ``None``.\n\n:param value: The completion suggestion.\n:param type: Tells the shell script to provide special completion\n    support for the type. Click uses ``\"dir\"`` and ``\"file\"``.\n:param help: String shown next to the value if supported.\n:param kwargs: Arbitrary metadata. The built-in implementations\n    don't use this, but custom type completions paired with custom\n    shell support could use it.",
     "lines": [
-      2449,
-      2966
+      55,
+      89
     ],
     "methods": {
       "__init__": {
         "args": [
           "self",
-          "param_decls",
-          "show_default",
-          "prompt",
-          "confirmation_prompt",
-          "prompt_required",
-          "hide_input",
-          "is_flag",
-          "flag_value",
-          "multiple",
-          "count",
-          "allow_from_autoenv",
+          "value",
           "type",
-          "help",
-          "hidden",
-          "show_choices",
-          "show_envvar"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 35
-      },
-      "to_info_dict": {
-        "args": [
-          "self"
+          "help"
         ],
         "decorators": [],
         "docstring": null,
         "complexity": 1
       },
-      "_parse_decls": {
+      "__getattr__": {
         "args": [
           "self",
-          "decls",
-          "expose_value"
+          "name"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 15
-      },
-      "add_to_parser": {
-        "args": [
-          "self",
-          "parser",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 6
-      },
-      "get_help_record": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 35
-      },
-      "get_default": {
-        "args": [
-          "self",
-          "ctx",
-          "call"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 6
-      },
-      "prompt_for_value": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "This is an alternative flow that can be activated in the full\nvalue processing if a value does not exist.  It will prompt the\nuser until a valid value exists and then returns the processed\nvalue as result.",
-        "complexity": 3
-      },
-      "resolve_envvar_value": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 6
-      },
-      "value_from_envvar": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 5
-      },
-      "consume_value": {
-        "args": [
-          "self",
-          "ctx",
-          "opts"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 12
+        "complexity": 1
       }
     }
   },
   "seed": 842,
-  "created_at": "2026-12-03T22:03:16.812035+00:00"
+  "created_at": "2026-12-03T22:11:55.636921+00:00"
 }

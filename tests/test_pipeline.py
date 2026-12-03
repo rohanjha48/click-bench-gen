@@ -138,11 +138,11 @@ def test_stratified_task_synthesis_15_tasks(config, tmp_path):
         assert archs.count(arch) == 3
 
     expected_order = [
-        BehavioralArchetype.ENVVAR_PRECEDENCE,
         BehavioralArchetype.CUSTOM_PARAM_TYPE,
-        BehavioralArchetype.PARAMETER_CONSTRAINTS,
-        BehavioralArchetype.ERROR_HELP_FORMATTING,
-        BehavioralArchetype.COMPLETION_LIFECYCLE,
+        BehavioralArchetype.CONTEXT_PASSING,
+        BehavioralArchetype.SHELL_COMPLETION,
+        BehavioralArchetype.ERROR_FORMATTING,
+        BehavioralArchetype.LIFECYCLE_HOOKS,
     ]
     for idx, arch in enumerate(expected_order):
         block = tasks[idx * 3 : (idx + 1) * 3]
@@ -176,7 +176,7 @@ def test_metrics_aggregator_mutation_and_regr_rates(config):
     from click_bench.reporter import MetricsAggregator
 
     synth = TaskSynthesizer(config)
-    candidate = synth.generate_task("task_001", BehavioralArchetype.ENVVAR_PRECEDENCE, DifficultyTier.TIER_1_EASY, 42)
+    candidate = synth.generate_task("task_001", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
 
     val_record = TaskValidationRecord(
         task_id="task_001",
@@ -189,7 +189,7 @@ def test_metrics_aggregator_mutation_and_regr_rates(config):
     bench_record = BenchmarkRecord(
         task_id="task_001",
         model_name="gpt-4o",
-        archetype=BehavioralArchetype.ENVVAR_PRECEDENCE,
+        archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
         difficulty=DifficultyTier.TIER_1_EASY,
         pass_at_1=True,
         regression_free=True,
@@ -428,7 +428,7 @@ def test_generate_single_endpoint(config):
         "/api/generate-single",
         json={
             "module_name": "core",
-            "archetype": "envvar_precedence",
+            "archetype": "custom_param_type",
             "difficulty": "tier_1_easy",
             "seed": 42,
         },
@@ -527,6 +527,19 @@ def test_build_static_and_deployment_configs(config):
     assert "runtime-mode-pill" in html_text
     assert "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" in html_text
     assert "reverifyGeneratedTaskInBrowser" in html_text
+    assert "innodata_click_eval_v1.jsonl" in html_text
+
+    # Verify SWE-bench JSONL dataset exported identically to reports and public
+    jsonl_reports = project_root / "artifacts" / "reports" / "innodata_click_eval_v1.jsonl"
+    jsonl_public = public_dir / "innodata_click_eval_v1.jsonl"
+    assert jsonl_reports.exists() and jsonl_public.exists()
+    assert jsonl_reports.read_text(encoding="utf-8") == jsonl_public.read_text(encoding="utf-8")
+    jsonl_lines = [json.loads(line) for line in jsonl_public.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(jsonl_lines) == 15
+    assert [row["task_id"] for row in jsonl_lines] == [f"task_{i:03d}" for i in range(1, 16)]
+    for row in jsonl_lines:
+        assert set(row.keys()) == {"task_id", "instruction", "base_commit", "test_patch", "reference_patch"}
+        assert len(row["base_commit"]) == 40
 
     app_js_text = (public_dir / "app.js").read_text(encoding="utf-8")
     assert "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" in app_js_text
@@ -732,7 +745,7 @@ def test_security_comprehensive_hardening(config, monkeypatch, tmp_path):
     rep_cfg = config.model_copy(update={"reports_dir": tmp_path / "reports"})
     rep = BenchmarkReporter(rep_cfg)
     cand = TaskSynthesizer(config).generate_task(
-        "task_xss", BehavioralArchetype.ENVVAR_PRECEDENCE, DifficultyTier.TIER_1_EASY, 42
+        "task_xss", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42
     )
     cand.title = "<script>alert(1)</script>"
     val = TaskValidationRecord(
@@ -745,7 +758,7 @@ def test_security_comprehensive_hardening(config, monkeypatch, tmp_path):
     brec = BenchmarkRecord(
         task_id="task_xss",
         model_name="<img src=x onerror=alert(1)>",
-        archetype=BehavioralArchetype.ENVVAR_PRECEDENCE,
+        archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
         difficulty=DifficultyTier.TIER_1_EASY,
         pass_at_1=True,
         regression_free=True,
@@ -782,7 +795,7 @@ def test_ast_security_scanner_gate_0(config, tmp_path):
 
     # Clean Click task passes Gate 0
     synth = TaskSynthesizer(config)
-    clean_task = synth.generate_task("task_clean", BehavioralArchetype.ENVVAR_PRECEDENCE, DifficultyTier.TIER_1_EASY, 42)
+    clean_task = synth.generate_task("task_clean", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
     g0 = scanner.scan_patches([clean_task.solution_patch, clean_task.test_patch], repo_path=config.target_repo)
     assert g0["passed"] is True
     assert g0["violations"] == []
@@ -802,6 +815,26 @@ def test_ast_security_scanner_gate_0(config, tmp_path):
     assert len(rec.gate_0_security["violations"]) >= 1
     assert "Gate 0" in (rec.failure_reason or "")
     assert rec.gate_1.exit_code == -1
+
+
+def test_ast_mutator_hard_logical_flaws():
+    """Verify ASTMutator flips comparison boundaries, perturbs returns to None, and strips pass_context."""
+    from click_bench.mutator import ASTMutator
+
+    mutator = ASTMutator(seed=42)
+
+    src_cmp = "def check(x):\n    if x < 10:\n        return True\n    return False\n"
+    mut_cmp, _, _ = mutator.mutate_source(src_cmp, "cmp.py", strategy="comparison")
+    assert "x <= 10" in mut_cmp
+
+    mut_ret, _, _ = mutator.mutate_source(src_cmp, "ret.py", strategy="return_val")
+    assert "return None" in mut_ret
+
+    src_dec = "@click.pass_context\ndef sub(ctx):\n    return ctx.obj\n"
+    mut_dec, desc_dec, _ = mutator.mutate_source(src_dec, "dec.py", strategy="decorator_strip")
+    assert "pass_context" not in mut_dec
+    assert "Stripped decorator" in desc_dec
+
 
 
 

@@ -1,17 +1,26 @@
---- a/tests/test_feature_write_grid.py
-+++ b/tests/test_feature_write_grid.py
-@@ -0,0 +1,14 @@
-+from click.formatting import HelpFormatter
+--- a/tests/test_hinted_usage_error.py
++++ b/tests/test_hinted_usage_error.py
+@@ -0,0 +1,23 @@
++import io
++import click
++from click.exceptions import HintedUsageError
 +
-+def test_help_formatter_write_grid():
-+    fmt = HelpFormatter()
-+    fmt.indent()
-+    fmt.write_grid([
-+        ("user", "System username"),
-+        ("timeout", "Network socket timeout in seconds"),
-+    ])
-+    out = fmt.getvalue()
-+    lines = out.splitlines()
-+    assert len(lines) == 2
-+    assert "user" in lines[0] and "System username" in lines[0]
-+    assert "timeout" in lines[1] and "socket timeout" in lines[1]
++
++def test_hinted_usage_error_output_and_color():
++    @click.command("serve")
++    def serve():
++        pass
++
++    ctx_no_color = click.Context(serve, info_name="serve", color=False)
++    buf = io.StringIO()
++    HintedUsageError("Port busy", hint="Try --port 8080", ctx=ctx_no_color).show(file=buf)
++    text = buf.getvalue()
++    assert "Usage: serve" in text
++    assert "Error: Port busy" in text
++    assert "Hint: Try --port 8080" in text
++    assert "\x1b[" not in text
++
++    ctx_color = click.Context(serve, info_name="serve", color=True)
++    buf_c = io.StringIO()
++    HintedUsageError("Port busy", hint="Try --port 8080", ctx=ctx_color).show(file=buf_c)
++    assert "\x1b[" in buf_c.getvalue()

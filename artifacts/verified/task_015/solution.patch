@@ -1,16 +1,25 @@
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -1358,6 +1358,13 @@
-         self.format_options(ctx, formatter)
-         self.format_epilog(ctx, formatter)
+@@ -3040,3 +3040,22 @@
  
-+    def get_schema_summary(self) -> t.Dict[str, t.Any]:
-+        return {
-+            "name": self.name,
-+            "param_count": len(self.params),
-+            "has_callback": self.callback is not None,
-+        }
+     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:
+         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)
 +
-     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
-         """Writes the help text to the formatter if it exists."""
-         if self.help is not None:
++
++def make_preflight_abort_callback(
++    predicate: t.Callable[[Context, t.Any], bool],
++    abort_on_fail: bool = False,
++    message: str = "Pre-execution check failed.",
++) -> t.Callable[[Context, "Parameter", t.Any], t.Any]:
++    """Build a pre-execution callback supporting resilient_parsing and ctx.abort()."""
++
++    def callback(ctx: Context, param: "Parameter", value: t.Any) -> t.Any:
++        if ctx.resilient_parsing or value is None:
++            return value
++        if not predicate(ctx, value):
++            if abort_on_fail:
++                ctx.abort()
++            raise BadParameter(message, ctx=ctx, param=param)
++        return value
++
++    return callback

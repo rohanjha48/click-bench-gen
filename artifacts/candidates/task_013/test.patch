@@ -1,33 +1,22 @@
---- a/tests/test_feature_command_introspection.py
-+++ b/tests/test_feature_command_introspection.py
-@@ -0,0 +1,30 @@
+--- a/tests/test_normalize_callback.py
++++ b/tests/test_normalize_callback.py
+@@ -0,0 +1,19 @@
 +import click
-+import json
++from click.core import make_normalize_callback
++from click.testing import CliRunner
 +
-+def test_command_to_dict_introspection():
-+    @click.group(name="root_cli", help="Main CLI application")
-+    @click.option("--verbose", "-v", is_flag=True, help="Enable verbose logging")
-+    def cli(verbose):
-+        pass
 +
-+    @cli.command(name="serve", help="Start web server")
-+    @click.option("--port", type=int, default=8000, required=True)
-+    def serve(port):
-+        pass
++def test_make_normalize_callback_strips_and_rejects_blank():
++    @click.command()
++    @click.option("--env", callback=make_normalize_callback(strip=True, lower=True, allow_empty=False))
++    def cmd(env):
++        click.echo(f"env={env}")
 +
-+    schema = cli.to_dict()
-+    assert schema["name"] == "root_cli"
-+    assert schema["help"] == "Main CLI application"
-+    assert len(schema["params"]) == 1
-+    assert schema["params"][0]["name"] == "verbose"
-+    
-+    assert "commands" in schema
-+    assert "serve" in schema["commands"]
-+    serve_schema = schema["commands"]["serve"]
-+    assert serve_schema["name"] == "serve"
-+    assert serve_schema["params"][0]["name"] == "port"
-+    assert serve_schema["params"][0]["required"] is True
++    runner = CliRunner()
++    res = runner.invoke(cmd, ["--env", "  PROD  "])
++    assert res.exit_code == 0
++    assert "env=prod" in res.output
 +
-+    # Check JSON serializability
-+    serialized = json.dumps(schema)
-+    assert "root_cli" in serialized
++    bad = runner.invoke(cmd, ["--env", "   "])
++    assert bad.exit_code != 0
++    assert "cannot be blank" in bad.output

@@ -1,8 +1,9 @@
-# Feature: Conditional Required Options (required_if)
+# Feature Request: make_context_completer() Reading ctx.params
+
+## Problem Statement
+Subcommands often need autocomplete candidates for one option to depend on the already-parsed value of another parameter in `ctx.params`.
 
 ## Requirements
-1. Add `required_if: Optional[Tuple[str, Any]] = None` to `click.Option` in `src/click/core.py`.
-2. In `Parameter.handle_parse_result`, if `getattr(self, "required_if", None)` is specified:
-   - Tuple format: `(other_param_name, expected_value)`
-   - If `ctx.params.get(other_param_name) == expected_value` and value is None:
-     Raise `click.MissingParameter(ctx=ctx, param=self, message=f"'{self.name}' is required when '{other_param_name}' is '{expected_value}'.")`
+1. Add `make_context_completer(mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]], param_name: str = "env")` in `src/click/shell_completion.py`.
+2. Read `ctx.params.get(param_name)` to select candidate `(value, help)` pairs (returning `[]` if `ctx` is `None` or the key is absent).
+3. Filter by `incomplete` prefix and return `CompletionItem(val, help=desc)` objects.
