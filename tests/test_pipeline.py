@@ -225,7 +225,7 @@ def test_web_server_endpoints(config):
     res_root = client.get("/")
     assert res_root.status_code == 200
     assert "text/html" in res_root.headers.get("content-type", "")
-    assert "click-bench-gen" in res_root.text
+    assert "Zero-Trust Task Factory: pallets/click Benchmark" in res_root.text
 
     res_health = client.get("/api/health")
     assert res_health.status_code == 200
@@ -523,11 +523,11 @@ def test_build_static_and_deployment_configs(config):
         assert not re.search(r"\b(?:window\.)?alert\s*\(", text), f"Blocking alert() found in {asset_path}"
 
     html_text = (public_dir / "index.html").read_text(encoding="utf-8")
-    assert "top-status-pill" in html_text
-    assert "runtime-mode-pill" in html_text
-    assert "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" in html_text
-    assert "reverifyGeneratedTaskInBrowser" in html_text
+    assert "Zero-Trust Task Factory: pallets/click Benchmark" in html_text
+    assert "Download JSONL Benchmark" in html_text
     assert "innodata_click_eval_v1.jsonl" in html_text
+    assert "diff2html" in html_text
+    assert "diff-exploit-modal" in html_text
 
     # Verify SWE-bench JSONL dataset exported identically to reports and public
     jsonl_reports = project_root / "artifacts" / "reports" / "innodata_click_eval_v1.jsonl"
@@ -542,31 +542,9 @@ def test_build_static_and_deployment_configs(config):
         assert len(row["base_commit"]) == 40
 
     app_js_text = (public_dir / "app.js").read_text(encoding="utf-8")
-    assert "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" in app_js_text
-    m = re.search(r"const PYODIDE_ENGINE_SCRIPT = String\.raw`(.*?)`;", app_js_text, re.DOTALL)
-    assert m is not None, "PYODIDE_ENGINE_SCRIPT missing from app.js"
-    py_ns = {}
-    exec(compile(m.group(1), "pyodide_engine.py", "exec"), py_ns)
-
-    res_strong = py_ns["run_custom_three_gate_audit"](
-        "def f(x):\n    return x\n",
-        "def f(x):\n    if x > 10:\n        return x * 2\n    return x\n",
-        "from target_module import f\ndef test_f():\n    assert f(11) == 22\n    assert f(10) == 10\n",
-    )
-    assert res_strong["gate_1"]["passed"] is True
-    assert res_strong["gate_2"]["passed"] is True
-    assert res_strong["gate_3"]["mutation_kill_rate_pct"] >= 80.0
-    assert res_strong["overall_passed"] is True
-
-    res_weak = py_ns["run_custom_three_gate_audit"](
-        "def g(x):\n    return x\n",
-        "def g(x):\n    if x > 100:\n        return x * 0.8\n    return x * 0.9\n",
-        "from target_module import g\ndef test_g():\n    assert g(50) < 50\n",
-    )
-    assert res_weak["gate_1"]["passed"] is True
-    assert res_weak["gate_2"]["passed"] is True
-    assert res_weak["gate_3"]["mutation_kill_rate_pct"] < 80.0
-    assert res_weak["overall_passed"] is False
+    assert "openProofModal" in app_js_text
+    assert "MUTATED OPERATOR" in app_js_text
+    assert "./data/tasks.json" in app_js_text
 
 
 def test_cli_app_import_and_help():
