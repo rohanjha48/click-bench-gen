@@ -382,31 +382,7 @@
  
      def with_resource(self, context_manager: t.ContextManager[V]) -> V:
          """Register a resource as if it were used in a ``with``
-@@ -586,13 +420,15 @@
-         :param f: The function to execute on teardown.
-         """
-         return self._exit_stack.callback(f)
-+
-     def scoped(self, **kwargs: t.Any) -> t.Iterator[None]:
-         """Context manager to temporarily override ctx.meta keys."""
-         import contextlib
-+
-         @contextlib.contextmanager
-         def _scoped():
-             saved = {k: self._meta.get(k) for k in kwargs}
--            had = {k: (k in self._meta) for k in kwargs}
-+            had = {k: k not in self._meta for k in kwargs}
-             self._meta.update(kwargs)
-             try:
-                 yield
-@@ -604,14 +440,12 @@
-                         self._meta.pop(k, None)
-         return _scoped()
- 
--
-     def close(self) -> None:
-         """Invoke all close callbacks registered with
-         :meth:`call_on_close`, and exit all context managers entered
+@@ -593,7 +427,6 @@
          with :meth:`with_resource`.
          """
          self._exit_stack.close()
@@ -414,7 +390,7 @@
          self._exit_stack = ExitStack()
  
      @property
-@@ -620,20 +454,18 @@
+@@ -602,20 +435,18 @@
          information on the help page.  It's automatically created by
          combining the info names of the chain of contexts to the root.
          """
@@ -437,7 +413,7 @@
          """Finds the outermost context."""
          node = self
          while node.parent is not None:
-@@ -642,14 +474,11 @@
+@@ -624,14 +455,11 @@
  
      def find_object(self, object_type: t.Type[V]) -> t.Optional[V]:
          """Finds the closest object of a given type."""
@@ -453,7 +429,7 @@
          return None
  
      def ensure_object(self, object_type: t.Type[V]) -> V:
-@@ -662,18 +491,14 @@
+@@ -644,18 +472,14 @@
          return rv
  
      @t.overload
@@ -475,7 +451,7 @@
          """Get the default for a parameter from :attr:`default_map`.
  
          :param name: Name of the parameter.
-@@ -685,15 +510,12 @@
+@@ -667,15 +491,12 @@
          """
          if self.default_map is not None:
              value = self.default_map.get(name)
@@ -492,7 +468,7 @@
          """Aborts the execution of the program with a specific error
          message.
  
-@@ -701,11 +523,11 @@
+@@ -683,11 +504,11 @@
          """
          raise UsageError(message, self)
  
@@ -506,7 +482,7 @@
          """Exits the application with a given exit code."""
          raise Exit(code)
  
-@@ -721,7 +543,7 @@
+@@ -703,7 +524,7 @@
          """
          return self.command.get_help(self)
  
@@ -515,7 +491,7 @@
          """Create a new context of the same type as this context, but
          for a new command.
  
-@@ -730,29 +552,14 @@
+@@ -712,29 +533,14 @@
          return type(self)(command, info_name=command.name, parent=self)
  
      @t.overload
@@ -548,7 +524,7 @@
          """Invokes a command callback in exactly the way it expects.  There
          are two ways to invoke this method:
  
-@@ -774,35 +581,22 @@
+@@ -756,35 +562,22 @@
          """
          if isinstance(__callback, Command):
              other_cmd = __callback
@@ -588,7 +564,7 @@
          """Similar to :meth:`invoke` but fills in default keyword
          arguments from the current context if the other command expects
          it.  This cannot invoke callbacks directly, only other commands.
-@@ -811,14 +605,11 @@
+@@ -793,14 +586,11 @@
              All ``kwargs`` are tracked in :attr:`params` so they will be
              passed if ``forward`` is called at multiple levels.
          """
@@ -604,7 +580,7 @@
          return __self.invoke(__cmd, *args, **kwargs)
  
      def set_parameter_source(self, name: str, source: ParameterSource) -> None:
-@@ -847,7 +638,6 @@
+@@ -829,7 +619,6 @@
              source.
          """
          return self._parameter_source.get(name)
@@ -612,7 +588,7 @@
  
  class BaseCommand:
      """The base command implements the minimal API contract of commands.
-@@ -870,33 +660,15 @@
+@@ -852,33 +641,15 @@
      :param context_settings: an optional dictionary with defaults that are
                               passed to the context object.
      """
@@ -647,7 +623,7 @@
          self.context_settings: t.MutableMapping[str, t.Any] = context_settings
  
      def to_info_dict(self, ctx: Context) -> t.Dict[str, t.Any]:
-@@ -911,24 +683,18 @@
+@@ -893,24 +664,18 @@
  
          .. versionadded:: 8.0
          """
@@ -678,7 +654,7 @@
          """This function when given an info name and arguments will kick
          off the parsing and create a new :class:`Context`.  It does not
          invoke the actual command callback though.
-@@ -952,11 +718,7 @@
+@@ -934,11 +699,7 @@
          for key, value in self.context_settings.items():
              if key not in extra:
                  extra[key] = value
@@ -691,7 +667,7 @@
          with ctx.scope(cleanup=False):
              self.parse_args(ctx, args)
          return ctx
-@@ -966,15 +728,15 @@
+@@ -948,15 +709,15 @@
          and parses the arguments, then modifies the context as necessary.
          This is automatically invoked by :meth:`make_context`.
          """
@@ -711,7 +687,7 @@
          """Return a list of completions for the incomplete value. Looks
          at the names of chained multi-commands.
  
-@@ -988,52 +750,22 @@
+@@ -970,52 +731,22 @@
          .. versionadded:: 8.0
          """
          from click.shell_completion import CompletionItem
@@ -769,7 +745,7 @@
          """This is the way to invoke a script with all the bells and
          whistles as a command line application.  This will always terminate
          the application after a call.  If this is not wanted, ``SystemExit``
-@@ -1078,31 +810,19 @@
+@@ -1060,31 +791,19 @@
          """
          if args is None:
              args = sys.argv[1:]
@@ -802,7 +778,7 @@
                      ctx.exit()
              except (EOFError, KeyboardInterrupt) as e:
                  echo(file=sys.stderr)
-@@ -1123,27 +843,14 @@
+@@ -1105,27 +824,14 @@
              if standalone_mode:
                  sys.exit(e.exit_code)
              else:
@@ -832,7 +808,7 @@
          """Check if the shell is asking for tab completion, process
          that, then exit early. Called from :meth:`main` before the
          program is invoked.
-@@ -1157,23 +864,18 @@
+@@ -1139,23 +845,18 @@
              Dots (``.``) in ``prog_name`` are replaced with underscores (``_``).
          """
          if complete_var is None:
@@ -858,7 +834,7 @@
  
  class Command(BaseCommand):
      """Commands are the basic building block of command line interfaces in
-@@ -1217,29 +919,10 @@
+@@ -1199,29 +900,10 @@
          Added the ``context_settings`` parameter.
      """
  
@@ -890,7 +866,7 @@
          self.help = help
          self.epilog = epilog
          self.options_metavar = options_metavar
-@@ -1251,14 +934,7 @@
+@@ -1233,14 +915,7 @@
  
      def to_info_dict(self, ctx: Context) -> t.Dict[str, t.Any]:
          info_dict = super().to_info_dict(ctx)
@@ -906,7 +882,7 @@
          return info_dict
  
      def get_usage(self, ctx: Context) -> str:
-@@ -1268,15 +944,13 @@
+@@ -1250,15 +925,13 @@
          """
          formatter = ctx.make_formatter()
          self.format_usage(ctx, formatter)
@@ -925,7 +901,7 @@
          return rv
  
      def format_usage(self, ctx: Context, formatter: HelpFormatter) -> None:
-@@ -1285,17 +959,15 @@
+@@ -1267,17 +940,15 @@
          This is a low-level method called by :meth:`get_usage`.
          """
          pieces = self.collect_usage_pieces(ctx)
@@ -944,7 +920,7 @@
          return rv
  
      def get_help_option_names(self, ctx: Context) -> t.List[str]:
-@@ -1306,26 +978,17 @@
+@@ -1288,26 +959,17 @@
              all_names.difference_update(param.secondary_opts)
          return list(all_names)
  
@@ -975,7 +951,7 @@
  
      def make_parser(self, ctx: Context) -> OptionParser:
          """Creates the underlying option parser for this command."""
-@@ -1341,9 +1004,9 @@
+@@ -1323,9 +985,9 @@
          """
          formatter = ctx.make_formatter()
          self.format_help(ctx, formatter)
@@ -988,7 +964,7 @@
          """Gets short help for the command or makes it by shortening the
          long help string.
          """
-@@ -1352,11 +1015,9 @@
+@@ -1334,11 +996,9 @@
          elif self.help:
              text = make_default_short_help(self.help, limit)
          else:
@@ -1002,7 +978,7 @@
          return text.strip()
  
      def format_help(self, ctx: Context, formatter: HelpFormatter) -> None:
-@@ -1379,17 +1040,13 @@
+@@ -1361,17 +1021,13 @@
      def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
          """Writes the help text to the formatter if it exists."""
          if self.help is not None:
@@ -1023,7 +999,7 @@
              with formatter.indentation():
                  formatter.write_text(text)
  
-@@ -1400,9 +1057,8 @@
+@@ -1382,9 +1038,8 @@
              rv = param.get_help_record(ctx)
              if rv is not None:
                  opts.append(rv)
@@ -1034,7 +1010,7 @@
                  formatter.write_dl(opts)
  
      def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None:
-@@ -1410,30 +1066,19 @@
+@@ -1392,30 +1047,19 @@
          if self.epilog:
              epilog = inspect.cleandoc(self.epilog)
              formatter.write_paragraph()
@@ -1068,7 +1044,7 @@
          ctx.args = args
          ctx._opt_prefixes.update(parser._opt_prefixes)
          return args
-@@ -1443,15 +1088,12 @@
+@@ -1425,15 +1069,12 @@
          in the right way.
          """
          if self.deprecated:
@@ -1087,7 +1063,7 @@
          """Return a list of completions for the incomplete value. Looks
          at the names of options and chained multi-commands.
  
-@@ -1461,31 +1103,14 @@
+@@ -1443,31 +1084,14 @@
          .. versionadded:: 8.0
          """
          from click.shell_completion import CompletionItem
@@ -1123,7 +1099,7 @@
  
  class MultiCommand(Command):
      """A multi command is the basic implementation of a command that
-@@ -1512,63 +1137,38 @@
+@@ -1494,63 +1118,38 @@
          :meth:`result_callback` decorator.
      :param attrs: Other command arguments described in :class:`Command`.
      """
@@ -1192,7 +1168,7 @@
          info_dict.update(commands=commands, chain=self.chain)
          return info_dict
  
-@@ -1581,7 +1181,7 @@
+@@ -1563,7 +1162,7 @@
          super().format_options(ctx, formatter)
          self.format_commands(ctx, formatter)
  
@@ -1201,7 +1177,7 @@
          """Adds a result callback to the command.  By default if a
          result callback is already registered this will chain them but
          this can be disabled with the `replace` parameter.  The result
-@@ -1612,18 +1212,15 @@
+@@ -1594,18 +1193,15 @@
  
          def decorator(f: F) -> F:
              old_callback = self._result_callback
@@ -1221,7 +1197,7 @@
          return decorator
  
      def format_commands(self, ctx: Context, formatter: HelpFormatter) -> None:
-@@ -1633,69 +1230,49 @@
+@@ -1615,69 +1211,49 @@
          commands = []
          for subcommand in self.list_commands(ctx):
              cmd = self.get_command(ctx, subcommand)
@@ -1297,7 +1273,7 @@
              with ctx:
                  cmd_name, cmd, args = self.resolve_command(ctx, args)
                  assert cmd is not None
-@@ -1704,65 +1281,34 @@
+@@ -1686,65 +1262,34 @@
                  sub_ctx = cmd.make_context(cmd_name, args, parent=ctx)
                  with sub_ctx:
                      return _process_result(sub_ctx.command.invoke(sub_ctx))
@@ -1370,7 +1346,7 @@
  
      def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:
          """Given a context and a command name, this returns a
-@@ -1776,7 +1322,7 @@
+@@ -1758,7 +1303,7 @@
          """
          return []
  
@@ -1379,7 +1355,7 @@
          """Return a list of completions for the incomplete value. Looks
          at the names of options, subcommands, and chained
          multi-commands.
-@@ -1787,14 +1333,9 @@
+@@ -1769,14 +1314,9 @@
          .. versionadded:: 8.0
          """
          from click.shell_completion import CompletionItem
@@ -1395,7 +1371,7 @@
  
  class Group(MultiCommand):
      """A group allows a command to have subcommands attached. This is
-@@ -1811,52 +1352,24 @@
+@@ -1793,52 +1333,24 @@
      .. versionchanged:: 8.0
          The ``commands`` argument can be a list of command objects.
      """
@@ -1453,7 +1429,7 @@
          _check_multicommand(self, name, cmd, register=True)
          self.commands[name] = cmd
  
-@@ -1865,14 +1378,10 @@
+@@ -1847,14 +1359,10 @@
          ...
  
      @t.overload
@@ -1470,7 +1446,7 @@
          """A shortcut decorator for declaring and attaching a command to
          the group. This takes the same arguments as :func:`command` and
          immediately registers the created command with this group by
-@@ -1888,42 +1397,31 @@
+@@ -1870,42 +1378,31 @@
              Added the :attr:`command_class` attribute.
          """
          from .decorators import command
@@ -1520,7 +1496,7 @@
          """A shortcut decorator for declaring and attaching a group to
          the group. This takes the same arguments as :func:`group` and
          immediately registers the created group with this group by
-@@ -1939,30 +1437,23 @@
+@@ -1921,30 +1418,23 @@
              Added the :attr:`group_class` attribute.
          """
          from .decorators import group
@@ -1558,7 +1534,7 @@
          return decorator
  
      def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:
-@@ -1970,7 +1461,6 @@
+@@ -1952,7 +1442,6 @@
  
      def list_commands(self, ctx: Context) -> t.List[str]:
          return sorted(self.commands)
@@ -1566,7 +1542,7 @@
  
  class CommandCollection(MultiCommand):
      """A command collection is a multi command that merges multiple multi
-@@ -1982,14 +1472,8 @@
+@@ -1964,14 +1453,8 @@
      ``name`` and ``attrs``.
      """
  
@@ -1582,7 +1558,7 @@
          self.sources: t.List[MultiCommand] = sources or []
  
      def add_source(self, multi_cmd: MultiCommand) -> None:
-@@ -1999,23 +1483,17 @@
+@@ -1981,23 +1464,17 @@
      def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:
          for source in self.sources:
              rv = source.get_command(ctx, cmd_name)
@@ -1606,7 +1582,7 @@
  
  def _check_iter(value: t.Any) -> t.Iterator[t.Any]:
      """Check if the value is iterable but not a string. Raises a type
-@@ -2023,13 +1501,11 @@
+@@ -2005,13 +1482,11 @@
      """
      if isinstance(value, str):
          raise TypeError
@@ -1622,7 +1598,7 @@
      not supported by design as some of the internals for parsing are
      intentionally not finalized.
  
-@@ -2100,45 +1576,19 @@
+@@ -2082,45 +1557,19 @@
          parameter. The old callback format will still work, but it will
          raise a warning to give you a chance to migrate the code easier.
      """
@@ -1672,7 +1648,7 @@
          self.required = required
          self.callback = callback
          self.nargs = nargs
-@@ -2149,47 +1599,28 @@
+@@ -2131,47 +1580,28 @@
          self.metavar = metavar
          self.envvar = envvar
          self._custom_shell_complete = shell_complete
@@ -1725,7 +1701,7 @@
  
      def to_info_dict(self) -> t.Dict[str, t.Any]:
          """Gather information that could be useful for a tool generating
-@@ -2200,25 +1631,12 @@
+@@ -2182,25 +1612,12 @@
  
          .. versionadded:: 8.0
          """
@@ -1755,7 +1731,7 @@
          raise NotImplementedError()
  
      @property
-@@ -2226,37 +1644,27 @@
+@@ -2208,37 +1625,27 @@
          """Returns the human readable name of this parameter.  This is the
          same as the name for options, but the metavar for arguments.
          """
@@ -1798,7 +1774,7 @@
          """Get the default for the parameter. Tries
          :meth:`Context.lookup_default` first, then the local default.
  
-@@ -2277,38 +1685,29 @@
+@@ -2259,38 +1666,29 @@
          .. versionchanged:: 8.0
              Added the ``call`` parameter.
          """
@@ -1842,7 +1818,7 @@
  
      def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
          """Convert and validate a value against the option's
-@@ -2321,111 +1720,74 @@
+@@ -2303,118 +1701,78 @@
              try:
                  return _check_iter(value)
              except TypeError:
@@ -1960,14 +1936,23 @@
 -
          if self.expose_value:
 -            ctx.params[self.name] = value  # type: ignore
+-        if getattr(self, "mutually_exclusive", None) and value:
++            ctx.params[self.name] = value
++        if getattr(self, 'mutually_exclusive', None) and value:
+             for conflict in self.mutually_exclusive:
+                 if ctx.params.get(conflict):
+-                    raise UsageError(
+-                        f"Option '{self.name}' is mutually exclusive with '{conflict}'."
+-                    )
+-
 -
 -        return value, args
-+            ctx.params[self.name] = value
++                    raise UsageError(f"Option '{self.name}' is mutually exclusive with '{conflict}'.")
 +        return (value, args)
  
      def get_help_record(self, ctx: Context) -> t.Optional[t.Tuple[str, str]]:
          pass
-@@ -2438,9 +1800,9 @@
+@@ -2427,9 +1785,9 @@
          indicate which param caused the error.
          """
          hint_list = self.opts or [self.human_readable_name]
@@ -1980,7 +1965,7 @@
          """Return a list of completions for the incomplete value. If a
          ``shell_complete`` function was given during init, it is used.
          Otherwise, the :attr:`type`
-@@ -2453,16 +1815,11 @@
+@@ -2442,16 +1800,11 @@
          """
          if self._custom_shell_complete is not None:
              results = self._custom_shell_complete(ctx, self, incomplete)
@@ -1998,7 +1983,7 @@
  
  class Option(Parameter):
      """Options are usually optional values on the command line and
-@@ -2524,154 +1881,93 @@
+@@ -2513,156 +1866,94 @@
      .. versionchanged:: 8.0.1
          ``type`` is detected from ``flag_value`` if given.
      """
@@ -2023,11 +2008,12 @@
 -        hidden: bool = False,
 -        show_choices: bool = True,
 -        show_envvar: bool = False,
+-        mutually_exclusive: t.Optional[t.Sequence[str]] = None,
 -        **attrs: t.Any,
 -    ) -> None:
 +    param_type_name = 'option'
 +
-+    def __init__(self, param_decls: t.Optional[t.Sequence[str]]=None, show_default: t.Union[bool, str, None]=None, prompt: t.Union[bool, str]=False, confirmation_prompt: t.Union[bool, str]=False, prompt_required: bool=True, hide_input: bool=False, is_flag: t.Optional[bool]=None, flag_value: t.Optional[t.Any]=None, multiple: bool=False, count: bool=False, allow_from_autoenv: bool=True, type: t.Optional[t.Union[types.ParamType, t.Any]]=None, help: t.Optional[str]=None, hidden: bool=False, show_choices: bool=True, show_envvar: bool=False, **attrs: t.Any) -> None:
++    def __init__(self, param_decls: t.Optional[t.Sequence[str]]=None, show_default: t.Union[bool, str, None]=None, prompt: t.Union[bool, str]=False, confirmation_prompt: t.Union[bool, str]=False, prompt_required: bool=True, hide_input: bool=False, is_flag: t.Optional[bool]=None, flag_value: t.Optional[t.Any]=None, multiple: bool=False, count: bool=False, allow_from_autoenv: bool=True, type: t.Optional[t.Union[types.ParamType, t.Any]]=None, help: t.Optional[str]=None, hidden: bool=False, show_choices: bool=True, show_envvar: bool=False, mutually_exclusive: t.Optional[t.Sequence[str]]=None, **attrs: t.Any) -> None:
          if help:
              help = inspect.cleandoc(help)
 -
@@ -2051,11 +2037,13 @@
          self.prompt_required = prompt_required
          self.hide_input = hide_input
          self.hidden = hidden
+-        self.mutually_exclusive = list(mutually_exclusive or [])
 -
 -        # If prompt is enabled but not required, then the option can be
 -        # used as a flag to indicate using prompt or flag_value.
 -        self._flag_needs_value = self.prompt is not None and not self.prompt_required
 -
++        self.mutually_exclusive = None
 +        self._flag_needs_value = self.prompt is not None and (not self.prompt_required)
          if is_flag is None:
              if flag_value is not None:
@@ -2169,7 +2157,7 @@
                  if split_char in decl:
                      first, second = decl.split(split_char, 1)
                      first = first.rstrip()
-@@ -2682,133 +1978,74 @@
+@@ -2673,133 +1964,74 @@
                      if second:
                          secondary_opts.append(second.lstrip())
                      if first == second:
@@ -2326,7 +2314,7 @@
          if self.show_default is not None:
              if isinstance(self.show_default, str):
                  show_default_is_str = show_default = True
-@@ -2816,73 +2053,46 @@
+@@ -2807,73 +2039,46 @@
                  show_default = self.show_default
          elif ctx.show_default is not None:
              show_default = ctx.show_default
@@ -2417,7 +2405,7 @@
          return super().get_default(ctx, call=call)
  
      def prompt_for_value(self, ctx: Context) -> t.Any:
-@@ -2892,97 +2102,49 @@
+@@ -2883,97 +2088,49 @@
          value as result.
          """
          assert self.prompt is not None
@@ -2523,7 +2511,7 @@
  
  class Argument(Parameter):
      """Arguments are positional parameters to a command.  They generally
-@@ -2991,26 +2153,17 @@
+@@ -2982,26 +2139,17 @@
  
      All parameters are passed onwards to the constructor of :class:`Parameter`.
      """
@@ -2556,7 +2544,7 @@
          if __debug__:
              if self.default is not None and self.nargs == -1:
                  raise TypeError("'default' is not supported for nargs=-1.")
-@@ -3019,36 +2172,31 @@
+@@ -3010,36 +2158,31 @@
      def human_readable_name(self) -> str:
          if self.metavar is not None:
              return self.metavar
@@ -2603,7 +2591,7 @@
  
      def get_usage_pieces(self, ctx: Context) -> t.List[str]:
          return [self.make_metavar()]
-@@ -3057,4 +2205,4 @@
+@@ -3048,4 +2191,4 @@
          return f"'{self.make_metavar()}'"
  
      def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:

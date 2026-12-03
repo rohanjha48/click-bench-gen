@@ -1,145 +1,53 @@
 {
   "task_id": "task_013",
-  "title": "HelpFormatter Raw Text Section Bypass (write_raw_section)",
-  "archetype": "formatting_styling_output",
-  "difficulty": "tier_3_hard",
+  "title": "Command Schema Introspection via Command.to_dict()",
+  "archetype": "completion_lifecycle",
+  "difficulty": "tier_1_easy",
   "target_files": [
-    "src/click/formatting.py"
+    "src/click/core.py"
   ],
   "target_symbols": [
-    "HelpFormatter"
+    "Command",
+    "Group"
   ],
-  "specification": "# Feature: HelpFormatter Raw Text Section Bypass (write_raw_section)\n\n## Requirements\n1. Add `write_raw_section(self, name: str, raw_content: str) -> None` to `HelpFormatter`.\n2. Formats a section heading and writes unmodified raw content preserving exact user formatting.\n",
-  "solution_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,13 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_raw_section(self, name: str, raw_content: str) -> None:\n+        \"\"\"Writes a section with unformatted raw content.\"\"\"\n+        self.write_heading(name)\n+        indent = \" \" * self.current_indent\n+        for line in raw_content.splitlines():\n+            self.write(f\"{indent}{line}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n",
-  "test_patch": "--- a/tests/test_feature_raw_section.py\n+++ b/tests/test_feature_raw_section.py\n@@ -0,0 +1,9 @@\n+from click.formatting import HelpFormatter\n+\n+def test_help_formatter_raw_section():\n+    fmt = HelpFormatter()\n+    raw = \"  --line1: value\\n    --line2: nested\"\n+    fmt.write_raw_section(\"Custom Config\", raw)\n+    out = fmt.getvalue()\n+    assert \"Custom Config:\" in out\n+    assert \"  --line1: value\" in out\n",
-  "test_file_path": "tests/test_feature_raw_section.py",
+  "specification": "# Feature: Command Schema Introspection (`Command.to_dict()`)\n\nExternal CLI inspectors and doc generators lack a built-in dictionary export of a Click command tree.\n\n## Requirements\n1. Add `to_dict(self) -> Dict[str, Any]` to `Command` in `src/click/core.py`, returning:\n   ```python\n   {\n       \"name\": self.name,\n       \"help\": self.help,\n       \"hidden\": self.hidden,\n       \"params\": [\n           {\n               \"name\": p.name,\n               \"param_type_name\": p.param_type_name,\n               \"opts\": list(p.opts),\n               \"required\": p.required,\n               \"type\": getattr(p.type, \"name\", str(p.type)),\n           }\n           for p in self.params\n       ],\n   }\n   ```\n2. Override `Group.to_dict(self) -> Dict[str, Any]` to include `\"commands\": {name: cmd.to_dict() for name, cmd in self.commands.items()}`.\n",
+  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1358,6 +1358,24 @@\n         self.format_options(ctx, formatter)\n         self.format_epilog(ctx, formatter)\n \n+    def to_dict(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Export command schema metadata as a dictionary.\"\"\"\n+        return {\n+            \"name\": self.name,\n+            \"help\": self.help,\n+            \"hidden\": self.hidden,\n+            \"params\": [\n+                {\n+                    \"name\": p.name,\n+                    \"param_type_name\": p.param_type_name,\n+                    \"opts\": list(p.opts),\n+                    \"required\": p.required,\n+                    \"type\": getattr(p.type, \"name\", str(p.type)),\n+                }\n+                for p in self.params\n+            ],\n+        }\n+\n     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the help text to the formatter if it exists.\"\"\"\n         if self.help is not None:\n@@ -1745,6 +1763,12 @@\n                 self.parse_args(ctx, ctx.args)\n             ctx.fail(_(\"No such command {name!r}.\").format(name=original_cmd_name))\n         return cmd_name if cmd else None, cmd, args[1:]\n+\n+    def to_dict(self) -> t.Dict[str, t.Any]:\n+        \"\"\"Export group and subcommand schema metadata as a dictionary.\"\"\"\n+        data = super().to_dict()\n+        data[\"commands\"] = {name: cmd.to_dict() for name, cmd in getattr(self, \"commands\", {}).items()}\n+        return data\n \n     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:\n         \"\"\"Given a context and a command name, this returns a\n",
+  "test_patch": "--- a/tests/test_feature_command_introspection.py\n+++ b/tests/test_feature_command_introspection.py\n@@ -0,0 +1,30 @@\n+import click\n+import json\n+\n+def test_command_to_dict_introspection():\n+    @click.group(name=\"root_cli\", help=\"Main CLI application\")\n+    @click.option(\"--verbose\", \"-v\", is_flag=True, help=\"Enable verbose logging\")\n+    def cli(verbose):\n+        pass\n+\n+    @cli.command(name=\"serve\", help=\"Start web server\")\n+    @click.option(\"--port\", type=int, default=8000, required=True)\n+    def serve(port):\n+        pass\n+\n+    schema = cli.to_dict()\n+    assert schema[\"name\"] == \"root_cli\"\n+    assert schema[\"help\"] == \"Main CLI application\"\n+    assert len(schema[\"params\"]) == 1\n+    assert schema[\"params\"][0][\"name\"] == \"verbose\"\n+    \n+    assert \"commands\" in schema\n+    assert \"serve\" in schema[\"commands\"]\n+    serve_schema = schema[\"commands\"][\"serve\"]\n+    assert serve_schema[\"name\"] == \"serve\"\n+    assert serve_schema[\"params\"][0][\"name\"] == \"port\"\n+    assert serve_schema[\"params\"][0][\"required\"] is True\n+\n+    # Check JSON serializability\n+    serialized = json.dumps(schema)\n+    assert \"root_cli\" in serialized\n",
+  "test_file_path": "tests/test_feature_command_introspection.py",
   "ast_context": {
     "kind": "class",
-    "module": "formatting",
-    "file": "src/click/formatting.py",
-    "name": "HelpFormatter",
+    "module": "shell_completion",
+    "file": "src/click/shell_completion.py",
+    "name": "CompletionItem",
     "bases": [],
-    "docstring": "This class helps with formatting text-based help pages.  It's\nusually just needed for very special internal cases, but it's also\nexposed so that developers can write their own fancy outputs.\n\nAt present, it always writes into memory.\n\n:param indent_increment: the additional increment for each level.\n:param width: the width for the text.  This defaults to the terminal\n              width clamped to a maximum of 78.",
+    "docstring": "Represents a completion value and metadata about the value. The\ndefault metadata is ``type`` to indicate special shell handling,\nand ``help`` if a shell supports showing a help string next to the\nvalue.\n\nArbitrary parameters can be passed when creating the object, and\naccessed using ``item.attr``. If an attribute wasn't passed,\naccessing it returns ``None``.\n\n:param value: The completion suggestion.\n:param type: Tells the shell script to provide special completion\n    support for the type. Click uses ``\"dir\"`` and ``\"file\"``.\n:param help: String shown next to the value if supported.\n:param kwargs: Arbitrary metadata. The built-in implementations\n    don't use this, but custom type completions paired with custom\n    shell support could use it.",
     "lines": [
-      102,
-      280
+      55,
+      89
     ],
     "methods": {
       "__init__": {
         "args": [
           "self",
-          "indent_increment",
-          "width",
-          "max_width"
+          "value",
+          "type",
+          "help"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 4
-      },
-      "write": {
-        "args": [
-          "self",
-          "string"
-        ],
-        "decorators": [],
-        "docstring": "Writes a unicode string into the internal buffer.",
         "complexity": 1
       },
-      "indent": {
-        "args": [
-          "self"
-        ],
-        "decorators": [],
-        "docstring": "Increases the indentation.",
-        "complexity": 1
-      },
-      "dedent": {
-        "args": [
-          "self"
-        ],
-        "decorators": [],
-        "docstring": "Decreases the indentation.",
-        "complexity": 1
-      },
-      "write_usage": {
-        "args": [
-          "self",
-          "prog",
-          "args",
-          "prefix"
-        ],
-        "decorators": [],
-        "docstring": "Writes a usage line into the buffer.\n\n:param prog: the program name.\n:param args: whitespace separated list of arguments.\n:param prefix: The prefix for the first line. Defaults to\n    ``\"Usage: \"``.",
-        "complexity": 3
-      },
-      "write_heading": {
-        "args": [
-          "self",
-          "heading"
-        ],
-        "decorators": [],
-        "docstring": "Writes a heading into the buffer.",
-        "complexity": 1
-      },
-      "write_paragraph": {
-        "args": [
-          "self"
-        ],
-        "decorators": [],
-        "docstring": "Writes a paragraph into the buffer.",
-        "complexity": 2
-      },
-      "write_text": {
-        "args": [
-          "self",
-          "text"
-        ],
-        "decorators": [],
-        "docstring": "Writes re-indented text into the buffer.  This rewraps and\npreserves paragraphs.",
-        "complexity": 1
-      },
-      "write_dl": {
-        "args": [
-          "self",
-          "rows",
-          "col_max",
-          "col_spacing"
-        ],
-        "decorators": [],
-        "docstring": "Writes a definition list into the buffer.  This is how options\nand commands are usually formatted.\n\n:param rows: a list of two item tuples for the terms and values.\n:param col_max: the maximum width of the first column.\n:param col_spacing: the number of spaces between the first and\n                    second column.",
-        "complexity": 7
-      },
-      "section": {
+      "__getattr__": {
         "args": [
           "self",
           "name"
         ],
-        "decorators": [
-          "contextmanager"
-        ],
-        "docstring": "Helpful context manager that writes a paragraph, a heading,\nand the indents.\n\n:param name: the section name that is written as heading.",
-        "complexity": 1
-      },
-      "indentation": {
-        "args": [
-          "self"
-        ],
-        "decorators": [
-          "contextmanager"
-        ],
-        "docstring": "A context manager that increases the indentation.",
-        "complexity": 1
-      },
-      "getvalue": {
-        "args": [
-          "self"
-        ],
         "decorators": [],
-        "docstring": "Returns the buffer contents.",
+        "docstring": null,
         "complexity": 1
       }
     }
   },
   "seed": 1242,
-  "created_at": "2026-11-28T12:01:01.893970+00:00"
+  "created_at": "2026-12-03T22:03:16.814967+00:00"
 }

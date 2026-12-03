@@ -1,12 +1,10 @@
-# Feature: Context Error Callbacks (`Context.call_on_error`)
+# Feature Request: Nested Dotted Key Lookup in Context.lookup_default()
 
-`Context.call_on_close` fires unconditionally on teardown. Exception-only cleanup or error reporting hooks cannot register cleanly without wrapping the callback.
+## Problem Statement
+`Context.lookup_default(name)` currently only performs a flat `default_map.get(name)` lookup, preventing hierarchical `default_map` configurations (e.g. `{"db": {"host": "localhost"}}`) from resolving dotted names such as `"db.host"`.
 
 ## Requirements
-1. In `Context.__init__` (`src/click/core.py`), initialize `self._error_callbacks: List[Callable[[Context, Exception], Any]] = []`.
-2. Add `Context.call_on_error(self, f: Callable[..., Any]) -> Callable[..., Any]`:
-   - Append `f` to `self._error_callbacks`.
-   - Return `f` so it works as a decorator.
-3. In `Context.invoke`:
-   - Catch unhandled `Exception` instances raised by `__callback(*args, **kwargs)`.
-   - Invoke each registered callback as `cb(__self, exc)` (ignoring secondary callback exceptions), then re-raise the original exception.
+1. If `name` exists directly in `self.default_map`, preserve flat-key precedence.
+2. Otherwise, if `"."` is in `name`, traverse nested mappings segment by segment.
+3. Return `None` if any intermediate segment is missing or not a mapping.
+4. Preserve `call=True` / `call=False` callable evaluation behavior on the resolved leaf value.

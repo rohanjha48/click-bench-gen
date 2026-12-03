@@ -12,7 +12,9 @@ import re
 import secrets
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, Optional, Set
+from pathlib import Path
+import textwrap
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 
 # ---------------------------------------------------------------------------
@@ -457,3 +459,227 @@ def validate_user_python_code(code: str, field_name: str, is_test_file: bool = F
                     return f"Disallowed pytest fixture(s) {', '.join(blocked_fixtures)} in {field_name}."
 
     return None
+
+
+# ---------------------------------------------------------------------------
+# Gate 0: Pre-Sandbox AST Security Scanner for Unified Diff Patches
+# ---------------------------------------------------------------------------
+class ASTSecurityScanner:
+    """Static AST security scanner for LLM-generated solution and test patches."""
+
+    BLOCKED_IMPORTS: frozenset[str] = frozenset({
+        "os",
+        "subprocess",
+        "shutil",
+        "socket",
+        "ctypes",
+        "pickle",
+        "marshal",
+        "importlib",
+        "urllib",
+        "http",
+        "requests",
+        "ftplib",
+        "telnetlib",
+        "pty",
+        "commands",
+    })
+
+    BLOCKED_CALLS: frozenset[str] = frozenset({
+        "eval",
+        "exec",
+        "compile",
+        "__import__",
+    })
+
+    DUNDER_REFLECTION_CALLS: frozenset[str] = frozenset({
+        "getattr",
+        "setattr",
+        "delattr",
+    })
+
+    BLOCKED_ESCAPE_ATTRS: frozenset[str] = frozenset({
+        "__subclasses__",
+        "__globals__",
+        "__builtins__",
+        "__code__",
+        "__bases__",
+    })
+
+    WRITE_MODES: frozenset[str] = frozenset({"w", "a", "x", "+"})
+
+    @staticmethod
+    def _extract_file_added_blocks(patch_text: str) -> List[Tuple[str, str]]:
+        """Extract (target_rel_path, added_python_code) pairs from a unified diff."""
+        if not patch_text:
+            return []
+
+        blocks: List[Tuple[str, List[str]]] = []
+        current_path: Optional[str] = None
+        current_lines: List[str] = []
+
+        for line in patch_text.splitlines():
+            if line.startswith("+++ "):
+                if current_path is not None and current_lines:
+                    blocks.append((current_path, current_lines))
+                raw = line[4:].strip()
+                if raw.startswith("b/"):
+                    raw = raw[2:]
+                current_path = raw
+                current_lines = []
+            elif line.startswith("--- ") or line.startswith("@@") or line.startswith("diff ") or line.startswith("index "):
+                continue
+            elif line.startswith("+") and not line.startswith("+++"):
+                if current_path is None:
+                    current_path = "<patch>.py"
+                current_lines.append(line[1:])
+
+        if current_path is not None and current_lines:
+            blocks.append((current_path, current_lines))
+
+        return [(path, "\n".join(lines) + "\n") for path, lines in blocks]
+
+    @staticmethod
+    def _collect_existing_imports(file_path: Path) -> Set[str]:
+        """Collect root module names already imported by an existing target file."""
+        if not file_path.exists() or not file_path.is_file():
+            return set()
+        try:
+            tree = ast.parse(file_path.read_text(encoding="utf-8"), filename=str(file_path))
+        except Exception:
+            return set()
+        imports: Set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    imports.add(alias.name.split(".", 1)[0])
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imports.add(node.module.split(".", 1)[0])
+        return imports
+
+    @staticmethod
+    def _parse_snippet_ast(code: str, filename: str) -> ast.AST:
+        """Parse a Python code snippet, dedenting or wrapping partial method hunks."""
+        try:
+            return ast.parse(code, filename=filename)
+        except IndentationError:
+            dedented = textwrap.dedent(code)
+            try:
+                return ast.parse(dedented, filename=filename)
+            except IndentationError:
+                wrapped = "class _PatchScope:\n" + textwrap.indent(dedented, "    ")
+                return ast.parse(wrapped, filename=filename)
+
+    def scan_source(
+        self,
+        source: str,
+        filename: str = "<patch>.py",
+        allowed_existing_imports: Optional[Set[str]] = None,
+    ) -> List[str]:
+        """Scan Python source code and return a list of security violations."""
+        if not source or not source.strip():
+            return []
+
+        if "\x00" in source:
+            return [f"{filename}: NUL byte detected in source."]
+
+        try:
+            tree = self._parse_snippet_ast(source, filename)
+        except SyntaxError as exc:
+            return [f"{filename}: SyntaxError during Gate 0 AST scan: {exc}"]
+
+        existing = allowed_existing_imports or set()
+        violations: List[str] = []
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    root_mod = alias.name.split(".", 1)[0]
+                    if root_mod in self.BLOCKED_IMPORTS and root_mod not in existing:
+                        violations.append(
+                            f"{filename}: Blocked import '{alias.name}' (line {getattr(node, 'lineno', '?')})."
+                        )
+
+            elif isinstance(node, ast.ImportFrom):
+                if node.module:
+                    root_mod = node.module.split(".", 1)[0]
+                    if root_mod in self.BLOCKED_IMPORTS and root_mod not in existing:
+                        violations.append(
+                            f"{filename}: Blocked import from '{node.module}' (line {getattr(node, 'lineno', '?')})."
+                        )
+
+            elif isinstance(node, ast.Attribute):
+                if node.attr in self.BLOCKED_ESCAPE_ATTRS:
+                    violations.append(
+                        f"{filename}: Blocked attribute escape '.{node.attr}' (line {getattr(node, 'lineno', '?')})."
+                    )
+
+            elif isinstance(node, ast.Call):
+                func = node.func
+                if isinstance(func, ast.Name):
+                    if func.id in self.BLOCKED_CALLS:
+                        violations.append(
+                            f"{filename}: Blocked builtin call '{func.id}()' (line {getattr(node, 'lineno', '?')})."
+                        )
+                    elif func.id in self.DUNDER_REFLECTION_CALLS and len(node.args) >= 2:
+                        attr_arg = node.args[1]
+                        if (
+                            isinstance(attr_arg, ast.Constant)
+                            and isinstance(attr_arg.value, str)
+                            and attr_arg.value.startswith("__")
+                            and attr_arg.value.endswith("__")
+                        ):
+                            violations.append(
+                                f"{filename}: Blocked dunder {func.id}(..., {attr_arg.value!r}) (line {getattr(node, 'lineno', '?')})."
+                            )
+                    elif func.id == "open":
+                        mode_node = node.args[1] if len(node.args) >= 2 else None
+                        if mode_node is None:
+                            for kw in node.keywords:
+                                if kw.arg == "mode":
+                                    mode_node = kw.value
+                                    break
+                        if isinstance(mode_node, ast.Constant) and isinstance(mode_node.value, str):
+                            if any(ch in mode_node.value for ch in self.WRITE_MODES):
+                                violations.append(
+                                    f"{filename}: Blocked open(..., mode={mode_node.value!r}) write/append mode (line {getattr(node, 'lineno', '?')})."
+                                )
+
+        return violations
+
+    def scan_patch(self, patch_text: str, repo_path: Optional[Path] = None) -> Tuple[bool, List[str]]:
+        """Scan all added Python code in a unified diff patch."""
+        all_violations: List[str] = []
+        blocks = self._extract_file_added_blocks(patch_text)
+
+        for rel_path, added_code in blocks:
+            if not rel_path.endswith(".py"):
+                continue
+            allowed_existing: Set[str] = set()
+            if repo_path is not None:
+                allowed_existing = self._collect_existing_imports(Path(repo_path) / rel_path)
+            all_violations.extend(
+                self.scan_source(
+                    added_code,
+                    filename=rel_path,
+                    allowed_existing_imports=allowed_existing,
+                )
+            )
+
+        return (len(all_violations) == 0, all_violations)
+
+    def scan_patches(
+        self,
+        patches: Iterable[str],
+        repo_path: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        """Scan multiple patches (e.g. solution.patch + test.patch) and return Gate 0 summary."""
+        violations: List[str] = []
+        for patch_text in patches:
+            _, patch_violations = self.scan_patch(patch_text, repo_path=repo_path)
+            violations.extend(patch_violations)
+        return {
+            "passed": len(violations) == 0,
+            "violations": violations,
+        }
+

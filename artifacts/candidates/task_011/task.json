@@ -1,60 +1,42 @@
 {
   "task_id": "task_011",
-  "title": "Dependent Options Chain with depends_on Validation",
-  "archetype": "option_argument_extensions",
-  "difficulty": "tier_3_hard",
+  "title": "HelpFormatter Structured Key-Value Grid (write_grid)",
+  "archetype": "error_help_formatting",
+  "difficulty": "tier_2_medium",
   "target_files": [
-    "src/click/core.py"
+    "src/click/formatting.py"
   ],
   "target_symbols": [
-    "Option",
-    "Parameter"
+    "HelpFormatter"
   ],
-  "specification": "# Feature: Dependent Options Chain with depends_on Validation\n\n## Requirements\n1. Add `depends_on: Optional[Sequence[str]] = None` to `click.Option` in `src/click/core.py`.\n2. In `Parameter.handle_parse_result`, if `getattr(self, \"depends_on\", None)` is specified and `value` is truthy:\n   - For each dependency name in `self.depends_on`:\n     If not `ctx.params.get(dep)`:\n       Raise `click.UsageError(f\"Option '{self.name}' requires '--{dep}' to be specified.\")`\n",
-  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,11 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"depends_on\", None) and value:\n+            for dep in self.depends_on:\n+                if not ctx.params.get(dep):\n+                    raise UsageError(f\"Option '{self.name}' requires '--{dep}' to be specified.\")\n+\n \n         return value, args\n \n@@ -2527,6 +2532,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        depends_on: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2556,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.depends_on = list(depends_on or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n",
-  "test_patch": "--- a/tests/test_feature_dependent_options.py\n+++ b/tests/test_feature_dependent_options.py\n@@ -0,0 +1,21 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_dependent_options_chain():\n+    @click.command()\n+    @click.option(\"--auth\", is_flag=True)\n+    @click.option(\"--token\", depends_on=[\"auth\"])\n+    def cli(auth, token):\n+        click.echo(f\"auth={auth}, token={token}\")\n+\n+    runner = CliRunner()\n+    \n+    # Token without auth fails\n+    res1 = runner.invoke(cli, [\"--token\", \"secret123\"])\n+    assert res1.exit_code != 0\n+    assert \"requires '--auth'\" in res1.output\n+\n+    # Auth + valid token passes\n+    res2 = runner.invoke(cli, [\"--auth\", \"--token\", \"secret123\"])\n+    assert res2.exit_code == 0\n+    assert \"token=secret123\" in res2.output\n",
-  "test_file_path": "tests/test_feature_dependent_options.py",
+  "specification": "# Feature: HelpFormatter Key-Value Grid Formatter (write_grid)\n\n## Requirements\n1. Add `write_grid(self, rows: Sequence[Tuple[str, str]], col_spacing: int = 4) -> None` to `HelpFormatter`.\n2. Format columns evenly based on maximum left-column width, with current indentation.\n",
+  "solution_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,20 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_grid(\n+        self,\n+        rows: t.Sequence[t.Tuple[str, str]],\n+        col_spacing: int = 4,\n+    ) -> None:\n+        \"\"\"Format aligned key-value pairs in columns.\"\"\"\n+        if not rows:\n+            return\n+        col1_w = max(len(r[0]) for r in rows)\n+        indent = \" \" * self.current_indent\n+        spacing = \" \" * col_spacing\n+        for k, v in rows:\n+            self.write(f\"{indent}{k.ljust(col1_w)}{spacing}{v}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n",
+  "test_patch": "--- a/tests/test_feature_write_grid.py\n+++ b/tests/test_feature_write_grid.py\n@@ -0,0 +1,14 @@\n+from click.formatting import HelpFormatter\n+\n+def test_help_formatter_write_grid():\n+    fmt = HelpFormatter()\n+    fmt.indent()\n+    fmt.write_grid([\n+        (\"user\", \"System username\"),\n+        (\"timeout\", \"Network socket timeout in seconds\"),\n+    ])\n+    out = fmt.getvalue()\n+    lines = out.splitlines()\n+    assert len(lines) == 2\n+    assert \"user\" in lines[0] and \"System username\" in lines[0]\n+    assert \"timeout\" in lines[1] and \"socket timeout\" in lines[1]\n",
+  "test_file_path": "tests/test_feature_write_grid.py",
   "ast_context": {
     "kind": "class",
-    "module": "core",
-    "file": "src/click/core.py",
-    "name": "Parameter",
-    "bases": [],
-    "docstring": "A parameter to a command comes in two versions: they are either\n:class:`Option`\\s or :class:`Argument`\\s.  Other subclasses are currently\nnot supported by design as some of the internals for parsing are\nintentionally not finalized.\n\nSome settings are supported by both options and arguments.\n\n:param param_decls: the parameter declarations for this option or\n                    argument.  This is a list of flags or argument\n                    names.\n:param type: the type that should be used.  Either a :class:`ParamType`\n             or a Python type.  The latter is converted into the former\n             automatically if supported.\n:param required: controls if this is optional or not.\n:param default: the default value if omitted.  This can also be a callable,\n                in which case it's invoked when the default is needed\n                without any arguments.\n:param callback: A function to further process or validate the value\n    after type conversion. It is called as ``f(ctx, param, value)``\n    and must return the value. It is called for all sources,\n    including prompts.\n:param nargs: the number of arguments to match.  If not ``1`` the return\n              value is a tuple instead of single value.  The default for\n              nargs is ``1`` (except if the type is a tuple, then it's\n              the arity of the tuple). If ``nargs=-1``, all remaining\n              parameters are collected.\n:param metavar: how the value is represented in the help page.\n:param expose_value: if this is `True` then the value is passed onwards\n                     to the command callback and stored on the context,\n                     otherwise it's skipped.\n:param is_eager: eager values are processed before non eager ones.  This\n                 should not be set for arguments or it will inverse the\n                 order of processing.\n:param envvar: a string or list of strings that are environment variables\n               that should be checked.\n:param shell_complete: A function that returns custom shell\n    completions. Used instead of the param's type completion if\n    given. Takes ``ctx, param, incomplete`` and must return a list\n    of :class:`~click.shell_completion.CompletionItem` or a list of\n    strings.\n\n.. versionchanged:: 8.0\n    ``process_value`` validates required parameters and bounded\n    ``nargs``, and invokes the parameter callback before returning\n    the value. This allows the callback to validate prompts.\n    ``full_process_value`` is removed.\n\n.. versionchanged:: 8.0\n    ``autocompletion`` is renamed to ``shell_complete`` and has new\n    semantics described above. The old name is deprecated and will\n    be removed in 8.1, until then it will be wrapped to match the\n    new requirements.\n\n.. versionchanged:: 8.0\n    For ``multiple=True, nargs>1``, the default must be a list of\n    tuples.\n\n.. versionchanged:: 8.0\n    Setting a default is no longer required for ``nargs>1``, it will\n    default to ``None``. ``multiple=True`` or ``nargs=-1`` will\n    default to ``()``.\n\n.. versionchanged:: 7.1\n    Empty environment variables are ignored rather than taking the\n    empty string value. This makes it possible for scripts to clear\n    variables if they can't unset them.\n\n.. versionchanged:: 2.0\n    Changed signature for parameter callback to also be passed the\n    parameter. The old callback format will still work, but it will\n    raise a warning to give you a chance to migrate the code easier.",
+    "module": "exceptions",
+    "file": "src/click/exceptions.py",
+    "name": "ClickException",
+    "bases": [
+      "Exception"
+    ],
+    "docstring": "An exception that Click can handle and show to the user.",
     "lines": [
-      2012,
-      2446
+      24,
+      44
     ],
     "methods": {
       "__init__": {
         "args": [
           "self",
-          "param_decls",
-          "type",
-          "required",
-          "default",
-          "callback",
-          "nargs",
-          "multiple",
-          "metavar",
-          "expose_value",
-          "is_eager",
-          "envvar",
-          "shell_complete"
+          "message"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 16
-      },
-      "to_info_dict": {
-        "args": [
-          "self"
-        ],
-        "decorators": [],
-        "docstring": "Gather information that could be useful for a tool generating\nuser-facing documentation.\n\nUse :meth:`click.Context.to_info_dict` to traverse the entire\nCLI structure.\n\n.. versionadded:: 8.0",
         "complexity": 1
       },
-      "__repr__": {
+      "format_message": {
         "args": [
           "self"
         ],
@@ -62,161 +44,25 @@
         "docstring": null,
         "complexity": 1
       },
-      "_parse_decls": {
-        "args": [
-          "self",
-          "decls",
-          "expose_value"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 1
-      },
-      "human_readable_name": {
-        "args": [
-          "self"
-        ],
-        "decorators": [
-          "property"
-        ],
-        "docstring": "Returns the human readable name of this parameter.  This is the\nsame as the name for options, but the metavar for arguments.",
-        "complexity": 1
-      },
-      "make_metavar": {
+      "__str__": {
         "args": [
           "self"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 4
-      },
-      "get_default": {
-        "args": [
-          "self",
-          "ctx",
-          "call"
-        ],
-        "decorators": [],
-        "docstring": "Get the default for the parameter. Tries\n:meth:`Context.lookup_default` first, then the local default.\n\n:param ctx: Current context.\n:param call: If the default is a callable, call it. Disable to\n    return the callable instead.\n\n.. versionchanged:: 8.0.2\n    Type casting is no longer performed when getting a default.\n\n.. versionchanged:: 8.0.1\n    Type casting can fail in resilient parsing mode. Invalid\n    defaults will not prevent showing help text.\n\n.. versionchanged:: 8.0\n    Looks at ``ctx.default_map`` first.\n\n.. versionchanged:: 8.0\n    Added the ``call`` parameter.",
-        "complexity": 4
-      },
-      "add_to_parser": {
-        "args": [
-          "self",
-          "parser",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
         "complexity": 1
       },
-      "consume_value": {
+      "show": {
         "args": [
           "self",
-          "ctx",
-          "opts"
+          "file"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 4
-      },
-      "type_cast_value": {
-        "args": [
-          "self",
-          "ctx",
-          "value"
-        ],
-        "decorators": [],
-        "docstring": "Convert and validate a value against the option's\n:attr:`type`, :attr:`multiple`, and :attr:`nargs`.",
-        "complexity": 9
-      },
-      "value_is_missing": {
-        "args": [
-          "self",
-          "value"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 5
-      },
-      "process_value": {
-        "args": [
-          "self",
-          "ctx",
-          "value"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 4
-      },
-      "resolve_envvar_value": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 6
-      },
-      "value_from_envvar": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 3
-      },
-      "handle_parse_result": {
-        "args": [
-          "self",
-          "ctx",
-          "opts",
-          "args"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 5
-      },
-      "get_help_record": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 1
-      },
-      "get_usage_pieces": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 1
-      },
-      "get_error_hint": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Get a stringified version of the param for use in error messages to\nindicate which param caused the error.",
         "complexity": 2
-      },
-      "shell_complete": {
-        "args": [
-          "self",
-          "ctx",
-          "incomplete"
-        ],
-        "decorators": [],
-        "docstring": "Return a list of completions for the incomplete value. If a\n``shell_complete`` function was given during init, it is used.\nOtherwise, the :attr:`type`\n:meth:`~click.types.ParamType.shell_complete` function is used.\n\n:param ctx: Invocation context for this command.\n:param incomplete: Value being completed. May be empty.\n\n.. versionadded:: 8.0",
-        "complexity": 4
       }
     }
   },
   "seed": 1042,
-  "created_at": "2026-11-28T12:01:01.891672+00:00"
+  "created_at": "2026-12-03T22:03:16.812852+00:00"
 }

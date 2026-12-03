@@ -1,16 +1,40 @@
---- a/src/click/formatting.py
-+++ b/src/click/formatting.py
-@@ -191,6 +191,13 @@
-         if self.buffer:
-             self.write("\n")
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1358,6 +1358,24 @@
+         self.format_options(ctx, formatter)
+         self.format_epilog(ctx, formatter)
  
-+    def write_raw_section(self, name: str, raw_content: str) -> None:
-+        """Writes a section with unformatted raw content."""
-+        self.write_heading(name)
-+        indent = " " * self.current_indent
-+        for line in raw_content.splitlines():
-+            self.write(f"{indent}{line}\n")
++    def to_dict(self) -> t.Dict[str, t.Any]:
++        """Export command schema metadata as a dictionary."""
++        return {
++            "name": self.name,
++            "help": self.help,
++            "hidden": self.hidden,
++            "params": [
++                {
++                    "name": p.name,
++                    "param_type_name": p.param_type_name,
++                    "opts": list(p.opts),
++                    "required": p.required,
++                    "type": getattr(p.type, "name", str(p.type)),
++                }
++                for p in self.params
++            ],
++        }
 +
-     def write_text(self, text: str) -> None:
-         """Writes re-indented text into the buffer.  This rewraps and
-         preserves paragraphs.
+     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
+         """Writes the help text to the formatter if it exists."""
+         if self.help is not None:
+@@ -1745,6 +1763,12 @@
+                 self.parse_args(ctx, ctx.args)
+             ctx.fail(_("No such command {name!r}.").format(name=original_cmd_name))
+         return cmd_name if cmd else None, cmd, args[1:]
++
++    def to_dict(self) -> t.Dict[str, t.Any]:
++        """Export group and subcommand schema metadata as a dictionary."""
++        data = super().to_dict()
++        data["commands"] = {name: cmd.to_dict() for name, cmd in getattr(self, "commands", {}).items()}
++        return data
+ 
+     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:
+         """Given a context and a command name, this returns a

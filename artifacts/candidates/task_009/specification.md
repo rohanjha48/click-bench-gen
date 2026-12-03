@@ -1,7 +1,8 @@
-# Feature: Bounded Numeric Range ParamType (BoundedNumber)
+# Feature: Dependent Options Chain with depends_on Validation
 
 ## Requirements
-1. Add `BoundedNumber` subclassing `ParamType` in `src/click/types.py`.
-   - Arguments: `min_val: Optional[float] = None`, `max_val: Optional[float] = None`, `num_type: type = int`.
-2. Convert value to `self.num_type`.
-3. If `< min_val` or `> max_val`, raise `self.fail()`.
+1. Add `depends_on: Optional[Sequence[str]] = None` to `click.Option` in `src/click/core.py`.
+2. In `Parameter.handle_parse_result`, if `getattr(self, "depends_on", None)` is specified and `value` is truthy:
+   - For each dependency name in `self.depends_on`:
+     If not `ctx.params.get(dep)`:
+       Raise `click.UsageError(f"Option '{self.name}' requires '--{dep}' to be specified.")`

@@ -132,10 +132,26 @@ def test_stratified_task_synthesis_15_tasks(config, tmp_path):
     assert tiers.count(DifficultyTier.TIER_2_MEDIUM) == 5
     assert tiers.count(DifficultyTier.TIER_3_HARD) == 5
 
-    # Check archetype distribution
+    # Check archetype distribution & exact quota-based blocks (3 per archetype)
     archs = [t.archetype for t in tasks]
     for arch in BehavioralArchetype:
         assert archs.count(arch) == 3
+
+    expected_order = [
+        BehavioralArchetype.ENVVAR_PRECEDENCE,
+        BehavioralArchetype.CUSTOM_PARAM_TYPE,
+        BehavioralArchetype.PARAMETER_CONSTRAINTS,
+        BehavioralArchetype.ERROR_HELP_FORMATTING,
+        BehavioralArchetype.COMPLETION_LIFECYCLE,
+    ]
+    for idx, arch in enumerate(expected_order):
+        block = tasks[idx * 3 : (idx + 1) * 3]
+        assert all(t.archetype == arch for t in block)
+        assert [t.difficulty for t in block] == [
+            DifficultyTier.TIER_1_EASY,
+            DifficultyTier.TIER_2_MEDIUM,
+            DifficultyTier.TIER_3_HARD,
+        ]
 
 
 def test_benchmark_deterministic_seed_and_profiles(config):
@@ -160,7 +176,7 @@ def test_metrics_aggregator_mutation_and_regr_rates(config):
     from click_bench.reporter import MetricsAggregator
 
     synth = TaskSynthesizer(config)
-    candidate = synth.generate_task("task_001", BehavioralArchetype.OPTION_ARGUMENT_EXTENSIONS, DifficultyTier.TIER_1_EASY, 42)
+    candidate = synth.generate_task("task_001", BehavioralArchetype.ENVVAR_PRECEDENCE, DifficultyTier.TIER_1_EASY, 42)
 
     val_record = TaskValidationRecord(
         task_id="task_001",
@@ -173,7 +189,7 @@ def test_metrics_aggregator_mutation_and_regr_rates(config):
     bench_record = BenchmarkRecord(
         task_id="task_001",
         model_name="gpt-4o",
-        archetype=BehavioralArchetype.OPTION_ARGUMENT_EXTENSIONS,
+        archetype=BehavioralArchetype.ENVVAR_PRECEDENCE,
         difficulty=DifficultyTier.TIER_1_EASY,
         pass_at_1=True,
         regression_free=True,
@@ -412,7 +428,7 @@ def test_generate_single_endpoint(config):
         "/api/generate-single",
         json={
             "module_name": "core",
-            "archetype": "option_argument_extensions",
+            "archetype": "envvar_precedence",
             "difficulty": "tier_1_easy",
             "seed": 42,
         },
@@ -494,8 +510,7 @@ def test_build_static_and_deployment_configs(config):
     assert "click-bench serve" in df_content
 
     render_file = project_root / "render.yaml"
-    assert render_file.exists()
-    assert "click-bench-gen" in render_file.read_text(encoding="utf-8")
+    assert not render_file.exists(), "render.yaml should be removed to keep static/factory decoupled"
 
     import re
     for asset_path in [
@@ -717,7 +732,7 @@ def test_security_comprehensive_hardening(config, monkeypatch, tmp_path):
     rep_cfg = config.model_copy(update={"reports_dir": tmp_path / "reports"})
     rep = BenchmarkReporter(rep_cfg)
     cand = TaskSynthesizer(config).generate_task(
-        "task_xss", BehavioralArchetype.OPTION_ARGUMENT_EXTENSIONS, DifficultyTier.TIER_1_EASY, 42
+        "task_xss", BehavioralArchetype.ENVVAR_PRECEDENCE, DifficultyTier.TIER_1_EASY, 42
     )
     cand.title = "<script>alert(1)</script>"
     val = TaskValidationRecord(
@@ -730,7 +745,7 @@ def test_security_comprehensive_hardening(config, monkeypatch, tmp_path):
     brec = BenchmarkRecord(
         task_id="task_xss",
         model_name="<img src=x onerror=alert(1)>",
-        archetype=BehavioralArchetype.OPTION_ARGUMENT_EXTENSIONS,
+        archetype=BehavioralArchetype.ENVVAR_PRECEDENCE,
         difficulty=DifficultyTier.TIER_1_EASY,
         pass_at_1=True,
         regression_free=True,
@@ -743,6 +758,51 @@ def test_security_comprehensive_hardening(config, monkeypatch, tmp_path):
     assert "<script>alert(1)</script>" not in html_out
     assert "<img src=x onerror=alert(1)>" not in html_out
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_out
+
+
+def test_ast_security_scanner_gate_0(config, tmp_path):
+    """Verify ASTSecurityScanner (Gate 0) blocks malicious patches and allows clean Click patches."""
+    from click_bench.sandbox import ThreeGateVerificationEngine
+    from click_bench.security import ASTSecurityScanner
+
+    scanner = ASTSecurityScanner()
+
+    malicious_patches = [
+        ("os.system", "--- /dev/null\n+++ b/tests/test_evil.py\n@@ -0,0 +1,3 @@\n+import os\n+def test_pwn():\n+    os.system('id')\n"),
+        ("subprocess.run", "--- /dev/null\n+++ b/tests/test_evil.py\n@@ -0,0 +1,3 @@\n+import subprocess\n+def test_pwn():\n+    subprocess.run(['ls'])\n"),
+        ("eval", "--- /dev/null\n+++ b/tests/test_evil.py\n@@ -0,0 +1,2 @@\n+def test_pwn():\n+    eval('1+1')\n"),
+        ("write_open", "--- /dev/null\n+++ b/tests/test_evil.py\n@@ -0,0 +1,2 @@\n+def test_pwn():\n+    open('/tmp/x', 'w').write('bad')\n"),
+        ("dunder_getattr", "--- /dev/null\n+++ b/tests/test_evil.py\n@@ -0,0 +1,2 @@\n+def test_pwn():\n+    getattr(test_pwn, '__globals__')\n"),
+        ("subclasses_escape", "--- /dev/null\n+++ b/tests/test_evil.py\n@@ -0,0 +1,2 @@\n+def test_pwn():\n+    ().__class__.__bases__[0].__subclasses__()\n"),
+    ]
+    for label, patch_text in malicious_patches:
+        passed, violations = scanner.scan_patch(patch_text, repo_path=config.target_repo)
+        assert passed is False, f"Expected Gate 0 to block {label}"
+        assert len(violations) >= 1
+
+    # Clean Click task passes Gate 0
+    synth = TaskSynthesizer(config)
+    clean_task = synth.generate_task("task_clean", BehavioralArchetype.ENVVAR_PRECEDENCE, DifficultyTier.TIER_1_EASY, 42)
+    g0 = scanner.scan_patches([clean_task.solution_patch, clean_task.test_patch], repo_path=config.target_repo)
+    assert g0["passed"] is True
+    assert g0["violations"] == []
+
+    # ThreeGateVerificationEngine rejects malicious task at Gate 0 before worktree execution
+    evil_task = clean_task.model_copy(
+        update={
+            "task_id": "task_evil",
+            "test_patch": malicious_patches[1][1],
+        }
+    )
+    iso_cfg = config.model_copy(update={"worktrees_dir": tmp_path / "wt_gate0"})
+    engine = ThreeGateVerificationEngine(iso_cfg)
+    rec = engine.verify_candidate(evil_task, promote=False)
+    assert rec.passed_all_gates is False
+    assert rec.gate_0_security["passed"] is False
+    assert len(rec.gate_0_security["violations"]) >= 1
+    assert "Gate 0" in (rec.failure_reason or "")
+    assert rec.gate_1.exit_code == -1
+
 
 
 

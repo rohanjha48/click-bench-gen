@@ -1,112 +1,52 @@
 {
   "task_id": "task_014",
-  "title": "JSON Structured ParamType (JSONParamType)",
-  "archetype": "types_coercion_protocols",
-  "difficulty": "tier_3_hard",
+  "title": "Dynamic Completion Item Query Matcher",
+  "archetype": "completion_lifecycle",
+  "difficulty": "tier_2_medium",
   "target_files": [
-    "src/click/types.py"
+    "src/click/shell_completion.py"
   ],
   "target_symbols": [
-    "ParamType",
-    "JSONParamType"
+    "CompletionItem"
   ],
-  "specification": "# Feature: JSON Structured ParamType (JSONParamType)\n\n## Requirements\n1. Add `JSONParamType` to `src/click/types.py`. Parses valid JSON strings, returns deserialized dict/list.\n",
-  "solution_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,22 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class JSONParamType(ParamType):\n+    \"\"\"Parses a JSON string into a Python dict/list.\"\"\"\n+    name = \"json\"\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        import json\n+        if isinstance(value, (dict, list)):\n+            return value\n+        try:\n+            return json.loads(value)\n+        except Exception as e:\n+            self.fail(f\"Invalid JSON string '{value}': {e}\", param, ctx)\n",
-  "test_patch": "--- a/tests/test_feature_json_param.py\n+++ b/tests/test_feature_json_param.py\n@@ -0,0 +1,15 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_json_param_type():\n+    json_type = click.types.JSONParamType()\n+\n+    @click.command()\n+    @click.option(\"--payload\", type=json_type)\n+    def cli(payload):\n+        click.echo(f\"key={payload.get('key')}\")\n+\n+    runner = CliRunner()\n+    res = runner.invoke(cli, [\"--payload\", '{\"key\": \"value\"}'])\n+    assert res.exit_code == 0\n+    assert \"key=value\" in res.output\n",
-  "test_file_path": "tests/test_feature_json_param.py",
+  "specification": "# Feature: Dynamic Completion Item Query Matcher\n\n## Requirements\n1. Add `matches_query(self, query: str, case_sensitive: bool = False) -> bool` to `CompletionItem` in `src/click/shell_completion.py`.\n",
+  "solution_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -83,6 +83,12 @@\n         self.value: t.Any = value\n         self.type: str = type\n         self.help: t.Optional[str] = help\n+\n+    def matches_query(self, query: str, case_sensitive: bool = False) -> bool:\n+        \"\"\"Check if completion item matches a search query.\"\"\"\n+        target = self.value if case_sensitive else self.value.lower()\n+        q = query if case_sensitive else query.lower()\n+        return q in target\n         self._info = kwargs\n \n     def __getattr__(self, name: str) -> t.Any:\n",
+  "test_patch": "--- a/tests/test_feature_completion_match.py\n+++ b/tests/test_feature_completion_match.py\n@@ -0,0 +1,7 @@\n+from click.shell_completion import CompletionItem\n+\n+def test_completion_item_matches_query():\n+    item = CompletionItem(\"deploy-production\", help=\"Deploy to production\")\n+    assert item.matches_query(\"deploy\")\n+    assert item.matches_query(\"PROD\")\n+    assert not item.matches_query(\"staging\")\n",
+  "test_file_path": "tests/test_feature_completion_match.py",
   "ast_context": {
     "kind": "class",
-    "module": "types",
-    "file": "src/click/types.py",
-    "name": "ParamType",
+    "module": "shell_completion",
+    "file": "src/click/shell_completion.py",
+    "name": "CompletionItem",
     "bases": [],
-    "docstring": "Represents the type of a parameter. Validates and converts values\nfrom the command line or Python into the correct type.\n\nTo implement a custom type, subclass and implement at least the\nfollowing:\n\n-   The :attr:`name` class attribute must be set.\n-   Calling an instance of the type with ``None`` must return\n    ``None``. This is already implemented by default.\n-   :meth:`convert` must convert string values to the correct type.\n-   :meth:`convert` must accept values that are already the correct\n    type.\n-   It must be able to convert a value if the ``ctx`` and ``param``\n    arguments are ``None``. This can occur when converting prompt\n    input.",
+    "docstring": "Represents a completion value and metadata about the value. The\ndefault metadata is ``type`` to indicate special shell handling,\nand ``help`` if a shell supports showing a help string next to the\nvalue.\n\nArbitrary parameters can be passed when creating the object, and\naccessed using ``item.attr``. If an attribute wasn't passed,\naccessing it returns ``None``.\n\n:param value: The completion suggestion.\n:param type: Tells the shell script to provide special completion\n    support for the type. Click uses ``\"dir\"`` and ``\"file\"``.\n:param help: String shown next to the value if supported.\n:param kwargs: Arbitrary metadata. The built-in implementations\n    don't use this, but custom type completions paired with custom\n    shell support could use it.",
     "lines": [
-      23,
-      153
+      55,
+      89
     ],
     "methods": {
-      "to_info_dict": {
-        "args": [
-          "self"
-        ],
-        "decorators": [],
-        "docstring": "Gather information that could be useful for a tool generating\nuser-facing documentation.\n\nUse :meth:`click.Context.to_info_dict` to traverse the entire\nCLI structure.\n\n.. versionadded:: 8.0",
-        "complexity": 2
-      },
-      "__call__": {
+      "__init__": {
         "args": [
           "self",
           "value",
-          "param",
-          "ctx"
+          "type",
+          "help"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 2
-      },
-      "get_metavar": {
-        "args": [
-          "self",
-          "param"
-        ],
-        "decorators": [],
-        "docstring": "Returns the metavar default for this param if it provides one.",
         "complexity": 1
       },
-      "get_missing_message": {
+      "__getattr__": {
         "args": [
           "self",
-          "param"
+          "name"
         ],
         "decorators": [],
-        "docstring": "Optionally might return extra information about a missing\nparameter.\n\n.. versionadded:: 2.0",
-        "complexity": 1
-      },
-      "convert": {
-        "args": [
-          "self",
-          "value",
-          "param",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Convert the value to the correct type. This is not called if\nthe value is ``None`` (the missing value).\n\nThis must accept string values from the command line, as well as\nvalues that are already the correct type. It may also convert\nother compatible types.\n\nThe ``param`` and ``ctx`` arguments may be ``None`` in certain\nsituations, such as when converting prompt input.\n\nIf the value cannot be converted, call :meth:`fail` with a\ndescriptive message.\n\n:param value: The value to convert.\n:param param: The parameter that is using this type to convert\n    its value. May be ``None``.\n:param ctx: The current context that arrived at this value. May\n    be ``None``.",
-        "complexity": 1
-      },
-      "split_envvar_value": {
-        "args": [
-          "self",
-          "rv"
-        ],
-        "decorators": [],
-        "docstring": "Given a value from an environment variable this splits it up\ninto small chunks depending on the defined envvar list splitter.\n\nIf the splitter is set to `None`, which means that whitespace splits,\nthen leading and trailing whitespace is ignored.  Otherwise, leading\nand trailing splitters usually lead to empty items being included.",
-        "complexity": 2
-      },
-      "fail": {
-        "args": [
-          "self",
-          "message",
-          "param",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Helper method to fail with an invalid value message.",
-        "complexity": 1
-      },
-      "shell_complete": {
-        "args": [
-          "self",
-          "ctx",
-          "param",
-          "incomplete"
-        ],
-        "decorators": [],
-        "docstring": "Return a list of\n:class:`~click.shell_completion.CompletionItem` objects for the\nincomplete value. Most types do not provide completions, but\nsome do, and this allows custom types to provide custom\ncompletions as well.\n\n:param ctx: Invocation context for this command.\n:param param: The parameter that is requesting completion.\n:param incomplete: Value being completed. May be empty.\n\n.. versionadded:: 8.0",
+        "docstring": null,
         "complexity": 1
       }
     }
   },
   "seed": 1342,
-  "created_at": "2026-11-28T12:01:01.894549+00:00"
+  "created_at": "2026-12-03T22:03:16.815484+00:00"
 }

@@ -1,18 +1,10 @@
---- a/tests/test_feature_json_param.py
-+++ b/tests/test_feature_json_param.py
-@@ -0,0 +1,15 @@
-+import click
-+from click.testing import CliRunner
+--- a/tests/test_feature_completion_match.py
++++ b/tests/test_feature_completion_match.py
+@@ -0,0 +1,7 @@
++from click.shell_completion import CompletionItem
 +
-+def test_json_param_type():
-+    json_type = click.types.JSONParamType()
-+
-+    @click.command()
-+    @click.option("--payload", type=json_type)
-+    def cli(payload):
-+        click.echo(f"key={payload.get('key')}")
-+
-+    runner = CliRunner()
-+    res = runner.invoke(cli, ["--payload", '{"key": "value"}'])
-+    assert res.exit_code == 0
-+    assert "key=value" in res.output
++def test_completion_item_matches_query():
++    item = CompletionItem("deploy-production", help="Deploy to production")
++    assert item.matches_query("deploy")
++    assert item.matches_query("PROD")
++    assert not item.matches_query("staging")

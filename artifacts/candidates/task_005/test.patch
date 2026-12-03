@@ -1,33 +1,30 @@
---- a/tests/test_feature_command_introspection.py
-+++ b/tests/test_feature_command_introspection.py
-@@ -0,0 +1,30 @@
+--- a/tests/test_feature_bounded_number.py
++++ b/tests/test_feature_bounded_number.py
+@@ -0,0 +1,27 @@
 +import click
-+import json
++from click.testing import CliRunner
 +
-+def test_command_to_dict_introspection():
-+    @click.group(name="root_cli", help="Main CLI application")
-+    @click.option("--verbose", "-v", is_flag=True, help="Enable verbose logging")
-+    def cli(verbose):
-+        pass
++def test_bounded_number_param_type():
++    port_type = click.types.BoundedNumber(min_val=1024, max_val=65535)
 +
-+    @cli.command(name="serve", help="Start web server")
-+    @click.option("--port", type=int, default=8000, required=True)
-+    def serve(port):
-+        pass
++    @click.command()
++    @click.option("--port", type=port_type)
++    def cli(port):
++        click.echo(f"port={port}")
 +
-+    schema = cli.to_dict()
-+    assert schema["name"] == "root_cli"
-+    assert schema["help"] == "Main CLI application"
-+    assert len(schema["params"]) == 1
-+    assert schema["params"][0]["name"] == "verbose"
++    runner = CliRunner()
 +    
-+    assert "commands" in schema
-+    assert "serve" in schema["commands"]
-+    serve_schema = schema["commands"]["serve"]
-+    assert serve_schema["name"] == "serve"
-+    assert serve_schema["params"][0]["name"] == "port"
-+    assert serve_schema["params"][0]["required"] is True
++    # Valid port
++    res1 = runner.invoke(cli, ["--port", "8080"])
++    assert res1.exit_code == 0
++    assert "port=8080" in res1.output
 +
-+    # Check JSON serializability
-+    serialized = json.dumps(schema)
-+    assert "root_cli" in serialized
++    # Below min
++    res2 = runner.invoke(cli, ["--port", "80"])
++    assert res2.exit_code != 0
++    assert "is below minimum 1024" in res2.output
++
++    # Above max
++    res3 = runner.invoke(cli, ["--port", "70000"])
++    assert res3.exit_code != 0
++    assert "exceeds maximum 65535" in res3.output

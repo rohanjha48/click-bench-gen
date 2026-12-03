@@ -1,27 +1,32 @@
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -586,6 +586,24 @@
-         :param f: The function to execute on teardown.
-         """
-         return self._exit_stack.callback(f)
-+    def scoped(self, **kwargs: t.Any) -> t.Iterator[None]:
-+        """Context manager to temporarily override ctx.meta keys."""
-+        import contextlib
-+        @contextlib.contextmanager
-+        def _scoped():
-+            saved = {k: self._meta.get(k) for k in kwargs}
-+            had = {k: (k in self._meta) for k in kwargs}
-+            self._meta.update(kwargs)
-+            try:
-+                yield
-+            finally:
-+                for k in kwargs:
-+                    if had[k]:
-+                        self._meta[k] = saved[k]
-+                    else:
-+                        self._meta.pop(k, None)
-+        return _scoped()
+@@ -2406,6 +2406,13 @@
+ 
+         if self.expose_value:
+             ctx.params[self.name] = value  # type: ignore
++        if getattr(self, "mutually_exclusive", None) and value:
++            for conflict in self.mutually_exclusive:
++                if ctx.params.get(conflict):
++                    raise UsageError(
++                        f"Option '{self.name}' is mutually exclusive with '{conflict}'."
++                    )
 +
  
-     def close(self) -> None:
-         """Invoke all close callbacks registered with
+         return value, args
+ 
+@@ -2527,6 +2534,7 @@
+         hidden: bool = False,
+         show_choices: bool = True,
+         show_envvar: bool = False,
++        mutually_exclusive: t.Optional[t.Sequence[str]] = None,
+         **attrs: t.Any,
+     ) -> None:
+         if help:
+@@ -2550,6 +2558,7 @@
+         self.prompt_required = prompt_required
+         self.hide_input = hide_input
+         self.hidden = hidden
++        self.mutually_exclusive = list(mutually_exclusive or [])
+ 
+         # If prompt is enabled but not required, then the option can be
+         # used as a flag to indicate using prompt or flag_value.

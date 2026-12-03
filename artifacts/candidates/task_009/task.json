@@ -1,112 +1,143 @@
 {
   "task_id": "task_009",
-  "title": "Bounded Numeric Range ParamType (BoundedNumber)",
-  "archetype": "types_coercion_protocols",
-  "difficulty": "tier_2_medium",
+  "title": "Dependent Options Chain with depends_on Validation",
+  "archetype": "parameter_constraints",
+  "difficulty": "tier_3_hard",
   "target_files": [
-    "src/click/types.py"
+    "src/click/core.py"
   ],
   "target_symbols": [
-    "ParamType",
-    "BoundedNumber"
+    "Option",
+    "Parameter"
   ],
-  "specification": "# Feature: Bounded Numeric Range ParamType (BoundedNumber)\n\n## Requirements\n1. Add `BoundedNumber` subclassing `ParamType` in `src/click/types.py`.\n   - Arguments: `min_val: Optional[float] = None`, `max_val: Optional[float] = None`, `num_type: type = int`.\n2. Convert value to `self.num_type`.\n3. If `< min_val` or `> max_val`, raise `self.fail()`.\n",
-  "solution_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,34 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class BoundedNumber(ParamType):\n+    \"\"\"Validate numeric value falls within inclusive min and max bounds.\"\"\"\n+    name = \"bounded_number\"\n+\n+    def __init__(\n+        self,\n+        min_val: t.Optional[float] = None,\n+        max_val: t.Optional[float] = None,\n+        num_type: t.Type = int,\n+    ) -> None:\n+        self.min_val = min_val\n+        self.max_val = max_val\n+        self.num_type = num_type\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[\"Parameter\"],\n+        ctx: t.Optional[\"Context\"],\n+    ) -> t.Any:\n+        try:\n+            num = self.num_type(value)\n+        except (ValueError, TypeError):\n+            self.fail(f\"'{value}' is not a valid {self.num_type.__name__}.\", param, ctx)\n+        if self.min_val is not None and num < self.min_val:\n+            self.fail(f\"Value {num} is below minimum {self.min_val}.\", param, ctx)\n+        if self.max_val is not None and num > self.max_val:\n+            self.fail(f\"Value {num} exceeds maximum {self.max_val}.\", param, ctx)\n+        return num\n",
-  "test_patch": "--- a/tests/test_feature_bounded_number.py\n+++ b/tests/test_feature_bounded_number.py\n@@ -0,0 +1,27 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_bounded_number_param_type():\n+    port_type = click.types.BoundedNumber(min_val=1024, max_val=65535)\n+\n+    @click.command()\n+    @click.option(\"--port\", type=port_type)\n+    def cli(port):\n+        click.echo(f\"port={port}\")\n+\n+    runner = CliRunner()\n+    \n+    # Valid port\n+    res1 = runner.invoke(cli, [\"--port\", \"8080\"])\n+    assert res1.exit_code == 0\n+    assert \"port=8080\" in res1.output\n+\n+    # Below min\n+    res2 = runner.invoke(cli, [\"--port\", \"80\"])\n+    assert res2.exit_code != 0\n+    assert \"is below minimum 1024\" in res2.output\n+\n+    # Above max\n+    res3 = runner.invoke(cli, [\"--port\", \"70000\"])\n+    assert res3.exit_code != 0\n+    assert \"exceeds maximum 65535\" in res3.output\n",
-  "test_file_path": "tests/test_feature_bounded_number.py",
+  "specification": "# Feature: Dependent Options Chain with depends_on Validation\n\n## Requirements\n1. Add `depends_on: Optional[Sequence[str]] = None` to `click.Option` in `src/click/core.py`.\n2. In `Parameter.handle_parse_result`, if `getattr(self, \"depends_on\", None)` is specified and `value` is truthy:\n   - For each dependency name in `self.depends_on`:\n     If not `ctx.params.get(dep)`:\n       Raise `click.UsageError(f\"Option '{self.name}' requires '--{dep}' to be specified.\")`\n",
+  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,11 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"depends_on\", None) and value:\n+            for dep in self.depends_on:\n+                if not ctx.params.get(dep):\n+                    raise UsageError(f\"Option '{self.name}' requires '--{dep}' to be specified.\")\n+\n \n         return value, args\n \n@@ -2527,6 +2532,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        depends_on: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2556,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.depends_on = list(depends_on or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n",
+  "test_patch": "--- a/tests/test_feature_dependent_options.py\n+++ b/tests/test_feature_dependent_options.py\n@@ -0,0 +1,21 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_dependent_options_chain():\n+    @click.command()\n+    @click.option(\"--auth\", is_flag=True)\n+    @click.option(\"--token\", depends_on=[\"auth\"])\n+    def cli(auth, token):\n+        click.echo(f\"auth={auth}, token={token}\")\n+\n+    runner = CliRunner()\n+    \n+    # Token without auth fails\n+    res1 = runner.invoke(cli, [\"--token\", \"secret123\"])\n+    assert res1.exit_code != 0\n+    assert \"requires '--auth'\" in res1.output\n+\n+    # Auth + valid token passes\n+    res2 = runner.invoke(cli, [\"--auth\", \"--token\", \"secret123\"])\n+    assert res2.exit_code == 0\n+    assert \"token=secret123\" in res2.output\n",
+  "test_file_path": "tests/test_feature_dependent_options.py",
   "ast_context": {
     "kind": "class",
-    "module": "types",
-    "file": "src/click/types.py",
-    "name": "ParamType",
-    "bases": [],
-    "docstring": "Represents the type of a parameter. Validates and converts values\nfrom the command line or Python into the correct type.\n\nTo implement a custom type, subclass and implement at least the\nfollowing:\n\n-   The :attr:`name` class attribute must be set.\n-   Calling an instance of the type with ``None`` must return\n    ``None``. This is already implemented by default.\n-   :meth:`convert` must convert string values to the correct type.\n-   :meth:`convert` must accept values that are already the correct\n    type.\n-   It must be able to convert a value if the ``ctx`` and ``param``\n    arguments are ``None``. This can occur when converting prompt\n    input.",
+    "module": "core",
+    "file": "src/click/core.py",
+    "name": "Option",
+    "bases": [
+      "Parameter"
+    ],
+    "docstring": "Options are usually optional values on the command line and\nhave some extra features that arguments don't have.\n\nAll other parameters are passed onwards to the parameter constructor.\n\n:param show_default: Show the default value for this option in its\n    help text. Values are not shown by default, unless\n    :attr:`Context.show_default` is ``True``. If this value is a\n    string, it shows that string in parentheses instead of the\n    actual value. This is particularly useful for dynamic options.\n    For single option boolean flags, the default remains hidden if\n    its value is ``False``.\n:param show_envvar: Controls if an environment variable should be\n    shown on the help page. Normally, environment variables are not\n    shown.\n:param prompt: If set to ``True`` or a non empty string then the\n    user will be prompted for input. If set to ``True`` the prompt\n    will be the option name capitalized.\n:param confirmation_prompt: Prompt a second time to confirm the\n    value if it was prompted for. Can be set to a string instead of\n    ``True`` to customize the message.\n:param prompt_required: If set to ``False``, the user will be\n    prompted for input only when the option was specified as a flag\n    without a value.\n:param hide_input: If this is ``True`` then the input on the prompt\n    will be hidden from the user. This is useful for password input.\n:param is_flag: forces this option to act as a flag.  The default is\n                auto detection.\n:param flag_value: which value should be used for this flag if it's\n                   enabled.  This is set to a boolean automatically if\n                   the option string contains a slash to mark two options.\n:param multiple: if this is set to `True` then the argument is accepted\n                 multiple times and recorded.  This is similar to ``nargs``\n                 in how it works but supports arbitrary number of\n                 arguments.\n:param count: this flag makes an option increment an integer.\n:param allow_from_autoenv: if this is enabled then the value of this\n                           parameter will be pulled from an environment\n                           variable in case a prefix is defined on the\n                           context.\n:param help: the help string.\n:param hidden: hide this option from help outputs.\n:param attrs: Other command arguments described in :class:`Parameter`.\n\n.. versionchanged:: 8.1.0\n    Help text indentation is cleaned here instead of only in the\n    ``@option`` decorator.\n\n.. versionchanged:: 8.1.0\n    The ``show_default`` parameter overrides\n    ``Context.show_default``.\n\n.. versionchanged:: 8.1.0\n    The default of a single option boolean flag is not shown if the\n    default value is ``False``.\n\n.. versionchanged:: 8.0.1\n    ``type`` is detected from ``flag_value`` if given.",
     "lines": [
-      23,
-      153
+      2449,
+      2966
     ],
     "methods": {
+      "__init__": {
+        "args": [
+          "self",
+          "param_decls",
+          "show_default",
+          "prompt",
+          "confirmation_prompt",
+          "prompt_required",
+          "hide_input",
+          "is_flag",
+          "flag_value",
+          "multiple",
+          "count",
+          "allow_from_autoenv",
+          "type",
+          "help",
+          "hidden",
+          "show_choices",
+          "show_envvar"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 35
+      },
       "to_info_dict": {
         "args": [
           "self"
         ],
         "decorators": [],
-        "docstring": "Gather information that could be useful for a tool generating\nuser-facing documentation.\n\nUse :meth:`click.Context.to_info_dict` to traverse the entire\nCLI structure.\n\n.. versionadded:: 8.0",
-        "complexity": 2
+        "docstring": null,
+        "complexity": 1
       },
-      "__call__": {
+      "_parse_decls": {
         "args": [
           "self",
-          "value",
-          "param",
+          "decls",
+          "expose_value"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 15
+      },
+      "add_to_parser": {
+        "args": [
+          "self",
+          "parser",
           "ctx"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 2
+        "complexity": 6
       },
-      "get_metavar": {
+      "get_help_record": {
         "args": [
           "self",
-          "param"
-        ],
-        "decorators": [],
-        "docstring": "Returns the metavar default for this param if it provides one.",
-        "complexity": 1
-      },
-      "get_missing_message": {
-        "args": [
-          "self",
-          "param"
-        ],
-        "decorators": [],
-        "docstring": "Optionally might return extra information about a missing\nparameter.\n\n.. versionadded:: 2.0",
-        "complexity": 1
-      },
-      "convert": {
-        "args": [
-          "self",
-          "value",
-          "param",
           "ctx"
         ],
         "decorators": [],
-        "docstring": "Convert the value to the correct type. This is not called if\nthe value is ``None`` (the missing value).\n\nThis must accept string values from the command line, as well as\nvalues that are already the correct type. It may also convert\nother compatible types.\n\nThe ``param`` and ``ctx`` arguments may be ``None`` in certain\nsituations, such as when converting prompt input.\n\nIf the value cannot be converted, call :meth:`fail` with a\ndescriptive message.\n\n:param value: The value to convert.\n:param param: The parameter that is using this type to convert\n    its value. May be ``None``.\n:param ctx: The current context that arrived at this value. May\n    be ``None``.",
-        "complexity": 1
+        "docstring": null,
+        "complexity": 35
       },
-      "split_envvar_value": {
-        "args": [
-          "self",
-          "rv"
-        ],
-        "decorators": [],
-        "docstring": "Given a value from an environment variable this splits it up\ninto small chunks depending on the defined envvar list splitter.\n\nIf the splitter is set to `None`, which means that whitespace splits,\nthen leading and trailing whitespace is ignored.  Otherwise, leading\nand trailing splitters usually lead to empty items being included.",
-        "complexity": 2
-      },
-      "fail": {
-        "args": [
-          "self",
-          "message",
-          "param",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Helper method to fail with an invalid value message.",
-        "complexity": 1
-      },
-      "shell_complete": {
+      "get_default": {
         "args": [
           "self",
           "ctx",
-          "param",
-          "incomplete"
+          "call"
         ],
         "decorators": [],
-        "docstring": "Return a list of\n:class:`~click.shell_completion.CompletionItem` objects for the\nincomplete value. Most types do not provide completions, but\nsome do, and this allows custom types to provide custom\ncompletions as well.\n\n:param ctx: Invocation context for this command.\n:param param: The parameter that is requesting completion.\n:param incomplete: Value being completed. May be empty.\n\n.. versionadded:: 8.0",
-        "complexity": 1
+        "docstring": null,
+        "complexity": 6
+      },
+      "prompt_for_value": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": "This is an alternative flow that can be activated in the full\nvalue processing if a value does not exist.  It will prompt the\nuser until a valid value exists and then returns the processed\nvalue as result.",
+        "complexity": 3
+      },
+      "resolve_envvar_value": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 6
+      },
+      "value_from_envvar": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 5
+      },
+      "consume_value": {
+        "args": [
+          "self",
+          "ctx",
+          "opts"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 12
       }
     }
   },
   "seed": 842,
-  "created_at": "2026-11-28T12:01:01.889478+00:00"
+  "created_at": "2026-12-03T22:03:16.812035+00:00"
 }

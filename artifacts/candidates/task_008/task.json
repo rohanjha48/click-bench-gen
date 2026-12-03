@@ -1,45 +1,136 @@
 {
   "task_id": "task_008",
-  "title": "HelpFormatter Structured Key-Value Grid (write_grid)",
-  "archetype": "formatting_styling_output",
+  "title": "Conditional Required Option via required_if Parameter",
+  "archetype": "parameter_constraints",
   "difficulty": "tier_2_medium",
   "target_files": [
-    "src/click/formatting.py"
+    "src/click/core.py"
   ],
   "target_symbols": [
-    "HelpFormatter"
+    "Option",
+    "Parameter"
   ],
-  "specification": "# Feature: HelpFormatter Key-Value Grid Formatter (write_grid)\n\n## Requirements\n1. Add `write_grid(self, rows: Sequence[Tuple[str, str]], col_spacing: int = 4) -> None` to `HelpFormatter`.\n2. Format columns evenly based on maximum left-column width, with current indentation.\n",
-  "solution_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -191,6 +191,20 @@\n         if self.buffer:\n             self.write(\"\\n\")\n \n+    def write_grid(\n+        self,\n+        rows: t.Sequence[t.Tuple[str, str]],\n+        col_spacing: int = 4,\n+    ) -> None:\n+        \"\"\"Format aligned key-value pairs in columns.\"\"\"\n+        if not rows:\n+            return\n+        col1_w = max(len(r[0]) for r in rows)\n+        indent = \" \" * self.current_indent\n+        spacing = \" \" * col_spacing\n+        for k, v in rows:\n+            self.write(f\"{indent}{k.ljust(col1_w)}{spacing}{v}\\n\")\n+\n     def write_text(self, text: str) -> None:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n",
-  "test_patch": "--- a/tests/test_feature_write_grid.py\n+++ b/tests/test_feature_write_grid.py\n@@ -0,0 +1,14 @@\n+from click.formatting import HelpFormatter\n+\n+def test_help_formatter_write_grid():\n+    fmt = HelpFormatter()\n+    fmt.indent()\n+    fmt.write_grid([\n+        (\"user\", \"System username\"),\n+        (\"timeout\", \"Network socket timeout in seconds\"),\n+    ])\n+    out = fmt.getvalue()\n+    lines = out.splitlines()\n+    assert len(lines) == 2\n+    assert \"user\" in lines[0] and \"System username\" in lines[0]\n+    assert \"timeout\" in lines[1] and \"socket timeout\" in lines[1]\n",
-  "test_file_path": "tests/test_feature_write_grid.py",
+  "specification": "# Feature: Conditional Required Options (required_if)\n\n## Requirements\n1. Add `required_if: Optional[Tuple[str, Any]] = None` to `click.Option` in `src/click/core.py`.\n2. In `Parameter.handle_parse_result`, if `getattr(self, \"required_if\", None)` is specified:\n   - Tuple format: `(other_param_name, expected_value)`\n   - If `ctx.params.get(other_param_name) == expected_value` and value is None:\n     Raise `click.MissingParameter(ctx=ctx, param=self, message=f\"'{self.name}' is required when '{other_param_name}' is '{expected_value}'.\")`\n",
+  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,15 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"required_if\", None) and value is None:\n+            dep_name, dep_val = self.required_if\n+            if ctx.params.get(dep_name) == dep_val:\n+                raise MissingParameter(\n+                    ctx=ctx,\n+                    param=self,\n+                    message=f\"'{self.name}' is required when '{dep_name}' is '{dep_val}'.\",\n+                )\n+\n \n         return value, args\n \n@@ -2527,6 +2536,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        required_if: t.Optional[t.Tuple[str, t.Any]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2560,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.required_if = required_if\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n",
+  "test_patch": "--- a/tests/test_feature_required_if.py\n+++ b/tests/test_feature_required_if.py\n@@ -0,0 +1,26 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_required_if_option():\n+    @click.command()\n+    @click.option(\"--output-format\", type=click.Choice([\"json\", \"csv\", \"table\"]), default=\"table\")\n+    @click.option(\"--schema-file\", required_if=(\"output_format\", \"json\"))\n+    def cli(output_format, schema_file):\n+        click.echo(f\"format={output_format}, schema={schema_file}\")\n+\n+    runner = CliRunner()\n+    \n+    # Table format does not require schema-file\n+    res = runner.invoke(cli, [\"--output-format\", \"table\"])\n+    assert res.exit_code == 0\n+    assert \"format=table\" in res.output\n+\n+    # JSON format requires schema-file\n+    res_err = runner.invoke(cli, [\"--output-format\", \"json\"])\n+    assert res_err.exit_code != 0\n+    assert \"is required when 'output_format' is 'json'\" in res_err.output\n+\n+    # JSON format with schema-file succeeds\n+    res_ok = runner.invoke(cli, [\"--output-format\", \"json\", \"--schema-file\", \"schema.json\"])\n+    assert res_ok.exit_code == 0\n+    assert \"schema=schema.json\" in res_ok.output\n",
+  "test_file_path": "tests/test_feature_required_if.py",
   "ast_context": {
-    "kind": "function",
-    "module": "termui",
-    "file": "src/click/termui.py",
-    "name": "secho",
-    "args": [
-      "message",
-      "file",
-      "nl",
-      "err",
-      "color"
-    ],
-    "defaults": [
-      "None",
-      "None",
-      "True",
-      "False",
-      "None"
-    ],
-    "decorators": [],
-    "docstring": "This function combines :func:`echo` and :func:`style` into one\ncall.  As such the following two calls are the same::\n\n    click.secho('Hello World!', fg='green')\n    click.echo(click.style('Hello World!', fg='green'))\n\nAll keyword arguments are forwarded to the underlying functions\ndepending on which one they go with.\n\nNon-string types will be converted to :class:`str`. However,\n:class:`bytes` are passed directly to :meth:`echo` without applying\nstyle. If you want to style bytes that represent text, call\n:meth:`bytes.decode` first.\n\n.. versionchanged:: 8.0\n    A non-string ``message`` is converted to a string. Bytes are\n    passed through without style applied.\n\n.. versionadded:: 2.0",
+    "kind": "class",
+    "module": "parser",
+    "file": "src/click/parser.py",
+    "name": "OptionParser",
+    "bases": [],
+    "docstring": "The option parser is an internal class that is ultimately used to\nparse options and arguments.  It's modelled after optparse and brings\na similar but vastly simplified API.  It should generally not be used\ndirectly as the high level Click classes wrap it for you.\n\nIt's not nearly as extensible as optparse or argparse as it does not\nimplement features that are implemented on a higher level (such as\ntypes or defaults).\n\n:param ctx: optionally the :class:`~click.Context` where this parser\n            should go with.",
     "lines": [
-      603,
-      634
+      253,
+      529
     ],
-    "complexity": 3
+    "methods": {
+      "__init__": {
+        "args": [
+          "self",
+          "ctx"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 2
+      },
+      "add_option": {
+        "args": [
+          "self",
+          "obj",
+          "opts",
+          "dest",
+          "action",
+          "nargs",
+          "const"
+        ],
+        "decorators": [],
+        "docstring": "Adds a new option named `dest` to the parser.  The destination\nis not inferred (unlike with optparse) and needs to be explicitly\nprovided.  Action can be any of ``store``, ``store_const``,\n``append``, ``append_const`` or ``count``.\n\nThe `obj` can be used to identify the option in the order list\nthat is returned from the parser.",
+        "complexity": 3
+      },
+      "add_argument": {
+        "args": [
+          "self",
+          "obj",
+          "dest",
+          "nargs"
+        ],
+        "decorators": [],
+        "docstring": "Adds a positional argument named `dest` to the parser.\n\nThe `obj` can be used to identify the option in the order list\nthat is returned from the parser.",
+        "complexity": 1
+      },
+      "parse_args": {
+        "args": [
+          "self",
+          "args"
+        ],
+        "decorators": [],
+        "docstring": "Parses positional arguments and returns ``(values, args, order)``\nfor the parsed options and arguments as well as the leftover\narguments if there are any.  The order is a list of objects as they\nappear on the command line.  If arguments appear multiple times they\nwill be memorized multiple times as well.",
+        "complexity": 4
+      },
+      "_process_args_for_args": {
+        "args": [
+          "self",
+          "state"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 2
+      },
+      "_process_args_for_options": {
+        "args": [
+          "self",
+          "state"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 6
+      },
+      "_match_long_opt": {
+        "args": [
+          "self",
+          "opt",
+          "explicit_value",
+          "state"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 5
+      },
+      "_match_short_opt": {
+        "args": [
+          "self",
+          "arg",
+          "state"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 9
+      },
+      "_get_value_from_state": {
+        "args": [
+          "self",
+          "option_name",
+          "option",
+          "state"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 8
+      },
+      "_process_opts": {
+        "args": [
+          "self",
+          "arg",
+          "state"
+        ],
+        "decorators": [],
+        "docstring": null,
+        "complexity": 5
+      }
+    }
   },
   "seed": 742,
-  "created_at": "2026-11-28T12:01:01.888889+00:00"
+  "created_at": "2026-12-03T22:03:16.810660+00:00"
 }

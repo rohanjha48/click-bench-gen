@@ -18,7 +18,11 @@ from click_bench.config import (
     TaskValidationRecord,
 )
 from click_bench.mutator import ASTCodeMutator, extract_modified_lines_from_patch
-from click_bench.security import build_clean_subprocess_env, redact_secrets
+from click_bench.security import (
+    ASTSecurityScanner,
+    build_clean_subprocess_env,
+    redact_secrets,
+)
 
 
 class GitWorktreeSandbox:
@@ -251,16 +255,84 @@ class ThreeGateVerificationEngine:
     def __init__(self, config: PipelineConfig):
         self.config = config
         self.mutator = ASTCodeMutator(seed=config.seed)
+        self.security_scanner = ASTSecurityScanner()
+
+    def _run_gate_0(self, candidate: TaskCandidate) -> Dict[str, Any]:
+        """Gate 0: Pre-Sandbox AST Security Audit of solution_patch and test_patch."""
+        return self.security_scanner.scan_patches(
+            [candidate.solution_patch, candidate.test_patch],
+            repo_path=self.config.target_repo,
+        )
 
     def verify_candidate(
         self, candidate: TaskCandidate, promote: bool = True
     ) -> TaskValidationRecord:
-        """Execute all 3 gates on a task candidate in isolated worktree sandboxes."""
+        """Execute Gate 0 (Security) and Gates 1-3 on a task candidate in isolated worktree sandboxes."""
+        gate_0_res = self._run_gate_0(candidate)
+        if not gate_0_res["passed"]:
+            violations = gate_0_res.get("violations", [])
+            record = TaskValidationRecord(
+                task_id=candidate.task_id,
+                archetype=candidate.archetype.value,
+                difficulty=candidate.difficulty.value,
+                passed_all_gates=False,
+                gate_0_security=gate_0_res,
+                gate_1_fail_to_pass={"passed": False, "baseline_tests_failed": False},
+                gate_2_solvability_regression={
+                    "passed": False,
+                    "solution_tests_passed": False,
+                    "regression_tests_passed": False,
+                },
+                gate_3_mutation_kill={
+                    "passed": False,
+                    "mutant_tests_failed": False,
+                    "mutants_total": 0,
+                    "mutants_killed": 0,
+                    "kill_rate": 0.0,
+                },
+                gate_1=GateResult(
+                    gate_name="Gate 1: Baseline Invariance & F2P",
+                    passed=False,
+                    exit_code=-1,
+                    output="Skipped due to Gate 0 AST Security violation.",
+                ),
+                gate_2=GateResult(
+                    gate_name="Gate 2: Solution Verification",
+                    passed=False,
+                    exit_code=-1,
+                    output="Skipped due to Gate 0 AST Security violation.",
+                ),
+                gate_3=GateResult(
+                    gate_name="Gate 3: Mutation Resistance",
+                    passed=False,
+                    exit_code=-1,
+                    output="Skipped due to Gate 0 AST Security violation.",
+                ),
+                failure_reason=f"Gate 0 Security failed: {'; '.join(violations[:3])}",
+            )
+            return record
+
         gate_1_res = self._run_gate_1(candidate)
         if not gate_1_res.passed:
             return TaskValidationRecord(
                 task_id=candidate.task_id,
+                archetype=candidate.archetype.value,
+                difficulty=candidate.difficulty.value,
                 passed_all_gates=False,
+                gate_0_security=gate_0_res,
+                gate_1_fail_to_pass={"passed": False, "baseline_tests_failed": False},
+                gate_2_solvability_regression={
+                    "passed": False,
+                    "solution_tests_passed": False,
+                    "regression_tests_passed": False,
+                },
+                gate_3_mutation_kill={
+                    "passed": False,
+                    "mutant_tests_failed": False,
+                    "mutants_total": 0,
+                    "mutants_killed": 0,
+                    "kill_rate": 0.0,
+                },
                 gate_1=gate_1_res,
                 gate_2=GateResult(
                     gate_name="Gate 2: Solution Verification",
@@ -281,7 +353,23 @@ class ThreeGateVerificationEngine:
         if not gate_2_res.passed:
             return TaskValidationRecord(
                 task_id=candidate.task_id,
+                archetype=candidate.archetype.value,
+                difficulty=candidate.difficulty.value,
                 passed_all_gates=False,
+                gate_0_security=gate_0_res,
+                gate_1_fail_to_pass={"passed": True, "baseline_tests_failed": True},
+                gate_2_solvability_regression={
+                    "passed": False,
+                    "solution_tests_passed": False,
+                    "regression_tests_passed": False,
+                },
+                gate_3_mutation_kill={
+                    "passed": False,
+                    "mutant_tests_failed": False,
+                    "mutants_total": 0,
+                    "mutants_killed": 0,
+                    "kill_rate": 0.0,
+                },
                 gate_1=gate_1_res,
                 gate_2=gate_2_res,
                 gate_3=GateResult(
@@ -294,11 +382,31 @@ class ThreeGateVerificationEngine:
             )
 
         gate_3_res, mutant_diff = self._run_gate_3(candidate)
-        passed_all = gate_1_res.passed and gate_2_res.passed and gate_3_res.passed
+        passed_all = gate_0_res["passed"] and gate_1_res.passed and gate_2_res.passed and gate_3_res.passed
+        g3_details = gate_3_res.details or {}
+        mutants_total = int(g3_details.get("total_mutants", 1))
+        mutants_killed = int(g3_details.get("killed_mutants", 1 if gate_3_res.passed else 0))
+        kill_rate = round(mutants_killed / max(1, mutants_total), 2)
 
         record = TaskValidationRecord(
             task_id=candidate.task_id,
+            archetype=candidate.archetype.value,
+            difficulty=candidate.difficulty.value,
             passed_all_gates=passed_all,
+            gate_0_security=gate_0_res,
+            gate_1_fail_to_pass={"passed": gate_1_res.passed, "baseline_tests_failed": gate_1_res.passed},
+            gate_2_solvability_regression={
+                "passed": gate_2_res.passed,
+                "solution_tests_passed": gate_2_res.passed,
+                "regression_tests_passed": gate_2_res.passed,
+            },
+            gate_3_mutation_kill={
+                "passed": gate_3_res.passed,
+                "mutant_tests_failed": gate_3_res.passed,
+                "mutants_total": mutants_total,
+                "mutants_killed": mutants_killed,
+                "kill_rate": kill_rate,
+            },
             gate_1=gate_1_res,
             gate_2=gate_2_res,
             gate_3=gate_3_res,

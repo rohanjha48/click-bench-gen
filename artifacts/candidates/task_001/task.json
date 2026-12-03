@@ -1,19 +1,18 @@
 {
   "task_id": "task_001",
-  "title": "Mutually Exclusive Options via mutually_exclusive parameter",
-  "archetype": "option_argument_extensions",
+  "title": "Context Normalized Envvar Name Resolution (Context.resolve_envvar_name)",
+  "archetype": "envvar_precedence",
   "difficulty": "tier_1_easy",
   "target_files": [
     "src/click/core.py"
   ],
   "target_symbols": [
-    "Option",
-    "Parameter"
+    "Context"
   ],
-  "specification": "# Feature: Mutually Exclusive Options (`mutually_exclusive`)\n\n`click.Option` currently has no built-in way to reject conflicting options at parse time without manual checks in `ctx.params`.\n\n## Requirements\n1. Add `mutually_exclusive: Optional[Sequence[str]] = None` to `Option.__init__` in `src/click/core.py`.\n   - Store `self.mutually_exclusive = list(mutually_exclusive or [])`.\n2. In `Parameter.handle_parse_result`, after binding `ctx.params[self.name]`:\n   - When `self.mutually_exclusive` is non-empty and `value` is truthy, check every `conflict` in `self.mutually_exclusive`.\n   - If `ctx.params.get(conflict)` is truthy, raise `click.UsageError(f\"Option '{self.name}' is mutually exclusive with '{conflict}'.\")`.\n3. Edge cases:\n   - Passing `mutually_exclusive=None` or `[]` leaves parsing behavior unchanged.\n",
-  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2406,6 +2406,13 @@\n \n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n+        if getattr(self, \"mutually_exclusive\", None) and value:\n+            for conflict in self.mutually_exclusive:\n+                if ctx.params.get(conflict):\n+                    raise UsageError(\n+                        f\"Option '{self.name}' is mutually exclusive with '{conflict}'.\"\n+                    )\n+\n \n         return value, args\n \n@@ -2527,6 +2534,7 @@\n         hidden: bool = False,\n         show_choices: bool = True,\n         show_envvar: bool = False,\n+        mutually_exclusive: t.Optional[t.Sequence[str]] = None,\n         **attrs: t.Any,\n     ) -> None:\n         if help:\n@@ -2550,6 +2558,7 @@\n         self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n+        self.mutually_exclusive = list(mutually_exclusive or [])\n \n         # If prompt is enabled but not required, then the option can be\n         # used as a flag to indicate using prompt or flag_value.\n",
-  "test_patch": "--- a/tests/test_feature_mutually_exclusive.py\n+++ b/tests/test_feature_mutually_exclusive.py\n@@ -0,0 +1,25 @@\n+import click\n+from click.testing import CliRunner\n+\n+def test_mutually_exclusive_options():\n+    @click.command()\n+    @click.option(\"--json\", \"as_json\", is_flag=True, mutually_exclusive=[\"as_plain\"])\n+    @click.option(\"--plain\", \"as_plain\", is_flag=True, mutually_exclusive=[\"as_json\"])\n+    def cli(as_json, as_plain):\n+        click.echo(f\"json={as_json}, plain={as_plain}\")\n+\n+    runner = CliRunner()\n+    \n+    # Passing single flag works cleanly\n+    res1 = runner.invoke(cli, [\"--json\"])\n+    assert res1.exit_code == 0\n+    assert \"json=True, plain=False\" in res1.output\n+\n+    res2 = runner.invoke(cli, [\"--plain\"])\n+    assert res2.exit_code == 0\n+    assert \"json=False, plain=True\" in res2.output\n+\n+    # Passing both flags raises UsageError\n+    res3 = runner.invoke(cli, [\"--json\", \"--plain\"])\n+    assert res3.exit_code != 0\n+    assert \"is mutually exclusive with\" in res3.output\n",
-  "test_file_path": "tests/test_feature_mutually_exclusive.py",
+  "specification": "# Feature Request: Context.resolve_envvar_name()\n\n## Problem Statement\nCallers inspecting auto-generated environment variable names currently duplicate `auto_envvar_prefix` uppercasing and hyphen-to-underscore normalization logic outside `Context`.\n\n## Requirements\n1. Add `Context.resolve_envvar_name(self, param_name: str) -> t.Optional[str]`.\n2. Return `None` when `self.auto_envvar_prefix` is `None` or `param_name` is empty/whitespace.\n3. Otherwise return `f\"{self.auto_envvar_prefix}_{param_name.strip().upper().replace('-', '_')}\"`.\n",
+  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -655,6 +655,13 @@\n     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:\n         ...\n \n+    def resolve_envvar_name(self, param_name: str) -> t.Optional[str]:\n+        \"\"\"Resolve the normalized auto-envvar key for a parameter name.\"\"\"\n+        if self.auto_envvar_prefix is None or not param_name or not param_name.strip():\n+            return None\n+        normalized = param_name.strip().upper().replace(\"-\", \"_\")\n+        return f\"{self.auto_envvar_prefix}_{normalized}\"\n+\n     def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:\n         \"\"\"Get the default for a parameter from :attr:`default_map`.\n \n",
+  "test_patch": "--- a/tests/test_envvar_resolve_name.py\n+++ b/tests/test_envvar_resolve_name.py\n@@ -0,0 +1,24 @@\n+import click\n+\n+\n+def test_resolve_envvar_name_normalizes_hyphens():\n+    @click.command()\n+    def cli():\n+        pass\n+\n+    ctx = click.Context(cli, auto_envvar_prefix=\"my-app\")\n+    assert ctx.resolve_envvar_name(\"log-level\") == \"MY_APP_LOG_LEVEL\"\n+    assert ctx.resolve_envvar_name(\"  port \") == \"MY_APP_PORT\"\n+\n+\n+def test_resolve_envvar_name_missing_prefix_or_empty():\n+    @click.command()\n+    def cli():\n+        pass\n+\n+    ctx_no_prefix = click.Context(cli)\n+    assert ctx_no_prefix.resolve_envvar_name(\"port\") is None\n+\n+    ctx_with_prefix = click.Context(cli, auto_envvar_prefix=\"APP\")\n+    assert ctx_with_prefix.resolve_envvar_name(\"\") is None\n+    assert ctx_with_prefix.resolve_envvar_name(\"   \") is None\n",
+  "test_file_path": "tests/test_envvar_resolve_name.py",
   "ast_context": {
     "kind": "class",
     "module": "core",
@@ -139,5 +138,5 @@
     }
   },
   "seed": 42,
-  "created_at": "2026-11-28T12:01:01.880711+00:00"
+  "created_at": "2026-12-03T22:03:16.802851+00:00"
 }

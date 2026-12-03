@@ -92,11 +92,11 @@ class TaskSynthesizer:
         anchor_info = self.analyzer.sample_anchor(archetype, difficulty, rng)
 
         generator_methods = {
-            BehavioralArchetype.OPTION_ARGUMENT_EXTENSIONS: self._synth_option_argument,
-            BehavioralArchetype.CONTEXT_INVOCATION_FLOW: self._synth_context_flow,
-            BehavioralArchetype.FORMATTING_STYLING_OUTPUT: self._synth_formatting_styling,
-            BehavioralArchetype.TYPES_COERCION_PROTOCOLS: self._synth_types_coercion,
-            BehavioralArchetype.SHELL_COMPLETION_INTROSPECTION: self._synth_shell_introspection,
+            BehavioralArchetype.ENVVAR_PRECEDENCE: self._synth_envvar_precedence,
+            BehavioralArchetype.CUSTOM_PARAM_TYPE: self._synth_types_coercion,
+            BehavioralArchetype.PARAMETER_CONSTRAINTS: self._synth_option_argument,
+            BehavioralArchetype.ERROR_HELP_FORMATTING: self._synth_formatting_styling,
+            BehavioralArchetype.COMPLETION_LIFECYCLE: self._synth_shell_introspection,
         }
 
         synth_fn = generator_methods[archetype]
@@ -129,15 +129,24 @@ class TaskSynthesizer:
         archetypes: Optional[List[BehavioralArchetype]] = None,
         tiers: Optional[List[DifficultyTier]] = None,
     ) -> List[TaskCandidate]:
-        """Synthesize a balanced suite of feature development tasks."""
+        """Synthesize a quota-stratified suite of feature development tasks."""
         archetypes = archetypes or list(BehavioralArchetype)
         tiers = tiers or list(DifficultyTier)
 
         candidates: List[TaskCandidate] = []
+        per_arch_quota = max(1, count // len(archetypes)) if count >= len(archetypes) else 1
+
         for i in range(count):
             task_id = f"task_{i + 1:03d}"
-            arch = archetypes[i % len(archetypes)]
-            tier = tiers[(i // len(archetypes)) % len(tiers)]
+            if count >= len(archetypes):
+                arch_idx = min(i // per_arch_quota, len(archetypes) - 1)
+                tier_idx = (i % per_arch_quota) % len(tiers)
+            else:
+                arch_idx = i % len(archetypes)
+                tier_idx = (i // len(archetypes)) % len(tiers)
+
+            arch = archetypes[arch_idx]
+            tier = tiers[tier_idx]
             task_seed = seed + i * 100
 
             task = self.generate_task(task_id, arch, tier, task_seed)
@@ -145,6 +154,220 @@ class TaskSynthesizer:
             candidates.append(task)
 
         return candidates
+
+    def _synth_envvar_precedence(
+        self,
+        tier: DifficultyTier,
+        anchor_info: Dict[str, Any],
+        rng: random.Random,
+        seed: int,
+    ) -> Tuple[str, str, List[str], List[str], str, str, str]:
+        core_py_path = self.config.target_repo / "src" / "click" / "core.py"
+        core_src = core_py_path.read_text(encoding="utf-8")
+
+        if tier == DifficultyTier.TIER_1_EASY:
+            title = "Context Normalized Envvar Name Resolution (Context.resolve_envvar_name)"
+            spec = """# Feature Request: Context.resolve_envvar_name()
+
+## Problem Statement
+Callers inspecting auto-generated environment variable names currently duplicate `auto_envvar_prefix` uppercasing and hyphen-to-underscore normalization logic outside `Context`.
+
+## Requirements
+1. Add `Context.resolve_envvar_name(self, param_name: str) -> t.Optional[str]`.
+2. Return `None` when `self.auto_envvar_prefix` is `None` or `param_name` is empty/whitespace.
+3. Otherwise return `f"{self.auto_envvar_prefix}_{param_name.strip().upper().replace('-', '_')}"`.
+"""
+            target_str = '    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:'
+            addition = '''    def resolve_envvar_name(self, param_name: str) -> t.Optional[str]:
+        """Resolve the normalized auto-envvar key for a parameter name."""
+        if self.auto_envvar_prefix is None or not param_name or not param_name.strip():
+            return None
+        normalized = param_name.strip().upper().replace("-", "_")
+        return f"{self.auto_envvar_prefix}_{normalized}"
+
+    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:'''
+            mod_src = core_src.replace(target_str, addition, 1)
+            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
+
+            test_file = "tests/test_envvar_resolve_name.py"
+            test_content = '''import click
+
+
+def test_resolve_envvar_name_normalizes_hyphens():
+    @click.command()
+    def cli():
+        pass
+
+    ctx = click.Context(cli, auto_envvar_prefix="my-app")
+    assert ctx.resolve_envvar_name("log-level") == "MY_APP_LOG_LEVEL"
+    assert ctx.resolve_envvar_name("  port ") == "MY_APP_PORT"
+
+
+def test_resolve_envvar_name_missing_prefix_or_empty():
+    @click.command()
+    def cli():
+        pass
+
+    ctx_no_prefix = click.Context(cli)
+    assert ctx_no_prefix.resolve_envvar_name("port") is None
+
+    ctx_with_prefix = click.Context(cli, auto_envvar_prefix="APP")
+    assert ctx_with_prefix.resolve_envvar_name("") is None
+    assert ctx_with_prefix.resolve_envvar_name("   ") is None
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/core.py"], ["Context"], sol_patch, test_patch, test_file
+
+        elif tier == DifficultyTier.TIER_2_MEDIUM:
+            title = "Nested Dotted Lookup in Context.lookup_default()"
+            spec = """# Feature Request: Nested Dotted Key Lookup in Context.lookup_default()
+
+## Problem Statement
+`Context.lookup_default(name)` currently only performs a flat `default_map.get(name)` lookup, preventing hierarchical `default_map` configurations (e.g. `{"db": {"host": "localhost"}}`) from resolving dotted names such as `"db.host"`.
+
+## Requirements
+1. If `name` exists directly in `self.default_map`, preserve flat-key precedence.
+2. Otherwise, if `"."` is in `name`, traverse nested mappings segment by segment.
+3. Return `None` if any intermediate segment is missing or not a mapping.
+4. Preserve `call=True` / `call=False` callable evaluation behavior on the resolved leaf value.
+"""
+            target_str = '''        if self.default_map is not None:
+            value = self.default_map.get(name)
+
+            if call and callable(value):
+                return value()
+
+            return value'''
+            addition = '''        if self.default_map is not None:
+            if name in self.default_map:
+                value = self.default_map[name]
+            elif "." in name:
+                cur: t.Any = self.default_map
+                for part in name.split("."):
+                    if isinstance(cur, t.Mapping) and part in cur:
+                        cur = cur[part]
+                    else:
+                        cur = None
+                        break
+                value = cur
+            else:
+                value = None
+
+            if call and callable(value):
+                return value()
+
+            return value'''
+            mod_src = core_src.replace(target_str, addition, 1)
+            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
+
+            test_file = "tests/test_envvar_nested_default_map.py"
+            test_content = '''import click
+
+
+def test_lookup_default_nested_and_flat_precedence():
+    @click.command()
+    def cli():
+        pass
+
+    ctx = click.Context(
+        cli,
+        default_map={
+            "db": {"host": "db.internal", "port": lambda: 5432},
+            "flat.key": "direct_value",
+        },
+    )
+    assert ctx.lookup_default("db.host") == "db.internal"
+    assert ctx.lookup_default("db.port", call=True) == 5432
+    assert callable(ctx.lookup_default("db.port", call=False))
+    assert ctx.lookup_default("flat.key") == "direct_value"
+    assert ctx.lookup_default("db.missing.leaf") is None
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/core.py"], ["Context"], sol_patch, test_patch, test_file
+
+        else:
+            title = "Precedence-Aware Parameter Source Resolution (Parameter.resolve_with_precedence)"
+            spec = """# Feature Request: Parameter.resolve_with_precedence()
+
+## Problem Statement
+Parameters need an explicit helper to inspect precedence across `COMMANDLINE`, `ENVIRONMENT`, `DEFAULT_MAP`, and `DEFAULT` without mutating context state.
+
+## Requirements
+1. Add `Parameter.resolve_with_precedence(self, ctx: Context, cli_value: t.Any = None, env: t.Optional[t.Mapping[str, str]] = None) -> t.Tuple[t.Any, ParameterSource]`.
+2. Precedence order:
+   - `cli_value` if not `None` -> `(cli_value, ParameterSource.COMMANDLINE)`
+   - Non-empty envvar from `self.envvar` (str or sequence) or `ctx.auto_envvar_prefix` -> `(val, ParameterSource.ENVIRONMENT)`
+   - `ctx.lookup_default(self.name)` if not `None` -> `(val, ParameterSource.DEFAULT_MAP)`
+   - Fallback `(self.default, ParameterSource.DEFAULT)`
+"""
+            target_str = '    def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:'
+            addition = '''    def resolve_with_precedence(
+        self,
+        ctx: Context,
+        cli_value: t.Any = None,
+        env: t.Optional[t.Mapping[str, str]] = None,
+    ) -> t.Tuple[t.Any, ParameterSource]:
+        """Resolve parameter value and ParameterSource in strict precedence order."""
+        if cli_value is not None:
+            return cli_value, ParameterSource.COMMANDLINE
+
+        env_map = os.environ if env is None else env
+        candidates: t.List[str] = []
+        if isinstance(self.envvar, str):
+            candidates.append(self.envvar)
+        elif self.envvar is not None:
+            candidates.extend(self.envvar)
+        if getattr(self, "allow_from_autoenv", True) and ctx.auto_envvar_prefix and self.name:
+            candidates.append(f"{ctx.auto_envvar_prefix}_{self.name.upper()}")
+
+        for key in candidates:
+            val = env_map.get(key)
+            if val is not None and val != "":
+                return val, ParameterSource.ENVIRONMENT
+
+        if self.name is not None:
+            mapped = ctx.lookup_default(self.name)
+            if mapped is not None:
+                return mapped, ParameterSource.DEFAULT_MAP
+
+        return self.default, ParameterSource.DEFAULT
+
+    def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:'''
+            mod_src = core_src.replace(target_str, addition, 1)
+            sol_patch = self.patch_builder.create_unified_diff(core_src, mod_src, "src/click/core.py")
+
+            test_file = "tests/test_envvar_precedence_source.py"
+            test_content = '''import click
+from click.core import ParameterSource
+
+
+def test_resolve_with_precedence_order():
+    opt = click.Option(["--port"], envvar=["PRIMARY_PORT", "FALLBACK_PORT"], default=8000)
+
+    @click.command()
+    def cli():
+        pass
+
+    ctx = click.Context(cli, auto_envvar_prefix="APP", default_map={"port": 7000})
+
+    val, src = opt.resolve_with_precedence(ctx, cli_value=9000, env={"PRIMARY_PORT": "8080"})
+    assert (val, src) == (9000, ParameterSource.COMMANDLINE)
+
+    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={"PRIMARY_PORT": "", "FALLBACK_PORT": "8081"})
+    assert (val, src) == ("8081", ParameterSource.ENVIRONMENT)
+
+    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={"APP_PORT": "8082"})
+    assert (val, src) == ("8082", ParameterSource.ENVIRONMENT)
+
+    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={})
+    assert (val, src) == (7000, ParameterSource.DEFAULT_MAP)
+
+    ctx_empty = click.Context(cli)
+    val, src = opt.resolve_with_precedence(ctx_empty, cli_value=None, env={})
+    assert (val, src) == (8000, ParameterSource.DEFAULT)
+'''
+            test_patch = self.patch_builder.create_new_file_diff(test_file, test_content)
+            return title, spec, ["src/click/core.py"], ["Parameter"], sol_patch, test_patch, test_file
 
     def _synth_option_argument(
         self,

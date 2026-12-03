@@ -1,24 +1,28 @@
---- a/tests/test_feature_context_scoped.py
-+++ b/tests/test_feature_context_scoped.py
-@@ -0,0 +1,21 @@
+--- a/tests/test_feature_mutually_exclusive.py
++++ b/tests/test_feature_mutually_exclusive.py
+@@ -0,0 +1,25 @@
 +import click
 +from click.testing import CliRunner
 +
-+def test_context_scoped_meta():
-+    observed = []
-+
++def test_mutually_exclusive_options():
 +    @click.command()
-+    @click.pass_context
-+    def cli(ctx):
-+        ctx.meta["env"] = "production"
-+        observed.append(f"init:{ctx.meta.get('env')}")
-+        
-+        with ctx.scoped(env="staging", temp_id=42):
-+            observed.append(f"inner:{ctx.meta.get('env')}:{ctx.meta.get('temp_id')}")
-+            
-+        observed.append(f"outer:{ctx.meta.get('env')}:{ctx.meta.get('temp_id')}")
++    @click.option("--json", "as_json", is_flag=True, mutually_exclusive=["as_plain"])
++    @click.option("--plain", "as_plain", is_flag=True, mutually_exclusive=["as_json"])
++    def cli(as_json, as_plain):
++        click.echo(f"json={as_json}, plain={as_plain}")
 +
 +    runner = CliRunner()
-+    res = runner.invoke(cli)
-+    assert res.exit_code == 0
-+    assert observed == ["init:production", "inner:staging:42", "outer:production:None"]
++    
++    # Passing single flag works cleanly
++    res1 = runner.invoke(cli, ["--json"])
++    assert res1.exit_code == 0
++    assert "json=True, plain=False" in res1.output
++
++    res2 = runner.invoke(cli, ["--plain"])
++    assert res2.exit_code == 0
++    assert "json=False, plain=True" in res2.output
++
++    # Passing both flags raises UsageError
++    res3 = runner.invoke(cli, ["--json", "--plain"])
++    assert res3.exit_code != 0
++    assert "is mutually exclusive with" in res3.output

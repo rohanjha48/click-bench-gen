@@ -1,26 +1,8 @@
 [
   {
     "task_id": "task_001",
-    "title": "Mutually Exclusive Options via mutually_exclusive parameter",
-    "archetype": "option_argument_extensions",
-    "difficulty": "tier_1_easy",
-    "target_files": [
-      "src/click/core.py"
-    ],
-    "target_symbols": [
-      "Option",
-      "Parameter"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_002",
-    "title": "Context Error Callbacks via call_on_error",
-    "archetype": "context_invocation_flow",
+    "title": "Context Normalized Envvar Name Resolution (Context.resolve_envvar_name)",
+    "archetype": "envvar_precedence",
     "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/core.py"
@@ -35,15 +17,32 @@
     "kill_rate_pct": 100.0
   },
   {
-    "task_id": "task_003",
-    "title": "HelpFormatter Boxed Text Banner Formatter (write_box)",
-    "archetype": "formatting_styling_output",
-    "difficulty": "tier_1_easy",
+    "task_id": "task_002",
+    "title": "Nested Dotted Lookup in Context.lookup_default()",
+    "archetype": "envvar_precedence",
+    "difficulty": "tier_2_medium",
     "target_files": [
-      "src/click/formatting.py"
+      "src/click/core.py"
     ],
     "target_symbols": [
-      "HelpFormatter"
+      "Context"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_003",
+    "title": "Precedence-Aware Parameter Source Resolution (Parameter.resolve_with_precedence)",
+    "archetype": "envvar_precedence",
+    "difficulty": "tier_3_hard",
+    "target_files": [
+      "src/click/core.py"
+    ],
+    "target_symbols": [
+      "Parameter"
     ],
     "verified": true,
     "gate_1": true,
@@ -54,7 +53,7 @@
   {
     "task_id": "task_004",
     "title": "Regex-Validated String ParamType (RegexParamType)",
-    "archetype": "types_coercion_protocols",
+    "archetype": "custom_param_type",
     "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/types.py"
@@ -71,78 +70,8 @@
   },
   {
     "task_id": "task_005",
-    "title": "Command Schema Introspection via Command.to_dict()",
-    "archetype": "shell_completion_introspection",
-    "difficulty": "tier_1_easy",
-    "target_files": [
-      "src/click/core.py"
-    ],
-    "target_symbols": [
-      "Command",
-      "Group"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_006",
-    "title": "Conditional Required Option via required_if Parameter",
-    "archetype": "option_argument_extensions",
-    "difficulty": "tier_2_medium",
-    "target_files": [
-      "src/click/core.py"
-    ],
-    "target_symbols": [
-      "Option",
-      "Parameter"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_007",
-    "title": "Context Scoped Meta Context Manager (Context.scoped)",
-    "archetype": "context_invocation_flow",
-    "difficulty": "tier_2_medium",
-    "target_files": [
-      "src/click/core.py"
-    ],
-    "target_symbols": [
-      "Context"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_008",
-    "title": "HelpFormatter Structured Key-Value Grid (write_grid)",
-    "archetype": "formatting_styling_output",
-    "difficulty": "tier_2_medium",
-    "target_files": [
-      "src/click/formatting.py"
-    ],
-    "target_symbols": [
-      "HelpFormatter"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_009",
     "title": "Bounded Numeric Range ParamType (BoundedNumber)",
-    "archetype": "types_coercion_protocols",
+    "archetype": "custom_param_type",
     "difficulty": "tier_2_medium",
     "target_files": [
       "src/click/types.py"
@@ -158,78 +87,9 @@
     "kill_rate_pct": 100.0
   },
   {
-    "task_id": "task_010",
-    "title": "Dynamic Completion Item Query Matcher",
-    "archetype": "shell_completion_introspection",
-    "difficulty": "tier_2_medium",
-    "target_files": [
-      "src/click/shell_completion.py"
-    ],
-    "target_symbols": [
-      "CompletionItem"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_011",
-    "title": "Dependent Options Chain with depends_on Validation",
-    "archetype": "option_argument_extensions",
-    "difficulty": "tier_3_hard",
-    "target_files": [
-      "src/click/core.py"
-    ],
-    "target_symbols": [
-      "Option",
-      "Parameter"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_012",
-    "title": "Context Execution Result Interceptor Pipeline",
-    "archetype": "context_invocation_flow",
-    "difficulty": "tier_3_hard",
-    "target_files": [
-      "src/click/core.py"
-    ],
-    "target_symbols": [
-      "Context"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_013",
-    "title": "HelpFormatter Raw Text Section Bypass (write_raw_section)",
-    "archetype": "formatting_styling_output",
-    "difficulty": "tier_3_hard",
-    "target_files": [
-      "src/click/formatting.py"
-    ],
-    "target_symbols": [
-      "HelpFormatter"
-    ],
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "kill_rate_pct": 100.0
-  },
-  {
-    "task_id": "task_014",
+    "task_id": "task_006",
     "title": "JSON Structured ParamType (JSONParamType)",
-    "archetype": "types_coercion_protocols",
+    "archetype": "custom_param_type",
     "difficulty": "tier_3_hard",
     "target_files": [
       "src/click/types.py"
@@ -245,9 +105,149 @@
     "kill_rate_pct": 100.0
   },
   {
+    "task_id": "task_007",
+    "title": "Mutually Exclusive Options via mutually_exclusive parameter",
+    "archetype": "parameter_constraints",
+    "difficulty": "tier_1_easy",
+    "target_files": [
+      "src/click/core.py"
+    ],
+    "target_symbols": [
+      "Option",
+      "Parameter"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_008",
+    "title": "Conditional Required Option via required_if Parameter",
+    "archetype": "parameter_constraints",
+    "difficulty": "tier_2_medium",
+    "target_files": [
+      "src/click/core.py"
+    ],
+    "target_symbols": [
+      "Option",
+      "Parameter"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_009",
+    "title": "Dependent Options Chain with depends_on Validation",
+    "archetype": "parameter_constraints",
+    "difficulty": "tier_3_hard",
+    "target_files": [
+      "src/click/core.py"
+    ],
+    "target_symbols": [
+      "Option",
+      "Parameter"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_010",
+    "title": "HelpFormatter Boxed Text Banner Formatter (write_box)",
+    "archetype": "error_help_formatting",
+    "difficulty": "tier_1_easy",
+    "target_files": [
+      "src/click/formatting.py"
+    ],
+    "target_symbols": [
+      "HelpFormatter"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_011",
+    "title": "HelpFormatter Structured Key-Value Grid (write_grid)",
+    "archetype": "error_help_formatting",
+    "difficulty": "tier_2_medium",
+    "target_files": [
+      "src/click/formatting.py"
+    ],
+    "target_symbols": [
+      "HelpFormatter"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_012",
+    "title": "HelpFormatter Raw Text Section Bypass (write_raw_section)",
+    "archetype": "error_help_formatting",
+    "difficulty": "tier_3_hard",
+    "target_files": [
+      "src/click/formatting.py"
+    ],
+    "target_symbols": [
+      "HelpFormatter"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_013",
+    "title": "Command Schema Introspection via Command.to_dict()",
+    "archetype": "completion_lifecycle",
+    "difficulty": "tier_1_easy",
+    "target_files": [
+      "src/click/core.py"
+    ],
+    "target_symbols": [
+      "Command",
+      "Group"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_014",
+    "title": "Dynamic Completion Item Query Matcher",
+    "archetype": "completion_lifecycle",
+    "difficulty": "tier_2_medium",
+    "target_files": [
+      "src/click/shell_completion.py"
+    ],
+    "target_symbols": [
+      "CompletionItem"
+    ],
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "kill_rate_pct": 100.0
+  },
+  {
     "task_id": "task_015",
     "title": "Command Tree Schema Export (Command.get_schema_summary)",
-    "archetype": "shell_completion_introspection",
+    "archetype": "completion_lifecycle",
     "difficulty": "tier_3_hard",
     "target_files": [
       "src/click/core.py"

@@ -1,31 +1,40 @@
---- a/src/click/formatting.py
-+++ b/src/click/formatting.py
-@@ -191,6 +191,28 @@
-         if self.buffer:
-             self.write("\n")
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2363,6 +2363,37 @@
  
-+    def write_box(
+         return value
+ 
++    def resolve_with_precedence(
 +        self,
-+        text: str,
-+        title: t.Optional[str] = None,
-+    ) -> None:
-+        """Render text inside an ASCII framed box."""
-+        lines = text.splitlines() or [""]
-+        max_len = max(len(line) for line in lines)
-+        if title:
-+            max_len = max(max_len, len(title) + 6)
-+        
-+        inner_width = max_len + 2
-+        top = f"+-{f' [ {title} ] ' if title else ''}".ljust(inner_width + 1, "-") + "+"
-+        bottom = "+" + ("-" * inner_width) + "+"
-+        
-+        box_lines = [top]
-+        for line in lines:
-+            box_lines.append(f"| {line.ljust(max_len)} |")
-+        box_lines.append(bottom)
-+        
-+        self.write("\n".join(box_lines) + "\n")
++        ctx: Context,
++        cli_value: t.Any = None,
++        env: t.Optional[t.Mapping[str, str]] = None,
++    ) -> t.Tuple[t.Any, ParameterSource]:
++        """Resolve parameter value and ParameterSource in strict precedence order."""
++        if cli_value is not None:
++            return cli_value, ParameterSource.COMMANDLINE
 +
-     def write_text(self, text: str) -> None:
-         """Writes re-indented text into the buffer.  This rewraps and
-         preserves paragraphs.
++        env_map = os.environ if env is None else env
++        candidates: t.List[str] = []
++        if isinstance(self.envvar, str):
++            candidates.append(self.envvar)
++        elif self.envvar is not None:
++            candidates.extend(self.envvar)
++        if getattr(self, "allow_from_autoenv", True) and ctx.auto_envvar_prefix and self.name:
++            candidates.append(f"{ctx.auto_envvar_prefix}_{self.name.upper()}")
++
++        for key in candidates:
++            val = env_map.get(key)
++            if val is not None and val != "":
++                return val, ParameterSource.ENVIRONMENT
++
++        if self.name is not None:
++            mapped = ctx.lookup_default(self.name)
++            if mapped is not None:
++                return mapped, ParameterSource.DEFAULT_MAP
++
++        return self.default, ParameterSource.DEFAULT
++
+     def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:
+         if self.envvar is None:
+             return None

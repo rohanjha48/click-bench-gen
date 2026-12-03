@@ -12,45 +12,40 @@ from pydantic import BaseModel, Field
 
 class BehavioralArchetype(str, enum.Enum):
     """5 Behavioral Archetypes for click feature-development tasks."""
-    OPTION_ARGUMENT_EXTENSIONS = "option_argument_extensions"
-    CONTEXT_INVOCATION_FLOW = "context_invocation_flow"
-    FORMATTING_STYLING_OUTPUT = "formatting_styling_output"
-    TYPES_COERCION_PROTOCOLS = "types_coercion_protocols"
-    SHELL_COMPLETION_INTROSPECTION = "shell_completion_introspection"
+    ENVVAR_PRECEDENCE = "envvar_precedence"
+    CUSTOM_PARAM_TYPE = "custom_param_type"
+    PARAMETER_CONSTRAINTS = "parameter_constraints"
+    ERROR_HELP_FORMATTING = "error_help_formatting"
+    COMPLETION_LIFECYCLE = "completion_lifecycle"
 
     @property
     def title(self) -> str:
         titles = {
-            self.OPTION_ARGUMENT_EXTENSIONS: "Option & Argument Extensions",
-            self.CONTEXT_INVOCATION_FLOW: "Context & Invocation Flow",
-            self.FORMATTING_STYLING_OUTPUT: "Formatting, Styling & Output",
-            self.TYPES_COERCION_PROTOCOLS: "Types & Coercion Protocols",
-            self.SHELL_COMPLETION_INTROSPECTION: "Shell Completion & Introspection",
+            self.ENVVAR_PRECEDENCE: "Envvar & Context Precedence",
+            self.CUSTOM_PARAM_TYPE: "Custom ParamType Coercion",
+            self.PARAMETER_CONSTRAINTS: "Parameter Arity & Constraints",
+            self.ERROR_HELP_FORMATTING: "Error & Help Formatting",
+            self.COMPLETION_LIFECYCLE: "Completion & Lifecycle Hooks",
         }
         return titles[self]
 
     @property
     def description(self) -> str:
         descriptions = {
-            self.OPTION_ARGUMENT_EXTENSIONS: (
-                "Mutual exclusion, flag dependencies, required-if conditions, "
-                "custom parameter validators, prefix matching, and env var fallback hooks."
+            self.ENVVAR_PRECEDENCE: (
+                "Context and environment variable resolution (envvar, auto_envvar_prefix, default_map)."
             ),
-            self.CONTEXT_INVOCATION_FLOW: (
-                "Lifecycle execution hooks (pre-invoke, post-invoke, teardown), "
-                "context state propagation, error boundary interceptors, and subcommand chaining."
+            self.CUSTOM_PARAM_TYPE: (
+                "Custom ParamType.convert() coercion, type validation, and BadParameter handling."
             ),
-            self.FORMATTING_STYLING_OUTPUT: (
-                "ANSI styling overrides, custom help page formatters, "
-                "table/grid layout adapters, wrapping policies, and boxed text banners."
+            self.PARAMETER_CONSTRAINTS: (
+                "Option/Argument arity, nargs, multiple, required, and callback constraints."
             ),
-            self.TYPES_COERCION_PROTOCOLS: (
-                "Custom ParamType subclasses (Regex, Date/Time, JSON, Bounded Numeric), "
-                "composite tuple/dict converters, and file/path integrity filters."
+            self.ERROR_HELP_FORMATTING: (
+                "ClickException, UsageError, and HelpFormatter output structure."
             ),
-            self.SHELL_COMPLETION_INTROSPECTION: (
-                "Dynamic completion candidate generators, shell completion adapters (bash/zsh/fish), "
-                "and introspection schema export (JSON schema command tree dump)."
+            self.COMPLETION_LIFECYCLE: (
+                "ShellComplete candidate generation and Group/Context lifecycle callbacks."
             ),
         }
         return descriptions[self]
@@ -123,9 +118,29 @@ class GateResult(BaseModel):
 
 
 class TaskValidationRecord(BaseModel):
-    """Complete 3-Gate verification result for a candidate task."""
+    """Complete 4-Gate (Gate 0 Security + Gates 1-3) verification result for a candidate task."""
     task_id: str
+    archetype: Optional[str] = None
+    difficulty: Optional[str] = None
     passed_all_gates: bool
+    gate_0_security: Dict[str, Any] = Field(default_factory=lambda: {"passed": True, "violations": []})
+    gate_1_fail_to_pass: Dict[str, Any] = Field(default_factory=lambda: {"passed": False, "baseline_tests_failed": False})
+    gate_2_solvability_regression: Dict[str, Any] = Field(
+        default_factory=lambda: {
+            "passed": False,
+            "solution_tests_passed": False,
+            "regression_tests_passed": False,
+        }
+    )
+    gate_3_mutation_kill: Dict[str, Any] = Field(
+        default_factory=lambda: {
+            "passed": False,
+            "mutant_tests_failed": False,
+            "mutants_total": 0,
+            "mutants_killed": 0,
+            "kill_rate": 0.0,
+        }
+    )
     gate_1: GateResult
     gate_2: GateResult
     gate_3: GateResult

@@ -1,7 +1,7 @@
 {
   "task_id": "task_015",
   "title": "Command Tree Schema Export (Command.get_schema_summary)",
-  "archetype": "shell_completion_introspection",
+  "archetype": "completion_lifecycle",
   "difficulty": "tier_3_hard",
   "target_files": [
     "src/click/core.py"
@@ -15,200 +15,38 @@
   "test_file_path": "tests/test_feature_schema_summary.py",
   "ast_context": {
     "kind": "class",
-    "module": "core",
-    "file": "src/click/core.py",
-    "name": "Command",
-    "bases": [
-      "BaseCommand"
-    ],
-    "docstring": "Commands are the basic building block of command line interfaces in\nClick.  A basic command handles command line parsing and might dispatch\nmore parsing to commands nested below it.\n\n:param name: the name of the command to use unless a group overrides it.\n:param context_settings: an optional dictionary with defaults that are\n                         passed to the context object.\n:param callback: the callback to invoke.  This is optional.\n:param params: the parameters to register with this command.  This can\n               be either :class:`Option` or :class:`Argument` objects.\n:param help: the help string to use for this command.\n:param epilog: like the help string but it's printed at the end of the\n               help page after everything else.\n:param short_help: the short help to use for this command.  This is\n                   shown on the command listing of the parent command.\n:param add_help_option: by default each command registers a ``--help``\n                        option.  This can be disabled by this parameter.\n:param no_args_is_help: this controls what happens if no arguments are\n                        provided.  This option is disabled by default.\n                        If enabled this will add ``--help`` as argument\n                        if no arguments are passed\n:param hidden: hide this command from help outputs.\n\n:param deprecated: issues a message indicating that\n                         the command is deprecated.\n\n.. versionchanged:: 8.1\n    ``help``, ``epilog``, and ``short_help`` are stored unprocessed,\n    all formatting is done when outputting help text, not at init,\n    and is done even if not using the ``@command`` decorator.\n\n.. versionchanged:: 8.0\n    Added a ``repr`` showing the command name.\n\n.. versionchanged:: 7.1\n    Added the ``no_args_is_help`` parameter.\n\n.. versionchanged:: 2.0\n    Added the ``context_settings`` parameter.",
+    "module": "shell_completion",
+    "file": "src/click/shell_completion.py",
+    "name": "CompletionItem",
+    "bases": [],
+    "docstring": "Represents a completion value and metadata about the value. The\ndefault metadata is ``type`` to indicate special shell handling,\nand ``help`` if a shell supports showing a help string next to the\nvalue.\n\nArbitrary parameters can be passed when creating the object, and\naccessed using ``item.attr``. If an attribute wasn't passed,\naccessing it returns ``None``.\n\n:param value: The completion suggestion.\n:param type: Tells the shell script to provide special completion\n    support for the type. Click uses ``\"dir\"`` and ``\"file\"``.\n:param help: String shown next to the value if supported.\n:param kwargs: Arbitrary metadata. The built-in implementations\n    don't use this, but custom type completions paired with custom\n    shell support could use it.",
     "lines": [
-      1160,
-      1469
+      55,
+      89
     ],
     "methods": {
       "__init__": {
         "args": [
           "self",
-          "name",
-          "context_settings",
-          "callback",
-          "params",
-          "help",
-          "epilog",
-          "short_help",
-          "options_metavar",
-          "add_help_option",
-          "no_args_is_help",
-          "hidden",
-          "deprecated"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 2
-      },
-      "to_info_dict": {
-        "args": [
-          "self",
-          "ctx"
+          "value",
+          "type",
+          "help"
         ],
         "decorators": [],
         "docstring": null,
         "complexity": 1
       },
-      "get_usage": {
+      "__getattr__": {
         "args": [
           "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Formats the usage line into a string and returns it.\n\nCalls :meth:`format_usage` internally.",
-        "complexity": 1
-      },
-      "get_params": {
-        "args": [
-          "self",
-          "ctx"
+          "name"
         ],
         "decorators": [],
         "docstring": null,
-        "complexity": 2
-      },
-      "format_usage": {
-        "args": [
-          "self",
-          "ctx",
-          "formatter"
-        ],
-        "decorators": [],
-        "docstring": "Writes the usage line into the formatter.\n\nThis is a low-level method called by :meth:`get_usage`.",
         "complexity": 1
-      },
-      "collect_usage_pieces": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Returns all the pieces that go into the usage line and returns\nit as a list of strings.",
-        "complexity": 2
-      },
-      "get_help_option_names": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Returns the names for the help option.",
-        "complexity": 2
-      },
-      "get_help_option": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Returns the help option object.",
-        "complexity": 5
-      },
-      "make_parser": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Creates the underlying option parser for this command.",
-        "complexity": 2
-      },
-      "get_help": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Formats the help into a string and returns it.\n\nCalls :meth:`format_help` internally.",
-        "complexity": 1
-      },
-      "get_short_help_str": {
-        "args": [
-          "self",
-          "limit"
-        ],
-        "decorators": [],
-        "docstring": "Gets short help for the command or makes it by shortening the\nlong help string.",
-        "complexity": 4
-      },
-      "format_help": {
-        "args": [
-          "self",
-          "ctx",
-          "formatter"
-        ],
-        "decorators": [],
-        "docstring": "Writes the help into the formatter if it exists.\n\nThis is a low-level method called by :meth:`get_help`.\n\nThis calls the following methods:\n\n-   :meth:`format_usage`\n-   :meth:`format_help_text`\n-   :meth:`format_options`\n-   :meth:`format_epilog`",
-        "complexity": 1
-      },
-      "format_help_text": {
-        "args": [
-          "self",
-          "ctx",
-          "formatter"
-        ],
-        "decorators": [],
-        "docstring": "Writes the help text to the formatter if it exists.",
-        "complexity": 5
-      },
-      "format_options": {
-        "args": [
-          "self",
-          "ctx",
-          "formatter"
-        ],
-        "decorators": [],
-        "docstring": "Writes all the options into the formatter if they exist.",
-        "complexity": 5
-      },
-      "format_epilog": {
-        "args": [
-          "self",
-          "ctx",
-          "formatter"
-        ],
-        "decorators": [],
-        "docstring": "Writes the epilog into the formatter if it exists.",
-        "complexity": 3
-      },
-      "parse_args": {
-        "args": [
-          "self",
-          "ctx",
-          "args"
-        ],
-        "decorators": [],
-        "docstring": null,
-        "complexity": 8
-      },
-      "invoke": {
-        "args": [
-          "self",
-          "ctx"
-        ],
-        "decorators": [],
-        "docstring": "Given a context, this invokes the attached callback (if it exists)\nin the right way.",
-        "complexity": 3
-      },
-      "shell_complete": {
-        "args": [
-          "self",
-          "ctx",
-          "incomplete"
-        ],
-        "decorators": [],
-        "docstring": "Return a list of completions for the incomplete value. Looks\nat the names of options and chained multi-commands.\n\n:param ctx: Invocation context for this command.\n:param incomplete: Value being completed. May be empty.\n\n.. versionadded:: 8.0",
-        "complexity": 8
       }
     }
   },
   "seed": 1442,
-  "created_at": "2026-11-28T12:01:01.896001+00:00"
+  "created_at": "2026-12-03T22:03:16.816892+00:00"
 }

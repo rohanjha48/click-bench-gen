@@ -1,28 +1,27 @@
---- a/tests/test_feature_mutually_exclusive.py
-+++ b/tests/test_feature_mutually_exclusive.py
-@@ -0,0 +1,25 @@
+--- a/tests/test_envvar_resolve_name.py
++++ b/tests/test_envvar_resolve_name.py
+@@ -0,0 +1,24 @@
 +import click
-+from click.testing import CliRunner
 +
-+def test_mutually_exclusive_options():
++
++def test_resolve_envvar_name_normalizes_hyphens():
 +    @click.command()
-+    @click.option("--json", "as_json", is_flag=True, mutually_exclusive=["as_plain"])
-+    @click.option("--plain", "as_plain", is_flag=True, mutually_exclusive=["as_json"])
-+    def cli(as_json, as_plain):
-+        click.echo(f"json={as_json}, plain={as_plain}")
++    def cli():
++        pass
 +
-+    runner = CliRunner()
-+    
-+    # Passing single flag works cleanly
-+    res1 = runner.invoke(cli, ["--json"])
-+    assert res1.exit_code == 0
-+    assert "json=True, plain=False" in res1.output
++    ctx = click.Context(cli, auto_envvar_prefix="my-app")
++    assert ctx.resolve_envvar_name("log-level") == "MY_APP_LOG_LEVEL"
++    assert ctx.resolve_envvar_name("  port ") == "MY_APP_PORT"
 +
-+    res2 = runner.invoke(cli, ["--plain"])
-+    assert res2.exit_code == 0
-+    assert "json=False, plain=True" in res2.output
 +
-+    # Passing both flags raises UsageError
-+    res3 = runner.invoke(cli, ["--json", "--plain"])
-+    assert res3.exit_code != 0
-+    assert "is mutually exclusive with" in res3.output
++def test_resolve_envvar_name_missing_prefix_or_empty():
++    @click.command()
++    def cli():
++        pass
++
++    ctx_no_prefix = click.Context(cli)
++    assert ctx_no_prefix.resolve_envvar_name("port") is None
++
++    ctx_with_prefix = click.Context(cli, auto_envvar_prefix="APP")
++    assert ctx_with_prefix.resolve_envvar_name("") is None
++    assert ctx_with_prefix.resolve_envvar_name("   ") is None

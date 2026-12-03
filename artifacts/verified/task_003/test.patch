@@ -1,14 +1,31 @@
---- a/tests/test_feature_write_box.py
-+++ b/tests/test_feature_write_box.py
-@@ -0,0 +1,11 @@
-+from click.formatting import HelpFormatter
+--- a/tests/test_envvar_precedence_source.py
++++ b/tests/test_envvar_precedence_source.py
+@@ -0,0 +1,28 @@
++import click
++from click.core import ParameterSource
 +
-+def test_help_formatter_write_box():
-+    fmt = HelpFormatter()
-+    fmt.write_box("Hello World\nWelcome to Click", title="Notice")
-+    out = fmt.getvalue()
-+    
-+    assert "+- [ Notice ]" in out
-+    assert "| Hello World" in out
-+    assert "| Welcome to Click" in out
-+    assert out.endswith("+\n")
++
++def test_resolve_with_precedence_order():
++    opt = click.Option(["--port"], envvar=["PRIMARY_PORT", "FALLBACK_PORT"], default=8000)
++
++    @click.command()
++    def cli():
++        pass
++
++    ctx = click.Context(cli, auto_envvar_prefix="APP", default_map={"port": 7000})
++
++    val, src = opt.resolve_with_precedence(ctx, cli_value=9000, env={"PRIMARY_PORT": "8080"})
++    assert (val, src) == (9000, ParameterSource.COMMANDLINE)
++
++    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={"PRIMARY_PORT": "", "FALLBACK_PORT": "8081"})
++    assert (val, src) == ("8081", ParameterSource.ENVIRONMENT)
++
++    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={"APP_PORT": "8082"})
++    assert (val, src) == ("8082", ParameterSource.ENVIRONMENT)
++
++    val, src = opt.resolve_with_precedence(ctx, cli_value=None, env={})
++    assert (val, src) == (7000, ParameterSource.DEFAULT_MAP)
++
++    ctx_empty = click.Context(cli)
++    val, src = opt.resolve_with_precedence(ctx_empty, cli_value=None, env={})
++    assert (val, src) == (8000, ParameterSource.DEFAULT)

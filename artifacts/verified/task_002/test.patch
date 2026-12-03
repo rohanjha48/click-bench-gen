@@ -1,23 +1,23 @@
---- a/tests/test_feature_context_error_callbacks.py
-+++ b/tests/test_feature_context_error_callbacks.py
+--- a/tests/test_envvar_nested_default_map.py
++++ b/tests/test_envvar_nested_default_map.py
 @@ -0,0 +1,20 @@
 +import click
-+from click.testing import CliRunner
 +
-+def test_context_call_on_error():
-+    caught_errors = []
 +
-+    @click.command(name="failing_cli")
-+    @click.pass_context
-+    def failing_cli(ctx):
-+        @ctx.call_on_error
-+        def on_err(ctx, exc):
-+            caught_errors.append(f"{ctx.command.name}:{type(exc).__name__}")
++def test_lookup_default_nested_and_flat_precedence():
++    @click.command()
++    def cli():
++        pass
 +
-+        assert callable(on_err)
-+        raise RuntimeError("Service failure")
-+
-+    runner = CliRunner()
-+    res = runner.invoke(failing_cli)
-+    assert res.exit_code != 0
-+    assert caught_errors == ["failing_cli:RuntimeError"]
++    ctx = click.Context(
++        cli,
++        default_map={
++            "db": {"host": "db.internal", "port": lambda: 5432},
++            "flat.key": "direct_value",
++        },
++    )
++    assert ctx.lookup_default("db.host") == "db.internal"
++    assert ctx.lookup_default("db.port", call=True) == 5432
++    assert callable(ctx.lookup_default("db.port", call=False))
++    assert ctx.lookup_default("flat.key") == "direct_value"
++    assert ctx.lookup_default("db.missing.leaf") is None

@@ -1,12 +1,9 @@
-# Feature: Mutually Exclusive Options (`mutually_exclusive`)
+# Feature Request: Context.resolve_envvar_name()
 
-`click.Option` currently has no built-in way to reject conflicting options at parse time without manual checks in `ctx.params`.
+## Problem Statement
+Callers inspecting auto-generated environment variable names currently duplicate `auto_envvar_prefix` uppercasing and hyphen-to-underscore normalization logic outside `Context`.
 
 ## Requirements
-1. Add `mutually_exclusive: Optional[Sequence[str]] = None` to `Option.__init__` in `src/click/core.py`.
-   - Store `self.mutually_exclusive = list(mutually_exclusive or [])`.
-2. In `Parameter.handle_parse_result`, after binding `ctx.params[self.name]`:
-   - When `self.mutually_exclusive` is non-empty and `value` is truthy, check every `conflict` in `self.mutually_exclusive`.
-   - If `ctx.params.get(conflict)` is truthy, raise `click.UsageError(f"Option '{self.name}' is mutually exclusive with '{conflict}'.")`.
-3. Edge cases:
-   - Passing `mutually_exclusive=None` or `[]` leaves parsing behavior unchanged.
+1. Add `Context.resolve_envvar_name(self, param_name: str) -> t.Optional[str]`.
+2. Return `None` when `self.auto_envvar_prefix` is `None` or `param_name` is empty/whitespace.
+3. Otherwise return `f"{self.auto_envvar_prefix}_{param_name.strip().upper().replace('-', '_')}"`.

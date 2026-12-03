@@ -1,17 +1,29 @@
---- a/tests/test_feature_write_grid.py
-+++ b/tests/test_feature_write_grid.py
-@@ -0,0 +1,14 @@
-+from click.formatting import HelpFormatter
+--- a/tests/test_feature_required_if.py
++++ b/tests/test_feature_required_if.py
+@@ -0,0 +1,26 @@
++import click
++from click.testing import CliRunner
 +
-+def test_help_formatter_write_grid():
-+    fmt = HelpFormatter()
-+    fmt.indent()
-+    fmt.write_grid([
-+        ("user", "System username"),
-+        ("timeout", "Network socket timeout in seconds"),
-+    ])
-+    out = fmt.getvalue()
-+    lines = out.splitlines()
-+    assert len(lines) == 2
-+    assert "user" in lines[0] and "System username" in lines[0]
-+    assert "timeout" in lines[1] and "socket timeout" in lines[1]
++def test_required_if_option():
++    @click.command()
++    @click.option("--output-format", type=click.Choice(["json", "csv", "table"]), default="table")
++    @click.option("--schema-file", required_if=("output_format", "json"))
++    def cli(output_format, schema_file):
++        click.echo(f"format={output_format}, schema={schema_file}")
++
++    runner = CliRunner()
++    
++    # Table format does not require schema-file
++    res = runner.invoke(cli, ["--output-format", "table"])
++    assert res.exit_code == 0
++    assert "format=table" in res.output
++
++    # JSON format requires schema-file
++    res_err = runner.invoke(cli, ["--output-format", "json"])
++    assert res_err.exit_code != 0
++    assert "is required when 'output_format' is 'json'" in res_err.output
++
++    # JSON format with schema-file succeeds
++    res_ok = runner.invoke(cli, ["--output-format", "json", "--schema-file", "schema.json"])
++    assert res_ok.exit_code == 0
++    assert "schema=schema.json" in res_ok.output

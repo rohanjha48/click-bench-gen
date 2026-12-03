@@ -1,40 +1,37 @@
---- a/src/click/core.py
-+++ b/src/click/core.py
-@@ -1358,6 +1358,24 @@
-         self.format_options(ctx, formatter)
-         self.format_epilog(ctx, formatter)
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1087,3 +1087,34 @@
  
-+    def to_dict(self) -> t.Dict[str, t.Any]:
-+        """Export command schema metadata as a dictionary."""
-+        return {
-+            "name": self.name,
-+            "help": self.help,
-+            "hidden": self.hidden,
-+            "params": [
-+                {
-+                    "name": p.name,
-+                    "param_type_name": p.param_type_name,
-+                    "opts": list(p.opts),
-+                    "required": p.required,
-+                    "type": getattr(p.type, "name", str(p.type)),
-+                }
-+                for p in self.params
-+            ],
-+        }
+ #: A UUID parameter.
+ UUID = UUIDParameterType()
 +
-     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
-         """Writes the help text to the formatter if it exists."""
-         if self.help is not None:
-@@ -1745,6 +1763,12 @@
-                 self.parse_args(ctx, ctx.args)
-             ctx.fail(_("No such command {name!r}.").format(name=original_cmd_name))
-         return cmd_name if cmd else None, cmd, args[1:]
 +
-+    def to_dict(self) -> t.Dict[str, t.Any]:
-+        """Export group and subcommand schema metadata as a dictionary."""
-+        data = super().to_dict()
-+        data["commands"] = {name: cmd.to_dict() for name, cmd in getattr(self, "commands", {}).items()}
-+        return data
- 
-     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:
-         """Given a context and a command name, this returns a
++class BoundedNumber(ParamType):
++    """Validate numeric value falls within inclusive min and max bounds."""
++    name = "bounded_number"
++
++    def __init__(
++        self,
++        min_val: t.Optional[float] = None,
++        max_val: t.Optional[float] = None,
++        num_type: t.Type = int,
++    ) -> None:
++        self.min_val = min_val
++        self.max_val = max_val
++        self.num_type = num_type
++
++    def convert(
++        self,
++        value: t.Any,
++        param: t.Optional["Parameter"],
++        ctx: t.Optional["Context"],
++    ) -> t.Any:
++        try:
++            num = self.num_type(value)
++        except (ValueError, TypeError):
++            self.fail(f"'{value}' is not a valid {self.num_type.__name__}.", param, ctx)
++        if self.min_val is not None and num < self.min_val:
++            self.fail(f"Value {num} is below minimum {self.min_val}.", param, ctx)
++        if self.max_val is not None and num > self.max_val:
++            self.fail(f"Value {num} exceeds maximum {self.max_val}.", param, ctx)
++        return num

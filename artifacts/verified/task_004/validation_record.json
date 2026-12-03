@@ -1,6 +1,28 @@
 {
   "task_id": "task_004",
+  "archetype": "custom_param_type",
+  "difficulty": "tier_1_easy",
   "passed_all_gates": true,
+  "gate_0_security": {
+    "passed": true,
+    "violations": []
+  },
+  "gate_1_fail_to_pass": {
+    "passed": true,
+    "baseline_tests_failed": true
+  },
+  "gate_2_solvability_regression": {
+    "passed": true,
+    "solution_tests_passed": true,
+    "regression_tests_passed": true
+  },
+  "gate_3_mutation_kill": {
+    "passed": true,
+    "mutant_tests_failed": true,
+    "mutants_total": 1,
+    "mutants_killed": 1,
+    "kill_rate": 1.0
+  },
   "gate_1": {
     "gate_name": "Gate 1: Baseline Invariance & F2P",
     "passed": true,

@@ -1,5 +1,5 @@
-# Feature: Context Execution Result Interceptors
+# Feature: HelpFormatter Raw Text Section Bypass (write_raw_section)
 
 ## Requirements
-1. Add `Context.add_result_interceptor(self, fn: Callable[[Context, Any], Any]) -> None`.
-2. Intercept and transform the return value of `Context.invoke`.
+1. Add `write_raw_section(self, name: str, raw_content: str) -> None` to `HelpFormatter`.
+2. Formats a section heading and writes unmodified raw content preserving exact user formatting.

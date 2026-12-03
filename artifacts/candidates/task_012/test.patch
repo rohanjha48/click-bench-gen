@@ -1,24 +1,12 @@
---- a/tests/test_feature_result_interceptors.py
-+++ b/tests/test_feature_result_interceptors.py
-@@ -0,0 +1,21 @@
-+import click
-+from click.testing import CliRunner
+--- a/tests/test_feature_raw_section.py
++++ b/tests/test_feature_raw_section.py
+@@ -0,0 +1,9 @@
++from click.formatting import HelpFormatter
 +
-+def test_context_result_interceptors():
-+    received = []
-+
-+    def interceptor(ctx, res):
-+        received.append((ctx.command.name, res))
-+        return f"intercepted_{res}"
-+
-+    @click.command(name="my_cmd")
-+    @click.pass_context
-+    def cli(ctx):
-+        ctx.add_result_interceptor(interceptor)
-+        return "data"
-+
-+    runner = CliRunner()
-+    res = runner.invoke(cli, standalone_mode=False)
-+    assert res.exit_code == 0
-+    assert res.return_value == "intercepted_data"
-+    assert received == [("my_cmd", "data")]
++def test_help_formatter_raw_section():
++    fmt = HelpFormatter()
++    raw = "  --line1: value\n    --line2: nested"
++    fmt.write_raw_section("Custom Config", raw)
++    out = fmt.getvalue()
++    assert "Custom Config:" in out
++    assert "  --line1: value" in out

@@ -1,32 +1,16 @@
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -2406,6 +2406,13 @@
+@@ -655,6 +655,13 @@
+     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:
+         ...
  
-         if self.expose_value:
-             ctx.params[self.name] = value  # type: ignore
-+        if getattr(self, "mutually_exclusive", None) and value:
-+            for conflict in self.mutually_exclusive:
-+                if ctx.params.get(conflict):
-+                    raise UsageError(
-+                        f"Option '{self.name}' is mutually exclusive with '{conflict}'."
-+                    )
++    def resolve_envvar_name(self, param_name: str) -> t.Optional[str]:
++        """Resolve the normalized auto-envvar key for a parameter name."""
++        if self.auto_envvar_prefix is None or not param_name or not param_name.strip():
++            return None
++        normalized = param_name.strip().upper().replace("-", "_")
++        return f"{self.auto_envvar_prefix}_{normalized}"
 +
+     def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+         """Get the default for a parameter from :attr:`default_map`.
  
-         return value, args
- 
-@@ -2527,6 +2534,7 @@
-         hidden: bool = False,
-         show_choices: bool = True,
-         show_envvar: bool = False,
-+        mutually_exclusive: t.Optional[t.Sequence[str]] = None,
-         **attrs: t.Any,
-     ) -> None:
-         if help:
-@@ -2550,6 +2558,7 @@
-         self.prompt_required = prompt_required
-         self.hide_input = hide_input
-         self.hidden = hidden
-+        self.mutually_exclusive = list(mutually_exclusive or [])
- 
-         # If prompt is enabled but not required, then the option can be
-         # used as a flag to indicate using prompt or flag_value.
