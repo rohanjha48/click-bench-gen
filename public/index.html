@@ -12,21 +12,24 @@
   <!-- Top Navigation Bar (#1D4ED8 Royal Blue) -->
   <header class="top-navbar">
     <div class="top-navbar-inner">
-      <div class="brand-title">Zero-Trust Task Factory: pallets/click Benchmark</div>
-      <a id="btn-download-jsonl" class="btn-download-cta" href="./innodata_click_eval_v1.jsonl" download="innodata_click_eval_v1.jsonl">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <div class="brand-title">Zero-Trust Task Factory: pallets/click Benchmark</div>
+        <span style="background: #1E3A8A; color: #FFFFFF; border-radius: 9999px; padding: 3px 10px; font-size: 12px; font-weight: 600;">Harbor v0.25.x Compliant</span>
+      </div>
+      <a id="btn-download-harbor-zip" class="btn-download-cta" href="./harbor_click_benchmark.zip" download="harbor_click_benchmark.zip">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"></path>
           <path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"></path>
         </svg>
-        Download JSONL Benchmark
+        Download Harbor Benchmark (.zip)
       </a>
     </div>
   </header>
 
-  <!-- Permanent Architecture Disclaimer Banner (#DBEAFE) -->
-  <div class="disclaimer-banner" role="note" aria-label="Architecture Disclaimer">
+  <!-- Permanent Yellow Architecture Disclaimer Banner (#FEF3C7) -->
+  <div class="disclaimer-banner" role="note" aria-label="Architecture Disclaimer" style="background: #FEF3C7; border-bottom: 1px solid #F59E0B; color: #1E293B;">
     <div class="disclaimer-banner-inner">
-      Architecture Note: The 3-Gate Git/Docker validation engine executes locally on a dedicated CI runner to handle intensive AST parsing. This dashboard is the static viewer for the mathematically verified benchmark.
+      Architecture Note: The 3-Gate validation engine executes locally via Harbor v0.25.x CLI on a dedicated CI runner to handle AST parsing. This dashboard is the static viewer for the verified benchmark.
     </div>
   </div>
 

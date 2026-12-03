@@ -524,8 +524,11 @@ def test_build_static_and_deployment_configs(config):
 
     html_text = (public_dir / "index.html").read_text(encoding="utf-8")
     assert "Zero-Trust Task Factory: pallets/click Benchmark" in html_text
-    assert "Download JSONL Benchmark" in html_text
-    assert "innodata_click_eval_v1.jsonl" in html_text
+    assert "Harbor v0.25.x Compliant" in html_text
+    assert "Download Harbor Benchmark (.zip)" in html_text
+    assert "harbor_click_benchmark.zip" in html_text
+    assert (public_dir / "harbor_click_benchmark.zip").exists()
+    assert (project_root / "artifacts" / "reports" / "harbor_click_benchmark.zip").exists()
     assert "diff2html" in html_text
     assert "diff-exploit-modal" in html_text
 

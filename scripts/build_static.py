@@ -19,6 +19,7 @@ import logging
 import os
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 # Configure logging
@@ -513,6 +514,38 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
 
     jsonl_paths = export_swe_bench_jsonl(project_root)
     logger.info("Exported SWE-bench JSONL dataset (%s)", ", ".join(str(p.name) for p in jsonl_paths))
+
+    # 8c. Package all 15 verified Harbor v0.25.x tasks into harbor_click_benchmark.zip
+    required_harbor_relpaths = [
+        "instruction.md",
+        "task.toml",
+        "environment/Dockerfile",
+        "solution/solve.sh",
+        "solution/solution.patch",
+        "tests/test.sh",
+        "tests/test.patch",
+        "tests/fail_to_pass.json",
+        "tests/pass_to_pass.json",
+    ]
+    verified_task_dirs = sorted(
+        [d for d in cfg.verified_dir.iterdir() if d.is_dir() and d.name.startswith("task_")],
+        key=lambda p: p.name,
+    )
+    assert len(verified_task_dirs) >= 15, f"Expected >= 15 verified Harbor tasks, found {len(verified_task_dirs)}"
+    for tdir in verified_task_dirs:
+        for rel in required_harbor_relpaths:
+            assert (tdir / rel).is_file(), f"Missing required Harbor file {tdir.name}/{rel}"
+
+    zip_public = public_dir / "harbor_click_benchmark.zip"
+    zip_reports = cfg.reports_dir / "harbor_click_benchmark.zip"
+    with zipfile.ZipFile(zip_public, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for tdir in verified_task_dirs:
+            for file_path in sorted(tdir.rglob("*")):
+                if file_path.is_file() and "__pycache__" not in file_path.parts:
+                    arcname = f"{tdir.name}/{file_path.relative_to(tdir).as_posix()}"
+                    zf.write(file_path, arcname=arcname)
+    shutil.copy2(zip_public, zip_reports)
+    logger.info("Packaged Harbor benchmark ZIP (%d tasks) -> %s", len(verified_task_dirs), zip_public)
 
     # 9. Emit Cloudflare static security headers (_headers)
     cf_headers = "\n".join([

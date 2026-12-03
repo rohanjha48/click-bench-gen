@@ -35,6 +35,7 @@ htmlcov/
 
 # Archives and distributions
 *.zip
+!public/harbor_click_benchmark.zip
 *.tar.gz
 *.whl
 
