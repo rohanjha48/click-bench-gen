@@ -1,84 +1,42 @@
 /* ============================================================================
-   click-bench-gen · GitHub Primer Design System (Light Mode)
+   click-bench-gen · GitHub Primer Light Design System
    ============================================================================ */
 
 :root {
-  /* GitHub Primer Color Tokens */
   --canvas-default: #ffffff;
   --canvas-subtle: #f6f8fa;
-  --canvas-inset: #f6f8fa;
+  --canvas-hover: #f3f4f6;
   --border-default: #d0d7de;
   --border-muted: #afb8c133;
-  --border-subtle: #d0d7de;
 
   --fg-default: #1f2328;
   --fg-muted: #656d76;
   --fg-subtle: #6e7781;
-  --fg-on-emphasis: #ffffff;
 
   --accent-fg: #0969da;
-  --accent-emphasis: #0969da;
   --accent-muted: #ddf4ff;
-  --accent-subtle: #f0f8ff;
+  --accent-border: #8cd6ff;
 
   --success-fg: #1a7f37;
   --success-emphasis: #1f883d;
+  --success-emphasis-hover: #1a7f37;
   --success-muted: #dafbe1;
-  --success-subtle: #dafbe1;
   --success-border: #aceebb;
 
   --attention-fg: #9a6700;
-  --attention-emphasis: #9a6700;
   --attention-muted: #fff8c5;
-  --attention-subtle: #fff8c5;
   --attention-border: #d4a72c;
 
   --danger-fg: #cf222e;
-  --danger-emphasis: #cf222e;
   --danger-muted: #ffebe9;
-  --danger-subtle: #ffebe9;
   --danger-border: #ffc1ba;
-
-  --done-fg: #8250df;
-  --done-emphasis: #8250df;
-  --done-muted: #fbefff;
 
   --tab-active-indicator: #fd8c73;
   --badge-bg: #afb8c133;
 
-  /* Backward Compatibility Aliases */
-  --bg: var(--canvas-default);
-  --surface: var(--canvas-default);
-  --surface-alt: var(--canvas-subtle);
-  --surface-subtle: var(--canvas-subtle);
-  --border: var(--border-default);
-  --border-strong: var(--border-default);
-  --ink-primary: var(--fg-default);
-  --ink-secondary: var(--fg-muted);
-  --ink-muted: var(--fg-muted);
-  --ink-faint: var(--fg-subtle);
-  --accent: var(--accent-fg);
-  --accent-light: var(--accent-subtle);
-
-  --success-ink: var(--success-fg);
-  --success-bg: var(--success-muted);
-  --warning-ink: var(--attention-fg);
-  --warning-bg: var(--attention-muted);
-  --danger-ink: var(--danger-fg);
-  --danger-bg: var(--danger-muted);
-
-  --diff-add-bg: var(--success-muted);
-  --diff-add-ink: var(--success-fg);
-  --diff-del-bg: var(--danger-muted);
-  --diff-del-ink: var(--danger-fg);
-  --diff-hunk-bg: #ddf4ff;
-  --diff-hunk-ink: #0969da;
-
-  /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
-  --radius-sm: 4px;
   --radius-default: 6px;
   --radius-full: 2em;
 }
@@ -107,8 +65,17 @@ a:hover {
   text-decoration: underline;
 }
 
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--canvas-subtle);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border-muted);
+}
+
 /* ============================================================================
-   Top Repository Header (GitHub Repo Bar)
+   Standalone Header & UnderlineNav
    ============================================================================ */
 .site-header {
   background: var(--canvas-subtle);
@@ -119,13 +86,13 @@ a:hover {
 }
 
 .header-top {
-  max-width: 1360px;
+  max-width: 1400px;
   margin: 0 auto;
   padding: 12px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 
@@ -136,53 +103,35 @@ a:hover {
   flex-wrap: wrap;
 }
 
-.repo-icon {
-  color: var(--fg-muted);
-  display: flex;
+.brand-logo {
+  display: inline-flex;
   align-items: center;
-}
-
-.brand-title {
+  gap: 8px;
   font-size: 16px;
-  font-weight: 400;
+  font-weight: 700;
+  color: var(--fg-default);
+  letter-spacing: -0.01em;
+}
+
+.brand-logo svg {
   color: var(--fg-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 
-.repo-owner {
-  color: var(--accent-fg);
-  font-weight: 400;
-}
-
-.repo-name {
-  color: var(--accent-fg);
-  font-weight: 600;
-}
-
-.repo-divider {
-  color: var(--fg-muted);
-  margin: 0 1px;
-}
-
-.pill-public {
-  display: inline-flex;
-  align-items: center;
+.brand-subtitle-pill {
   font-size: 12px;
   font-weight: 500;
   color: var(--fg-muted);
+  background: var(--canvas-default);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-full);
-  padding: 0 7px;
-  line-height: 18px;
+  padding: 2px 10px;
 }
 
 .brand-badge {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  padding: 2px 8px;
+  padding: 2px 9px;
   background: var(--canvas-default);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-full);
@@ -199,24 +148,20 @@ a:hover {
   flex-wrap: wrap;
 }
 
-/* ============================================================================
-   GitHub UnderlineNav Tabs
-   ============================================================================ */
 .studio-tabs-nav {
   background: var(--canvas-subtle);
-  border-bottom: 1px solid var(--border-default);
   position: sticky;
-  top: 57px;
+  top: 53px;
   z-index: 45;
 }
 
 .studio-tabs-inner {
-  max-width: 1360px;
+  max-width: 1400px;
   margin: 0 auto;
   padding: 0 24px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   overflow-x: auto;
 }
 
@@ -224,7 +169,7 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 16px;
+  padding: 10px 14px;
   font-size: 14px;
   font-weight: 500;
   color: var(--fg-muted);
@@ -232,18 +177,18 @@ a:hover {
   border: none;
   border-bottom: 2px solid transparent;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
   white-space: nowrap;
-  text-decoration: none;
 }
 
 .studio-tab-btn svg {
   color: var(--fg-muted);
+  flex-shrink: 0;
 }
 
 .studio-tab-btn:hover {
   color: var(--fg-default);
-  background: #eaeef2;
+  background: var(--canvas-hover);
   border-radius: 6px 6px 0 0;
 }
 
@@ -261,77 +206,56 @@ a:hover {
 .studio-tab-badge {
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 500;
-  padding: 2px 6px;
+  font-weight: 600;
+  padding: 1px 7px;
   border-radius: var(--radius-full);
-  background: var(--badge-bg);
-  border: none;
-  color: var(--fg-default);
-}
-
-.studio-tab-btn.active .studio-tab-badge {
   background: var(--badge-bg);
   color: var(--fg-default);
 }
 
 /* ============================================================================
-   Buttons & Controls (GitHub Primer)
+   Buttons & Pills
    ============================================================================ */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 5px 12px;
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
   border-radius: var(--radius-default);
   cursor: pointer;
-  transition: all 0.15s cubic-bezier(0.3, 0, 0.5, 1);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   font-family: var(--font-sans);
   border: 1px solid var(--border-default);
   white-space: nowrap;
   user-select: none;
 }
 
-/* Primary Green Button (GitHub Action) */
 .btn-primary {
   background: var(--success-emphasis);
   color: #ffffff;
   border-color: rgba(31, 35, 40, 0.15);
-  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .btn-primary:hover {
-  background: #1a7f37;
-  border-color: rgba(31, 35, 40, 0.15);
+  background: var(--success-emphasis-hover);
 }
 
-.btn-primary:active {
-  background: #187431;
-  box-shadow: inset 0 1px 0 rgba(0, 45, 17, 0.2);
-}
-
-/* Secondary Button (Default Gray) */
 .btn-secondary {
   background: var(--canvas-subtle);
-  color: #24292f;
+  color: var(--fg-default);
   border-color: var(--border-default);
-  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
 }
 
 .btn-secondary:hover {
-  background: #f3f4f6;
-  border-color: var(--border-default);
-}
-
-.btn-secondary:active {
-  background: #ebecf0;
+  background: var(--canvas-hover);
 }
 
 .btn-sm {
-  padding: 3px 10px;
+  padding: 3px 9px;
   font-size: 12px;
   line-height: 18px;
 }
@@ -341,9 +265,6 @@ a:hover {
   cursor: not-allowed;
 }
 
-/* ============================================================================
-   Status Pills & Badges
-   ============================================================================ */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -380,16 +301,16 @@ a:hover {
 .pill-info {
   background: var(--accent-muted);
   color: var(--accent-fg);
-  border-color: #8cd6ff;
+  border-color: var(--accent-border);
 }
 
 /* ============================================================================
-   Main Layout & Stages
+   Layout & Stage Headers
    ============================================================================ */
 .main-content {
-  max-width: 1360px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 24px 24px 100px;
+  padding: 24px 24px 96px;
 }
 
 .studio-view {
@@ -405,7 +326,7 @@ a:hover {
   align-items: flex-start;
   justify-content: space-between;
   padding-bottom: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   border-bottom: 1px solid var(--border-default);
   gap: 16px;
   flex-wrap: wrap;
@@ -415,10 +336,7 @@ a:hover {
   font-size: 20px;
   font-weight: 600;
   color: var(--fg-default);
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  margin-bottom: 2px;
 }
 
 .stage-header-desc {
@@ -427,7 +345,7 @@ a:hover {
 }
 
 /* ============================================================================
-   GitHub Box Pattern (.Box)
+   GitHub Box Pattern
    ============================================================================ */
 .card, .editor-pane, .pane-col {
   background: var(--canvas-default);
@@ -435,20 +353,20 @@ a:hover {
   border-radius: var(--radius-default);
   overflow: hidden;
   margin-bottom: 20px;
-  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
 }
 
 .card-header, .editor-pane-header, .pane-header {
-  padding: 10px 16px;
+  padding: 9px 14px;
   border-bottom: 1px solid var(--border-default);
   background: var(--canvas-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   font-size: 13px;
   font-weight: 600;
   color: var(--fg-default);
+  flex-wrap: wrap;
 }
 
 .card-title, .editor-pane-title {
@@ -457,7 +375,7 @@ a:hover {
   color: var(--fg-default);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .card-body {
@@ -465,7 +383,7 @@ a:hover {
 }
 
 /* ============================================================================
-   Filters, Selectors & Search Bars
+   Filter Bars & Inputs
    ============================================================================ */
 .filter-bar, .generator-header-bar {
   display: flex;
@@ -482,14 +400,13 @@ a:hover {
 .filter-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .filter-label {
   font-size: 12px;
   font-weight: 600;
   color: var(--fg-muted);
-  font-family: var(--font-sans);
 }
 
 select.filter-select,
@@ -502,27 +419,25 @@ input.filter-input {
   color: var(--fg-default);
   font-family: var(--font-sans);
   outline: none;
-  box-shadow: inset 0 1px 0 rgba(208, 215, 222, 0.2);
-  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
 }
 
 select.filter-select:focus,
 input.filter-input:focus {
   border-color: var(--accent-fg);
-  box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.3);
+  box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.25);
 }
 
 /* ============================================================================
-   Tab 1: Code & Test Auditor (GitHub File Boxes & PR Merge Checks)
+   Tab 1: Code & Test Auditor (Line-Number Gutters + Scrollable Editors)
    ============================================================================ */
 .editor-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin-top: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1120px) {
   .editor-grid {
     grid-template-columns: 1fr;
   }
@@ -532,38 +447,77 @@ input.filter-input:focus {
   display: flex;
   flex-direction: column;
   margin-bottom: 0;
+  min-width: 0;
+}
+
+.editor-pane-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.editor-stats {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+.code-editor-wrap {
+  display: flex;
+  position: relative;
+  height: 380px;
+  background: var(--canvas-default);
+  overflow: hidden;
+}
+
+.line-gutter {
+  width: 44px;
+  flex-shrink: 0;
+  background: var(--canvas-subtle);
+  border-right: 1px solid var(--border-default);
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 12px 6px 12px 4px;
+  text-align: right;
+  user-select: none;
+  overflow: hidden;
+  white-space: pre;
 }
 
 .code-textarea {
   flex: 1;
-  width: 100%;
-  min-height: 380px;
-  max-height: 600px;
+  min-width: 0;
+  height: 100%;
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.5;
-  padding: 14px;
+  padding: 12px 14px;
   background: var(--canvas-default);
   color: var(--fg-default);
   border: none;
   outline: none;
-  resize: vertical;
+  resize: none;
   tab-size: 4;
   white-space: pre;
+  overflow-x: auto;
+  overflow-y: auto;
 }
 
 .code-textarea:focus {
   background: #ffffff;
 }
 
-/* GitHub PR Merge Checks Box Pattern */
+/* PR Merge Checks Scorecard */
 .audit-scorecard {
   margin-top: 20px;
   background: var(--canvas-default);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-default);
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(31, 35, 40, 0.05);
 }
 
 .audit-verdict-banner {
@@ -607,7 +561,7 @@ input.filter-input:focus {
 }
 
 .audit-gate-card:hover {
-  background: #fbfcfd;
+  background: var(--canvas-subtle);
 }
 
 .audit-gate-card.passed {
@@ -618,19 +572,36 @@ input.filter-input:focus {
   border-left: 3px solid var(--danger-fg);
 }
 
-/* Weak-Spot Callout */
 .weak-spot-callout {
   background: var(--attention-muted);
   border: 1px solid var(--attention-border);
   border-radius: var(--radius-default);
-  padding: 12px 16px;
-  margin: 16px 20px;
+  padding: 14px 16px;
+  margin: 16px 18px;
   font-size: 13px;
-  color: var(--attention-fg);
+  color: var(--fg-default);
   line-height: 1.5;
 }
 
-/* Mutant Inspector Table */
+.suggested-fix-card {
+  margin-top: 10px;
+  background: var(--canvas-default);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-default);
+  overflow: hidden;
+}
+
+.suggested-fix-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  background: var(--canvas-subtle);
+  border-bottom: 1px solid var(--border-default);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .mutant-table {
   width: 100%;
   border-collapse: collapse;
@@ -644,20 +615,15 @@ input.filter-input:focus {
   font-weight: 600;
   font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border-default);
 }
 
 .mutant-table td {
-  padding: 10px 12px;
+  padding: 9px 12px;
   border-bottom: 1px solid var(--border-default);
   vertical-align: middle;
-}
-
-.mutant-row {
-  cursor: pointer;
-  transition: background 0.1s ease;
 }
 
 .mutant-row:hover {
@@ -665,7 +631,7 @@ input.filter-input:focus {
 }
 
 /* ============================================================================
-   Tab 2: Feature Generator (GitHub Issue / Actions Stepper Layout)
+   Tab 2: Feature & Test Generator (GitHub Issue + Diff Workspace)
    ============================================================================ */
 .gen-tracker {
   display: flex;
@@ -704,15 +670,33 @@ input.filter-input:focus {
   font-size: 12px;
 }
 
-/* Split Viewer for Artifacts */
+.issue-card {
+  background: var(--canvas-default);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-default);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.issue-card-header {
+  padding: 12px 16px;
+  background: var(--canvas-subtle);
+  border-bottom: 1px solid var(--border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .split-viewer {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
   margin-top: 14px;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1120px) {
   .split-viewer {
     grid-template-columns: 1fr;
   }
@@ -721,89 +705,26 @@ input.filter-input:focus {
 .pane-col {
   display: flex;
   flex-direction: column;
-  height: 600px;
+  height: 540px;
   margin-bottom: 0;
+  min-width: 0;
 }
 
 .pane-content {
   flex: 1;
   overflow-y: auto;
+  overflow-x: auto;
   padding: 14px;
 }
 
 /* ============================================================================
-   Tab 3: Pipeline & Benchmarks (Explainer Cards & Two-Column Repo Explorer)
+   Tab 3: AST Codebase Explorer
    ============================================================================ */
-.explainer-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-@media (max-width: 1200px) {
-  .explainer-cards-grid {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  }
-}
-
-.explainer-card {
-  background: var(--canvas-default);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-default);
-  padding: 14px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  position: relative;
-}
-
-.explainer-card:hover {
-  border-color: var(--accent-fg);
-  background: var(--canvas-subtle);
-}
-
-.explainer-card.active {
-  border-color: var(--accent-fg);
-  border-top: 3px solid var(--accent-fg);
-  background: var(--canvas-subtle);
-}
-
-.explainer-step-num {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  color: var(--fg-muted);
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-
-.explainer-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--fg-default);
-  margin-bottom: 4px;
-}
-
-.explainer-desc {
-  font-size: 12px;
-  color: var(--fg-muted);
-  line-height: 1.4;
-}
-
-.arena-sub-view {
-  display: none;
-}
-
-.arena-sub-view.active {
-  display: block;
-}
-
-/* KPI Grid */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .kpi-tile {
@@ -816,7 +737,7 @@ input.filter-input:focus {
 .kpi-tile-label {
   font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   font-family: var(--font-mono);
   color: var(--fg-muted);
   margin-bottom: 4px;
@@ -826,7 +747,6 @@ input.filter-input:focus {
   font-size: 22px;
   font-weight: 600;
   font-family: var(--font-mono);
-  letter-spacing: -0.02em;
   color: var(--fg-default);
 }
 
@@ -836,16 +756,30 @@ input.filter-input:focus {
   margin-top: 4px;
 }
 
-/* AST Browser Layout (Step 1) */
-.ast-layout {
-  display: grid;
-  grid-template-columns: 260px 1fr 1fr;
-  gap: 16px;
-  margin-top: 16px;
-  min-height: 560px;
+.efficiency-bar-track {
+  width: 100%;
+  height: 10px;
+  background: var(--canvas-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  margin-top: 10px;
 }
 
-@media (max-width: 1100px) {
+.efficiency-bar-fill {
+  height: 100%;
+  background: var(--success-emphasis);
+  border-radius: var(--radius-full);
+}
+
+.ast-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 14px;
+  margin-top: 16px;
+}
+
+@media (max-width: 1120px) {
   .ast-layout {
     grid-template-columns: 1fr;
   }
@@ -864,135 +798,65 @@ input.filter-input:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  transition: all 0.1s ease;
+  gap: 8px;
   font-family: var(--font-mono);
   color: var(--fg-default);
 }
 
 .tree-item:hover {
-  background: var(--canvas-subtle);
+  background: var(--canvas-hover);
   color: var(--accent-fg);
 }
 
 .tree-item.selected {
-  background: #ddf4ff;
+  background: var(--accent-muted);
   color: var(--accent-fg);
-  font-weight: 600;
-}
-
-.tree-item.selected .pill {
-  background: #ffffff;
-  color: var(--accent-fg);
-  border-color: #8cd6ff;
-}
-
-/* Verification Gates Layout (Step 3) */
-.gates-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-@media (max-width: 900px) {
-  .gates-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.gate-card {
-  background: var(--canvas-default);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-default);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.gate-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.gate-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--fg-default);
-}
-
-.gate-summary {
-  font-size: 12px;
-  color: var(--fg-muted);
-}
-
-.terminal-log {
-  background: #0d1117;
-  color: #e6edf3;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.5;
-  padding: 12px;
-  border-radius: var(--radius-default);
-  max-height: 220px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  border: 1px solid #30363d;
-}
-
-/* Funnel Visualizer (Step 5) */
-.funnel-row {
-  display: flex;
-  align-items: stretch;
-  gap: 12px;
-  margin: 14px 0 20px;
-  overflow-x: auto;
-}
-
-.funnel-step-box {
-  flex: 1;
-  min-width: 170px;
-  background: var(--canvas-subtle);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-default);
-  padding: 14px;
-  text-align: center;
-}
-
-.funnel-step-num {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  color: var(--fg-muted);
-  margin-bottom: 4px;
-}
-
-.funnel-step-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fg-default);
-  margin-bottom: 6px;
-}
-
-.funnel-step-val {
-  font-family: var(--font-mono);
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--fg-default);
-}
-
-.funnel-step-pct {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--success-fg);
-  margin-top: 4px;
   font-weight: 600;
 }
 
 /* ============================================================================
-   Tables (GitHub Markdown Table Style)
+   Tab 4: Multi-LLM Benchmark Arena (Pure SVG/HTML Funnel & Matrices)
    ============================================================================ */
+.funnel-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.funnel-bar-row {
+  display: grid;
+  grid-template-columns: 180px 1fr 110px;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .funnel-bar-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.funnel-track {
+  height: 22px;
+  background: var(--canvas-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-default);
+  overflow: hidden;
+}
+
+.funnel-fill {
+  height: 100%;
+  background: var(--success-emphasis);
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .table-container {
   width: 100%;
   overflow-x: auto;
@@ -1034,7 +898,7 @@ table.data-table .num {
 }
 
 /* ============================================================================
-   Diff Viewer & Code Blocks (GitHub Authentic Diff Style)
+   Diff Viewer & Code Blocks (With Line-Number Gutters)
    ============================================================================ */
 pre.code-block {
   font-family: var(--font-mono);
@@ -1061,13 +925,35 @@ pre.code-block {
 }
 
 .diff-line {
-  padding: 1px 12px;
+  display: flex;
   white-space: pre;
   color: var(--fg-default);
 }
 
+.diff-gutter {
+  display: inline-block;
+  width: 40px;
+  flex-shrink: 0;
+  padding: 1px 8px 1px 4px;
+  text-align: right;
+  color: var(--fg-subtle);
+  background: var(--canvas-subtle);
+  border-right: 1px solid var(--border-default);
+  user-select: none;
+}
+
+.diff-code {
+  padding: 1px 10px;
+  flex: 1;
+}
+
 .diff-line.add {
   background: var(--success-muted);
+  color: var(--success-fg);
+}
+
+.diff-line.add .diff-gutter {
+  background: #ccf5d5;
   color: var(--success-fg);
 }
 
@@ -1076,28 +962,38 @@ pre.code-block {
   color: var(--danger-fg);
 }
 
+.diff-line.del .diff-gutter {
+  background: #ffdce0;
+  color: var(--danger-fg);
+}
+
 .diff-line.hunk {
-  background: #ddf4ff;
-  color: #0969da;
+  background: var(--accent-muted);
+  color: var(--accent-fg);
   font-weight: 500;
-  border-top: 1px solid #b6e3ff;
-  border-bottom: 1px solid #b6e3ff;
+  border-top: 1px solid var(--accent-border);
+  border-bottom: 1px solid var(--accent-border);
+}
+
+.diff-line.hunk .diff-gutter {
+  background: #ccebff;
+  color: var(--accent-fg);
 }
 
 /* ============================================================================
-   Terminal Drawer (GitHub Actions Live Logs Console)
+   Light Primer Console Drawer
    ============================================================================ */
 .terminal-drawer {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  background: #0d1117;
-  border-top: 1px solid #30363d;
+  background: var(--canvas-default);
+  border-top: 1px solid var(--border-default);
   z-index: 60;
-  transition: transform 0.25s ease;
+  transition: transform 0.2s ease;
   transform: translateY(calc(100% - 38px));
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 -4px 16px rgba(31, 35, 40, 0.08);
 }
 
 .terminal-drawer.open {
@@ -1111,11 +1007,11 @@ pre.code-block {
   align-items: center;
   justify-content: space-between;
   cursor: pointer;
-  background: #161b22;
-  color: #e6edf3;
+  background: var(--canvas-subtle);
+  color: var(--fg-default);
   font-size: 12px;
   font-family: var(--font-mono);
-  border-top: 1px solid #30363d;
+  border-bottom: 1px solid var(--border-default);
 }
 
 .terminal-indicator {
@@ -1123,31 +1019,30 @@ pre.code-block {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #238636;
+  background: var(--success-emphasis);
   margin-right: 8px;
 }
 
 .terminal-indicator.streaming {
-  background: #2f81f7;
-  box-shadow: 0 0 8px #2f81f7;
+  background: var(--accent-fg);
   animation: pulse 1.5s infinite;
 }
 
 @keyframes pulse {
-  0% { opacity: 0.6; }
+  0% { opacity: 0.5; }
   50% { opacity: 1; }
-  100% { opacity: 0.6; }
+  100% { opacity: 0.5; }
 }
 
 .terminal-body {
-  height: 260px;
-  padding: 14px 20px;
+  height: 240px;
+  padding: 12px 20px;
   overflow-y: auto;
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.6;
-  color: #e6edf3;
-  background: #0d1117;
+  color: var(--fg-default);
+  background: var(--canvas-default);
 }
 
 .log-entry {
@@ -1157,13 +1052,14 @@ pre.code-block {
 }
 
 .log-time {
-  color: #7d8590;
-  min-width: 85px;
+  color: var(--fg-muted);
+  min-width: 80px;
 }
 
 .log-step {
-  color: #2f81f7;
-  min-width: 120px;
+  color: var(--accent-fg);
+  font-weight: 600;
+  min-width: 110px;
 }
 
 .log-msg {
@@ -1171,19 +1067,19 @@ pre.code-block {
 }
 
 .log-msg.success {
-  color: #3fb950;
+  color: var(--success-fg);
 }
 
 .log-msg.error {
-  color: #f85149;
+  color: var(--danger-fg);
 }
 
 .log-msg.warning {
-  color: #d29922;
+  color: var(--attention-fg);
 }
 
 /* ============================================================================
-   Admin Authentication Modal (GitHub Sudo Dialog Style)
+   Modals (Admin Auth & Quick Guide)
    ============================================================================ */
 .admin-dialog {
   margin: auto;
@@ -1192,9 +1088,13 @@ pre.code-block {
   border-radius: var(--radius-default);
   background: var(--canvas-default);
   color: var(--fg-default);
-  width: 100%;
-  max-width: 420px;
+  width: 92%;
+  max-width: 440px;
   box-shadow: 0 8px 24px rgba(140, 149, 159, 0.2);
+}
+
+.admin-dialog.guide-dialog {
+  max-width: 640px;
 }
 
 .admin-dialog::backdrop {
@@ -1231,14 +1131,33 @@ pre.code-block {
 
 .admin-input:focus {
   border-color: var(--accent-fg);
-  box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.3);
+  box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.25);
+}
+
+.guide-step-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .guide-step-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.guide-step-box {
+  background: var(--canvas-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-default);
+  padding: 12px;
 }
 
 /* ============================================================================
-   Utilities & Notifications
+   Notices & Spinner
    ============================================================================ */
 .inline-notice {
-  margin-top: 14px;
+  margin-top: 12px;
   padding: 10px 14px;
   border-radius: var(--radius-default);
   font-size: 12px;
@@ -1268,12 +1187,12 @@ pre.code-block {
 
 .inline-notice.info {
   background: var(--accent-muted);
-  border-color: #8cd6ff;
+  border-color: var(--accent-border);
   color: var(--accent-fg);
 }
 
 .reverify-panel {
-  margin-top: 16px;
+  margin-top: 14px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-default);
   background: var(--canvas-default);

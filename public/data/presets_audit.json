@@ -62,10 +62,10 @@
     "success": true,
     "overall_passed": false,
     "gate_1": {
-      "passed": true,
-      "exit_code": 1,
-      "summary": "Tests fail on baseline code as required.",
-      "output": "FAILED test_target_module.py::test_discount_superficial - assert 50 < 50\n1 failed in 0.03s"
+      "passed": false,
+      "exit_code": 0,
+      "summary": "Tests passed on unmodified baseline code; add edge-case assertions for new validation rules.",
+      "output": "1 passed in 0.02s"
     },
     "gate_2": {
       "passed": true,
@@ -75,52 +75,87 @@
     },
     "gate_3": {
       "passed": false,
-      "mutation_kill_rate_pct": 11.1,
-      "total_mutants": 9,
+      "mutation_kill_rate_pct": 20.0,
+      "total_mutants": 5,
       "killed_mutants": 1,
-      "survived_mutants": 8,
-      "summary": "1/9 mutants killed (11.1%, < 80% threshold); 8 survived.",
+      "survived_mutants": 4,
+      "summary": "1/5 mutants killed (20.0%, < 80% threshold); 4 survived.",
       "weak_spots": [
         {
-          "lineno": 4,
-          "description": "Inverted VIP price threshold condition (> 100 to <= 100)",
+          "lineno": 8,
+          "description": "Inverted comparison: len(name) < self.min_length -> len(name) >= self.min_length",
           "strategy": "comparison_inversion"
         },
         {
-          "lineno": 5,
-          "description": "Altered VIP high discount rate (0.8 to 0.5)",
-          "strategy": "arithmetic_mutator"
+          "lineno": 10,
+          "description": "Removed prefix check: not name.startswith(self.prefix)",
+          "strategy": "boolean_negation"
         },
         {
-          "lineno": 7,
-          "description": "Dropped non-VIP baseline return (always returns discounted price)",
-          "strategy": "return_replacement"
+          "lineno": 12,
+          "description": "Removed trailing dash check: name.endswith('-')",
+          "strategy": "boundary_mutator"
         }
       ],
       "mutants": [
         {
           "id": "mutant_001",
           "strategy": "comparison_inversion",
-          "lineno": 4,
-          "description": "Inverted price > 100 to price <= 100",
+          "lineno": 8,
+          "description": "Inverted comparison: len(name) < self.min_length -> len(name) >= self.min_length",
           "status": "SURVIVED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -4,3 +4,3 @@\n-    if is_vip and price > 100:\n+    if is_vip and price <= 100:\n         return price * 0.8"
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -8,3 +8,3 @@\n-        if not name or len(name) < self.min_length:\n+        if not name or len(name) >= self.min_length:\n             return False"
         },
         {
           "id": "mutant_002",
-          "strategy": "arithmetic_mutator",
-          "lineno": 5,
-          "description": "Mutated price * 0.8 to price * 0.5",
+          "strategy": "boolean_negation",
+          "lineno": 10,
+          "description": "Negated prefix check: if not name.startswith(self.prefix)",
           "status": "SURVIVED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -5,3 +5,3 @@\n-        return price * 0.8\n+        return price * 0.5"
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -10,3 +10,3 @@\n-        if not name.startswith(self.prefix):\n+        if name.startswith(self.prefix):\n             return False"
         },
         {
           "id": "mutant_003",
-          "strategy": "return_replacement",
-          "lineno": 8,
-          "description": "Swapped return price with return 0.0",
+          "strategy": "boundary_mutator",
+          "lineno": 12,
+          "description": "Removed trailing dash check: name.endswith('-')",
           "status": "SURVIVED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -8,3 +8,3 @@\n-    return price\n+    return 0.0"
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -12,3 +12,3 @@\n-        if \" \" in name or name.endswith(\"-\"):\n+        if \" \" in name:\n             return False"
+        }
+      ]
+    }
+  },
+  "envvar": {
+    "success": true,
+    "overall_passed": true,
+    "gate_1": {
+      "passed": true,
+      "exit_code": 1,
+      "summary": "Tests fail on baseline code as required.",
+      "output": "FAILED test_target_module.py::test_envvar_fallback_and_empty_string - AssertionError: assert 80 == '8080'\n2 failed, 1 passed in 0.03s"
+    },
+    "gate_2": {
+      "passed": true,
+      "exit_code": 0,
+      "summary": "Tests pass on modified code.",
+      "output": "3 passed in 0.02s"
+    },
+    "gate_3": {
+      "passed": true,
+      "mutation_kill_rate_pct": 100.0,
+      "total_mutants": 6,
+      "killed_mutants": 6,
+      "survived_mutants": 0,
+      "summary": "6/6 mutants killed (100.0%).",
+      "weak_spots": [],
+      "mutants": [
+        {
+          "id": "mutant_001",
+          "strategy": "comparison_inversion",
+          "lineno": 10,
+          "description": "Inverted empty envvar check: env[env_key] != '' -> env[env_key] == ''",
+          "status": "KILLED",
+          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -10,3 +10,3 @@\n-        if env_key in env and env[env_key] != \"\":\n+        if env_key in env and env[env_key] == \"\":\n             return env[env_key]"
         }
       ]
     }

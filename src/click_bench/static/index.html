@@ -3,24 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>click-bench-gen · AI Code &amp; Test Verification Studio</title>
+  <title>click-bench-gen · AST Code &amp; Test Verification Studio</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body data-pyodide-url="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js">
 
-  <!-- Top Repository Header (GitHub Primer Style) -->
+  <!-- Standalone GitHub Primer Light Header -->
   <header class="site-header">
     <div class="header-top">
       <div class="brand-group">
-        <svg class="repo-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25H12v2H5.25a.25.25 0 0 1-.25-.25Z"></path>
-        </svg>
-        <div class="brand-title">
-          <a class="repo-owner" href="https://github.com/rohanjha48" target="_blank" rel="noopener">rohanjha48</a>
-          <span class="repo-divider">/</span>
-          <a class="repo-name" href="https://github.com/rohanjha48/click-bench-gen" target="_blank" rel="noopener">click-bench-gen</a>
-        </div>
-        <span class="pill-public">Public</span>
+        <span class="brand-logo">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.78 8.75a9.64 9.64 0 0 0 1.363 4.177c.255.426.542.832.857 1.215.245-.296.551-.705.857-1.215A9.64 9.64 0 0 0 10.22 8.75Zm4.44-1.5a9.64 9.64 0 0 0-1.363-4.177c-.307-.51-.612-.919-.857-1.215a9.927 9.927 0 0 0-.857 1.215A9.64 9.64 0 0 0 5.78 7.25Zm-5.944 1.5H1.543a6.507 6.507 0 0 0 4.666 5.5c-.123-.181-.24-.365-.352-.552-.715-1.192-1.437-2.874-1.581-4.948Zm-2.733-1.5h2.733c.144-2.074.866-3.756 1.58-4.948.12-.197.237-.381.353-.552a6.507 6.507 0 0 0-4.666 5.5Zm10.181 1.5c-.144 2.074-.866 3.756-1.58 4.948-.12.197-.237.381-.353.552a6.507 6.507 0 0 0 4.666-5.5Zm2.733-1.5a6.507 6.507 0 0 0-4.666-5.5c.123.181.24.365.353.552.714 1.192 1.436 2.874 1.58 4.948Z"></path>
+          </svg>
+          click-bench-gen
+        </span>
+        <span class="brand-subtitle-pill">AST Code &amp; Test Verification Studio</span>
         <span class="brand-badge">pallets/click @ 874ca2b</span>
         <span class="brand-badge">Seed 42</span>
         <span id="top-status-pill" class="pill pill-success" title="Execution Status">Ready</span>
@@ -28,6 +26,10 @@
 
       <div class="header-actions">
         <span id="runtime-mode-pill" class="brand-badge" title="Active Python Execution Runtime">Detecting runtime...</span>
+        <button id="btn-quick-guide" class="btn btn-secondary btn-sm" onclick="openQuickGuideModal()">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.92 6.085c.081-.16.19-.299.34-.398.145-.097.371-.187.74-.187.28 0 .514.08.674.207.16.129.25.312.25.543 0 .288-.13.56-.343.772l-.76.761c-.347.348-.571.745-.571 1.267v.25a.75.75 0 0 0 1.5 0v-.25c0-.18.068-.328.218-.478l.76-.761c.477-.478.896-1.12.896-1.811 0-.67-.282-1.24-.744-1.611C9.43 3.619 8.766 3.5 8 3.5c-.752 0-1.42.128-1.9.448-.472.314-.775.776-.893 1.353a.75.75 0 0 0 1.468.303c.045-.22.146-.38.245-.519ZM8 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"></path></svg>
+          Quick Guide
+        </button>
         <button id="btn-admin-auth" class="btn btn-secondary btn-sm" style="display: none;" onclick="handleAdminAuthClick()">Admin Sign In</button>
         <button id="btn-run-pipeline" class="btn btn-secondary btn-sm" onclick="triggerStep('pipeline')">
           <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z"></path></svg>
@@ -35,29 +37,36 @@
         </button>
         <button id="terminal-bar-toggle" class="btn btn-secondary btn-sm">
           <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM7.25 8a.75.75 0 0 1-.22.53l-2.25 2.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L5.44 8 3.72 6.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.25 2.25c.141.14.22.331.22.53Zm1.5 1.75h3.5a.75.75 0 0 1 0 1.5h-3.5a.75.75 0 0 1 0-1.5Z"></path></svg>
-          Logs
+          Console
+          <span id="console-log-count" class="studio-tab-badge">1</span>
         </button>
       </div>
     </div>
 
-    <!-- GitHub UnderlineNav Tab Bar -->
-    <nav class="studio-tabs-nav" aria-label="Repository Navigation">
+    <!-- GitHub UnderlineNav 4-Tab Bar -->
+    <nav class="studio-tabs-nav" aria-label="Workbench Navigation">
       <div class="studio-tabs-inner">
         <button class="studio-tab-btn active" data-tab="auditor">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25ZM12 8.75a.75.75 0 0 1-.75.75h-6.5a.75.75 0 0 1 0-1.5h6.5a.75.75 0 0 1 .75.75Zm0-3.5a.75.75 0 0 1-.75.75h-6.5a.75.75 0 0 1 0-1.5h6.5a.75.75 0 0 1 .75.75Z"></path></svg>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg>
           Code &amp; Test Auditor
           <span class="studio-tab-badge">3 Gates</span>
         </button>
 
         <button class="studio-tab-btn" data-tab="generator">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7 3.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM8 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4Z"></path></svg>
-          Feature Generator
+          Feature &amp; Test Generator
           <span class="studio-tab-badge">AST Synthesis</span>
+        </button>
+
+        <button class="studio-tab-btn" data-tab="explorer">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"></path></svg>
+          AST Codebase Explorer
+          <span class="studio-tab-badge">16 Modules</span>
         </button>
 
         <button class="studio-tab-btn" data-tab="arena">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 1.75V13.5h13.75a.75.75 0 0 1 0 1.5H.75a.75.75 0 0 1-.75-.75V1.75a.75.75 0 0 1 1.5 0Zm14.28 2.53-5.25 5.25a.75.75 0 0 1-1.06 0L7 7.06 4.53 9.53a.75.75 0 0 1-1.06-1.06l3-3a.75.75 0 0 1 1.06 0L10 7.94l4.72-4.72a.75.75 0 0 1 1.06 1.06Z"></path></svg>
-          Pipeline &amp; Benchmarks
+          Multi-LLM Benchmark Arena
           <span class="studio-tab-badge">15 Tasks</span>
         </button>
       </div>
@@ -67,24 +76,24 @@
   <main class="main-content">
 
     <!-- ======================================================================
-         Tab 1: Code & Test Auditor (PR Checks & Code Review Layout)
+         Tab 1: Code & Test Auditor (3-Gate Verification Studio)
          ====================================================================== -->
     <section id="view-auditor" class="studio-view active">
       <div class="stage-header">
         <div>
           <h1 class="stage-header-title">Code &amp; Test Auditor</h1>
           <p class="stage-header-desc">
-            Validate Python changes with 3-Gate checks and AST mutation tests.
+            Verify Python patches against baseline regressions and AST mutation kill thresholds.
           </p>
         </div>
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
           <div class="filter-group">
             <label class="filter-label" for="audit-preset-selector">Preset:</label>
-            <select id="audit-preset-selector" class="filter-select" style="min-width: 320px;">
-              <option value="strong">Click Option Validator (&ge; 80% kill rate)</option>
-              <option value="weak">Tier Discount Shortcut (&lt; 80% kill rate)</option>
-              <option value="context_hook">Context State Hook (Click pattern)</option>
-              <option value="blank">Blank editor</option>
+            <select id="audit-preset-selector" class="filter-select" style="min-width: 340px;">
+              <option value="strong">Click Option Validator — Strong Suite (&ge; 80% Kill Rate)</option>
+              <option value="weak">Click Option Validator — Weak Suite (&lt; 80% Kill Rate, Exposes Missing Edge Cases)</option>
+              <option value="envvar">Click Envvar Precedence Resolver (Context &amp; Precedence Archetype)</option>
+              <option value="blank">Custom Blank Scratchpad</option>
             </select>
           </div>
           <button id="btn-run-audit" class="btn btn-primary" onclick="runCustomAudit()">
@@ -94,50 +103,71 @@
         </div>
       </div>
 
-      <!-- GitHub File Box Pattern (.Box) for Baseline, Modified, and Tests -->
+      <!-- 3 Synchronized File Boxes with Line Gutters, Stats, Copy, Upload -->
       <div class="editor-grid">
         <div class="editor-pane">
           <div class="editor-pane-header">
-            <span class="editor-pane-title">
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V4.664a.25.25 0 0 0-.073-.177l-2.914-2.914a.25.25 0 0 0-.177-.073Z"></path></svg>
-              1. Baseline Code
-            </span>
-            <span class="pill">baseline.py</span>
+            <span class="editor-pane-title">baseline.py</span>
+            <div class="editor-pane-actions">
+              <span id="orig-stats" class="editor-stats">0L / 0C</span>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="copyToClipboard('audit-orig-code', this)">Copy</button>
+              <label class="btn btn-secondary btn-sm" style="cursor: pointer;">
+                Upload .py
+                <input type="file" accept=".py" style="display: none;" onchange="uploadPyFileToEditor(this, 'audit-orig-code')">
+              </label>
+            </div>
           </div>
-          <textarea id="audit-orig-code" class="code-textarea" placeholder="Baseline Python module..." spellcheck="false"></textarea>
+          <div class="code-editor-wrap">
+            <div id="orig-gutter" class="line-gutter">1</div>
+            <textarea id="audit-orig-code" class="code-textarea" placeholder="Baseline Python module..." spellcheck="false"></textarea>
+          </div>
         </div>
 
         <div class="editor-pane">
           <div class="editor-pane-header">
-            <span class="editor-pane-title">
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354l-1.086-1.086ZM9.75 4.81l-6.286 6.287a.25.25 0 0 0-.064.108l-.558 1.953 1.953-.558a.249.249 0 0 0 .108-.064l6.286-6.286L9.75 4.81Z"></path></svg>
-              2. Modified Code
-            </span>
-            <span class="pill pill-success">target_module.py</span>
+            <span class="editor-pane-title">target_module.py <span class="pill pill-success">Modified</span></span>
+            <div class="editor-pane-actions">
+              <span id="mod-stats" class="editor-stats">0L / 0C</span>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="copyToClipboard('audit-mod-code', this)">Copy</button>
+              <label class="btn btn-secondary btn-sm" style="cursor: pointer;">
+                Upload .py
+                <input type="file" accept=".py" style="display: none;" onchange="uploadPyFileToEditor(this, 'audit-mod-code')">
+              </label>
+            </div>
           </div>
-          <textarea id="audit-mod-code" class="code-textarea" placeholder="Modified Python module..." spellcheck="false"></textarea>
+          <div class="code-editor-wrap">
+            <div id="mod-gutter" class="line-gutter">1</div>
+            <textarea id="audit-mod-code" class="code-textarea" placeholder="Modified Python module..." spellcheck="false"></textarea>
+          </div>
         </div>
 
         <div class="editor-pane">
           <div class="editor-pane-header">
-            <span class="editor-pane-title">
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg>
-              3. Unit Tests
-            </span>
-            <span class="pill pill-warning">test_target_module.py</span>
+            <span class="editor-pane-title">test_target_module.py <span class="pill pill-warning">Pytest</span></span>
+            <div class="editor-pane-actions">
+              <span id="test-stats" class="editor-stats">0L / 0C</span>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="copyToClipboard('audit-test-code', this)">Copy</button>
+              <label class="btn btn-secondary btn-sm" style="cursor: pointer;">
+                Upload .py
+                <input type="file" accept=".py" style="display: none;" onchange="uploadPyFileToEditor(this, 'audit-test-code')">
+              </label>
+            </div>
           </div>
-          <textarea id="audit-test-code" class="code-textarea" placeholder="Pytest tests importing target_module..." spellcheck="false"></textarea>
+          <div class="code-editor-wrap">
+            <div id="test-gutter" class="line-gutter">1</div>
+            <textarea id="audit-test-code" class="code-textarea" placeholder="Pytest tests importing target_module..." spellcheck="false"></textarea>
+          </div>
         </div>
       </div>
 
       <div id="audit-inline-notice" class="inline-notice" style="display: none;"></div>
 
-      <!-- GitHub PR Merge Checks Scorecard Pattern -->
+      <!-- PR-Style 3-Gate Check Output -->
       <div id="audit-results-container" class="audit-scorecard" style="display: none;">
         <div id="audit-verdict-banner" class="audit-verdict-banner">
           <div>
             <div id="audit-verdict-text" style="font-size: 14px; font-weight: 600; color: var(--fg-default);">All checks have passed</div>
-            <div id="audit-verdict-subtitle" style="font-size: 12px; color: var(--fg-muted); margin-top: 2px;">3 successful verification checks and AST mutation analysis.</div>
+            <div id="audit-verdict-subtitle" style="font-size: 12px; color: var(--fg-muted); margin-top: 2px;">3 verification checks and AST mutation analysis completed.</div>
           </div>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <span id="audit-runtime-badge" class="pill">Sandbox</span>
@@ -145,52 +175,66 @@
           </div>
         </div>
 
-        <!-- PR Check Rows (Gate 1, Gate 2, Gate 3) -->
         <div class="audit-gates-row">
-          <!-- Gate 1: Fail-to-Pass -->
           <div class="audit-gate-card" id="audit-g1-card">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <strong style="font-size: 13px;">Gate 1: Fail-to-Pass (Regression Baseline)</strong>
-              <span id="audit-g1-badge" class="pill pill-success">PASS</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <strong style="font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                <span id="audit-g1-icon"></span>
+                Gate 1: Fail-to-Pass (Baseline Check)
+              </strong>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span id="audit-g1-time" class="editor-stats"></span>
+                <span id="audit-g1-badge" class="pill pill-success">PASS</span>
+              </div>
             </div>
             <div id="audit-g1-summary" style="font-size: 12px; color: var(--fg-muted); line-height: 1.5;"></div>
-            <details style="font-size: 11px; margin-top: 4px;">
+            <details style="font-size: 12px; margin-top: 2px;">
               <summary style="cursor: pointer; color: var(--accent-fg); font-weight: 500;">View Pytest Output</summary>
               <pre id="audit-g1-log" class="code-block" style="margin-top: 6px; max-height: 140px;"></pre>
             </details>
           </div>
 
-          <!-- Gate 2: Correctness -->
           <div class="audit-gate-card" id="audit-g2-card">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <strong style="font-size: 13px;">Gate 2: Correctness &amp; Solvability</strong>
-              <span id="audit-g2-badge" class="pill pill-success">PASS</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <strong style="font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                <span id="audit-g2-icon"></span>
+                Gate 2: Correctness &amp; Regression Check
+              </strong>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span id="audit-g2-time" class="editor-stats"></span>
+                <span id="audit-g2-badge" class="pill pill-success">PASS</span>
+              </div>
             </div>
             <div id="audit-g2-summary" style="font-size: 12px; color: var(--fg-muted); line-height: 1.5;"></div>
-            <details style="font-size: 11px; margin-top: 4px;">
+            <details style="font-size: 12px; margin-top: 2px;">
               <summary style="cursor: pointer; color: var(--accent-fg); font-weight: 500;">View Pytest Output</summary>
               <pre id="audit-g2-log" class="code-block" style="margin-top: 6px; max-height: 140px;"></pre>
             </details>
           </div>
 
-          <!-- Gate 3: Mutation Resistance -->
           <div class="audit-gate-card" id="audit-g3-card">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <strong style="font-size: 13px;">Gate 3: Mutation Kill Score</strong>
-              <span id="audit-g3-badge" class="pill pill-success">100.0% KILL SCORE</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <strong style="font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                <span id="audit-g3-icon"></span>
+                Gate 3: AST Mutation Kill Rate
+              </strong>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span id="audit-g3-time" class="editor-stats"></span>
+                <span id="audit-g3-badge" class="pill pill-success">100.0% KILL SCORE</span>
+              </div>
             </div>
             <div id="audit-g3-summary" style="font-size: 12px; color: var(--fg-muted); line-height: 1.5;"></div>
-            <div id="audit-g3-stats" style="font-size: 11px; font-weight: 600; font-family: var(--font-mono); color: var(--fg-default); margin-top: 4px;"></div>
+            <div id="audit-g3-stats" style="font-size: 11px; font-weight: 600; font-family: var(--font-mono); color: var(--fg-default); margin-top: 2px;"></div>
           </div>
         </div>
 
-        <!-- Actionable Weak-Spot Alert Callout -->
+        <!-- Surviving Mutants & Suggested Test Fix Generator -->
         <div id="audit-weak-spot-alert" class="weak-spot-callout" style="display: none;"></div>
 
-        <!-- Injected Mutants Inspector Table (GitHub Commit / Diff Style) -->
+        <!-- Injected Mutants Table -->
         <div style="padding: 16px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <strong style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; font-family: var(--font-mono); color: var(--fg-default);">Injected AST Mutants</strong>
+            <strong style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-mono); color: var(--fg-default);">Injected AST Mutants</strong>
             <span class="pill">Up to 10 Scoped Mutants</span>
           </div>
           <div class="table-container">
@@ -213,14 +257,14 @@
     </section>
 
     <!-- ======================================================================
-         Tab 2: Feature Generator (GitHub Issue & PR Layout)
+         Tab 2: Feature & Test Generator (AST-Grounded Task Synthesizer)
          ====================================================================== -->
     <section id="view-generator" class="studio-view">
       <div class="stage-header">
         <div>
-          <h1 class="stage-header-title">Feature Generator</h1>
+          <h1 class="stage-header-title">Feature &amp; Test Generator</h1>
           <p class="stage-header-desc">
-            Generate seed-controlled feature specs, patches, and pytest suites.
+            Synthesize seed-controlled feature specs, patches, and pytest suites from Click AST slices.
           </p>
         </div>
       </div>
@@ -229,37 +273,56 @@
         <div class="filter-group">
           <label class="filter-label" for="gen-module-select">Module:</label>
           <select id="gen-module-select" class="filter-select">
-            <option value="core">src/click/core.py (Commands, Groups, Context)</option>
-            <option value="parser">src/click/parser.py (Option &amp; Arg Parsing)</option>
-            <option value="types">src/click/types.py (ParamType &amp; Coercion)</option>
-            <option value="formatting">src/click/formatting.py (Help Formatter &amp; ANSI)</option>
-            <option value="shell_completion">src/click/shell_completion.py (Shell Completion)</option>
+            <option value="all">All Modules (16)</option>
+            <option value="__init__">src/click/__init__.py</option>
+            <option value="_compat">src/click/_compat.py</option>
+            <option value="_termui_impl">src/click/_termui_impl.py</option>
+            <option value="_textwrap">src/click/_textwrap.py</option>
+            <option value="_winconsole">src/click/_winconsole.py</option>
+            <option value="core" selected>src/click/core.py</option>
+            <option value="decorators">src/click/decorators.py</option>
+            <option value="exceptions">src/click/exceptions.py</option>
+            <option value="formatting">src/click/formatting.py</option>
+            <option value="globals">src/click/globals.py</option>
+            <option value="parser">src/click/parser.py</option>
+            <option value="shell_completion">src/click/shell_completion.py</option>
+            <option value="termui">src/click/termui.py</option>
+            <option value="testing">src/click/testing.py</option>
+            <option value="types">src/click/types.py</option>
+            <option value="utils">src/click/utils.py</option>
           </select>
         </div>
 
         <div class="filter-group">
           <label class="filter-label" for="gen-archetype-select">Archetype:</label>
           <select id="gen-archetype-select" class="filter-select">
-            <option value="option_argument_extensions">Option / Flag (conflicts, guards)</option>
-            <option value="context_invocation_flow">Context Flow (hooks, state)</option>
-            <option value="formatting_styling_output">Help Formatting (boxes, grids)</option>
-            <option value="types_coercion_protocols">ParamType Coercion (regex, bounds, JSON)</option>
-            <option value="shell_completion_introspection">Shell Completion &amp; Schema</option>
+            <option value="all">All Archetypes (5)</option>
+            <option value="option_argument_extensions" selected>Option &amp; Argument Extensions</option>
+            <option value="context_invocation_flow">Context Invocation Flow</option>
+            <option value="formatting_styling_output">Formatting &amp; Styling Output</option>
+            <option value="types_coercion_protocols">Types &amp; Coercion Protocols</option>
+            <option value="shell_completion_introspection">Shell Completion &amp; Introspection</option>
           </select>
         </div>
 
         <div class="filter-group">
-          <label class="filter-label" for="gen-difficulty-select">Tier:</label>
+          <label class="filter-label" for="gen-difficulty-select">Difficulty:</label>
           <select id="gen-difficulty-select" class="filter-select">
-            <option value="tier_1_easy">Tier 1: Easy</option>
-            <option value="tier_2_medium">Tier 2: Medium</option>
-            <option value="tier_3_hard">Tier 3: Hard</option>
+            <option value="all">All Tiers</option>
+            <option value="tier_1_easy" selected>Easy</option>
+            <option value="tier_2_medium">Medium</option>
+            <option value="tier_3_hard">Hard</option>
           </select>
         </div>
 
         <div class="filter-group">
           <label class="filter-label" for="gen-seed-input">Seed:</label>
-          <input id="gen-seed-input" class="filter-input" type="number" value="42" style="width: 70px;">
+          <input id="gen-seed-input" class="filter-input" type="number" value="42" style="width: 72px;">
+        </div>
+
+        <div class="filter-group" style="flex: 1; min-width: 180px;">
+          <label class="filter-label" for="gen-search-input">Search:</label>
+          <input id="gen-search-input" class="filter-input" type="text" placeholder="Filter tasks by keyword..." style="width: 100%;">
         </div>
 
         <button id="btn-generate-single" class="btn btn-primary" onclick="generateSingleFeature()">
@@ -268,36 +331,38 @@
         </button>
       </div>
 
-      <!-- GitHub Actions Workflow Stepper Pattern -->
+      <!-- 5-Stage Pipeline Progress Bar -->
       <div id="gen-tracker" class="gen-tracker" style="display: none;">
-        <span id="gen-step-1" class="gen-tracker-step" data-title="1. AST Slicing">1. AST Slicing</span>
+        <span id="gen-step-1" class="gen-tracker-step" data-title="1. AST Slice">1. AST Slice</span>
         <span class="gen-tracker-arrow">&rarr;</span>
-        <span id="gen-step-2" class="gen-tracker-step" data-title="2. Patch Synthesis">2. Patch Synthesis</span>
+        <span id="gen-step-2" class="gen-tracker-step" data-title="2. Spec &amp; Diff">2. Spec &amp; Diff</span>
         <span class="gen-tracker-arrow">&rarr;</span>
-        <span id="gen-step-3" class="gen-tracker-step" data-title="3. Gate 1 (F2P)">3. Gate 1 (F2P)</span>
+        <span id="gen-step-3" class="gen-tracker-step" data-title="3. Gate 1 F2P">3. Gate 1 F2P</span>
         <span class="gen-tracker-arrow">&rarr;</span>
-        <span id="gen-step-4" class="gen-tracker-step" data-title="4. Gate 2 (0 Regressions)">4. Gate 2 (0 Regressions)</span>
+        <span id="gen-step-4" class="gen-tracker-step" data-title="4. Gate 2 Regression">4. Gate 2 Regression</span>
         <span class="gen-tracker-arrow">&rarr;</span>
-        <span id="gen-step-5" class="gen-tracker-step" data-title="5. Gate 3 (Mutant Killed)">5. Gate 3 (Mutant Killed)</span>
+        <span id="gen-step-5" class="gen-tracker-step" data-title="5. Gate 3 Mutants">5. Gate 3 Mutants</span>
       </div>
 
       <div id="gen-inline-notice" class="inline-notice" style="display: none;"></div>
 
-      <!-- Generated Issue & PR Files Changed Layout -->
+      <!-- GitHub Issue + Unified Diff Workspace -->
       <div id="gen-artifacts-container" style="display: none;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
-          <div>
-            <h2 id="gen-task-title" style="font-size: 16px; font-weight: 600; color: var(--fg-default);">Synthesized Task</h2>
-            <div id="gen-task-meta" style="display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; align-items: center;"></div>
-          </div>
-          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <span id="gen-verified-note" style="font-size: 12px; color: var(--success-fg); font-weight: 600;">
-              Passed Gates 1-3.
-            </span>
-            <button id="btn-reverify-pyodide" class="btn btn-secondary btn-sm" onclick="reverifyGeneratedTaskInBrowser()">
-              <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z"></path></svg>
-              Re-Verify Mutants
-            </button>
+        <div class="issue-card">
+          <div class="issue-card-header">
+            <div>
+              <h2 id="gen-task-title" style="font-size: 16px; font-weight: 600; color: var(--fg-default);">Synthesized Task</h2>
+              <div id="gen-task-meta" style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; align-items: center;"></div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span id="gen-verified-note" class="pill pill-success">click-bench-bot &middot; Seed 42 &middot; Verified</span>
+              <button id="btn-load-into-auditor" class="btn btn-primary btn-sm" onclick="loadGeneratedTaskIntoAuditor()">
+                Load into Auditor
+              </button>
+              <button id="btn-reverify-pyodide" class="btn btn-secondary btn-sm" onclick="reverifyGeneratedTaskInBrowser()">
+                Re-Verify Mutants
+              </button>
+            </div>
           </div>
         </div>
 
@@ -308,7 +373,7 @@
             <div class="pane-header">
               <span>specification.md</span>
               <div style="display: flex; gap: 6px;">
-                <button class="btn btn-secondary btn-sm" onclick="copyToClipboard('gen-spec-content', this)">Copy</button>
+                <button class="btn btn-secondary btn-sm" onclick="copyToClipboard('gen-spec-content', this)">Copy raw</button>
                 <button class="btn btn-secondary btn-sm" onclick="downloadGenArtifact('specification.md', 'specification')">Download .md</button>
               </div>
             </div>
@@ -321,7 +386,7 @@
             <div class="pane-header">
               <span>solution.patch</span>
               <div style="display: flex; gap: 6px;">
-                <button class="btn btn-secondary btn-sm" onclick="copyToClipboard('gen-sol-diff', this)">Copy Patch</button>
+                <button class="btn btn-secondary btn-sm" onclick="copyToClipboard('gen-sol-diff', this)">Copy raw</button>
                 <button class="btn btn-secondary btn-sm" onclick="downloadGenArtifact('solution.patch', 'solution_patch')">Download .patch</button>
               </div>
             </div>
@@ -334,7 +399,7 @@
             <div class="pane-header">
               <span>test.patch</span>
               <div style="display: flex; gap: 6px;">
-                <button class="btn btn-secondary btn-sm" onclick="copyToClipboard('gen-test-diff', this)">Copy Patch</button>
+                <button class="btn btn-secondary btn-sm" onclick="copyToClipboard('gen-test-diff', this)">Copy raw</button>
                 <button class="btn btn-secondary btn-sm" onclick="downloadGenArtifact('test.patch', 'test_patch')">Download .patch</button>
               </div>
             </div>
@@ -347,408 +412,332 @@
     </section>
 
     <!-- ======================================================================
-         Tab 3: Pipeline & Benchmarks (Repo Insights & Checks Architecture)
+         Tab 3: AST Codebase Explorer (target_repo/src/click)
          ====================================================================== -->
-    <section id="view-arena" class="studio-view">
+    <section id="view-explorer" class="studio-view">
       <div class="stage-header">
         <div>
-          <h1 class="stage-header-title">Pipeline &amp; Benchmarks</h1>
+          <h1 class="stage-header-title">AST Codebase Explorer</h1>
           <p class="stage-header-desc">
-            Inspect AST slices, 3-Gate tasks, and blind LLM Pass@1.
+            Inspect extracted classes, method signatures, decorators, and token savings across pallets/click.
           </p>
         </div>
       </div>
 
-      <div class="explainer-cards-grid">
-        <div class="explainer-card active" data-step="step1_ast">
-          <div class="explainer-step-num">Step 01</div>
-          <div class="explainer-title">Static AST Analysis</div>
-          <div class="explainer-desc">Parses 16 Click modules; cuts task prompt context by 98.6%.</div>
+      <div class="kpi-grid">
+        <div class="kpi-tile">
+          <div class="kpi-tile-label">Analyzed Modules</div>
+          <div id="ast-kpi-modules" class="kpi-tile-value">16</div>
+          <div class="kpi-tile-sub">target_repo/src/click/</div>
         </div>
-
-        <div class="explainer-card" data-step="step2_synthesize">
-          <div class="explainer-step-num">Step 02</div>
-          <div class="explainer-title">Task Synthesis</div>
-          <div class="explainer-desc">Seed 42 builds 15 tasks across 5 archetypes and 3 tiers.</div>
+        <div class="kpi-tile">
+          <div class="kpi-tile-label">Extracted Classes</div>
+          <div id="ast-kpi-classes" class="kpi-tile-value">66</div>
+          <div class="kpi-tile-sub">Base classes &amp; docstrings</div>
         </div>
-
-        <div class="explainer-card" data-step="step3_validate">
-          <div class="explainer-step-num">Step 03</div>
-          <div class="explainer-title">3-Gate Verification</div>
-          <div class="explainer-desc">Fail-to-Pass check, 0 regressions, and AST mutation kill test.</div>
+        <div class="kpi-tile">
+          <div class="kpi-tile-label">Functions &amp; Methods</div>
+          <div id="ast-kpi-functions" class="kpi-tile-value">71 / 333 meth</div>
+          <div class="kpi-tile-sub">Cyclomatic complexity</div>
         </div>
-
-        <div class="explainer-card" data-step="step4_benchmark">
-          <div class="explainer-step-num">Step 04</div>
-          <div class="explainer-title">Blind Evaluation</div>
-          <div class="explainer-desc">60 blind runs across 4 models without test or patch leakage.</div>
+        <div class="kpi-tile">
+          <div class="kpi-tile-label">Total Lines of Code</div>
+          <div id="ast-kpi-loc" class="kpi-tile-value">10,124</div>
+          <div class="kpi-tile-sub">Pinned commit 874ca2b</div>
         </div>
-
-        <div class="explainer-card" data-step="step5_report">
-          <div class="explainer-step-num">Step 05</div>
-          <div class="explainer-title">Metrics &amp; Bounds</div>
-          <div class="explainer-desc">Gate yield funnel, breakdown matrices, and system limitations.</div>
+        <div class="kpi-tile">
+          <div class="kpi-tile-label">AST Nodes Traversed</div>
+          <div id="ast-kpi-nodes" class="kpi-tile-value">41,184</div>
+          <div class="kpi-tile-sub">Static parse only</div>
         </div>
       </div>
 
-      <!-- Sub-View 1: AST Analysis -->
-      <div id="arena-view-step1_ast" class="arena-sub-view active">
-        <div class="kpi-grid">
-          <div class="kpi-tile">
-            <div class="kpi-tile-label">Analyzed Modules</div>
-            <div id="ast-kpi-modules" class="kpi-tile-value">16</div>
-            <div class="kpi-tile-sub">100% of target_repo/src/click/</div>
-          </div>
-          <div class="kpi-tile">
-            <div class="kpi-tile-label">Extracted Classes</div>
-            <div id="ast-kpi-classes" class="kpi-tile-value">66</div>
-            <div class="kpi-tile-sub">With base classes &amp; docstrings</div>
-          </div>
-          <div class="kpi-tile">
-            <div class="kpi-tile-label">Functions &amp; Methods</div>
-            <div id="ast-kpi-functions" class="kpi-tile-value">71 / 333 meth</div>
-            <div class="kpi-tile-sub">With cyclomatic complexity</div>
-          </div>
-          <div class="kpi-tile">
-            <div class="kpi-tile-label">Total Lines of Code</div>
-            <div id="ast-kpi-loc" class="kpi-tile-value">10,124</div>
-            <div class="kpi-tile-sub">Target codebase scope</div>
-          </div>
-          <div class="kpi-tile">
-            <div class="kpi-tile-label">AST Nodes Traversed</div>
-            <div id="ast-kpi-nodes" class="kpi-tile-value">41,184</div>
-            <div class="kpi-tile-sub">Zero syntax errors</div>
-          </div>
+      <!-- Token Efficiency Meter -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Token Efficiency Meter: AST Slice vs. Full Repository Dump</span>
+          <span id="eff-reduction-pill" class="pill pill-success">98.6% Reduction</span>
         </div>
-
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 1.75V13.5h13.75a.75.75 0 0 1 0 1.5H.75a.75.75 0 0 1-.75-.75V1.75a.75.75 0 0 1 1.5 0Zm14.28 2.53-5.25 5.25a.75.75 0 0 1-1.06 0L7 7.06 4.53 9.53a.75.75 0 0 1-1.06-1.06l3-3a.75.75 0 0 1 1.06 0L10 7.94l4.72-4.72a.75.75 0 0 1 1.06 1.06Z"></path></svg>
-              Context Efficiency: AST Targeted Slice vs. Full Repository Dump
+        <div class="card-body">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+            <div>
+              <div style="font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono);">Full Repository Context</div>
+              <div id="eff-repo-tokens" style="font-size: 16px; font-weight: 600; color: var(--danger-fg); font-family: var(--font-mono); margin-top: 4px;">~45,550 tokens (10,124 lines)</div>
             </div>
-            <span class="pill pill-success">98.6% Token Reduction</span>
-          </div>
-          <div class="card-body">
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
-              <div>
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono);">Full Repository Context</div>
-                <div id="eff-repo-tokens" style="font-size: 16px; font-weight: 600; color: var(--danger-fg); font-family: var(--font-mono); margin-top: 4px;">~45,550 tokens (10,124 lines)</div>
-                <div style="font-size: 12px; color: var(--fg-muted); margin-top: 2px;">All 16 source modules in target_repo/src/click/.</div>
-              </div>
-              <div>
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono);">AST Targeted Slices (Per Task)</div>
-                <div id="eff-target-tokens" style="font-size: 16px; font-weight: 600; color: var(--success-fg); font-family: var(--font-mono); margin-top: 4px;">~652 tokens (145 lines)</div>
-                <div style="font-size: 12px; color: var(--fg-muted); margin-top: 2px;">Target class/method AST nodes and interfaces only.</div>
-              </div>
-              <div>
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono);">Token Reduction Factor</div>
-                <div id="eff-reduction-pct" style="font-size: 16px; font-weight: 600; color: var(--fg-default); font-family: var(--font-mono); margin-top: 4px;">98.6%</div>
-                <div id="eff-speedup" style="font-size: 12px; color: var(--fg-muted); margin-top: 2px;">69.8x efficiency multiplier</div>
-              </div>
+            <div>
+              <div style="font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono);">AST Targeted Slice (Per Task)</div>
+              <div id="eff-target-tokens" style="font-size: 16px; font-weight: 600; color: var(--success-fg); font-family: var(--font-mono); margin-top: 4px;">~652 tokens (145 lines)</div>
+            </div>
+            <div>
+              <div style="font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono);">Efficiency Factor</div>
+              <div id="eff-reduction-pct" style="font-size: 16px; font-weight: 600; color: var(--fg-default); font-family: var(--font-mono); margin-top: 4px;">98.6%</div>
+              <div id="eff-speedup" style="font-size: 12px; color: var(--fg-muted);">69.8x smaller prompt</div>
             </div>
           </div>
-        </div>
-
-        <!-- Authentic Two-Column GitHub Repository File Tree -->
-        <div class="ast-layout">
-          <div class="card" style="margin-bottom: 0;">
-            <div class="card-header"><span class="card-title">Modules (16)</span><span class="pill">src/click/</span></div>
-            <div class="card-body" style="padding: 8px; max-height: 520px; overflow-y: auto;">
-              <ul id="ast-module-list" class="tree-list"></ul>
-            </div>
-          </div>
-          <div class="card" style="margin-bottom: 0;">
-            <div class="card-header"><span id="ast-selected-module-title" class="card-title">src/click/core.py</span><span class="pill">Symbols</span></div>
-            <div class="card-body" style="padding: 8px; max-height: 520px; overflow-y: auto;">
-              <ul id="ast-symbol-list" class="tree-list"></ul>
-            </div>
-          </div>
-          <div class="card" style="margin-bottom: 0;">
-            <div class="card-header"><span class="card-title">AST Symbol Inspector</span><span class="pill pill-success">Extracted</span></div>
-            <div id="ast-symbol-detail" class="card-body" style="padding: 16px; max-height: 520px; overflow-y: auto;"></div>
+          <div class="efficiency-bar-track" title="Token reduction percentage">
+            <div id="eff-bar-fill" class="efficiency-bar-fill" style="width: 98.6%;"></div>
           </div>
         </div>
       </div>
 
-      <!-- Sub-View 2: Task Synthesis Explorer -->
-      <div id="arena-view-step2_synthesize" class="arena-sub-view">
-        <div class="filter-bar">
-          <div class="filter-group"><span class="filter-label">Seed:</span><span class="pill pill-success">42 (Stratified 5 &times; 3)</span></div>
-          <div class="filter-group">
-            <label class="filter-label" for="filter-archetype">Archetype:</label>
-            <select id="filter-archetype" class="filter-select">
-              <option value="all">All Archetypes (5)</option>
-              <option value="option_argument_extensions">Option &amp; Argument Extensions</option>
-              <option value="context_invocation_flow">Context Invocation Flow</option>
-              <option value="formatting_styling_output">Formatting &amp; Styling Output</option>
-              <option value="types_coercion_protocols">Types &amp; Coercion Protocols</option>
-              <option value="shell_completion_introspection">Shell Completion &amp; Introspection</option>
-            </select>
+      <!-- Two-Pane File Tree & Symbol Inspector -->
+      <div class="ast-layout">
+        <div class="card" style="margin-bottom: 0;">
+          <div class="card-header">
+            <span class="card-title">src/click/*.py (16)</span>
           </div>
-          <div class="filter-group">
-            <label class="filter-label" for="filter-tier">Difficulty:</label>
-            <select id="filter-tier" class="filter-select">
-              <option value="all">All Tiers (3)</option>
-              <option value="tier_1_easy">Tier 1: Easy</option>
-              <option value="tier_2_medium">Tier 2: Medium</option>
-              <option value="tier_3_hard">Tier 3: Hard</option>
-            </select>
+          <div style="padding: 8px; border-bottom: 1px solid var(--border-default); background: var(--canvas-subtle);">
+            <input id="ast-module-filter" class="filter-input" type="text" placeholder="Filter filenames..." style="width: 100%; font-size: 12px;">
           </div>
-          <div class="filter-group" style="flex: 1; justify-content: flex-end;">
-            <label class="filter-label" for="task-selector">Select Task:</label>
-            <select id="task-selector" class="filter-select" style="min-width: 320px;"></select>
+          <div class="card-body" style="padding: 8px; max-height: 500px; overflow-y: auto;">
+            <ul id="ast-module-list" class="tree-list"></ul>
           </div>
         </div>
 
-        <div style="margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-          <h2 id="synth-task-title" style="font-size: 16px; font-weight: 600; color: var(--fg-default);">task_001</h2>
-          <div id="synth-task-meta" style="display: flex; gap: 8px;"></div>
+        <div class="card" style="margin-bottom: 0;">
+          <div class="card-header">
+            <span id="ast-selected-module-title" class="card-title">src/click/core.py</span>
+            <span class="pill">Symbols</span>
+          </div>
+          <div class="card-body" style="padding: 8px; max-height: 540px; overflow-y: auto;">
+            <ul id="ast-symbol-list" class="tree-list"></ul>
+          </div>
         </div>
 
-        <div class="split-viewer">
-          <div class="pane-col">
-            <div class="pane-header"><span>1. specification.md</span><span class="pill">Feature Ticket</span></div>
-            <div class="pane-content"><pre id="synth-spec-content" class="code-block" style="border: none; background: transparent; padding: 0;"></pre></div>
+        <div class="card" style="margin-bottom: 0;">
+          <div class="card-header">
+            <span class="card-title">Extracted AST Symbol &amp; Source Slice</span>
+            <span class="pill pill-success">AST</span>
           </div>
-          <div class="pane-col">
-            <div class="pane-header"><span>2. solution.patch</span><span class="pill pill-success">Reference Solution</span></div>
-            <div class="pane-content" style="padding: 0;"><div id="synth-sol-diff" class="diff-viewer" style="border: none;"></div></div>
-          </div>
-          <div class="pane-col">
-            <div class="pane-header"><span>3. test.patch</span><span class="pill pill-warning">Pytest Suite</span></div>
-            <div class="pane-content" style="padding: 0;"><div id="synth-test-diff" class="diff-viewer" style="border: none;"></div></div>
+          <div id="ast-symbol-detail" class="card-body" style="padding: 16px; max-height: 540px; overflow-y: auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         Tab 4: Multi-LLM Benchmark Arena (Models, Funnel & Patch Diffs)
+         ====================================================================== -->
+    <section id="view-arena" class="studio-view">
+      <div class="stage-header">
+        <div>
+          <h1 class="stage-header-title">Multi-LLM Benchmark Arena</h1>
+          <p class="stage-header-desc">
+            Compare Pass@1, regression rates, and generated patches across 4 LLMs on 15 verified tasks.
+          </p>
+        </div>
+      </div>
+
+      <!-- Interactive Model & Tier Filters -->
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label class="filter-label" for="arena-model-filter">Model:</label>
+          <select id="arena-model-filter" class="filter-select">
+            <option value="all">All Models (4)</option>
+            <option value="gpt-4o">GPT-4o</option>
+            <option value="gpt-4o-mini">GPT-4o-mini</option>
+            <option value="claude-3-5-sonnet">Claude 3.5 Sonnet</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="arena-tier-filter">Difficulty:</label>
+          <select id="arena-tier-filter" class="filter-select">
+            <option value="all">All Tiers (3)</option>
+            <option value="tier_1_easy">Easy</option>
+            <option value="tier_2_medium">Medium</option>
+            <option value="tier_3_hard">Hard</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="arena-arch-filter">Archetype:</label>
+          <select id="arena-arch-filter" class="filter-select">
+            <option value="all">All Archetypes (5)</option>
+            <option value="option_argument_extensions">Option &amp; Argument Extensions</option>
+            <option value="context_invocation_flow">Context Invocation Flow</option>
+            <option value="formatting_styling_output">Formatting &amp; Styling Output</option>
+            <option value="types_coercion_protocols">Types &amp; Coercion Protocols</option>
+            <option value="shell_completion_introspection">Shell Completion &amp; Introspection</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Quality Metrics Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-tile">
+          <div class="kpi-tile-label">Mean Mutation Kill Rate</div>
+          <div id="arena-kpi-kill" class="kpi-tile-value">100.0%</div>
+          <div class="kpi-tile-sub">Gate 3 verified tasks</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-tile-label">Avg Regression-Break Rate</div>
+          <div id="arena-kpi-regr" class="kpi-tile-value">13.4%</div>
+          <div class="kpi-tile-sub">Across 60 blind model runs</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-tile-label">Avg API Latency</div>
+          <div id="arena-kpi-latency" class="kpi-tile-value">2.06s</div>
+          <div class="kpi-tile-sub">Per task generation</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-tile-label">Verified Task Yield</div>
+          <div id="funnel-yield" class="kpi-tile-value">100.0%</div>
+          <div class="kpi-tile-sub">15 / 15 passed Gates 1-3</div>
+        </div>
+      </div>
+
+      <!-- 3-Gate Yield Funnel (Pure HTML/SVG Primer Visualization) -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">3-Gate Verification Yield Funnel</span>
+          <span class="pill pill-success">Seed 42 (5 &times; 3)</span>
+        </div>
+        <div class="card-body">
+          <div class="funnel-bars">
+            <div class="funnel-bar-row">
+              <strong>Candidates Generated</strong>
+              <div class="funnel-track"><div id="funnel-bar-c" class="funnel-fill" style="width: 100%; background: var(--accent-fg);">15</div></div>
+              <span id="funnel-candidates" style="font-family: var(--font-mono);">15 (100%)</span>
+            </div>
+            <div class="funnel-bar-row">
+              <strong>Gate 1: Fail-to-Pass</strong>
+              <div class="funnel-track"><div id="funnel-bar-g1" class="funnel-fill" style="width: 100%;">15</div></div>
+              <span id="funnel-g1" style="font-family: var(--font-mono);">15 (100%)</span>
+            </div>
+            <div class="funnel-bar-row">
+              <strong>Gate 2: 0 Regressions</strong>
+              <div class="funnel-track"><div id="funnel-bar-g2" class="funnel-fill" style="width: 100%;">15</div></div>
+              <span id="funnel-g2" style="font-family: var(--font-mono);">15 (100%)</span>
+            </div>
+            <div class="funnel-bar-row">
+              <strong>Gate 3: Mutants Killed</strong>
+              <div class="funnel-track"><div id="funnel-bar-g3" class="funnel-fill" style="width: 100%;">15</div></div>
+              <span id="funnel-g3" style="font-family: var(--font-mono);">15 (100%)</span>
+            </div>
+            <div class="funnel-bar-row">
+              <strong>Verified Benchmark</strong>
+              <div class="funnel-track"><div id="funnel-bar-v" class="funnel-fill" style="width: 100%;">15</div></div>
+              <span id="funnel-verified" style="font-family: var(--font-mono);">15 (100%)</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Sub-View 3: 3-Gate Sandbox Verification -->
-      <div id="arena-view-step3_validate" class="arena-sub-view">
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title"><span id="val-task-title">task_001</span></div>
-            <span id="val-task-badge" class="pill pill-success">VERIFIED</span>
-          </div>
-          <div class="card-body" style="padding-bottom: 0;">
-            <p style="font-size: 13px; color: var(--fg-muted); margin-bottom: 16px;">
-              Executed inside isolated <code>git worktree</code> directories with stripped API credentials.
-            </p>
-          </div>
+      <!-- Leaderboard Table -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Multi-LLM Benchmark Leaderboard (60 Blind Runs)</span>
+          <span class="pill">Stratified 15 Tasks</span>
         </div>
-
-        <div class="gates-grid">
-          <div class="gate-card">
-            <div class="gate-header"><span class="gate-title">Gate 1: Fail-to-Pass</span><span id="gate1-badge" class="pill pill-success">PASS</span></div>
-            <p class="gate-summary"><code>test.patch</code> fails on unmodified <code>pallets/click</code>.</p>
-            <div class="terminal-log" id="gate1-log">Loading Gate 1 log...</div>
-          </div>
-
-          <div class="gate-card">
-            <div class="gate-header"><span class="gate-title">Gate 2: Solvability &amp; 0 Regressions</span><span id="gate2-badge" class="pill pill-success">PASS</span></div>
-            <p class="gate-summary"><code>solution.patch</code> passes feature tests with 0 Click suite regressions.</p>
-            <div class="terminal-log" id="gate2-log">Loading Gate 2 log...</div>
-          </div>
-
-          <div class="gate-card">
-            <div class="gate-header"><span class="gate-title">Gate 3: Mutation Kill</span><span id="gate3-badge" class="pill pill-success">MUTANT KILLED (100%)</span></div>
-            <p class="gate-summary">AST mutation (<span id="gate3-desc">operator inversion</span>) fails feature tests.</p>
-            <div id="gate3-diff" class="diff-viewer" style="max-height: 220px; overflow-y: auto;"></div>
-          </div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="num">Pass@1 (%)</th>
+                <th class="num">Regression-Free (%)</th>
+                <th class="num">Regression Break (%)</th>
+                <th class="num">Syntax Valid (%)</th>
+                <th class="num">Avg Latency</th>
+                <th class="num">Avg Tokens</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-tbody"></tbody>
+          </table>
         </div>
       </div>
 
-      <!-- Sub-View 4: Blind Evaluation -->
-      <div id="arena-view-step4_benchmark" class="arena-sub-view">
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">Zero-Leak Evaluation Inputs</div>
-            <span class="pill pill-success">Isolated</span>
-          </div>
-          <div class="card-body">
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 16px;">
-              <div style="background: var(--canvas-subtle); padding: 12px; border-radius: 6px; border: 1px solid var(--border-default);">
-                <div style="font-weight: 600; font-size: 12px; margin-bottom: 4px; color: var(--success-fg);">Supplied Inputs</div>
-                <ul style="font-size: 12px; color: var(--fg-muted); padding-left: 18px; line-height: 1.6;">
-                  <li><code>specification.md</code></li>
-                  <li>Target file paths in <code>target_repo/src/click/</code></li>
-                  <li>Target source file contents</li>
-                </ul>
-              </div>
-              <div style="background: var(--canvas-subtle); padding: 12px; border-radius: 6px; border: 1px solid var(--border-default);">
-                <div style="font-weight: 600; font-size: 12px; margin-bottom: 4px; color: var(--danger-fg);">Withheld Artifacts</div>
-                <ul style="font-size: 12px; color: var(--fg-muted); padding-left: 18px; line-height: 1.6;">
-                  <li><code>solution.patch</code></li>
-                  <li><code>test.patch</code></li>
-                  <li><code>mutant.patch</code></li>
-                </ul>
-              </div>
-            </div>
-            <details style="font-size: 12px; color: var(--fg-muted);">
-              <summary style="cursor: pointer; font-weight: 600; color: var(--accent-fg); margin-bottom: 6px;">Inspect Prompt Payload</summary>
-              <pre id="bench-prompt-preview" class="code-block" style="margin-top: 8px; max-height: 180px;">Loading prompt preview...</pre>
-            </details>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span class="card-title" style="margin-right: 8px;">Model Verdict:</span>
-              <button class="btn btn-sm btn-primary model-tab-btn" data-model="gpt-4o">GPT-4o</button>
-              <button class="btn btn-sm btn-secondary model-tab-btn" data-model="gpt-4o-mini">GPT-4o-mini</button>
-              <button class="btn btn-sm btn-secondary model-tab-btn" data-model="claude-3-5-sonnet">Claude 3.5 Sonnet</button>
-              <button class="btn btn-sm btn-secondary model-tab-btn" data-model="gemini-2.5-pro">Gemini 2.5 Pro</button>
-            </div>
-            <div style="display: flex; gap: 8px; align-items: center;">
-              <span id="bench-model-verdict" class="pill pill-success">PASS@1: PASSED</span>
-              <span id="bench-model-regr" class="pill pill-success">0 Regressions</span>
-            </div>
-          </div>
-          <div class="card-body">
-            <div style="display: flex; gap: 18px; margin-bottom: 14px; font-family: var(--font-mono); font-size: 12px;">
-              <div>Execution Latency: <strong id="bench-model-latency">1.84s</strong></div>
-              <div>Context Tokens: <strong id="bench-model-tokens">720 tokens</strong></div>
-            </div>
-            <div style="margin-bottom: 6px; font-size: 11px; text-transform: uppercase; color: var(--fg-muted); font-family: var(--font-mono); font-weight: 600;">
-              LLM-Synthesized Unified Diff
-            </div>
-            <div id="bench-model-diff" class="diff-viewer" style="max-height: 380px; overflow-y: auto;"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Sub-View 5: Metrics & System Limitations -->
-      <div id="arena-view-step5_report" class="arena-sub-view">
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">3-Gate Verification Funnel &amp; Synthesis Yield</span>
-            <span id="funnel-yield" class="pill pill-success">100.0% Yield</span>
-          </div>
-          <div class="card-body">
-            <div class="funnel-row">
-              <div class="funnel-step-box">
-                <div class="funnel-step-num">Stage 1</div>
-                <div class="funnel-step-name">Candidates Generated</div>
-                <div id="funnel-candidates" class="funnel-step-val">15</div>
-                <div class="funnel-step-pct">Seed 42 (5 &times; 3)</div>
-              </div>
-              <div class="funnel-step-box">
-                <div class="funnel-step-num">Stage 2</div>
-                <div class="funnel-step-name">Gate 1: Fail-to-Pass</div>
-                <div id="funnel-g1" class="funnel-step-val">15</div>
-                <div class="funnel-step-pct">100.0% Passed</div>
-              </div>
-              <div class="funnel-step-box">
-                <div class="funnel-step-num">Stage 3</div>
-                <div class="funnel-step-name">Gate 2: Solvability</div>
-                <div id="funnel-g2" class="funnel-step-val">15</div>
-                <div class="funnel-step-pct">100.0% Passed</div>
-              </div>
-              <div class="funnel-step-box">
-                <div class="funnel-step-num">Stage 4</div>
-                <div class="funnel-step-name">Gate 3: Mutant Killed</div>
-                <div id="funnel-g3" class="funnel-step-val">15</div>
-                <div class="funnel-step-pct">100.0% Kill Rate</div>
-              </div>
-              <div class="funnel-step-box" style="background: var(--canvas-default); border-color: var(--success-border);">
-                <div class="funnel-step-num" style="color: var(--success-fg);">Verified Suite</div>
-                <div class="funnel-step-name" style="color: var(--success-fg);">Benchmark Tasks</div>
-                <div id="funnel-verified" class="funnel-step-val" style="color: var(--success-fg);">15</div>
-                <div class="funnel-step-pct" style="color: var(--success-fg);">Passed Gates 1-3</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">Multi-LLM Benchmark Leaderboard (60 Blind Evaluations)</span>
-            <span class="pill">Stratified Suite: 15 Tasks</span>
-          </div>
+      <!-- Pass@1 Breakdown Matrices -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; margin-bottom: 20px;">
+        <div class="card" style="margin-bottom: 0;">
+          <div class="card-header"><span class="card-title">Pass@1 by Behavioral Archetype</span><span class="pill">5 Archetypes</span></div>
           <div class="table-container">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Evaluated LLM Family</th>
-                  <th class="num">Pass@1 (%)</th>
-                  <th class="num">Regression-Free (%)</th>
-                  <th class="num">Regression Break (%)</th>
-                  <th class="num">Syntax Valid (%)</th>
-                  <th class="num">Avg Latency</th>
-                  <th class="num">Avg Tokens</th>
+                  <th>Archetype</th>
+                  <th class="num">Claude 3.5</th>
+                  <th class="num">GPT-4o</th>
+                  <th class="num">Gemini 2.5</th>
+                  <th class="num">GPT-4o-mini</th>
                 </tr>
               </thead>
-              <tbody id="leaderboard-tbody"></tbody>
+              <tbody id="matrix-arch-tbody"></tbody>
             </table>
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 20px; margin-bottom: 20px;">
-          <div class="card" style="margin-bottom: 0;">
-            <div class="card-header"><span class="card-title">Pass@1 by Behavioral Archetype</span><span class="pill">5 Archetypes</span></div>
-            <div class="table-container">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Archetype</th>
-                    <th class="num">Claude 3.5</th>
-                    <th class="num">GPT-4o</th>
-                    <th class="num">Gemini 2.5</th>
-                    <th class="num">GPT-4o-mini</th>
-                  </tr>
-                </thead>
-                <tbody id="matrix-arch-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card" style="margin-bottom: 0;">
-            <div class="card-header"><span class="card-title">Pass@1 by Difficulty Tier</span><span class="pill">Stratified</span></div>
-            <div class="table-container">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Difficulty Tier</th>
-                    <th class="num">Claude 3.5</th>
-                    <th class="num">GPT-4o</th>
-                    <th class="num">Gemini 2.5</th>
-                    <th class="num">GPT-4o-mini</th>
-                  </tr>
-                </thead>
-                <tbody id="matrix-tier-tbody"></tbody>
-              </table>
-            </div>
+        <div class="card" style="margin-bottom: 0;">
+          <div class="card-header"><span class="card-title">Pass@1 by Difficulty Tier</span><span class="pill">Easy / Medium / Hard</span></div>
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Difficulty</th>
+                  <th class="num">Claude 3.5</th>
+                  <th class="num">GPT-4o</th>
+                  <th class="num">Gemini 2.5</th>
+                  <th class="num">GPT-4o-mini</th>
+                </tr>
+              </thead>
+              <tbody id="matrix-tier-tbody"></tbody>
+            </table>
           </div>
         </div>
+      </div>
 
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm9 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM6.92 6.085c.081-.16.19-.299.34-.398.145-.097.371-.187.74-.187.28 0 .514.08.674.207.16.129.25.312.25.543 0 .288-.13.56-.343.772l-.76.761c-.347.348-.571.745-.571 1.267v.25a.75.75 0 0 0 1.5 0v-.25c0-.18.068-.328.218-.478l.76-.761c.477-.478.896-1.12.896-1.811 0-.67-.282-1.24-.744-1.611C9.43 3.619 8.766 3.5 8 3.5c-.752 0-1.42.128-1.9.448-.472.314-.775.776-.893 1.353a.75.75 0 0 0 1.468.303c.045-.22.146-.38.245-.519Z"></path></svg>
-              System Limitations
-            </div>
-            <span class="pill pill-warning">Scope &amp; Bounds</span>
+      <!-- Model Patch Inspector -->
+      <div class="card">
+        <div class="card-header">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span class="card-title">Model Patch Inspector</span>
+            <select id="task-selector" class="filter-select" style="min-width: 280px;"></select>
           </div>
-          <div class="card-body">
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
-              <div style="background: var(--canvas-subtle); padding: 14px; border-radius: 6px; border: 1px solid var(--border-default);">
-                <div style="font-weight: 600; font-size: 13px; color: var(--fg-default); margin-bottom: 6px;">1. Local AST Mutation Scope</div>
-                <div style="font-size: 12px; color: var(--fg-muted); line-height: 1.6;">
-                  Operator and return mutations enforce local conditional coverage (&ge;80% kill threshold). They do not detect architectural issues, memory leaks, or algorithmic regressions.
-                </div>
-              </div>
-              <div style="background: var(--canvas-subtle); padding: 14px; border-radius: 6px; border: 1px solid var(--border-default);">
-                <div style="font-weight: 600; font-size: 13px; color: var(--fg-default); margin-bottom: 6px;">2. Tier 3 Hard Task Invariant Collisions</div>
-                <div style="font-size: 12px; color: var(--fg-muted); line-height: 1.6;">
-                  Multi-method edits in <code>tier_3_hard</code> span parser state machines and lifecycle hooks, increasing conflicts with existing <code>pallets/click</code> regression suites.
-                </div>
-              </div>
-              <div style="background: var(--canvas-subtle); padding: 14px; border-radius: 6px; border: 1px solid var(--border-default);">
-                <div style="font-weight: 600; font-size: 13px; color: var(--fg-default); margin-bottom: 6px;">3. Target Repository Domain Scope</div>
-                <div style="font-size: 12px; color: var(--fg-muted); line-height: 1.6;">
-                  Pinning to <code>pallets/click</code> exercises synchronous CLI parsing, formatting, and type coercion rather than async event loops or network I/O.
-                </div>
-              </div>
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <button class="btn btn-sm btn-primary model-tab-btn" data-model="gpt-4o">GPT-4o</button>
+            <button class="btn btn-sm btn-secondary model-tab-btn" data-model="gpt-4o-mini">GPT-4o-mini</button>
+            <button class="btn btn-sm btn-secondary model-tab-btn" data-model="claude-3-5-sonnet">Claude 3.5 Sonnet</button>
+            <button class="btn btn-sm btn-secondary model-tab-btn" data-model="gemini-2.5-pro">Gemini 2.5 Pro</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <span id="bench-model-verdict" class="pill pill-success">PASS@1: PASSED</span>
+              <span id="bench-model-regr" class="pill pill-success">0 Regressions</span>
+            </div>
+            <div style="display: flex; gap: 16px; font-family: var(--font-mono); font-size: 12px;">
+              <div>Latency: <strong id="bench-model-latency">0.0s</strong></div>
+              <div>Tokens: <strong id="bench-model-tokens">0</strong></div>
+            </div>
+          </div>
+          <div id="bench-model-error" class="inline-notice warning" style="display: none; margin-top: 0; margin-bottom: 12px;"></div>
+          <details style="font-size: 12px; color: var(--fg-muted); margin-bottom: 12px;">
+            <summary style="cursor: pointer; font-weight: 600; color: var(--accent-fg);">Inspect Blind Prompt Payload</summary>
+            <pre id="bench-prompt-preview" class="code-block" style="margin-top: 8px; max-height: 160px;">Loading prompt preview...</pre>
+          </details>
+          <div id="bench-model-diff" class="diff-viewer" style="max-height: 360px; overflow-y: auto;"></div>
+        </div>
+      </div>
+
+      <!-- System Limitations Notice -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">System Limitations</span>
+          <span class="pill pill-warning">Scope &amp; Bounds</span>
+        </div>
+        <div class="card-body">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px;">
+            <div style="background: var(--canvas-subtle); padding: 12px; border-radius: 6px; border: 1px solid var(--border-default);">
+              <div style="font-weight: 600; font-size: 13px; margin-bottom: 4px;">1. Local AST Mutation Scope</div>
+              <div style="font-size: 12px; color: var(--fg-muted);">Operator and return mutations test local branch coverage (&ge;80% kill threshold), not memory leaks or concurrency bugs.</div>
+            </div>
+            <div style="background: var(--canvas-subtle); padding: 12px; border-radius: 6px; border: 1px solid var(--border-default);">
+              <div style="font-weight: 600; font-size: 13px; margin-bottom: 4px;">2. Hard-Tier Multi-Method Trade-offs</div>
+              <div style="font-size: 12px; color: var(--fg-muted);">Hard tasks span parser state machines and context hooks, increasing regression collisions with existing Click tests.</div>
+            </div>
+            <div style="background: var(--canvas-subtle); padding: 12px; border-radius: 6px; border: 1px solid var(--border-default);">
+              <div style="font-weight: 600; font-size: 13px; margin-bottom: 4px;">3. Synchronous CLI Domain</div>
+              <div style="font-size: 12px; color: var(--fg-muted);">Pinning to <code>pallets/click</code> covers synchronous argument parsing, formatting, and type coercion.</div>
             </div>
           </div>
         </div>
@@ -757,15 +746,15 @@
 
   </main>
 
-  <!-- GitHub Actions Live Logs Console Drawer -->
+  <!-- Light Primer Console Drawer -->
   <div id="terminal-drawer" class="terminal-drawer">
-    <div id="terminal-bar-toggle" class="terminal-bar">
+    <div id="console-drawer-header" class="terminal-bar">
       <div style="display: flex; align-items: center;">
         <span id="terminal-indicator" class="terminal-indicator"></span>
-        <span><strong>click-bench logs</strong> &bull; <span id="terminal-runtime-label">Server-Sent Events</span></span>
+        <span><strong>click-bench console</strong> &middot; <span id="terminal-runtime-label">Server-Sent Events</span></span>
       </div>
-      <div style="color: #7d8590; font-size: 11px;">
-        Toggle Logs
+      <div style="color: var(--fg-muted); font-size: 11px;">
+        Toggle Console
       </div>
     </div>
     <div id="terminal-log-entries" class="terminal-body">
@@ -777,7 +766,38 @@
     </div>
   </div>
 
-  <!-- Admin Authentication Modal (GitHub Sudo Password Dialog Style) -->
+  <!-- Quick Guide Modal (4-Step Primer Dialog) -->
+  <dialog id="quick-guide-modal" class="admin-dialog guide-dialog">
+    <div class="admin-dialog-header">
+      <strong style="font-size: 14px; font-weight: 600;">Quick Guide: click-bench-gen</strong>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeQuickGuideModal()">Close</button>
+    </div>
+    <div class="admin-dialog-body">
+      <div class="guide-step-grid">
+        <div class="guide-step-box">
+          <div style="font-weight: 600; font-size: 13px; margin-bottom: 4px;">1. Code &amp; Test Auditor</div>
+          <div style="font-size: 12px; color: var(--fg-muted);">Select a preset or upload <code>.py</code> files, then run 3-Gate checks and AST mutation testing.</div>
+        </div>
+        <div class="guide-step-box">
+          <div style="font-weight: 600; font-size: 13px; margin-bottom: 4px;">2. Feature &amp; Test Generator</div>
+          <div style="font-size: 12px; color: var(--fg-muted);">Filter Click modules by archetype and difficulty, inspect patches, and load them into the Auditor.</div>
+        </div>
+        <div class="guide-step-box">
+          <div style="font-weight: 600; font-size: 13px; margin-bottom: 4px;">3. AST Codebase Explorer</div>
+          <div style="font-size: 12px; color: var(--fg-muted);">Browse all 16 <code>src/click/*.py</code> modules, extracted class methods, and token reduction metrics.</div>
+        </div>
+        <div class="guide-step-box">
+          <div style="font-weight: 600; font-size: 13px; margin-bottom: 4px;">4. Multi-LLM Benchmark Arena</div>
+          <div style="font-size: 12px; color: var(--fg-muted);">Compare Pass@1, regression rates, and generated diffs across GPT-4o, Claude 3.5, and Gemini 2.5.</div>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="closeQuickGuideModal()">Got it</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Admin Authentication Modal -->
   <dialog id="admin-auth-modal" class="admin-dialog">
     <div class="admin-dialog-header">
       <strong style="font-size: 13px; font-weight: 600;">Admin Authentication</strong>

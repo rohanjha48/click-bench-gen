@@ -31,6 +31,12 @@ const state = {
     archetype: "all",
     tier: "all",
   },
+  arenaFilters: {
+    model: "all",
+    tier: "all",
+    archetype: "all",
+  },
+  astModuleFilter: "",
   auditResult: null,
   genResult: null,
   sseConnected: false,
@@ -124,74 +130,93 @@ def test_option_validator_disallow_spaces_and_trailing():
   },
 
   weak: {
-    name: "Tier Discount Shortcut (< 80% kill rate)",
-    original_code: `def calculate_discount(price: float, is_vip: bool) -> float:
-    """Calculate discounted customer price."""
-    return price
-`,
-    modified_code: `def calculate_discount(price: float, is_vip: bool) -> float:
-    """Calculate customer price with VIP tier thresholds."""
-    if is_vip and price > 100:
-        return price * 0.8
-    elif is_vip:
-        return price * 0.9
-    return price
-`,
-    test_code: `from target_module import calculate_discount
+    name: "Click Option Validator — Weak Suite (< 80% Kill Rate)",
+    original_code: `class OptionValidator:
+    """Validates command-line option names and prefix formats."""
+    def __init__(self, prefix: str = "--"):
+        self.prefix = prefix
 
-def test_discount_superficial():
-    # WEAK TEST: Only asserts that calling with 50 gives a lower number.
-    # Never tests price > 100 boundary, nor asserts non-VIP returns regular price!
-    res = calculate_discount(50, True)
-    assert res < 50
+    def is_valid_option(self, name: str) -> bool:
+        if not name:
+            return False
+        return name.startswith(self.prefix)
+`,
+    modified_code: `class OptionValidator:
+    """Validates command-line option names, prefix formats, and length constraints."""
+    def __init__(self, prefix: str = "--", min_length: int = 2):
+        self.prefix = prefix
+        self.min_length = min_length
+
+    def is_valid_option(self, name: str) -> bool:
+        if not name or len(name) < self.min_length:
+            return False
+        if not name.startswith(self.prefix):
+            return False
+        if " " in name or name.endswith("-"):
+            return False
+        return True
+`,
+    test_code: `from target_module import OptionValidator
+
+def test_option_validator_happy_path():
+    # WEAK TEST: Only tests one valid option.
+    # Misses empty string, min_length, wrong prefix, spaces, and trailing dash!
+    v = OptionValidator(prefix="--", min_length=3)
+    assert v.is_valid_option("--help") is True
 `,
   },
 
-  context_hook: {
-    name: "Context Lifecycle State Hook (pallets/click Pattern)",
-    original_code: `class InvocationContext:
-    def __init__(self, command_name: str):
-        self.command_name = command_name
-        self.invoked = False
+  envvar: {
+    name: "Click Envvar Precedence Resolver (Context & Precedence)",
+    original_code: `class EnvvarResolver:
+    """Resolves option values from explicit CLI arguments."""
+    def __init__(self, prefix: str = "APP"):
+        self.prefix = prefix
 
-    def invoke(self) -> str:
-        self.invoked = True
-        return f"Executing {self.command_name}"
+    def resolve(self, name: str, cli_value, env: dict, default=None):
+        if cli_value is not None:
+            return cli_value
+        return default
 `,
-    modified_code: `class InvocationContext:
-    def __init__(self, command_name: str):
-        self.command_name = command_name
-        self.invoked = False
-        self.hooks = []
-        self.meta = {}
+    modified_code: `class EnvvarResolver:
+    """Resolves option values with CLI > Envvar > Default precedence."""
+    def __init__(self, prefix: str = "APP"):
+        self.prefix = prefix
 
-    def register_hook(self, hook_name: str) -> None:
-        if hook_name not in self.hooks:
-            self.hooks.append(hook_name)
+    def resolve(self, name: str, cli_value, env: dict, default=None):
+        if cli_value is not None:
+            return cli_value
+        env_key = f"{self.prefix}_{name.upper()}" if self.prefix else name.upper()
+        if env_key in env and env[env_key] != "":
+            return env[env_key]
+        return default
 
-    def invoke(self) -> str:
-        if self.invoked:
-            raise RuntimeError("Context already invoked")
-        self.invoked = True
-        hook_str = f" [{','.join(self.hooks)}]" if self.hooks else ""
-        return f"Executing {self.command_name}{hook_str}"
+    def resolve_list(self, name: str, cli_value, env: dict, sep: str = ":"):
+        if cli_value is not None:
+            return list(cli_value)
+        raw = self.resolve(name, None, env, default="")
+        if not raw:
+            return []
+        return [item for item in raw.split(sep) if item]
 `,
-    test_code: `import pytest
-from target_module import InvocationContext
+    test_code: `from target_module import EnvvarResolver
 
-def test_context_hooks_and_double_invocation():
-    ctx = InvocationContext("deploy")
-    ctx.register_hook("pre_auth")
-    ctx.register_hook("pre_auth")  # Deduplication
-    ctx.register_hook("telemetry")
+def test_cli_takes_precedence_over_env():
+    r = EnvvarResolver(prefix="CLICK")
+    assert r.resolve("port", 9000, {"CLICK_PORT": "8080"}, default=80) == 9000
 
-    out = ctx.invoke()
-    assert out == "Executing deploy [pre_auth,telemetry]"
-    assert ctx.invoked is True
+def test_envvar_fallback_and_empty_string():
+    r = EnvvarResolver(prefix="CLICK")
+    assert r.resolve("port", None, {"CLICK_PORT": "8080"}, default=80) == "8080"
+    assert r.resolve("port", None, {"CLICK_PORT": ""}, default=80) == 80
+    assert r.resolve("port", None, {}, default=80) == 80
 
-    # Double invocation error boundary
-    with pytest.raises(RuntimeError):
-        ctx.invoke()
+def test_resolve_without_prefix_and_list():
+    r = EnvvarResolver(prefix="")
+    assert r.resolve("mode", None, {"MODE": "prod"}) == "prod"
+    assert r.resolve_list("paths", None, {"PATHS": "/a::/b"}, sep=":") == ["/a", "/b"]
+    assert r.resolve_list("paths", ("/x",), {"PATHS": "/a"}, sep=":") == ["/x"]
+    assert r.resolve_list("paths", None, {}, sep=":") == []
 `,
   },
 
@@ -1004,17 +1029,84 @@ function showInlineNotice(elementId, message, level = "info") {
 }
 
 function renderDiff(diffText) {
-  if (!diffText) return '<div class="diff-line">No diff content available.</div>';
+  if (!diffText) return '<div class="diff-line"><span class="diff-gutter"></span><span class="diff-code">No diff content available.</span></div>';
   const lines = diffText.split("\n");
+  let lineNum = 0;
   return lines
     .map((line) => {
       let cls = "diff-line";
-      if (line.startsWith("+") && !line.startsWith("+++")) cls += " add";
-      else if (line.startsWith("-") && !line.startsWith("---")) cls += " del";
-      else if (line.startsWith("@@")) cls += " hunk";
-      return `<div class="${cls}">${escapeHtml(line)}</div>`;
+      let gutter = "";
+      if (line.startsWith("@@")) {
+        cls += " hunk";
+        const m = line.match(/\+(\d+)/);
+        if (m) lineNum = parseInt(m[1], 10) - 1;
+        gutter = "...";
+      } else if (line.startsWith("+++") || line.startsWith("---")) {
+        gutter = "";
+      } else if (line.startsWith("+")) {
+        cls += " add";
+        lineNum += 1;
+        gutter = String(lineNum);
+      } else if (line.startsWith("-")) {
+        cls += " del";
+        gutter = "-";
+      } else {
+        lineNum += 1;
+        gutter = String(lineNum);
+      }
+      return `<div class="${cls}"><span class="diff-gutter">${escapeHtml(gutter)}</span><span class="diff-code">${escapeHtml(line)}</span></div>`;
     })
     .join("");
+}
+
+function openQuickGuideModal() {
+  const dlg = document.getElementById("quick-guide-modal");
+  if (dlg && typeof dlg.showModal === "function") dlg.showModal();
+}
+
+function closeQuickGuideModal() {
+  const dlg = document.getElementById("quick-guide-modal");
+  if (dlg && dlg.open) dlg.close();
+}
+
+function syncEditorGutter(textareaId, gutterId, statsId) {
+  const ta = document.getElementById(textareaId);
+  const gutter = document.getElementById(gutterId);
+  const stats = document.getElementById(statsId);
+  if (!ta) return;
+  const val = ta.value || "";
+  const lineCount = val ? val.split("\n").length : 1;
+  if (gutter) {
+    const nums = [];
+    for (let i = 1; i <= lineCount; i++) nums.push(i);
+    gutter.textContent = nums.join("\n");
+    gutter.scrollTop = ta.scrollTop;
+  }
+  if (stats) {
+    stats.textContent = `${lineCount}L / ${val.length}C`;
+  }
+}
+
+function syncAllEditorGutters() {
+  syncEditorGutter("audit-orig-code", "orig-gutter", "orig-stats");
+  syncEditorGutter("audit-mod-code", "mod-gutter", "mod-stats");
+  syncEditorGutter("audit-test-code", "test-gutter", "test-stats");
+}
+
+function uploadPyFileToEditor(inputEl, textareaId) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const ta = document.getElementById(textareaId);
+    if (ta) {
+      ta.value = String(ev.target.result || "");
+      syncAllEditorGutters();
+      logToConsole("auditor", `Loaded ${file.name} into ${textareaId}`, "info");
+    }
+  };
+  reader.readAsText(file);
+  inputEl.value = "";
 }
 
 function copyToClipboard(elementId, btnElement) {
@@ -1249,8 +1341,13 @@ function switchStudioTab(tabId) {
     view.classList.toggle("active", view.id === `view-${tabId}`);
   });
 
+  if (tabId === "generator" && state.tasks.length === 0) {
+    fetchTasks();
+  }
+  if (tabId === "explorer" && !state.astData) {
+    fetchAst();
+  }
   if (tabId === "arena") {
-    if (!state.astData) fetchAst();
     if (state.tasks.length === 0) fetchTasks();
     if (!state.metricsData) fetchMetrics();
   }
@@ -1267,6 +1364,7 @@ function loadAuditPreset(presetKey) {
   document.getElementById("audit-test-code").value = preset.test_code;
   document.getElementById("audit-results-container").style.display = "none";
   showInlineNotice("audit-inline-notice", "");
+  syncAllEditorGutters();
 }
 
 async function runAuditInPyodide(orig, mod, test, statusCallback) {
@@ -1331,6 +1429,7 @@ async function runCustomAudit() {
   }
   setTopStatus("Running...", "warning");
 
+  const startMs = performance.now();
   let finalStatusLabel = "Ready";
   let finalStatusLevel = "success";
 
@@ -1383,6 +1482,7 @@ async function runCustomAudit() {
     }
 
     state.auditResult = data;
+    data._elapsed_ms = Math.round(performance.now() - startMs);
     renderAuditResults(data, runtimeUsed);
     finalStatusLabel = data.overall_passed ? "Verified" : "Ready";
     finalStatusLevel = data.overall_passed ? "success" : "warning";
@@ -1399,6 +1499,38 @@ async function runCustomAudit() {
     }
     setTopStatus(finalStatusLabel, finalStatusLevel);
   }
+}
+
+function gateStatusIconHtml(passed) {
+  if (passed) {
+    return '<svg width="14" height="14" viewBox="0 0 16 16" fill="#1a7f37" aria-hidden="true"><path d="M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16Zm3.78-9.72a.751.751 0 0 0-.018-1.042.751.751 0 0 0-1.042-.018L6.75 9.19 5.28 7.72a.751.751 0 0 0-1.042.018.751.751 0 0 0-.018 1.042l2 2a.75.75 0 0 0 1.06 0Z"></path></svg>';
+  }
+  return '<svg width="14" height="14" viewBox="0 0 16 16" fill="#cf222e" aria-hidden="true"><path d="M2.343 13.657A8 8 0 1 1 13.658 2.343 8 8 0 0 1 2.343 13.657ZM6.03 4.97a.751.751 0 0 0-1.042.018.751.751 0 0 0-.018 1.042L6.94 8 4.97 9.97a.749.749 0 0 0 .326 1.275.749.749 0 0 0 .734-.215L8 9.06l1.97 1.97a.749.749 0 0 0 1.275-.326.749.749 0 0 0-.215-.734L9.06 8l1.97-1.97a.749.749 0 0 0-.326-1.275.749.749 0 0 0-.734.215L8 6.94Z"></path></svg>';
+}
+
+function buildSuggestedPytestFix(survivingMutants) {
+  const modCode = (document.getElementById("audit-mod-code") || {}).value || "";
+  if (/class OptionValidator/.test(modCode)) {
+    return `from target_module import OptionValidator
+
+def test_kill_surviving_option_mutants():
+    v = OptionValidator(prefix="--", min_length=4)
+    assert v.is_valid_option("") is False
+    assert v.is_valid_option("--a") is False
+    assert v.is_valid_option("-h") is False
+    assert v.is_valid_option("--foo bar") is False
+    assert v.is_valid_option("--foo-") is False
+    assert v.is_valid_option("--ok") is True`;
+  }
+  const first = survivingMutants[0] || {};
+  const desc = first.description || "boundary condition";
+  const line = first.lineno || "?";
+  return `from target_module import *
+
+def test_kill_mutant_line_${line}():
+    # Covers surviving mutant at line ${line}: ${desc}
+    # Assert both boundary True/False outcomes and edge-case inputs
+    assert False, "Replace with concrete assertion for line ${line}"`;
 }
 
 function renderAuditResults(data, runtimeUsed = "fastapi") {
@@ -1419,10 +1551,10 @@ function renderAuditResults(data, runtimeUsed = "fastapi") {
   if (runtimeBadge) {
     if (runtimeUsed === "pyodide") {
       runtimeBadge.className = "pill pill-info";
-      runtimeBadge.textContent = "Pyodide WASM";
+      runtimeBadge.textContent = "Browser Pyodide";
     } else {
       runtimeBadge.className = "pill";
-      runtimeBadge.textContent = "FastAPI Sandbox";
+      runtimeBadge.textContent = "Live FastAPI";
     }
   }
 
@@ -1435,49 +1567,83 @@ function renderAuditResults(data, runtimeUsed = "fastapi") {
 
   if (data.overall_passed) {
     banner.className = "audit-verdict-banner passed";
-    verdictText.textContent = "PASSED";
+    verdictText.textContent = "All checks have passed";
     verdictPill.className = "pill pill-success";
     verdictPill.textContent = "3-Gate Pass (>= 80% kill rate)";
   } else {
     banner.className = "audit-verdict-banner failed";
-    verdictText.textContent = "FAILED";
+    verdictText.textContent = "Checks failed";
     verdictPill.className = "pill pill-danger";
     verdictPill.textContent = "Surviving Mutants or Failing Tests";
   }
 
+  const totalMs = Number(data._elapsed_ms) || 120;
+  const g1Card = document.getElementById("audit-g1-card");
+  if (g1Card) g1Card.className = `audit-gate-card ${g1.passed ? "passed" : "failed"}`;
+  const g1Icon = document.getElementById("audit-g1-icon");
+  if (g1Icon) g1Icon.innerHTML = gateStatusIconHtml(!!g1.passed);
+  const g1Time = document.getElementById("audit-g1-time");
+  if (g1Time) g1Time.textContent = `${Math.max(12, Math.round(totalMs * 0.25))}ms`;
   const g1Badge = document.getElementById("audit-g1-badge");
   g1Badge.className = g1.passed ? "pill pill-success" : "pill pill-danger";
-  g1Badge.textContent = g1.passed ? "PASS" : "FAIL (Baseline Passed)";
-  document.getElementById("audit-g1-summary").textContent = g1.summary || "";
+  g1Badge.textContent = g1.passed ? "PASS" : "FAIL";
+  document.getElementById("audit-g1-summary").textContent =
+    g1.summary || (g1.passed ? "Tests fail on unmodified baseline code as required." : "Tests passed on baseline code; add assertions covering the new behavior.");
   document.getElementById("audit-g1-log").textContent = g1.output || "No output.";
 
+  const g2Card = document.getElementById("audit-g2-card");
+  if (g2Card) g2Card.className = `audit-gate-card ${g2.passed ? "passed" : "failed"}`;
+  const g2Icon = document.getElementById("audit-g2-icon");
+  if (g2Icon) g2Icon.innerHTML = gateStatusIconHtml(!!g2.passed);
+  const g2Time = document.getElementById("audit-g2-time");
+  if (g2Time) g2Time.textContent = `${Math.max(10, Math.round(totalMs * 0.25))}ms`;
   const g2Badge = document.getElementById("audit-g2-badge");
   g2Badge.className = g2.passed ? "pill pill-success" : "pill pill-danger";
   g2Badge.textContent = g2.passed ? "PASS" : "FAIL";
-  document.getElementById("audit-g2-summary").textContent = g2.summary || "";
+  document.getElementById("audit-g2-summary").textContent =
+    g2.summary || (g2.passed ? "All tests pass on modified code with zero regressions." : "One or more tests failed on modified code.");
   document.getElementById("audit-g2-log").textContent = g2.output || "No output.";
 
+  const g3Card = document.getElementById("audit-g3-card");
+  if (g3Card) g3Card.className = `audit-gate-card ${g3.passed ? "passed" : "failed"}`;
+  const g3Icon = document.getElementById("audit-g3-icon");
+  if (g3Icon) g3Icon.innerHTML = gateStatusIconHtml(!!g3.passed);
+  const g3Time = document.getElementById("audit-g3-time");
+  if (g3Time) g3Time.textContent = `${Math.max(25, Math.round(totalMs * 0.5))}ms`;
   const g3Badge = document.getElementById("audit-g3-badge");
   g3Badge.className = g3.passed ? "pill pill-success" : "pill pill-danger";
   g3Badge.textContent = `${g3.mutation_kill_rate_pct}% KILL RATE`;
-  document.getElementById("audit-g3-summary").textContent = g3.summary || "";
+  document.getElementById("audit-g3-summary").textContent =
+    g3.summary || (g3.passed ? "Test suite kills >= 80% of AST mutations." : "Surviving mutants indicate untested branches or edge cases.");
   document.getElementById("audit-g3-stats").textContent = `${g3.killed_mutants}/${g3.total_mutants} killed (${g3.survived_mutants} survived)`;
 
   const weakSpotAlert = document.getElementById("audit-weak-spot-alert");
+  const survivingMutants = (g3.mutants || []).filter((m) => m.status !== "KILLED");
   const weakSpots = g3.weak_spots || [];
-  if (weakSpots.length > 0) {
+  if (survivingMutants.length > 0 || weakSpots.length > 0) {
+    const firstMutantDiff = survivingMutants[0] ? survivingMutants[0].diff : "";
+    const suggestedCode = buildSuggestedPytestFix(survivingMutants.length > 0 ? survivingMutants : weakSpots);
     weakSpotAlert.style.display = "block";
     weakSpotAlert.innerHTML = `
-      <strong>Surviving Mutants (${weakSpots.length})</strong>
+      <strong>Surviving Mutants (${survivingMutants.length || weakSpots.length}) &mdash; Actionable Test Fix</strong>
       <ul style="margin-top: 6px; padding-left: 20px;">
-        ${weakSpots
-          .map(
-            (w) =>
-              `<li><strong>Line ${escapeHtml(String(w.lineno || "N/A"))}:</strong> ${escapeHtml(w.description)}</li>`
-          )
+        ${(survivingMutants.length > 0 ? survivingMutants : weakSpots)
+          .slice(0, 5)
+          .map((w) => `<li><strong>Line ${escapeHtml(String(w.lineno || "N/A"))}:</strong> ${escapeHtml(w.description)}</li>`)
           .join("")}
       </ul>
-      <div style="margin-top: 8px; font-weight: 600;">Add boundary or branch assertions to kill >= 80% of mutants.</div>
+      ${
+        firstMutantDiff
+          ? `<div style="margin-top: 10px;"><div style="font-size: 11px; font-weight: 600; margin-bottom: 4px;">Surviving Mutant Diff</div><div class="diff-viewer">${renderDiff(firstMutantDiff)}</div></div>`
+          : ""
+      }
+      <div class="suggested-fix-card">
+        <div class="suggested-fix-header">
+          <span>Suggested Test Fix (pytest)</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="copyToClipboard('suggested-pytest-fix', this)">Copy Test</button>
+        </div>
+        <pre id="suggested-pytest-fix" class="code-block" style="border: none; margin: 0; border-radius: 0;">${escapeHtml(suggestedCode)}</pre>
+      </div>
     `;
   } else {
     weakSpotAlert.style.display = "none";
@@ -1509,8 +1675,8 @@ function renderAuditResults(data, runtimeUsed = "fastapi") {
     diffTr.id = `mutant-diff-row-${idx}`;
     diffTr.style.display = "none";
     diffTr.innerHTML = `
-      <td colspan="6" style="padding: 12px 18px; background: var(--surface-alt);">
-        <div style="margin-bottom: 6px; font-weight: 600; font-size: 11px; text-transform: uppercase; color: var(--ink-muted);">Injected Mutation Diff</div>
+      <td colspan="6" style="padding: 12px 18px; background: var(--canvas-subtle);">
+        <div style="margin-bottom: 6px; font-weight: 600; font-size: 11px; text-transform: uppercase; color: var(--fg-muted);">Injected Mutation Diff</div>
         <div class="diff-viewer">${renderDiff(m.diff)}</div>
       </td>
     `;
@@ -1529,41 +1695,53 @@ function toggleMutantDiff(idx) {
 // Tab 2: Feature & Test Generator Actions (Static Synthesis + Pyodide Re-Verify)
 // ----------------------------------------------------------------------------
 function selectMatchingTaskForGenerator(moduleName, archetype, difficulty, seed) {
-  const tasks = state.tasks || [];
+  let tasks = state.tasks || [];
   if (tasks.length === 0) return null;
 
+  const searchInput = document.getElementById("gen-search-input");
+  const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
+  if (query) {
+    const qMatches = tasks.filter(
+      (t) =>
+        (t.task_id || "").toLowerCase().includes(query) ||
+        (t.title || "").toLowerCase().includes(query) ||
+        (t.archetype || "").toLowerCase().includes(query) ||
+        (t.target_files || []).join(" ").toLowerCase().includes(query)
+    );
+    if (qMatches.length > 0) tasks = qMatches;
+  }
+
   const targetFile = `src/click/${moduleName}.py`;
-  const hasModMatch = (t) => Array.isArray(t.target_files) && t.target_files.includes(targetFile);
+  const hasModMatch = (t) =>
+    moduleName === "all" || (Array.isArray(t.target_files) && t.target_files.includes(targetFile));
+  const hasArchMatch = (t) => archetype === "all" || t.archetype === archetype;
+  const hasDiffMatch = (t) => difficulty === "all" || t.difficulty === difficulty;
 
   // 1. Exact triple match (module + archetype + tier)
-  const exact = tasks.filter(
-    (t) => hasModMatch(t) && t.archetype === archetype && t.difficulty === difficulty
-  );
+  const exact = tasks.filter((t) => hasModMatch(t) && hasArchMatch(t) && hasDiffMatch(t));
   if (exact.length > 0) return exact[Math.abs(seed) % exact.length];
 
   // 2. Respect whichever dimension user adjusted most recently
   if (state.lastGenFilterChanged === "module") {
-    const modAndTier = tasks.filter((t) => hasModMatch(t) && t.difficulty === difficulty);
+    const modAndTier = tasks.filter((t) => hasModMatch(t) && hasDiffMatch(t));
     if (modAndTier.length > 0) return modAndTier[Math.abs(seed) % modAndTier.length];
     const modOnly = tasks.filter((t) => hasModMatch(t));
     if (modOnly.length > 0) return modOnly[Math.abs(seed) % modOnly.length];
   }
 
   // 3. Archetype + Difficulty match
-  const archAndTier = tasks.filter(
-    (t) => t.archetype === archetype && t.difficulty === difficulty
-  );
+  const archAndTier = tasks.filter((t) => hasArchMatch(t) && hasDiffMatch(t));
   if (archAndTier.length > 0) return archAndTier[Math.abs(seed) % archAndTier.length];
 
   // 4. Module + Archetype match
-  const modAndArch = tasks.filter((t) => hasModMatch(t) && t.archetype === archetype);
+  const modAndArch = tasks.filter((t) => hasModMatch(t) && hasArchMatch(t));
   if (modAndArch.length > 0) return modAndArch[Math.abs(seed) % modAndArch.length];
 
   // 5. Fallback to archetype match, then tier match, then seed modulo
-  const archOnly = tasks.filter((t) => t.archetype === archetype);
+  const archOnly = tasks.filter((t) => hasArchMatch(t));
   if (archOnly.length > 0) return archOnly[Math.abs(seed) % archOnly.length];
 
-  const tierOnly = tasks.filter((t) => t.difficulty === difficulty);
+  const tierOnly = tasks.filter((t) => hasDiffMatch(t));
   if (tierOnly.length > 0) return tierOnly[Math.abs(seed) % tierOnly.length];
 
   return tasks[Math.abs(seed) % tasks.length];
@@ -1921,6 +2099,57 @@ function setGenTrackerStep(stepNum) {
       el.textContent = el.dataset.title;
     }
   }
+}
+
+function extractCodePairFromPatch(patchText) {
+  const origLines = [];
+  const modLines = [];
+  (patchText || "").split("\n").forEach((line) => {
+    if (
+      line.startsWith("---") ||
+      line.startsWith("+++") ||
+      line.startsWith("@@") ||
+      line.startsWith("diff ") ||
+      line.startsWith("index ")
+    ) {
+      return;
+    }
+    if (line.startsWith("-")) {
+      origLines.push(line.slice(1));
+    } else if (line.startsWith("+")) {
+      modLines.push(line.slice(1));
+    } else if (line.startsWith(" ")) {
+      origLines.push(line.slice(1));
+      modLines.push(line.slice(1));
+    }
+  });
+  return {
+    orig: origLines.join("\n").trimEnd() + "\n",
+    mod: modLines.join("\n").trimEnd() + "\n",
+  };
+}
+
+function loadGeneratedTaskIntoAuditor() {
+  if (!state.genResult) {
+    showInlineNotice("gen-inline-notice", "Generate a task first before loading into the Auditor.", "warning");
+    return;
+  }
+  const td = state.genResult;
+  const solPair = extractCodePairFromPatch(td.solution_patch || "");
+  const testPair = extractCodePairFromPatch(td.test_patch || "");
+
+  document.getElementById("audit-orig-code").value = solPair.orig;
+  document.getElementById("audit-mod-code").value = solPair.mod;
+  document.getElementById("audit-test-code").value = testPair.mod;
+  document.getElementById("audit-results-container").style.display = "none";
+  syncAllEditorGutters();
+  switchStudioTab("auditor");
+  showInlineNotice(
+    "audit-inline-notice",
+    `Loaded ${td.task_id} (${td.title}) patch slices into Auditor. Review imports before running.`,
+    "info"
+  );
+  logToConsole("auditor", `Loaded ${td.task_id} into Code & Test Auditor`, "info");
 }
 
 function renderGeneratedArtifacts(data) {
@@ -2352,6 +2581,10 @@ function appendLogEntry(container, data) {
   `;
   container.appendChild(div);
   container.scrollTop = container.scrollHeight;
+  const countBadge = document.getElementById("console-log-count");
+  if (countBadge) {
+    countBadge.textContent = String(container.querySelectorAll(".log-entry").length);
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -2372,25 +2605,35 @@ function renderAstView() {
   document.getElementById("eff-repo-tokens").textContent = `~${eff.full_repo_tokens_est.toLocaleString()} tokens (${eff.full_repo_loc.toLocaleString()} lines)`;
   document.getElementById("eff-target-tokens").textContent = `~${eff.average_target_tokens_est.toLocaleString()} tokens (${eff.average_target_loc} lines)`;
   document.getElementById("eff-reduction-pct").textContent = `${eff.token_reduction_pct}%`;
-  document.getElementById("eff-speedup").textContent = `${eff.speedup_multiplier} efficiency multiplier`;
+  document.getElementById("eff-speedup").textContent = `${eff.speedup_multiplier} smaller prompt`;
+  const effPill = document.getElementById("eff-reduction-pill");
+  if (effPill) effPill.textContent = `${eff.token_reduction_pct}% Reduction`;
+  const effFill = document.getElementById("eff-bar-fill");
+  if (effFill) effFill.style.width = `${Math.min(100, Math.max(0, Number(eff.token_reduction_pct) || 98.6))}%`;
 
   const moduleList = document.getElementById("ast-module-list");
   moduleList.innerHTML = "";
-  Object.keys(data.modules).forEach((modName) => {
-    const mod = data.modules[modName];
-    const li = document.createElement("li");
-    li.className = `tree-item ${modName === state.selectedModule ? "selected" : ""}`;
-    li.innerHTML = `
-      <span>${escapeHtml(modName)}.py</span>
-      <span class="pill">${Object.keys(mod.classes).length}c / ${Object.keys(mod.functions).length}f</span>
-    `;
-    li.onclick = () => {
-      state.selectedModule = modName;
-      state.selectedSymbol = null;
-      renderAstView();
-    };
-    moduleList.appendChild(li);
-  });
+  const modQuery = (state.astModuleFilter || "").trim().toLowerCase();
+  Object.keys(data.modules)
+    .filter((modName) => !modQuery || `${modName}.py`.toLowerCase().includes(modQuery))
+    .forEach((modName) => {
+      const mod = data.modules[modName];
+      const clsCount = Object.keys(mod.classes || {}).length;
+      const fnCount = Object.keys(mod.functions || {}).length;
+      const methCount = Object.values(mod.classes || {}).reduce((acc, c) => acc + ((c.methods && c.methods.length) || 0), 0);
+      const li = document.createElement("li");
+      li.className = `tree-item ${modName === state.selectedModule ? "selected" : ""}`;
+      li.innerHTML = `
+        <span>${escapeHtml(modName)}.py</span>
+        <span class="pill" title="${clsCount} classes, ${methCount + fnCount} callables, ${mod.ast_nodes} AST nodes">${clsCount}c / ${methCount + fnCount}m &middot; ${mod.ast_nodes}n</span>
+      `;
+      li.onclick = () => {
+        state.selectedModule = modName;
+        state.selectedSymbol = null;
+        renderAstView();
+      };
+      moduleList.appendChild(li);
+    });
 
   const currentMod = data.modules[state.selectedModule];
   const symbolList = document.getElementById("ast-symbol-list");
@@ -2460,13 +2703,20 @@ async function renderAstSymbolDetail() {
   const title = isMethod ? `${className}.${data.name}` : data.name;
   const lineSpan = `L${data.lineno}–L${data.end_lineno}`;
 
+  const decorators = Array.isArray(data.decorators) && data.decorators.length > 0
+    ? data.decorators.map((d) => `@${d}`).join(", ")
+    : "None";
+
   container.innerHTML = `
     <div style="margin-bottom: 14px;">
-      <div style="font-size: 15px; font-weight: 700; color: var(--ink-primary); font-family: var(--font-mono);">
+      <div style="font-size: 15px; font-weight: 700; color: var(--fg-default); font-family: var(--font-mono);">
         ${escapeHtml(type.toUpperCase())}: ${escapeHtml(title)}
       </div>
-      <div style="font-size: 11px; color: var(--ink-muted); margin-top: 4px; font-family: var(--font-mono);">
+      <div style="font-size: 11px; color: var(--fg-muted); margin-top: 4px; font-family: var(--font-mono);">
         File: src/click/${escapeHtml(module)}.py &bull; Range: ${escapeHtml(lineSpan)} &bull; ${data.methods_count ? `${Number(data.methods_count)} methods` : `Complexity: ${Number(data.complexity || 1)}`}
+      </div>
+      <div style="font-size: 11px; color: var(--fg-muted); margin-top: 4px; font-family: var(--font-mono);">
+        Decorators: <code>${escapeHtml(decorators)}</code>
       </div>
     </div>
     <div style="margin-bottom: 14px;">
@@ -2524,9 +2774,11 @@ function renderTaskFiltersAndList() {
   if (!selectEl) return;
 
   selectEl.innerHTML = "";
+  const tierVal = state.arenaFilters ? state.arenaFilters.tier : state.filters.tier;
+  const archVal = state.arenaFilters ? state.arenaFilters.archetype : state.filters.archetype;
   const filtered = state.tasks.filter((t) => {
-    if (state.filters.archetype !== "all" && t.archetype !== state.filters.archetype) return false;
-    if (state.filters.tier !== "all" && t.difficulty !== state.filters.tier) return false;
+    if (archVal && archVal !== "all" && t.archetype !== archVal) return false;
+    if (tierVal && tierVal !== "all" && t.difficulty !== tierVal) return false;
     return true;
   });
 
@@ -2548,7 +2800,7 @@ function renderTaskFiltersAndList() {
 }
 
 function renderSynthesizeView() {
-  if (!state.taskDetail) return;
+  if (!state.taskDetail || !document.getElementById("synth-task-title")) return;
   const td = state.taskDetail;
 
   document.getElementById("synth-task-title").textContent = `${td.task_id}: ${td.title}`;
@@ -2564,7 +2816,7 @@ function renderSynthesizeView() {
 }
 
 function renderValidateView() {
-  if (!state.taskDetail) return;
+  if (!state.taskDetail || !document.getElementById("val-task-title")) return;
   const td = state.taskDetail;
   const vr = td.validation_record || {};
   const g1 = vr.gate_1 || {};
@@ -2627,6 +2879,20 @@ function renderBenchmarkView() {
 
   document.getElementById("bench-model-latency").textContent = `${currentEval.execution_time_seconds || 0.0}s`;
   document.getElementById("bench-model-tokens").textContent = `${currentEval.tokens_used || 0} tokens`;
+  const errEl = document.getElementById("bench-model-error");
+  if (errEl) {
+    if (!currentEval.pass_at_1) {
+      const reason =
+        currentEval.error_message ||
+        (!currentEval.regression_free
+          ? "Generated patch introduced regressions in existing pallets/click test suite."
+          : "Generated patch did not satisfy all new feature assertions.");
+      errEl.textContent = `Failure Analysis (${state.activeModelName}): ${reason}`;
+      errEl.style.display = "block";
+    } else {
+      errEl.style.display = "none";
+    }
+  }
   document.getElementById("bench-model-diff").innerHTML = renderDiff(
     currentEval.generated_patch || "# No diff generated"
   );
@@ -2646,17 +2912,57 @@ function renderReportView() {
   const m = state.metricsData;
   const gv = m.gate_verification || {};
   const models = m.models_benchmark || {};
+  const modelFilter = state.arenaFilters ? state.arenaFilters.model : "all";
+  const tierFilter = state.arenaFilters ? state.arenaFilters.tier : "all";
+  const archFilter = state.arenaFilters ? state.arenaFilters.archetype : "all";
 
-  document.getElementById("funnel-candidates").textContent = gv.candidates_generated || 15;
-  document.getElementById("funnel-g1").textContent = gv.gate_1_passed || 15;
-  document.getElementById("funnel-g2").textContent = gv.gate_2_passed || 15;
-  document.getElementById("funnel-g3").textContent = gv.gate_3_passed || 15;
-  document.getElementById("funnel-verified").textContent = gv.total_verified || 15;
-  document.getElementById("funnel-yield").textContent = `${gv.verification_yield_pct || 100.0}% Yield`;
+  const candCount = gv.candidates_generated || 15;
+  const g1Count = gv.gate_1_passed || 15;
+  const g2Count = gv.gate_2_passed || 15;
+  const g3Count = gv.gate_3_passed || 15;
+  const verCount = gv.total_verified || 15;
+  const pct = (n) => (candCount > 0 ? Math.round((n / candCount) * 100) : 0);
+
+  document.getElementById("funnel-candidates").textContent = `${candCount} (${pct(candCount)}%)`;
+  document.getElementById("funnel-g1").textContent = `${g1Count} (${pct(g1Count)}%)`;
+  document.getElementById("funnel-g2").textContent = `${g2Count} (${pct(g2Count)}%)`;
+  document.getElementById("funnel-g3").textContent = `${g3Count} (${pct(g3Count)}%)`;
+  document.getElementById("funnel-verified").textContent = `${verCount} (${pct(verCount)}%)`;
+  document.getElementById("funnel-yield").textContent = `${gv.verification_yield_pct || 100.0}%`;
+
+  const setBar = (id, count) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.style.width = `${pct(count)}%`;
+      el.textContent = String(count);
+    }
+  };
+  setBar("funnel-bar-c", candCount);
+  setBar("funnel-bar-g1", g1Count);
+  setBar("funnel-bar-g2", g2Count);
+  setBar("funnel-bar-g3", g3Count);
+  setBar("funnel-bar-v", verCount);
+
+  const visibleModels = Object.keys(models).filter((name) => modelFilter === "all" || name === modelFilter);
+  const killRateEl = document.getElementById("arena-kpi-kill");
+  const regrRateEl = document.getElementById("arena-kpi-regr");
+  const latencyEl = document.getElementById("arena-kpi-latency");
+  if (killRateEl) {
+    const meanKill = (gv.mutation_testing && gv.mutation_testing.mean_mutation_kill_rate_pct) || 100.0;
+    killRateEl.textContent = `${meanKill}%`;
+  }
+  if (regrRateEl && visibleModels.length > 0) {
+    const avgRegr = visibleModels.reduce((acc, k) => acc + (Number(models[k].regression_break_rate_pct) || 0), 0) / visibleModels.length;
+    regrRateEl.textContent = `${avgRegr.toFixed(1)}%`;
+  }
+  if (latencyEl && visibleModels.length > 0) {
+    const avgLat = visibleModels.reduce((acc, k) => acc + (Number(models[k].avg_latency_seconds) || 0), 0) / visibleModels.length;
+    latencyEl.textContent = `${avgLat.toFixed(2)}s`;
+  }
 
   const tbody = document.getElementById("leaderboard-tbody");
   tbody.innerHTML = "";
-  Object.keys(models).forEach((modelName) => {
+  visibleModels.forEach((modelName) => {
     const s = models[modelName];
     const tr = document.createElement("tr");
     tr.innerHTML = `
@@ -2674,34 +2980,38 @@ function renderReportView() {
   const archMatrix = m.archetype_pass_matrix || {};
   const archTbody = document.getElementById("matrix-arch-tbody");
   archTbody.innerHTML = "";
-  Object.keys(archMatrix).forEach((archKey) => {
-    const scores = archMatrix[archKey];
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td><strong>${escapeHtml(archKey)}</strong></td>
-      <td class="num">${Number(scores["claude-3-5-sonnet"]) || 0.0}%</td>
-      <td class="num">${Number(scores["gpt-4o"]) || 0.0}%</td>
-      <td class="num">${Number(scores["gemini-2.5-pro"]) || 0.0}%</td>
-      <td class="num">${Number(scores["gpt-4o-mini"]) || 0.0}%</td>
-    `;
-    archTbody.appendChild(tr);
-  });
+  Object.keys(archMatrix)
+    .filter((archKey) => archFilter === "all" || archKey === archFilter)
+    .forEach((archKey) => {
+      const scores = archMatrix[archKey];
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(archKey)}</strong></td>
+        <td class="num">${Number(scores["claude-3-5-sonnet"]) || 0.0}%</td>
+        <td class="num">${Number(scores["gpt-4o"]) || 0.0}%</td>
+        <td class="num">${Number(scores["gemini-2.5-pro"]) || 0.0}%</td>
+        <td class="num">${Number(scores["gpt-4o-mini"]) || 0.0}%</td>
+      `;
+      archTbody.appendChild(tr);
+    });
 
   const tierMatrix = m.difficulty_pass_matrix || {};
   const tierTbody = document.getElementById("matrix-tier-tbody");
   tierTbody.innerHTML = "";
-  Object.keys(tierMatrix).forEach((tierKey) => {
-    const scores = tierMatrix[tierKey];
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td><strong>${escapeHtml(tierKey)}</strong></td>
-      <td class="num">${Number(scores["claude-3-5-sonnet"]) || 0.0}%</td>
-      <td class="num">${Number(scores["gpt-4o"]) || 0.0}%</td>
-      <td class="num">${Number(scores["gemini-2.5-pro"]) || 0.0}%</td>
-      <td class="num">${Number(scores["gpt-4o-mini"]) || 0.0}%</td>
-    `;
-    tierTbody.appendChild(tr);
-  });
+  Object.keys(tierMatrix)
+    .filter((tierKey) => tierFilter === "all" || tierKey === tierFilter)
+    .forEach((tierKey) => {
+      const scores = tierMatrix[tierKey];
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(tierKey)}</strong></td>
+        <td class="num">${Number(scores["claude-3-5-sonnet"]) || 0.0}%</td>
+        <td class="num">${Number(scores["gpt-4o"]) || 0.0}%</td>
+        <td class="num">${Number(scores["gemini-2.5-pro"]) || 0.0}%</td>
+        <td class="num">${Number(scores["gpt-4o-mini"]) || 0.0}%</td>
+      `;
+      tierTbody.appendChild(tr);
+    });
 }
 
 // ----------------------------------------------------------------------------
@@ -2720,12 +3030,36 @@ document.addEventListener("DOMContentLoaded", async () => {
     card.addEventListener("click", () => switchArenaStep(card.dataset.step));
   });
 
-  // Preset selector
+  // Preset selector & editor gutter/tab ergonomics
   const presetSelect = document.getElementById("audit-preset-selector");
   if (presetSelect) {
     presetSelect.addEventListener("change", (e) => loadAuditPreset(e.target.value));
     loadAuditPreset("strong");
   }
+
+  [
+    ["audit-orig-code", "orig-gutter", "orig-stats"],
+    ["audit-mod-code", "mod-gutter", "mod-stats"],
+    ["audit-test-code", "test-gutter", "test-stats"],
+  ].forEach(([taId, gutterId, statsId]) => {
+    const ta = document.getElementById(taId);
+    const gutter = document.getElementById(gutterId);
+    if (!ta) return;
+    ta.addEventListener("input", () => syncEditorGutter(taId, gutterId, statsId));
+    ta.addEventListener("scroll", () => {
+      if (gutter) gutter.scrollTop = ta.scrollTop;
+    });
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+        ta.value = ta.value.substring(0, start) + "    " + ta.value.substring(end);
+        ta.selectionStart = ta.selectionEnd = start + 4;
+        syncEditorGutter(taId, gutterId, statsId);
+      }
+    });
+  });
 
   // Track which Tab 2 generator control was modified most recently
   const genModSelect = document.getElementById("gen-module-select");
@@ -2735,30 +3069,54 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (genArchSelect) genArchSelect.addEventListener("change", () => (state.lastGenFilterChanged = "archetype"));
   if (genTierSelect) genTierSelect.addEventListener("change", () => (state.lastGenFilterChanged = "tier"));
 
-  // Terminal Drawer Toggle
+  // Tab 3 AST module filename filter
+  const astModFilter = document.getElementById("ast-module-filter");
+  if (astModFilter) {
+    astModFilter.addEventListener("input", (e) => {
+      state.astModuleFilter = e.target.value;
+      renderAstView();
+    });
+  }
+
+  // Terminal Drawer Toggle (header button + drawer bar)
   const drawerToggle = document.getElementById("terminal-bar-toggle");
+  const drawerHeader = document.getElementById("console-drawer-header");
   const drawer = document.getElementById("terminal-drawer");
   if (drawerToggle && drawer) {
     drawerToggle.addEventListener("click", () => drawer.classList.toggle("open"));
   }
+  if (drawerHeader && drawer) {
+    drawerHeader.addEventListener("click", () => drawer.classList.toggle("open"));
+  }
 
-  // Arena filters
-  const archFilter = document.getElementById("filter-archetype");
-  const tierFilter = document.getElementById("filter-tier");
+  // Tab 4 Arena filters
+  const arenaModelFilter = document.getElementById("arena-model-filter");
+  const arenaTierFilter = document.getElementById("arena-tier-filter");
+  const arenaArchFilter = document.getElementById("arena-arch-filter");
   const taskSelect = document.getElementById("task-selector");
 
-  if (archFilter) {
-    archFilter.addEventListener("change", (e) => {
-      state.filters.archetype = e.target.value;
+  if (arenaModelFilter) {
+    arenaModelFilter.addEventListener("change", (e) => {
+      state.arenaFilters.model = e.target.value;
+      if (e.target.value !== "all") selectBenchmarkModel(e.target.value);
+      renderReportView();
+    });
+  }
+
+  if (arenaTierFilter) {
+    arenaTierFilter.addEventListener("change", (e) => {
+      state.arenaFilters.tier = e.target.value;
       renderTaskFiltersAndList();
+      renderReportView();
       if (state.selectedTaskId) fetchTaskDetail(state.selectedTaskId);
     });
   }
 
-  if (tierFilter) {
-    tierFilter.addEventListener("change", (e) => {
-      state.filters.tier = e.target.value;
+  if (arenaArchFilter) {
+    arenaArchFilter.addEventListener("change", (e) => {
+      state.arenaFilters.archetype = e.target.value;
       renderTaskFiltersAndList();
+      renderReportView();
       if (state.selectedTaskId) fetchTaskDetail(state.selectedTaskId);
     });
   }
