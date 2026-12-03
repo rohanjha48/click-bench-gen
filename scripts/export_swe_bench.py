@@ -61,9 +61,9 @@ def export_swe_bench_jsonl(project_root: Path | None = None) -> List[Path]:
 
     lines: List[str] = []
     for tdir in task_dirs:
-        spec_path = tdir / "specification.md"
-        test_path = tdir / "test.patch"
-        sol_path = tdir / "solution.patch"
+        spec_path = tdir / "instruction.md" if (tdir / "instruction.md").exists() else (tdir / "specification.md")
+        test_path = (tdir / "tests" / "test.patch") if (tdir / "tests" / "test.patch").exists() else (tdir / "test.patch")
+        sol_path = (tdir / "solution" / "solution.patch") if (tdir / "solution" / "solution.patch").exists() else (tdir / "solution.patch")
         if not (spec_path.exists() and test_path.exists() and sol_path.exists()):
             continue
 

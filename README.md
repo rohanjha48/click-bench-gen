@@ -1,84 +1,69 @@
 # click-bench-gen
 
-`click-bench-gen` extracts AST anchors from `pallets/click` (`8.1.7`, commit `874ca2b`), synthesizes 15 feature-development tasks across 5 behavioral archetypes and 3 difficulty tiers, verifies candidates through a 4-gate security and correctness pipeline (Gate 0–3), and benchmarks LLMs on the verified suite.
+`click-bench-gen` extracts AST anchors from `pallets/click` (`8.1.7`, commit `874ca2b`), synthesizes 15 Harbor `0.25.*`-compliant feature-development tasks across 5 behavioral archetypes and 3 difficulty tiers, verifies candidates through a 4-gate security and correctness pipeline (Gate 0–3), exports `innodata_click_eval_v1.jsonl`, and publishes a decoupled static DevTool viewer in `./public`.
 
 ---
 
-## Architecture: Decoupled Local Factory & Static Viewer
+## Architecture: Decoupled Local Harbor Factory & Cloudflare Static Viewer
 
-`click-bench-gen` separates heavy sandbox execution from static web hosting:
+`click-bench-gen` separates container/worktree execution from static web hosting:
 
-1. **Local Execution Factory (Workstation / CI / Docker):**
-   - Runs `click-bench` CLI, `git worktree` sandboxes, `pytest` suites, AST mutation testing, and the FastAPI server (`click-bench serve`).
-   - Configured via `Dockerfile` (Python 3.11-slim, non-root `appuser`, `git`, `patch`).
-2. **Cloudflare Workers Static Viewer (`./public`):**
-   - Configured via `wrangler.jsonc` (`"assets": { "directory": "./public" }`) with zero server-side Python dependencies.
-   - Serves precomputed JSON snapshots (`public/data/*.json`) and runs in-browser Python 3.12 verification via Pyodide WebAssembly when `/api/*` routes are absent.
+1. **Local Execution Factory (Workstation / CI / Docker + Harbor `0.25.*`):**
+   - Emits Harbor `0.25.*` task directories (`instruction.md`, `task.toml` schema `1.4`, `environment/Dockerfile`, `solution/solve.sh`, `solution/solution.patch`, `tests/test.sh`, `tests/test.patch`, `tests/fail_to_pass.json`, `tests/pass_to_pass.json`).
+   - Runs `harbor run` (`nop` baseline and `oracle` solution/mutant) when Docker is available, with automatic `GitWorktreeSandbox` + `pytest` fallback when Docker is unavailable.
+2. **Cloudflare Workers Static DevTool Viewer (`./public`):**
+   - Configured via `wrangler.jsonc` (`"assets": { "directory": "./public" }`) with zero server-side Python or Docker dependencies.
+   - Renders the Executive Scorecard, 15-task Verification Grid, `Download JSONL Benchmark` CTA, and side-by-side Diff Exploit Modal (`solution.patch` vs. `mutant.patch`) from static `./data/*.json` snapshots.
 
 ---
 
 ## 4-Gate Verification Pipeline (Gate 0–3)
 
-Every candidate task passes four sequential gates before promotion to `artifacts/verified/`:
-
 | Gate | Name | Enforcement |
 |------|------|-------------|
-| **Gate 0** | `ASTSecurityScanner` (`security.py`) | Parses `solution.patch` and `test.patch` via `ast` before `git worktree` or `pytest`. Blocks dangerous imports (`os`, `subprocess`, `shutil`, `socket`, `ctypes`, `pickle`, `importlib`, `urllib`, `http`, `requests`, etc.), unsafe builtins (`eval`, `exec`, `compile`, `__import__`), dunder `getattr`/`setattr`/`delattr`, write-mode `open()`, and attribute escapes (`__subclasses__`, `__globals__`, `__builtins__`, `__code__`, `__bases__`). |
-| **Gate 1** | Fail-to-Pass (F2P) | Applies `test.patch` to unmodified `pallets/click`. New feature tests must fail; existing Click tests must pass. |
-| **Gate 2** | Solvability & Regression | Applies `solution.patch` + `test.patch`. New feature tests and the Click regression suite must both pass. |
-| **Gate 3** | AST Mutation Kill | Injects targeted AST mutations into modified lines. Feature tests must fail (kill the mutant). |
-
-Each verified task stores a standardized `validation_record.json` proof containing `gate_0_security`, `gate_1_fail_to_pass`, `gate_2_solvability_regression`, and `gate_3_mutation_kill`.
+| **Gate 0** | `ASTSecurityScanner` (`security.py`) | Parses `solution.patch` and `test.patch` via `ast` before any container or sandbox run. Blocks dangerous imports (`os`, `subprocess`, `shutil`, `socket`, `ctypes`, `pickle`, `importlib`, `urllib`, `http`, `requests`, `pty`), unsafe builtins (`eval`, `exec`, `compile`, `__import__`), dunder reflection, write-mode `open()`, and attribute escapes (`__subclasses__`, `__globals__`, `__builtins__`, `__code__`, `__bases__`). |
+| **Gate 1** | Harbor `nop` Baseline (`reward == 0.0`) | Runs `harbor run -p <task_dir> -a nop -k 1` (or worktree baseline check). New feature tests must fail (`reward = 0.0`) while existing Click regression tests pass. |
+| **Gate 2** | Harbor `oracle` Solution (`reward == 1.0`) | Runs `harbor run -p <task_dir> -a oracle -k 1` (or worktree solution check). All `fail_to_pass` and `pass_to_pass` tests must pass (`reward = 1.0`). |
+| **Gate 3** | AST Mutation Kill (`reward < 1.0`) | `ASTMutator` (`mutator.py`) injects targeted logical defects on `solution.patch` lines (`==` ↔ `!=`, `<` ↔ `<=`, `>` ↔ `>=`, `return True` → `return None`, `@click.pass_context` stripping) and verifies `test.patch` catches the flaw (`mutation_kill_rate >= 0.80`). |
 
 ---
 
 ## 5-Archetype Behavioral Stratification (`--seed 42`)
 
-`task_001`–`task_015` are deterministically stratified (3 tasks per archetype across `tier_1_easy`, `tier_2_medium`, `tier_3_hard`):
+| Tasks | Archetype | `pallets/click` Scope |
+|-------|-----------|-----------------------|
+| `task_001`–`task_003` | `custom_param_type` | Custom `click.ParamType` subclasses (`convert()`) parsing fake AWS ARNs and raising `BadParameter` |
+| `task_004`–`task_006` | `context_passing` | Nested `Group` / `Command` hierarchies using `@click.pass_context` and `ctx.obj` mock DB sessions |
+| `task_007`–`task_009` | `shell_completion` | Custom `shell_complete(ctx, param, incomplete)` handlers returning `CompletionItem` objects |
+| `task_010`–`task_012` | `error_formatting` | `ClickException` / `UsageError` subclasses overriding `format_message()` and `show()` with `click.style` |
+| `task_013`–`task_015` | `lifecycle_hooks` | `Option` / `Argument` `callback(ctx, param, value)` hooks for normalization, cross-param checks, and `ctx.abort()` |
 
-| Tasks | Archetype | Scope |
-|-------|-----------|-------|
-| `task_001`–`task_003` | `envvar_precedence` | Context and environment variable resolution (`envvar`, `auto_envvar_prefix`, `default_map`) |
-| `task_004`–`task_006` | `custom_param_type` | Custom `ParamType.convert()` coercion, validation, and `BadParameter` handling |
-| `task_007`–`task_009` | `parameter_constraints` | Option/Argument arity, `nargs`, `multiple`, `required`, and callback constraints |
-| `task_010`–`task_012` | `error_help_formatting` | `ClickException`, `UsageError`, and `HelpFormatter` output structure |
-| `task_013`–`task_015` | `completion_lifecycle` | `ShellComplete` candidate generation and `Group`/`Context` lifecycle callbacks |
+---
+
+## SWE-bench JSONL Export (`innodata_click_eval_v1.jsonl`)
+
+`scripts/export_swe_bench.py` merges `artifacts/verified/task_001`–`task_015` into `artifacts/reports/innodata_click_eval_v1.jsonl` and `public/innodata_click_eval_v1.jsonl` with exact keys:
+
+```json
+{"task_id": "task_001", "instruction": "...", "base_commit": "<40_char_sha>", "test_patch": "...", "reference_patch": "..."}
+```
 
 ---
 
 ## Quickstart
 
-Install editable dependencies (Python 3.11+):
-
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
-```
 
-Run the full pipeline (`init` -> `generate` -> `validate` -> `benchmark` -> `report`):
-
-```bash
+# Run full 15-task synthesis, Gate 0-3 verification, benchmark, and report
 click-bench pipeline --count 15 --seed 42
-```
 
-Start the local FastAPI workbench (`http://127.0.0.1:8000`):
-
-```bash
-click-bench serve --port 8000
-```
-
-Build the standalone static bundle and deploy to Cloudflare Workers:
-
-```bash
+# Export JSONL and build Cloudflare static bundle in ./public
+python3 scripts/export_swe_bench.py
 python3 scripts/build_static.py
-npx wrangler deploy
+
+# Run test suite
+pytest -v
 ```
-
-Run the unit and integration test suite:
-
-```bash
-pytest -v tests/test_pipeline.py
-```
-
-Set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY` in `.env` (see `.env.example`) to benchmark live provider APIs; unset providers use deterministic seeded runs.

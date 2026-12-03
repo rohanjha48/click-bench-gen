@@ -23,6 +23,7 @@ from click_bench.security import (
     build_clean_subprocess_env,
     redact_secrets,
 )
+from click_bench.synthesizer import write_harbor_task_package
 
 
 class GitWorktreeSandbox:
@@ -257,6 +258,66 @@ class ThreeGateVerificationEngine:
         self.mutator = ASTCodeMutator(seed=config.seed)
         self.security_scanner = ASTSecurityScanner()
 
+    def _harbor_binary(self) -> Optional[str]:
+        """Return path to harbor CLI binary if available."""
+        return shutil.which("harbor") or (
+            str(Path(sys.executable).parent / "harbor")
+            if (Path(sys.executable).parent / "harbor").exists()
+            else None
+        )
+
+    def _docker_running(self) -> bool:
+        """Check whether Docker daemon is reachable for Harbor container runs."""
+        if not shutil.which("docker"):
+            return False
+        try:
+            res = subprocess.run(
+                ["docker", "info"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            return res.returncode == 0
+        except Exception:
+            return False
+
+    def _run_harbor_cli(
+        self,
+        task_dir: Path,
+        agent: str,
+        out_dir: Path,
+    ) -> Tuple[Optional[float], str]:
+        """Invoke `harbor run` for a task directory and parse reward.txt."""
+        harbor_bin = self._harbor_binary()
+        if not harbor_bin:
+            return None, "harbor CLI not found."
+
+        out_dir.mkdir(parents=True, exist_ok=True)
+        cmd = [
+            harbor_bin,
+            "run",
+            "-p",
+            str(task_dir),
+            "-a",
+            agent,
+            "-k",
+            "1",
+            "-o",
+            str(out_dir),
+            "--no-delete",
+            "-y",
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        reward_files = sorted(out_dir.rglob("reward.txt"))
+        reward_val: Optional[float] = None
+        if reward_files:
+            try:
+                reward_val = float(reward_files[-1].read_text(encoding="utf-8").strip())
+            except ValueError:
+                reward_val = None
+        combined_output = f"{res.stdout}\n{res.stderr}".strip()
+        return reward_val, combined_output
+
     def _run_gate_0(self, candidate: TaskCandidate) -> Dict[str, Any]:
         """Gate 0: Pre-Sandbox AST Security Audit of solution_patch and test_patch."""
         return self.security_scanner.scan_patches(
@@ -429,12 +490,24 @@ class ThreeGateVerificationEngine:
     def _run_gate_1(self, candidate: TaskCandidate) -> GateResult:
         """Gate 1: Baseline Invariance & Fail-to-Pass (F2P).
 
-        Tests:
-        1. Apply test patch to clean baseline.
-        2. Run feature test: MUST FAIL (exit code != 0).
-        3. Run regression tests: MUST PASS (exit code == 0).
+        Uses Harbor CLI (`nop` agent, asserting reward == 0.0) when Docker is running,
+        falling back to isolated GitWorktreeSandbox + pytest otherwise.
         """
         gate_name = "Gate 1: Baseline Invariance & F2P"
+        cand_dir = self.config.candidates_dir / candidate.task_id
+        if cand_dir.exists() and self._harbor_binary() and self._docker_running():
+            out_dir = self.config.worktrees_dir / f"harbor_{candidate.task_id}_g1"
+            reward, out = self._run_harbor_cli(cand_dir, "nop", out_dir)
+            if reward is not None:
+                passed = reward == 0.0
+                return GateResult(
+                    gate_name=gate_name,
+                    passed=passed,
+                    exit_code=0 if passed else 1,
+                    output=f"Harbor nop reward={reward}\n{out[:400]}",
+                    details={"harbor_reward": reward, "mode": "harbor_cli"},
+                )
+
         with GitWorktreeSandbox(self.config.target_repo, self.config.pinned_commit, self.config.worktrees_dir) as sb:
             ok, msg = sb.apply_patch(candidate.test_patch)
             if not ok:
@@ -478,12 +551,24 @@ class ThreeGateVerificationEngine:
     def _run_gate_2(self, candidate: TaskCandidate) -> GateResult:
         """Gate 2: Solution Verification.
 
-        Tests:
-        1. Apply both solution patch and test patch.
-        2. Run feature test: MUST PASS (exit code == 0).
-        3. Run regression tests: MUST PASS (exit code == 0, 0 regressions).
+        Uses Harbor CLI (`oracle` agent, asserting reward == 1.0) when Docker is running,
+        falling back to isolated GitWorktreeSandbox + pytest otherwise.
         """
         gate_name = "Gate 2: Solution Verification"
+        cand_dir = self.config.candidates_dir / candidate.task_id
+        if cand_dir.exists() and self._harbor_binary() and self._docker_running():
+            out_dir = self.config.worktrees_dir / f"harbor_{candidate.task_id}_g2"
+            reward, out = self._run_harbor_cli(cand_dir, "oracle", out_dir)
+            if reward is not None:
+                passed = reward == 1.0
+                return GateResult(
+                    gate_name=gate_name,
+                    passed=passed,
+                    exit_code=0 if passed else 1,
+                    output=f"Harbor oracle reward={reward}\n{out[:400]}",
+                    details={"harbor_reward": reward, "mode": "harbor_cli"},
+                )
+
         with GitWorktreeSandbox(self.config.target_repo, self.config.pinned_commit, self.config.worktrees_dir) as sb:
             ok_sol, msg_sol = sb.apply_patch(candidate.solution_patch)
             if not ok_sol:
@@ -602,22 +687,9 @@ class ThreeGateVerificationEngine:
     def _promote_to_verified(
         self, candidate: TaskCandidate, record: TaskValidationRecord
     ) -> Path:
-        """Save verified task and its validation record into verified_dir."""
+        """Save verified Harbor 0.25.* task package and validation proof into verified_dir."""
         verified_task_dir = self.config.verified_dir / candidate.task_id
-        verified_task_dir.mkdir(parents=True, exist_ok=True)
-
-        (verified_task_dir / "task.json").write_text(
-            candidate.model_dump_json(indent=2), encoding="utf-8"
-        )
-        (verified_task_dir / "specification.md").write_text(
-            candidate.specification, encoding="utf-8"
-        )
-        (verified_task_dir / "solution.patch").write_text(
-            candidate.solution_patch, encoding="utf-8"
-        )
-        (verified_task_dir / "test.patch").write_text(
-            candidate.test_patch, encoding="utf-8"
-        )
+        write_harbor_task_package(verified_task_dir, candidate, self.config.pinned_commit)
         (verified_task_dir / "validation_record.json").write_text(
             record.model_dump_json(indent=2), encoding="utf-8"
         )

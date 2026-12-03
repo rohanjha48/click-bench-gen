@@ -1406,21 +1406,102 @@ def test_preflight_callback_aborts_and_respects_resilient_parsing():
         return text[:end_idx] + insertion + text[end_idx:]
 
     def save_candidate(self, candidate: TaskCandidate) -> Path:
-        """Persist candidate task artifacts into candidates_dir."""
+        """Persist candidate task artifacts in Harbor 0.25.* format into candidates_dir."""
         task_dir = self.config.candidates_dir / candidate.task_id
-        task_dir.mkdir(parents=True, exist_ok=True)
+        return write_harbor_task_package(task_dir, candidate, self.config.pinned_commit)
 
-        (task_dir / "task.json").write_text(
-            candidate.model_dump_json(indent=2), encoding="utf-8"
-        )
-        (task_dir / "specification.md").write_text(
-            candidate.specification, encoding="utf-8"
-        )
-        (task_dir / "solution.patch").write_text(
-            candidate.solution_patch, encoding="utf-8"
-        )
-        (task_dir / "test.patch").write_text(
-            candidate.test_patch, encoding="utf-8"
-        )
 
-        return task_dir
+def write_harbor_task_package(
+    task_dir: Path,
+    candidate: TaskCandidate,
+    base_commit: str,
+) -> Path:
+    """Write a complete Harbor 0.25.* task directory structure."""
+    env_dir = task_dir / "environment"
+    sol_dir = task_dir / "solution"
+    tests_dir = task_dir / "tests"
+    env_dir.mkdir(parents=True, exist_ok=True)
+    sol_dir.mkdir(parents=True, exist_ok=True)
+    tests_dir.mkdir(parents=True, exist_ok=True)
+
+    (task_dir / "instruction.md").write_text(candidate.specification, encoding="utf-8")
+    (task_dir / "task.json").write_text(candidate.model_dump_json(indent=2), encoding="utf-8")
+
+    task_toml = f'''schema_version = "1.4"
+
+[metadata]
+task_id = "{candidate.task_id}"
+archetype = "{candidate.archetype.value}"
+difficulty = "{candidate.difficulty.value}"
+seed = {candidate.seed}
+repo_url = "https://github.com/pallets/click.git"
+base_commit = "{base_commit}"
+license = "BSD-3-Clause"
+
+[verifier]
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 900.0
+
+[environment]
+build_timeout_sec = 600.0
+'''
+    (task_dir / "task.toml").write_text(task_toml, encoding="utf-8")
+
+    dockerfile = f'''FROM python:3.11-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends git patch \\
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+RUN git clone https://github.com/pallets/click.git /app \\
+    && git checkout {base_commit} \\
+    && pip install --no-cache-dir -e . pytest
+'''
+    (env_dir / "Dockerfile").write_text(dockerfile, encoding="utf-8")
+
+    solve_sh = '''#!/bin/bash
+set -euo pipefail
+cd /app
+git apply --whitespace=nowarn /solution/solution.patch
+'''
+    solve_sh_path = sol_dir / "solve.sh"
+    solve_sh_path.write_text(solve_sh, encoding="utf-8")
+    solve_sh_path.chmod(0o755)
+    (sol_dir / "solution.patch").write_text(candidate.solution_patch, encoding="utf-8")
+
+    test_sh = '''#!/bin/bash
+set -u
+mkdir -p /logs/verifier
+cd /app
+if ! git apply --whitespace=nowarn /tests/test.patch; then
+    echo 0 > /logs/verifier/reward.txt
+    exit 1
+fi
+F2P_TESTS=$(python3 -c 'import json; print(" ".join(json.load(open("/tests/fail_to_pass.json"))))')
+P2P_TESTS=$(python3 -c 'import json; print(" ".join(json.load(open("/tests/pass_to_pass.json"))))')
+if pytest -q $F2P_TESTS $P2P_TESTS; then
+    echo 1 > /logs/verifier/reward.txt
+    exit 0
+else
+    echo 0 > /logs/verifier/reward.txt
+    exit 1
+fi
+'''
+    test_sh_path = tests_dir / "test.sh"
+    test_sh_path.write_text(test_sh, encoding="utf-8")
+    test_sh_path.chmod(0o755)
+    (tests_dir / "test.patch").write_text(candidate.test_patch, encoding="utf-8")
+
+    fail_to_pass = [candidate.test_file_path]
+    pass_to_pass = [
+        "tests/test_basic.py",
+        "tests/test_arguments.py",
+        "tests/test_options.py",
+        "tests/test_context.py",
+    ]
+    (tests_dir / "fail_to_pass.json").write_text(json.dumps(fail_to_pass, indent=2), encoding="utf-8")
+    (tests_dir / "pass_to_pass.json").write_text(json.dumps(pass_to_pass, indent=2), encoding="utf-8")
+
+    return task_dir

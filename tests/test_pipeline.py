@@ -543,7 +543,7 @@ def test_build_static_and_deployment_configs(config):
 
     app_js_text = (public_dir / "app.js").read_text(encoding="utf-8")
     assert "openProofModal" in app_js_text
-    assert "MUTATED OPERATOR" in app_js_text
+    assert "AST MUTATED LINE" in app_js_text
     assert "./data/tasks.json" in app_js_text
 
 
@@ -812,6 +812,62 @@ def test_ast_mutator_hard_logical_flaws():
     mut_dec, desc_dec, _ = mutator.mutate_source(src_dec, "dec.py", strategy="decorator_strip")
     assert "pass_context" not in mut_dec
     assert "Stripped decorator" in desc_dec
+
+
+def test_harbor_task_package_and_cli_rewards(config, tmp_path, monkeypatch):
+    """Verify Harbor 0.25.* task directory layout, Task.from_dir() loading, and CLI reward parsing."""
+    import json
+    import os
+    import subprocess
+    from harbor.models.task.task import Task
+    from click_bench.sandbox import ThreeGateVerificationEngine
+    from click_bench.synthesizer import write_harbor_task_package
+
+    synth = TaskSynthesizer(config)
+    cand = synth.generate_task("task_001", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
+    task_dir = write_harbor_task_package(tmp_path / "task_001", cand, config.pinned_commit)
+
+    assert (task_dir / "instruction.md").exists()
+    assert (task_dir / "task.toml").exists()
+    assert (task_dir / "environment" / "Dockerfile").exists()
+    assert (task_dir / "solution" / "solve.sh").exists()
+    assert os.access(task_dir / "solution" / "solve.sh", os.X_OK)
+    assert (task_dir / "solution" / "solution.patch").exists()
+    assert (task_dir / "tests" / "test.sh").exists()
+    assert os.access(task_dir / "tests" / "test.sh", os.X_OK)
+    assert (task_dir / "tests" / "test.patch").exists()
+    f2p = json.loads((task_dir / "tests" / "fail_to_pass.json").read_text(encoding="utf-8"))
+    p2p = json.loads((task_dir / "tests" / "pass_to_pass.json").read_text(encoding="utf-8"))
+    assert len(f2p) >= 1 and len(p2p) >= 1
+
+    # Validate against Harbor 0.25.* Task model
+    harbor_task = Task(task_dir)
+    assert harbor_task.config.metadata["task_id"] == "task_001"
+    assert harbor_task.config.metadata["base_commit"] == config.pinned_commit
+
+    # Verify ThreeGateVerificationEngine Harbor CLI reward parsing
+    iso_cfg = config.model_copy(
+        update={"candidates_dir": tmp_path, "worktrees_dir": tmp_path / "wt_harbor"}
+    )
+    engine = ThreeGateVerificationEngine(iso_cfg)
+    monkeypatch.setattr(engine, "_harbor_binary", lambda: "harbor")
+    monkeypatch.setattr(engine, "_docker_running", lambda: True)
+
+    def fake_run(cmd, capture_output=True, text=True, timeout=300):
+        out_idx = cmd.index("-o") + 1
+        agent_idx = cmd.index("-a") + 1
+        out_path = Path(cmd[out_idx]) / "trial_1" / "verifier"
+        out_path.mkdir(parents=True, exist_ok=True)
+        reward = "0" if cmd[agent_idx] == "nop" else "1"
+        (out_path / "reward.txt").write_text(reward, encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    g1 = engine._run_gate_1(cand)
+    g2 = engine._run_gate_2(cand)
+    assert g1.passed is True and g1.details["harbor_reward"] == 0.0
+    assert g2.passed is True and g2.details["harbor_reward"] == 1.0
+
 
 
 

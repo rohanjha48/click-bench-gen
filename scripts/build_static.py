@@ -430,9 +430,12 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
                     "kill_rate_pct": (val_record.get("gate_3", {}).get("details") or {}).get("kill_rate_pct", 100.0 if is_verified else 0.0),
                 })
 
-                spec = (tdir / "specification.md").read_text(encoding="utf-8") if (tdir / "specification.md").exists() else c_data.get("specification", "")
-                sol_patch = (tdir / "solution.patch").read_text(encoding="utf-8") if (tdir / "solution.patch").exists() else c_data.get("solution_patch", "")
-                test_patch = (tdir / "test.patch").read_text(encoding="utf-8") if (tdir / "test.patch").exists() else c_data.get("test_patch", "")
+                spec_file = (tdir / "instruction.md") if (tdir / "instruction.md").exists() else (tdir / "specification.md")
+                sol_file = (tdir / "solution" / "solution.patch") if (tdir / "solution" / "solution.patch").exists() else (tdir / "solution.patch")
+                test_file = (tdir / "tests" / "test.patch") if (tdir / "tests" / "test.patch").exists() else (tdir / "test.patch")
+                spec = spec_file.read_text(encoding="utf-8") if spec_file.exists() else c_data.get("specification", "")
+                sol_patch = sol_file.read_text(encoding="utf-8") if sol_file.exists() else c_data.get("solution_patch", "")
+                test_patch = test_file.read_text(encoding="utf-8") if test_file.exists() else c_data.get("test_patch", "")
                 mutant_patch = (tdir / "mutant.patch").read_text(encoding="utf-8") if (tdir / "mutant.patch").exists() else ""
 
                 model_evals = {}

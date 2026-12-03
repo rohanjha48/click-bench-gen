@@ -1041,9 +1041,12 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
         task_data = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
         candidate = TaskCandidate.model_validate(task_data)
 
-        spec = (tdir / "specification.md").read_text(encoding="utf-8") if (tdir / "specification.md").exists() else candidate.specification
-        sol_patch = (tdir / "solution.patch").read_text(encoding="utf-8") if (tdir / "solution.patch").exists() else candidate.solution_patch
-        test_patch = (tdir / "test.patch").read_text(encoding="utf-8") if (tdir / "test.patch").exists() else candidate.test_patch
+        spec_file = (tdir / "instruction.md") if (tdir / "instruction.md").exists() else (tdir / "specification.md")
+        sol_file = (tdir / "solution" / "solution.patch") if (tdir / "solution" / "solution.patch").exists() else (tdir / "solution.patch")
+        test_file = (tdir / "tests" / "test.patch") if (tdir / "tests" / "test.patch").exists() else (tdir / "test.patch")
+        spec = spec_file.read_text(encoding="utf-8") if spec_file.exists() else candidate.specification
+        sol_patch = sol_file.read_text(encoding="utf-8") if sol_file.exists() else candidate.solution_patch
+        test_patch = test_file.read_text(encoding="utf-8") if test_file.exists() else candidate.test_patch
         mutant_patch = (tdir / "mutant.patch").read_text(encoding="utf-8") if (tdir / "mutant.patch").exists() else ""
 
         val_record = {}

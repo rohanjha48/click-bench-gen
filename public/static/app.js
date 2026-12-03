@@ -162,9 +162,9 @@ function renderVerificationTable() {
           </td>
           <td>
             <div class="gates-badge-group">
-              <span class="${g1 ? "gate-badge-pass" : "gate-badge-fail"}">&#10003; Gate 1: F2P</span>
-              <span class="${g2 ? "gate-badge-pass" : "gate-badge-fail"}">&#10003; Gate 2: Regression</span>
-              <span class="${g3 ? "gate-badge-pass" : "gate-badge-fail"}">&#10003; Gate 3: Mutation (${killPct}%)</span>
+              <span class="${g1 ? "gate-badge-pass" : "gate-badge-fail"}">&#10003; Gate 1 (NOP 0.0)</span>
+              <span class="${g2 ? "gate-badge-pass" : "gate-badge-fail"}">&#10003; Gate 2 (Oracle 1.0)</span>
+              <span class="${g3 ? "gate-badge-pass" : "gate-badge-fail"}">&#10003; Gate 3 (Mutant Caught &middot; ${killPct}%)</span>
             </div>
           </td>
           <td style="text-align: right;">
@@ -266,7 +266,7 @@ function renderFallbackDiffHtml(patchText, highlightInfo) {
       }
 
       const tag = isMutated
-        ? '<span class="mutated-tag">MUTATED OPERATOR &mdash; CAUGHT BY GATE 3</span>'
+        ? '<span class="mutated-tag">AST MUTATED LINE &mdash; CAUGHT BY GATE 3</span>'
         : "";
       return `<div class="${cls}"><span class="diff-line-num">${escapeHtml(gutter)}</span><span class="diff-line-text">${escapeHtml(line)}${tag}</span></div>`;
     })
@@ -301,7 +301,7 @@ function renderPatchWithDiff2HtmlOrFallback(containerEl, patchText, highlightInf
             codeCell.classList.add("mutated-operator-line");
             const tag = document.createElement("span");
             tag.className = "mutated-tag";
-            tag.textContent = "MUTATED OPERATOR — CAUGHT BY GATE 3";
+            tag.textContent = "AST MUTATED LINE — CAUGHT BY GATE 3";
             codeCell.appendChild(tag);
           }
         });

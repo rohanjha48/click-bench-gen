@@ -1,5 +1,5 @@
 # Feature-Task Synthesis & 3-Gate Verification Report
-*Generated: 2026-12-03T22:12:50.173170+00:00 | Seed: `42` | Pinned Commit: `874ca2b`*
+*Generated: 2026-12-03T22:28:26.558893+00:00 | Seed: `42` | Pinned Commit: `874ca2b`*
 
 ## 1. Verification Yield Funnel
 
