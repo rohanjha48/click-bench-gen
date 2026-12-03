@@ -530,7 +530,25 @@ def test_build_static_and_deployment_configs(config):
     assert (public_dir / "harbor_click_benchmark.zip").exists()
     assert (project_root / "artifacts" / "reports" / "harbor_click_benchmark.zip").exists()
     assert "diff2html" in html_text
+    assert 'integrity="sha384-' in html_text
+    assert 'crossorigin="anonymous"' in html_text
     assert "diff-exploit-modal" in html_text
+
+    # Verify Cloudflare security headers (_headers) and ZIP SHA-256
+    import hashlib
+    headers_text = (public_dir / "_headers").read_text(encoding="utf-8")
+    assert "frame-ancestors 'none'" in headers_text
+    assert "form-action 'none'" in headers_text
+    assert "upgrade-insecure-requests" in headers_text
+    assert "X-Frame-Options: DENY" in headers_text
+    assert "Cross-Origin-Resource-Policy: same-origin" in headers_text
+    assert "/harbor_click_benchmark.zip" in headers_text
+    assert 'Content-Disposition: attachment; filename="harbor_click_benchmark.zip"' in headers_text
+
+    zip_sha_file = public_dir / "harbor_click_benchmark.zip.sha256"
+    assert zip_sha_file.exists()
+    actual_sha = hashlib.sha256((public_dir / "harbor_click_benchmark.zip").read_bytes()).hexdigest()
+    assert zip_sha_file.read_text(encoding="utf-8").startswith(actual_sha)
 
     # Verify SWE-bench JSONL dataset exported identically to reports and public
     jsonl_reports = project_root / "artifacts" / "reports" / "innodata_click_eval_v1.jsonl"

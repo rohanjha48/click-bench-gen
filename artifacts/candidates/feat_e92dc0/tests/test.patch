@@ -1,0 +1,28 @@
+--- a/tests/test_arn_param_type.py
++++ b/tests/test_arn_param_type.py
+@@ -0,0 +1,25 @@
++import pytest
++import click
++from click.types import ARNParamType
++
++
++def test_arn_param_type_valid_normalization():
++    arn_type = ARNParamType()
++    out = arn_type.convert("ARN:AWS:IAM::123456789012:role/AdminRole", None, None)
++    assert out == "arn:aws:iam::123456789012:role/AdminRole"
++
++
++@pytest.mark.parametrize(
++    "bad_arn",
++    [
++        "not-an-arn",
++        "arn:aws:s3:us-east-1",
++        "arn:azure:s3:us-east-1:123456789012:bucket/data",
++        "arn:aws::us-east-1:123456789012:bucket/data",
++        "arn:aws:s3:us-east-1:123456789012:",
++    ],
++)
++def test_arn_param_type_rejects_malformed(bad_arn):
++    arn_type = ARNParamType()
++    with pytest.raises(click.BadParameter):
++        arn_type.convert(bad_arn, None, None)

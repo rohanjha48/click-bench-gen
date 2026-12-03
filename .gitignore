@@ -2,6 +2,15 @@
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
+credentials.json
+secrets.json
 
 # Python virtual environments & packages
 .venv/

@@ -14,6 +14,7 @@ Generates a fully self-contained ./public directory containing:
   - public/data/sources/<module>.py (for static AST source inspection)
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -541,24 +542,48 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     with zipfile.ZipFile(zip_public, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for tdir in verified_task_dirs:
             for file_path in sorted(tdir.rglob("*")):
-                if file_path.is_file() and "__pycache__" not in file_path.parts:
-                    arcname = f"{tdir.name}/{file_path.relative_to(tdir).as_posix()}"
+                if file_path.is_file() and not file_path.is_symlink() and "__pycache__" not in file_path.parts:
+                    rel_posix = file_path.relative_to(tdir).as_posix()
+                    arcname = f"{tdir.name}/{rel_posix}"
+                    if arcname.startswith("/") or ".." in Path(arcname).parts or "\\" in arcname:
+                        raise ValueError(f"Unsafe archive path detected (Zip-Slip guard): {arcname}")
                     zf.write(file_path, arcname=arcname)
+
+    with zipfile.ZipFile(zip_public, "r") as zf_check:
+        bad_member = zf_check.testzip()
+        if bad_member is not None:
+            raise ValueError(f"Corrupt ZIP member detected: {bad_member}")
+        for member in zf_check.namelist():
+            if member.startswith("/") or ".." in Path(member).parts or "\\" in member:
+                raise ValueError(f"Unsafe ZIP member path detected: {member}")
+
+    zip_sha256 = hashlib.sha256(zip_public.read_bytes()).hexdigest()
     shutil.copy2(zip_public, zip_reports)
-    logger.info("Packaged Harbor benchmark ZIP (%d tasks) -> %s", len(verified_task_dirs), zip_public)
+    reports_sha256 = hashlib.sha256(zip_reports.read_bytes()).hexdigest()
+    if reports_sha256 != zip_sha256:
+        raise ValueError("ZIP SHA-256 mismatch between public/ and artifacts/reports/")
+
+    sha_line = f"{zip_sha256}  harbor_click_benchmark.zip\n"
+    (public_dir / "harbor_click_benchmark.zip.sha256").write_text(sha_line, encoding="utf-8")
+    (cfg.reports_dir / "harbor_click_benchmark.zip.sha256").write_text(sha_line, encoding="utf-8")
+    logger.info("Packaged Harbor benchmark ZIP (%d tasks, sha256=%s) -> %s", len(verified_task_dirs), zip_sha256[:12], zip_public)
 
     # 9. Emit Cloudflare static security headers (_headers)
     cf_headers = "\n".join([
         "/*",
-        "  X-Content-Type-Options: nosniff",
+        "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
         "  X-Frame-Options: DENY",
-        "  X-XSS-Protection: 1; mode=block",
+        "  X-Content-Type-Options: nosniff",
         "  Referrer-Policy: strict-origin-when-cross-origin",
-        "  Permissions-Policy: camera=(), microphone=(), geolocation=()",
+        "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+        "  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload",
         "  Cross-Origin-Opener-Policy: same-origin",
-        "  X-Permitted-Cross-Domain-Policies: none",
-        "  Strict-Transport-Security: max-age=31536000; includeSubDomains",
-        "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self'; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';",
+        "  Cross-Origin-Resource-Policy: same-origin",
+        "",
+        "/harbor_click_benchmark.zip",
+        "  Content-Type: application/zip",
+        '  Content-Disposition: attachment; filename="harbor_click_benchmark.zip"',
+        "  X-Content-Type-Options: nosniff",
         "",
     ])
     (public_dir / "_headers").write_text(cf_headers, encoding="utf-8")

@@ -1,0 +1,41 @@
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1087,3 +1087,38 @@
+ 
+ #: A UUID parameter.
+ UUID = UUIDParameterType()
++
++
++class ARNParamType(ParamType):
++    """Parse and validate fake AWS ARN strings."""
++
++    name = "arn"
++    VALID_PARTITIONS = frozenset({"aws", "aws-cn", "aws-us-gov"})
++
++    def convert(
++        self,
++        value: t.Any,
++        param: t.Optional["Parameter"],
++        ctx: t.Optional["Context"],
++    ) -> str:
++        if not isinstance(value, str):
++            self.fail(f"{value!r} is not a valid ARN string.", param, ctx)
++
++        parts = value.strip().split(":", 5)
++        if len(parts) != 6 or parts[0].lower() != "arn":
++            self.fail(f"{value!r} must have 6 colon-separated ARN segments.", param, ctx)
++
++        partition = parts[1].lower()
++        service = parts[2].lower()
++        region = parts[3].lower()
++        account_id = parts[4]
++        resource = parts[5]
++
++        if partition not in self.VALID_PARTITIONS:
++            self.fail(f"Invalid ARN partition {parts[1]!r}.", param, ctx)
++        if not service:
++            self.fail("ARN service segment cannot be empty.", param, ctx)
++        if not resource:
++            self.fail("ARN resource segment cannot be empty.", param, ctx)
++
++        return f"arn:{partition}:{service}:{region}:{account_id}:{resource}"

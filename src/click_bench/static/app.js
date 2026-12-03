@@ -316,6 +316,9 @@ function renderPatchWithDiff2HtmlOrFallback(containerEl, patchText, highlightInf
 }
 
 async function loadTaskDetail(taskId) {
+  if (!/^task_[a-zA-Z0-9_-]+$/.test(String(taskId || ""))) {
+    throw new Error("Invalid task ID");
+  }
   if (viewerState.taskCache[taskId]) {
     return viewerState.taskCache[taskId];
   }
