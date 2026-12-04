@@ -578,13 +578,15 @@ def test_build_static_and_deployment_configs(config):
 
 def test_cli_app_import_and_help():
     """Verify Typer CLI app and serve command import cleanly without missing imports."""
+    import re
     from typer.testing import CliRunner
     from click_bench.cli import app
 
     runner = CliRunner()
     res = runner.invoke(app, ["serve", "--help"])
     assert res.exit_code == 0
-    assert "--port" in res.output
+    clean_output = re.sub(r"\x1b\[[0-9;]*m", "", res.output)
+    assert "--port" in clean_output
 
     res_bad_count = runner.invoke(app, ["generate", "--count", "0"])
     assert res_bad_count.exit_code != 0

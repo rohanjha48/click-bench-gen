@@ -21,6 +21,14 @@ jobs:
           pip install -e .
       - name: Run Harbor lint across all 15 tasks
         run: harbor lint artifacts/verified/task_*
+      - name: Checkout pinned pallets/click target_repo
+        run: |
+          if [ ! -d "target_repo/src/click" ]; then
+            git init target_repo
+            git -C target_repo remote add origin https://github.com/pallets/click.git
+            git -C target_repo fetch --depth 1 origin 874ca2bc1c30d93a4ac6e36a15ed685eafe89097
+            git -C target_repo checkout FETCH_HEAD
+          fi
       - name: Run unit, security & Harbor schema tests
         run: pytest -v
       - name: Rebuild static bundle & verify deterministic SHA256SUMS
