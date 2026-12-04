@@ -90,10 +90,12 @@ def main() -> int:
 
     agg_pct = round(100.0 * killed_muts / total_muts, 1) if total_muts else 0.0
 
-    # 3. Cross-check public/data/tasks.json & public/data/metrics.json
+    # 3. Cross-check public/data/tasks.json, public/data/metrics.json & public/data/benchmark.json
     pub_tasks = json.loads((root / "public" / "data" / "tasks.json").read_text(encoding="utf-8"))
     if len(pub_tasks) != 15:
         errors.append(f"public/data/tasks.json has {len(pub_tasks)} tasks, expected 15")
+    exp_by_arch: dict[str, list[int]] = {}
+    exp_by_diff: dict[str, list[int]] = {}
     for row in pub_tasks:
         tid = row["task_id"]
         exp_k, exp_t, exp_pct = per_task_stats[tid]
@@ -101,6 +103,14 @@ def main() -> int:
             errors.append(f"tasks.json mismatch for {tid}: {row.get('killed_mutants')}/{row.get('total_mutants')} != {exp_k}/{exp_t}")
         if float(row.get("harbor_nop_reward", -1)) != 0.0 or float(row.get("harbor_oracle_reward", -1)) != 1.0:
             errors.append(f"tasks.json Harbor rewards invalid for {tid}")
+        arch = row.get("archetype", "unknown")
+        diff = row.get("difficulty", "unknown")
+        exp_by_arch.setdefault(arch, [0, 0])
+        exp_by_arch[arch][0] += exp_k
+        exp_by_arch[arch][1] += exp_t
+        exp_by_diff.setdefault(diff, [0, 0])
+        exp_by_diff[diff][0] += exp_k
+        exp_by_diff[diff][1] += exp_t
 
     pub_metrics = json.loads((root / "public" / "data" / "metrics.json").read_text(encoding="utf-8"))
     art_metrics = json.loads((root / "artifacts" / "reports" / "metrics.json").read_text(encoding="utf-8"))
@@ -116,6 +126,25 @@ def main() -> int:
             t_entry = by_task.get(tid, {})
             if t_entry.get("killed_mutants") != exp_k or t_entry.get("total_mutants") != exp_t:
                 errors.append(f"{label} by_task[{tid}] {t_entry.get('killed_mutants')}/{t_entry.get('total_mutants')} != {exp_k}/{exp_t}")
+        for grp_name, expected_grp in (("by_archetype", exp_by_arch), ("by_difficulty", exp_by_diff)):
+            actual_grp = mut_t.get(grp_name, {})
+            for grp_key, (exp_k, exp_t) in expected_grp.items():
+                g_entry = actual_grp.get(grp_key, {})
+                if g_entry.get("killed_mutants") != exp_k or g_entry.get("total_mutants") != exp_t:
+                    errors.append(f"{label} {grp_name}[{grp_key}] {g_entry.get('killed_mutants')}/{g_entry.get('total_mutants')} != {exp_k}/{exp_t}")
+
+    pub_bench = json.loads((root / "public" / "data" / "benchmark.json").read_text(encoding="utf-8"))
+    models_bench = pub_bench.get("models_benchmark", {})
+    if models_bench != pub_metrics.get("models_benchmark", {}):
+        errors.append("public/data/benchmark.json models_benchmark does not match public/data/metrics.json")
+    for m_key, m_stats in models_bench.items():
+        n_runs = int(m_stats.get("num_runs", 0))
+        api_errs = int(m_stats.get("api_error_count", 0))
+        real_cnt = int(m_stats.get("real_patch_count", -1))
+        if real_cnt + api_errs != n_runs:
+            errors.append(f"benchmark.json {m_key}: real_patch_count ({real_cnt}) + api_error_count ({api_errs}) != num_runs ({n_runs})")
+        if real_cnt == 0 and (m_stats.get("syntax_valid") is not None or m_stats.get("regression_free") is not None):
+            errors.append(f"benchmark.json {m_key}: expected null syntax_valid/regression_free when real_patch_count == 0")
 
     # 4. Verify strict CSP & self-hosted assets & zero stale "100% Mutation Kill" claims
     headers_text = (root / "public" / "_headers").read_text(encoding="utf-8")
@@ -181,6 +210,23 @@ def main() -> int:
         errors.append("README.md still contains old branding")
     if f"{killed_muts} / {total_muts}" not in readme_text:
         errors.append(f"README.md missing exact aggregate mutant ratio '{killed_muts} / {total_muts}'")
+
+    flash_lite = models_bench.get("gemini:gemini-3.5-flash-lite", {})
+    readme_plain = readme_text.replace("`", "")
+    if flash_lite:
+        exp_syn = f"{flash_lite['syntax_valid']}%"
+        exp_reg = f"{flash_lite['regression_free']}%"
+        exp_lat = f"{flash_lite['avg_latency_seconds']}s"
+        exp_tok = f"{int(flash_lite['total_tokens']):,}"
+        exp_real = f"{int(flash_lite['real_patch_count'])} real-patch runs"
+        for tok_val in (exp_syn, exp_reg, exp_lat, exp_tok, exp_real):
+            if tok_val not in readme_plain:
+                errors.append(f"README.md missing gemini-3.5-flash-lite benchmark stat '{tok_val}'")
+    flash_38 = models_bench.get("gemini:gemini-3.8-flash", {})
+    if flash_38:
+        err_ratio = f"{int(flash_38['api_error_count'])}/{int(flash_38['num_runs'])} API errors"
+        if err_ratio not in readme_plain or "n/a" not in readme_plain:
+            errors.append(f"README.md missing gemini-3.8-flash '{err_ratio}' and 'n/a' rates")
 
     eval_text = (root / "EVALUATE.md").read_text(encoding="utf-8")
     if f"{killed_muts} / {total_muts}" not in eval_text or f"{agg_pct}%" not in eval_text:

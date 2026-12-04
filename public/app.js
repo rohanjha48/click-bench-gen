@@ -15,12 +15,14 @@ const TIER_LABELS = {
 };
 
 const state = {
+  hydrated: false,
   tasks: [],
   tasksFull: [],
   tasksFullById: new Map(),
+  cachedAnalysis: null,
   metrics: null,
   benchmark: null,
-  activeTab: "inspector",
+  activeMode: "inspector", // "inspector" | "leaderboard" | "terminal"
   archetype: "all",
   tier: "all",
   search: "",
@@ -32,6 +34,18 @@ const state = {
   activeReplayGate: "nop",
   openErrorModelId: null,
 };
+
+let artifactPreviewState = {
+  isOpen: false,
+  taskIds: [],
+  tasks: [],
+  byTaskId: new Map(),
+  activeTaskId: null,
+  activePreviewTab: "side-by-side", // "side-by-side" | "instruction" | "toml" | "solution"
+  archiveByteLength: 0,
+  entryCount: 0,
+};
+window.artifactPreviewState = artifactPreviewState;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let currentStreamController = null;
@@ -159,6 +173,60 @@ function buildDeterministicZip(entries) {
   return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
 }
 
+function parseZipArchiveInMemory(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const view = new DataView(arrayBuffer);
+  const dec = new TextDecoder("utf-8");
+  const parsed = [];
+  let offset = 0;
+
+  while (offset + 30 <= bytes.length) {
+    const sig = view.getUint32(offset, true);
+    if (sig !== 0x04034b50) break;
+    const method = view.getUint16(offset + 8, true);
+    const compSize = view.getUint32(offset + 18, true);
+    const nameLen = view.getUint16(offset + 26, true);
+    const extraLen = view.getUint16(offset + 28, true);
+    const nameStart = offset + 30;
+    const dataStart = nameStart + nameLen + extraLen;
+    const dataEnd = dataStart + compSize;
+    if (dataEnd > bytes.length) break;
+
+    const entryName = dec.decode(bytes.subarray(nameStart, nameStart + nameLen));
+    const content = method === 0 ? dec.decode(bytes.subarray(dataStart, dataEnd)) : "";
+    parsed.push({ name: entryName, content });
+    offset = dataEnd;
+  }
+  return parsed;
+}
+
+function hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark) {
+  const verifiedTasks = tasks.filter((t) => Boolean(t.verified));
+  const totalMutants = tasks.reduce((acc, t) => acc + Number(t.total_mutants || 0), 0);
+  const killedMutants = tasks.reduce((acc, t) => acc + Number(t.killed_mutants || 0), 0);
+  const killPct = totalMutants > 0 ? ((100 * killedMutants) / totalMutants).toFixed(1) : "0.0";
+  const dockerVerified = tasks.filter(
+    (t) => Number(t.harbor_nop_reward) === 0 && Number(t.harbor_oracle_reward) === 1
+  ).length;
+  const dockerPct = tasks.length > 0 ? ((100 * dockerVerified) / tasks.length).toFixed(0) : "0";
+
+  state.tasks = tasks;
+  state.tasksFull = tasksFull;
+  state.tasksFullById = new Map(tasksFull.map((t) => [t.task_id, t]));
+  state.metrics = metrics;
+  state.benchmark = benchmark;
+  state.cachedAnalysis = Object.freeze({
+    totalTasks: tasks.length,
+    verifiedCount: verifiedTasks.length,
+    totalMutants,
+    killedMutants,
+    killPct,
+    dockerVerified,
+    dockerPct,
+  });
+  state.hydrated = true;
+}
+
 /* ============================================================================
    Safe Diff2Html & Lightweight Custom Tokenizer (Zero .innerHTML)
    ============================================================================ */
@@ -224,35 +292,28 @@ function renderKPIs() {
   const yieldEl = document.getElementById("kpi-yield-headline");
   const valEl = document.getElementById("kpi-validity-headline");
   const safetyEl = document.getElementById("kpi-safety-headline");
-  const totalTasks = state.tasks.length;
-  const verifiedCount = state.tasks.filter((t) => t.verified).length;
+  const summary = state.cachedAnalysis;
+  if (!summary) return;
   if (yieldEl) {
-    yieldEl.textContent = `${verifiedCount} / ${totalTasks} Verified Tasks`;
+    yieldEl.textContent = `${summary.verifiedCount} / ${summary.totalTasks} Verified Tasks`;
   }
-  const totalMut = state.tasks.reduce((acc, t) => acc + Number(t.total_mutants || 0), 0);
-  const killedMut = state.tasks.reduce((acc, t) => acc + Number(t.killed_mutants || 0), 0);
-  const pct = totalMut > 0 ? ((100 * killedMut) / totalMut).toFixed(1) : "0.0";
   if (valEl) {
-    valEl.textContent = `${killedMut} / ${totalMut} Mutants Killed (${pct}%)`;
+    valEl.textContent = `${summary.killedMutants} / ${summary.totalMutants} Mutants Killed (${summary.killPct}%)`;
   }
-  if (safetyEl && totalTasks > 0) {
-    const dockerVerified = state.tasks.filter(
-      (t) => Number(t.harbor_nop_reward) === 0 && Number(t.harbor_oracle_reward) === 1
-    ).length;
-    const dockerPct = ((100 * dockerVerified) / totalTasks).toFixed(0);
-    safetyEl.textContent = `${dockerPct}% Deterministic Harbor NOP 0.0 -> Oracle 1.0`;
+  if (safetyEl && summary.totalTasks > 0) {
+    safetyEl.textContent = `${summary.dockerPct}% Deterministic Harbor NOP 0.0 -> Oracle 1.0`;
   }
 }
 
-function switchTab(tabName) {
-  state.activeTab = tabName;
+function switchTab(modeName) {
+  state.activeMode = modeName;
   document.querySelectorAll(".workbench-tab").forEach((btn) => {
-    const isAct = btn.dataset.tab === tabName;
+    const isAct = btn.dataset.tab === modeName;
     btn.classList.toggle("active", isAct);
     btn.setAttribute("aria-selected", String(isAct));
   });
   document.querySelectorAll(".workbench-panel").forEach((panel) => {
-    const isAct = panel.id === `panel-${tabName}`;
+    const isAct = panel.id === `panel-${modeName}`;
     panel.classList.toggle("active", isAct);
     panel.hidden = !isAct;
   });
@@ -305,7 +366,7 @@ function updateExplorerActionBar(visibleRows) {
   if (expBtn) {
     const n = state.selectedIds.size;
     expBtn.disabled = n === 0;
-    expBtn.textContent = `Export Selected Harbor .zip (${n})`;
+    expBtn.textContent = `Preview Selected Harbor (.zip) (${n})`;
   }
 }
 
@@ -368,6 +429,8 @@ function openProofModal(taskId) {
   state.activeFilePath = "instruction.md";
   const sel = document.getElementById("inspector-task-select");
   if (sel) sel.value = taskId;
+  const termSel = document.getElementById("terminal-task-select");
+  if (termSel) termSel.value = taskId;
   switchTab("inspector");
   renderTaskExplorer();
   renderTaskInspector();
@@ -641,9 +704,10 @@ function renderModelBenchmark() {
 
     const tdModel = el("td");
     tdModel.appendChild(el("span", "mono-id", mid));
-    if (m.num_runs > 0 && m.api_error_count === m.num_runs) {
+    if (m.api_error_flagged || (m.num_runs > 0 && m.api_error_count > 0)) {
       tdModel.appendChild(document.createTextNode(" "));
-      tdModel.appendChild(el("span", "gate-badge-fail", `API ERROR (${m.api_error_count}/${m.num_runs})`));
+      const badgeLabel = m.status_badge || `API ERROR (${m.api_error_count}/${m.num_runs})`;
+      tdModel.appendChild(el("span", "gate-badge-fail", badgeLabel));
     }
     tr.appendChild(tdModel);
 
@@ -655,7 +719,8 @@ function renderModelBenchmark() {
     tr.appendChild(el("td", "", fmtMetric(m.syntax_valid, "%", mid, "syntax_valid")));
     tr.appendChild(el("td", "", fmtMetric(m.regression_free, "%", mid, "regression_free")));
     tr.appendChild(el("td", "", fmtMetric(m.avg_latency_seconds, "s", mid, "avg_latency_seconds")));
-    tr.appendChild(el("td", "", fmtMetric(m.total_tokens, "", mid, "total_tokens")));
+    const tokMetric = m.real_patch_count === 0 && Number(m.total_tokens || 0) === 0 ? null : m.total_tokens;
+    tr.appendChild(el("td", "", fmtMetric(tokMetric, "", mid, "total_tokens")));
 
     const tdDiag = el("td");
     const errList = m.error_details || [];
@@ -698,7 +763,196 @@ function renderErrorDrawer() {
 }
 
 /* ============================================================================
-   Bootstrap & Event Wiring
+   In-Memory Harbor Package Preview Modal (Parsed ZIP Stream -> Side-by-Side UI)
+   ============================================================================ */
+function renderMarkdownSafely(container, mdText) {
+  const frag = document.createDocumentFragment();
+  const lines = String(mdText || "").split("\n");
+  let listEl = null;
+  let inCode = false;
+  let codeBuf = [];
+
+  const flushList = () => {
+    if (listEl) {
+      frag.appendChild(listEl);
+      listEl = null;
+    }
+  };
+
+  for (const line of lines) {
+    if (line.trimStart().startsWith("```")) {
+      flushList();
+      if (inCode) {
+        frag.appendChild(el("pre", "", codeBuf.join("\n")));
+        codeBuf = [];
+        inCode = false;
+      } else {
+        inCode = true;
+      }
+      continue;
+    }
+    if (inCode) {
+      codeBuf.push(line);
+      continue;
+    }
+    if (/^###\s+/.test(line)) {
+      flushList();
+      frag.appendChild(el("h3", "", line.replace(/^###\s+/, "")));
+    } else if (/^##\s+/.test(line)) {
+      flushList();
+      frag.appendChild(el("h2", "", line.replace(/^##\s+/, "")));
+    } else if (/^#\s+/.test(line)) {
+      flushList();
+      frag.appendChild(el("h1", "", line.replace(/^#\s+/, "")));
+    } else if (/^\s*[-*]\s+/.test(line)) {
+      if (!listEl) listEl = document.createElement("ul");
+      listEl.appendChild(el("li", "", line.replace(/^\s*[-*]\s+/, "")));
+    } else if (!line.trim()) {
+      flushList();
+    } else {
+      flushList();
+      frag.appendChild(el("p", "", line));
+    }
+  }
+  flushList();
+  if (inCode && codeBuf.length > 0) {
+    frag.appendChild(el("pre", "", codeBuf.join("\n")));
+  }
+  container.replaceChildren(frag);
+}
+
+function populateArtifactPreviewState(selectedIds, parsedEntries, archiveByteLength) {
+  const byTaskId = new Map();
+  for (const tid of selectedIds) {
+    const full = state.tasksFullById.get(tid);
+    const filesMap = new Map();
+    for (const e of parsedEntries) {
+      if (e.name.startsWith(`${tid}/`)) {
+        filesMap.set(e.name.slice(tid.length + 1), e.content);
+      }
+    }
+    byTaskId.set(tid, {
+      taskId: tid,
+      meta: (full && full.meta) || {},
+      filesMap,
+      entriesCount: filesMap.size,
+    });
+  }
+  artifactPreviewState = {
+    isOpen: true,
+    taskIds: [...selectedIds],
+    tasks: Array.from(byTaskId.values()),
+    byTaskId,
+    activeTaskId: selectedIds[0] || null,
+    activePreviewTab: "side-by-side",
+    archiveByteLength,
+    entryCount: parsedEntries.length,
+  };
+  window.artifactPreviewState = artifactPreviewState;
+}
+
+function buildPreviewCodePane(title, badgeText, content, language) {
+  const pane = el("section", "preview-pane");
+  const hdr = el("div", "diff-pane-header");
+  hdr.appendChild(el("span", "mono-id", title));
+  hdr.appendChild(el("span", "gate-badge-pass", badgeText));
+  const pre = el("pre", "tokenized-code-view code-viewer-container");
+  renderTokenizedCode(pre, content || `Missing ${title}`, language);
+  pane.append(hdr, pre);
+  return pane;
+}
+
+function buildPreviewMarkdownPane(title, badgeText, mdContent) {
+  const pane = el("section", "preview-pane");
+  const hdr = el("div", "diff-pane-header");
+  hdr.appendChild(el("span", "mono-id", title));
+  hdr.appendChild(el("span", "arch-pill", badgeText));
+  const body = el("div", "preview-md-body");
+  renderMarkdownSafely(body, mdContent || "No instruction markdown recorded.");
+  pane.append(hdr, body);
+  return pane;
+}
+
+function renderArtifactPreviewModal() {
+  const modal = document.getElementById("artifact-preview-modal");
+  const body = document.getElementById("artifact-preview-body");
+  const metaEl = document.getElementById("preview-modal-meta");
+  const selEl = document.getElementById("preview-task-select");
+  if (!modal || !body) return;
+
+  modal.hidden = !artifactPreviewState.isOpen;
+  if (!artifactPreviewState.isOpen || !artifactPreviewState.activeTaskId) return;
+
+  if (metaEl) {
+    const kb = (artifactPreviewState.archiveByteLength / 1024).toFixed(1);
+    metaEl.textContent = `${artifactPreviewState.taskIds.length} tasks • ${artifactPreviewState.entryCount} in-memory entries • ${kb} KB`;
+  }
+
+  if (selEl) {
+    const optFrag = document.createDocumentFragment();
+    for (const tid of artifactPreviewState.taskIds) {
+      const opt = el("option", "", tid);
+      opt.value = tid;
+      optFrag.appendChild(opt);
+    }
+    selEl.replaceChildren(optFrag);
+    selEl.value = artifactPreviewState.activeTaskId;
+  }
+
+  document.querySelectorAll(".preview-tab").forEach((btn) => {
+    const isAct = btn.dataset.previewTab === artifactPreviewState.activePreviewTab;
+    btn.classList.toggle("active", isAct);
+    btn.setAttribute("aria-selected", String(isAct));
+  });
+
+  const rec = artifactPreviewState.byTaskId.get(artifactPreviewState.activeTaskId);
+  if (!rec) return;
+  const fm = rec.filesMap;
+  const inst = fm.get("instruction.md") || "";
+  const toml = fm.get("task.toml") || "";
+  const solveSh = fm.get("solution/solve.sh") || "";
+  const solPatch = fm.get("solution/solution.patch") || "";
+  const testSh = fm.get("tests/test.sh") || "";
+
+  if (artifactPreviewState.activePreviewTab === "side-by-side") {
+    const grid = el("div", "preview-side-grid");
+    grid.appendChild(buildPreviewMarkdownPane("instruction.md", "Specification", inst));
+    grid.appendChild(buildPreviewCodePane("task.toml", "Harbor v1.4", toml, "toml"));
+    grid.appendChild(
+      buildPreviewCodePane(
+        "solution/solve.sh + patch",
+        "Reference Fix",
+        `# solution/solve.sh\n${solveSh}\n# solution/solution.patch\n${solPatch}`,
+        "diff"
+      )
+    );
+    body.replaceChildren(grid);
+  } else if (artifactPreviewState.activePreviewTab === "instruction") {
+    body.replaceChildren(buildPreviewMarkdownPane("instruction.md", rec.taskId, inst));
+  } else if (artifactPreviewState.activePreviewTab === "toml") {
+    body.replaceChildren(buildPreviewCodePane("task.toml", rec.taskId, toml, "toml"));
+  } else {
+    const twoCol = el("div", "preview-two-col");
+    twoCol.appendChild(buildPreviewCodePane("solution/solve.sh", "Oracle Runner", solveSh, "bash"));
+    twoCol.appendChild(buildPreviewCodePane("solution/solution.patch", "Unified Diff", solPatch, "diff"));
+    const testPane = buildPreviewCodePane("tests/test.sh", "Harbor Verifier", testSh, "bash");
+    body.replaceChildren(twoCol, testPane);
+  }
+}
+
+function openArtifactPreviewModal() {
+  artifactPreviewState.isOpen = true;
+  renderArtifactPreviewModal();
+}
+
+function closeArtifactPreviewModal() {
+  artifactPreviewState.isOpen = false;
+  const modal = document.getElementById("artifact-preview-modal");
+  if (modal) modal.hidden = true;
+}
+
+/* ============================================================================
+   Bootstrap & Caching Verification Sequence
    ============================================================================ */
 document.addEventListener("DOMContentLoaded", async () => {
   document.querySelectorAll(".workbench-tab").forEach((btn) => {
@@ -792,9 +1046,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const expZipBtn = document.getElementById("btn-export-selected-zip");
   if (expZipBtn) {
-    expZipBtn.addEventListener("click", () => {
+    expZipBtn.addEventListener("click", async () => {
+      const selectedIds = Array.from(state.selectedIds).sort();
       const entries = [];
-      for (const tid of Array.from(state.selectedIds).sort()) {
+      for (const tid of selectedIds) {
         const full = state.tasksFullById.get(tid);
         if (!full) continue;
         for (const f of full.files || []) {
@@ -803,26 +1058,58 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (entries.length === 0) return;
       const blob = buildDeterministicZip(entries);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "harbor_selected_tasks.zip";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      const arrayBuffer = await blob.arrayBuffer();
+      const parsedEntries = parseZipArchiveInMemory(arrayBuffer);
+      populateArtifactPreviewState(selectedIds, parsedEntries, arrayBuffer.byteLength);
+      openArtifactPreviewModal();
     });
   }
 
-  const selEl = document.getElementById("inspector-task-select");
-  if (selEl) {
-    selEl.addEventListener("change", () => {
-      cancelActiveReplay();
-      state.activeTaskId = selEl.value;
-      renderTaskExplorer();
-      renderTaskInspector();
-      runThreeGateReplay(state.activeTaskId);
+  const closePreviewBtn = document.getElementById("btn-close-preview-modal");
+  if (closePreviewBtn) {
+    closePreviewBtn.addEventListener("click", closeArtifactPreviewModal);
+  }
+  const previewBackdrop = document.getElementById("artifact-preview-modal");
+  if (previewBackdrop) {
+    previewBackdrop.addEventListener("click", (e) => {
+      if (e.target === previewBackdrop) closeArtifactPreviewModal();
     });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && artifactPreviewState.isOpen) {
+      closeArtifactPreviewModal();
+    }
+  });
+  const previewTaskSel = document.getElementById("preview-task-select");
+  if (previewTaskSel) {
+    previewTaskSel.addEventListener("change", () => {
+      artifactPreviewState.activeTaskId = previewTaskSel.value;
+      renderArtifactPreviewModal();
+    });
+  }
+  document.querySelectorAll(".preview-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      artifactPreviewState.activePreviewTab = btn.dataset.previewTab || "side-by-side";
+      renderArtifactPreviewModal();
+    });
+  });
+
+  const selEl = document.getElementById("inspector-task-select");
+  const termSelEl = document.getElementById("terminal-task-select");
+  const syncTaskSelection = (newTaskId) => {
+    cancelActiveReplay();
+    state.activeTaskId = newTaskId;
+    if (selEl) selEl.value = newTaskId;
+    if (termSelEl) termSelEl.value = newTaskId;
+    renderTaskExplorer();
+    renderTaskInspector();
+    runThreeGateReplay(state.activeTaskId);
+  };
+  if (selEl) {
+    selEl.addEventListener("change", () => syncTaskSelection(selEl.value));
+  }
+  if (termSelEl) {
+    termSelEl.addEventListener("change", () => syncTaskSelection(termSelEl.value));
   }
   const replay3GateBtn = document.getElementById("btn-replay-3gate");
   if (replay3GateBtn) {
@@ -852,21 +1139,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     fetchJson("./data/metrics.json"),
     fetchJson("./data/benchmark.json"),
   ]);
-  state.tasks = tasks;
-  state.tasksFull = tasksFull;
-  state.tasksFullById = new Map(tasksFull.map((t) => [t.task_id, t]));
-  state.metrics = metrics;
-  state.benchmark = benchmark;
+  hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark);
 
-  if (selEl) {
+  const populateSelect = (selectNode) => {
+    if (!selectNode) return;
     const optFrag = document.createDocumentFragment();
-    for (const t of tasksFull) {
+    for (const t of state.tasksFull) {
       const opt = el("option", "", t.task_id);
       opt.value = t.task_id;
       optFrag.appendChild(opt);
     }
-    selEl.replaceChildren(optFrag);
-    if (tasksFull.length > 0) state.activeTaskId = tasksFull[0].task_id;
+    selectNode.replaceChildren(optFrag);
+  };
+  populateSelect(selEl);
+  populateSelect(termSelEl);
+  if (state.tasksFull.length > 0) {
+    state.activeTaskId = state.tasksFull[0].task_id;
+    if (selEl) selEl.value = state.activeTaskId;
+    if (termSelEl) termSelEl.value = state.activeTaskId;
   }
 
   renderKPIs();

@@ -360,12 +360,26 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     mut_blk["total_mutants"] = agg_total_muts
     mut_blk["killed_mutants"] = agg_killed_muts
     mut_blk["mean_mutation_kill_rate_pct"] = agg_kill_pct
+    models_bench = metrics_data.get("models_benchmark", {})
+    for m_stats in models_bench.values():
+        n_runs = int(m_stats.get("num_runs", 0) or 0)
+        api_errs = int(m_stats.get("api_error_count", 0) or 0)
+        real_cnt = int(m_stats.get("real_patch_count", max(0, n_runs - api_errs)))
+        m_stats["api_error_flagged"] = api_errs > 0
+        m_stats["status_badge"] = f"API ERROR ({api_errs}/{n_runs})" if api_errs > 0 else "OK"
+        if real_cnt == 0:
+            m_stats["regression_free"] = None
+            m_stats["regression_free_pct"] = None
+            m_stats["regression_break_rate_pct"] = None
+            m_stats["syntax_valid"] = None
+            m_stats["syntax_valid_pct"] = None
+            m_stats["avg_tokens"] = None
+
     (data_dir / "metrics.json").write_text(json.dumps(metrics_data, indent=2), encoding="utf-8")
     if metrics_file.exists():
         metrics_file.write_text(json.dumps(metrics_data, indent=2), encoding="utf-8")
     logger.info("Exported public/data/metrics.json")
 
-    models_bench = metrics_data.get("models_benchmark", {})
     benchmark_payload = {
         "has_benchmark": bool(models_bench),
         "metadata": metrics_data.get("metadata", {}),

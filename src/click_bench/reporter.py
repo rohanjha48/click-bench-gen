@@ -150,12 +150,17 @@ class MetricsAggregator:
             if b.pass_at_1:
                 models_data[m]["passed"] += 1
             gen_patch = b.generated_patch or ""
+            err_text = b.error_message or ""
             is_api_err = (
                 bool(getattr(b, "api_error", False))
                 or gen_patch.startswith("# Gemini API call error:")
                 or gen_patch.startswith("# OpenAI API call error:")
                 or gen_patch.startswith("# Anthropic API call error:")
                 or "DEADLINE_EXCEEDED" in gen_patch
+                or "503 UNAVAILABLE" in gen_patch
+                or "504 DEADLINE_EXCEEDED" in gen_patch
+                or "API call error" in err_text
+                or "DEADLINE_EXCEEDED" in err_text
             )
             if is_api_err:
                 models_data[m]["api_errors"] += 1
@@ -228,6 +233,8 @@ class MetricsAggregator:
                 "passed_count": stats["passed"],
                 "pass_at_1_rate": pass_rate,
                 "api_error_count": api_errs,
+                "api_error_flagged": api_errs > 0,
+                "status_badge": f"API ERROR ({api_errs}/{tot})" if api_errs > 0 else "OK",
                 "real_patch_count": valid_runs,
                 "valid_patch_runs": valid_runs,
                 "error_details": stats["error_details"],
@@ -239,8 +246,8 @@ class MetricsAggregator:
                 "regression_free_pct": regr_free_pct,
                 "regression_break_rate_pct": regr_break_pct,
                 "syntax_valid_pct": syntax_valid_pct,
-                "avg_latency_seconds": round(stats["total_latency"] / tot, 2) if tot else 0.0,
-                "avg_tokens": int(stats["total_tokens"] / tot) if tot else 0,
+                "avg_latency_seconds": round(stats["total_latency"] / tot, 2) if tot else None,
+                "avg_tokens": int(stats["total_tokens"] / valid_runs) if valid_runs > 0 else None,
             }
 
         # Formatted matrices
@@ -379,10 +386,15 @@ class BenchmarkReporter:
             "|---|---|---|---|---|---|---|",
         ])
 
-        sorted_models = sorted(models.items(), key=lambda kv: kv[1]["pass_at_1_pct"], reverse=True)
+        sorted_models = sorted(models.items(), key=lambda kv: kv[1].get("pass_at_1_pct") if kv[1].get("pass_at_1_pct") is not None else -1.0, reverse=True)
         for m_name, stats in sorted_models:
+            reg_str = f"{stats['regression_free_pct']}%" if stats.get("regression_free_pct") is not None else "n/a"
+            brk_str = f"{stats['regression_break_rate_pct']}%" if stats.get("regression_break_rate_pct") is not None else "n/a"
+            syn_str = f"{stats['syntax_valid_pct']}%" if stats.get("syntax_valid_pct") is not None else "n/a"
+            lat_str = f"{stats['avg_latency_seconds']}s" if stats.get("avg_latency_seconds") is not None else "n/a"
+            tok_str = f"{stats['avg_tokens']}" if stats.get("avg_tokens") is not None else "n/a"
             lines.append(
-                f"| **{m_name}** | **{stats['pass_at_1_pct']}%** | {stats['regression_free_pct']}% | {stats['regression_break_rate_pct']}% | {stats['syntax_valid_pct']}% | {stats['avg_latency_seconds']}s | {stats['avg_tokens']} |"
+                f"| **{m_name}** | **{stats['pass_at_1_pct']}%** | {reg_str} | {brk_str} | {syn_str} | {lat_str} | {tok_str} |"
             )
 
         lines.extend([
@@ -462,10 +474,16 @@ class BenchmarkReporter:
             regr_break_label = f"{regr_break_val}%" if regr_break_val is not None else "n/a"
             syn_val = stats.get("syntax_valid_pct")
             syn_label = f"{syn_val}%" if syn_val is not None else "n/a"
+            lat_val = stats.get("avg_latency_seconds")
+            lat_label = f"{lat_val}s" if lat_val is not None else "n/a"
+            tok_val = stats.get("avg_tokens")
+            tok_label = f"{tok_val}" if tok_val is not None else "n/a"
+            status_badge = html_lib.escape(str(stats.get("status_badge") or ""), quote=True)
             safe_m_name = html_lib.escape(str(m_name), quote=True)
+            badge_html = f' <span class="badge-api-err">{status_badge}</span>' if stats.get("api_error_flagged") else ""
             model_rows_html += f"""
             <tr>
-                <td><span class="mono-bold">{safe_m_name}</span></td>
+                <td><span class="mono-bold">{safe_m_name}</span>{badge_html}</td>
                 <td>
                     <div class="bar-cell">
                         <div class="bar-outer">
@@ -484,8 +502,8 @@ class BenchmarkReporter:
                 </td>
                 <td class="num-cell">{regr_break_label}</td>
                 <td class="num-cell">{syn_label}</td>
-                <td class="num-cell">{stats['avg_latency_seconds']}s</td>
-                <td class="num-cell">{stats['avg_tokens']}</td>
+                <td class="num-cell">{lat_label}</td>
+                <td class="num-cell">{tok_label}</td>
             </tr>
             """
 

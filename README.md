@@ -47,13 +47,11 @@
 
 ---
 
-## Real Model Benchmark (`gemini-3.5-flash-lite`, `N=15`)
+## Real Model Benchmark (`N=15`)
 
-Evaluated all 15 tasks against `gemini-3.5-flash-lite` via `GEMINI_API_KEY` (zero simulated tables):
-- **`pass@1`:** `0.0%` (`0 / 15`) — unified-diff line-number hallucinations cause `git apply` failures (`13.3%` syntax-valid rate).
-- **Regression-Free Rate:** `93.3%`
-- **Avg Wall-Clock Latency:** `2.648s`
-- **Token Usage:** `51,475` total (`45,918` prompt + `5,557` completion)
+Evaluated all 15 verified tasks against live Gemini models via `GEMINI_API_KEY` (zero simulated tables; raw error diagnostics archived in `public/data/benchmark.json`):
+- **`gemini-3.5-flash-lite`:** `0.0%` `pass@1` (`0 / 15`), `7.1%` syntax-valid across `14` real-patch runs (`1` API `503` error), `0.0%` regression-free, `5.29s` avg latency, `10,369` total tokens.
+- **`gemini-3.8-flash`:** `0.0%` `pass@1` (`0 / 15`), `15/15` API errors (`503`/`504`), `n/a` syntax-valid and `n/a` regression-free rates (excluded when `real_patch_count == 0`), `15.88s` avg latency, `0` tokens.
 
 ---
 

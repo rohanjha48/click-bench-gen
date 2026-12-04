@@ -100,19 +100,20 @@
           <code id="explorer-cli-preview" class="cli-preview-code">harbor run -p artifacts/verified/task_001 -a oracle -k 1</code>
           <div class="sidebar-footer-btns">
             <button type="button" id="btn-copy-cli" class="btn-secondary">Copy CLI</button>
-            <button type="button" id="btn-export-selected-zip" class="btn-primary-small" disabled>Export Selected Harbor .zip (0)</button>
+            <button type="button" id="btn-export-selected-zip" class="btn-primary-small" disabled>Preview Selected Harbor (.zip) (0)</button>
           </div>
         </div>
       </aside>
 
-      <!-- Right Main Pane (1fr): Top View Toggle (Task Inspector vs Model Leaderboard) -->
+      <!-- Right Main Pane (1fr): 3 Decoupled Modes (Task Inspector, Model Leaderboard, Interactive Terminal) -->
       <section class="ide-main-pane">
-        <nav class="workbench-tabs" role="tablist" aria-label="Main Pane Views">
+        <nav class="workbench-tabs" role="tablist" aria-label="Main Pane Modes">
           <button type="button" id="tab-btn-inspector" class="workbench-tab active" role="tab" aria-selected="true" data-tab="inspector">Task Inspector</button>
           <button type="button" id="tab-btn-leaderboard" class="workbench-tab" role="tab" aria-selected="false" data-tab="leaderboard">Model Leaderboard</button>
+          <button type="button" id="tab-btn-terminal" class="workbench-tab" role="tab" aria-selected="false" data-tab="terminal">Interactive Terminal</button>
         </nav>
 
-        <!-- VIEW 1: Task Inspector -->
+        <!-- MODE 1: Task Inspector (File Tree, Code Viewer, Side-by-Side Diffs) -->
         <section id="panel-inspector" class="workbench-panel active" role="tabpanel" aria-labelledby="tab-btn-inspector">
           <div class="inspector-toolbar">
             <div class="inspector-select-group">
@@ -139,7 +140,7 @@
                 <span id="inspector-active-file" class="mono-id">instruction.md</span>
                 <button type="button" id="btn-copy-code" class="btn-secondary">Copy Code</button>
               </div>
-              <pre id="inspector-file-code" class="tokenized-code-view"></pre>
+              <pre id="inspector-file-code" class="tokenized-code-view code-viewer-container"></pre>
             </section>
           </div>
 
@@ -150,7 +151,7 @@
                 <span><code>solution.patch</code> &mdash; Reference Fix</span>
                 <span class="gate-badge-pass">Verified Gold</span>
               </div>
-              <div id="inspector-solution-diff" class="diff-pane-content"></div>
+              <div id="inspector-solution-diff" class="diff-pane-content diff-viewer-container"></div>
             </div>
 
             <div class="diff-pane">
@@ -158,36 +159,18 @@
                 <span id="inspector-mutant-header">Example mutant (1 of 0)</span>
                 <span class="gate-badge-fail">Caught by Gate 3</span>
               </div>
-              <div id="inspector-mutant-diff" class="diff-pane-content"></div>
+              <div id="inspector-mutant-diff" class="diff-pane-content diff-viewer-container"></div>
             </div>
           </div>
-
-          <!-- #0F172A 3-Gate Execution Terminal -->
-          <section class="table-card section-spaced" aria-label="3-Gate Execution Terminal">
-            <div class="section-header-bar replay-header">
-              <div class="replay-tabs" role="tablist" aria-label="Gate Log Selector">
-                <button type="button" id="btn-replay-3gate" class="btn-primary-small">Replay Logs</button>
-                <button type="button" id="btn-replay-fast-forward" class="btn-secondary">Skip Animation / Fast Forward</button>
-                <button type="button" class="replay-tab active" data-gate="nop">Gate 1: Harbor NOP (reward: 0)</button>
-                <button type="button" class="replay-tab" data-gate="oracle">Gate 2: Harbor Oracle (reward: 1)</button>
-                <button type="button" class="replay-tab" data-gate="mutants">Gate 3: Mutation Breakdown</button>
-              </div>
-              <div class="replay-cmd-wrap">
-                <code id="replay-harbor-cmd" class="cli-preview-code">harbor run -p artifacts/verified/task_001 -a nop -k 1</code>
-                <button type="button" id="btn-copy-replay-cmd" class="btn-secondary">Copy</button>
-              </div>
-            </div>
-            <div id="inspector-log-viewport" class="terminal-window" role="log" aria-live="polite"></div>
-          </section>
         </section>
 
-        <!-- VIEW 2: Model Leaderboard -->
+        <!-- MODE 2: Model Leaderboard -->
         <section id="panel-leaderboard" class="workbench-panel" role="tabpanel" aria-labelledby="tab-btn-leaderboard" hidden>
           <section class="table-card" aria-label="Real Model Benchmark Evaluation">
             <div class="section-header-bar">
               <span class="kpi-label">Real Model Benchmark Evaluation</span>
             </div>
-            <div class="table-scroll">
+            <div class="table-scroll table-scroll-wrapper">
               <table class="verify-table leaderboard-table">
                 <thead>
                   <tr>
@@ -213,11 +196,56 @@
           </section>
           <div id="model-error-drawer" class="error-drawer-container" hidden></div>
         </section>
+
+        <!-- MODE 3: Interactive Terminal (Decoupled 3-Gate Execution Stream) -->
+        <section id="panel-terminal" class="workbench-panel" role="tabpanel" aria-labelledby="tab-btn-terminal" hidden>
+          <section class="table-card" aria-label="3-Gate Execution Terminal">
+            <div class="section-header-bar replay-header">
+              <div class="replay-tabs" role="tablist" aria-label="Gate Log Selector">
+                <label for="terminal-task-select" class="kpi-label">Task:</label>
+                <select id="terminal-task-select" class="workbench-select workbench-select-compact"></select>
+                <button type="button" id="btn-replay-3gate" class="btn-primary-small">Replay Logs</button>
+                <button type="button" id="btn-replay-fast-forward" class="btn-secondary">Skip Animation / Fast Forward</button>
+                <button type="button" class="replay-tab active" data-gate="nop">Gate 1: Harbor NOP (reward: 0)</button>
+                <button type="button" class="replay-tab" data-gate="oracle">Gate 2: Harbor Oracle (reward: 1)</button>
+                <button type="button" class="replay-tab" data-gate="mutants">Gate 3: Mutation Breakdown</button>
+              </div>
+              <div class="replay-cmd-wrap">
+                <code id="replay-harbor-cmd" class="cli-preview-code">harbor run -p artifacts/verified/task_001 -a nop -k 1</code>
+                <button type="button" id="btn-copy-replay-cmd" class="btn-secondary">Copy</button>
+              </div>
+            </div>
+            <div id="inspector-log-viewport" class="terminal-window" role="log" aria-live="polite"></div>
+          </section>
+        </section>
       </section>
 
     </div>
 
   </main>
+
+  <!-- In-Memory Harbor Package Preview Modal (Parsed ZIP Stream in Memory) -->
+  <div id="artifact-preview-modal" class="exploit-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title" hidden>
+    <div class="exploit-modal">
+      <header class="exploit-modal-header">
+        <div class="exploit-modal-title-group">
+          <span id="preview-modal-title" class="modal-task-id mono-id">In-Memory Harbor Package Preview</span>
+          <span id="preview-modal-meta" class="arch-pill">0 tasks parsed</span>
+          <select id="preview-task-select" class="workbench-select workbench-select-compact" aria-label="Select previewed task"></select>
+        </div>
+        <button type="button" id="btn-close-preview-modal" class="modal-close-btn" aria-label="Close Preview Modal">&times;</button>
+      </header>
+      <div class="exploit-modal-body">
+        <nav class="preview-modal-tabs" role="tablist" aria-label="Artifact Preview Tabs">
+          <button type="button" class="preview-tab active" role="tab" aria-selected="true" data-preview-tab="side-by-side">Side-by-Side Overview</button>
+          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-preview-tab="instruction">instruction.md</button>
+          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-preview-tab="toml">task.toml</button>
+          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-preview-tab="solution">Solution Scripts</button>
+        </nav>
+        <div id="artifact-preview-body" class="preview-modal-content"></div>
+      </div>
+    </div>
+  </div>
 
   <script src="./vendor/diff2html.min.js"></script>
   <script src="./app.js"></script>

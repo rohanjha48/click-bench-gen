@@ -89,7 +89,9 @@
       "regression_break_rate_pct": 100.0,
       "syntax_valid_pct": 7.1,
       "avg_latency_seconds": 5.29,
-      "avg_tokens": 691
+      "avg_tokens": 691,
+      "api_error_flagged": true,
+      "status_badge": "API ERROR (1/15)"
     },
     "gemini:gemini-3.8-flash": {
       "model_id": "gemini-3.8-flash",
@@ -171,7 +173,9 @@
       "regression_break_rate_pct": null,
       "syntax_valid_pct": null,
       "avg_latency_seconds": 15.88,
-      "avg_tokens": 0
+      "avg_tokens": null,
+      "api_error_flagged": true,
+      "status_badge": "API ERROR (15/15)"
     }
   },
   "archetype_pass_matrix": {
