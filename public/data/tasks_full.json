@@ -212,6 +212,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_duration_param_type.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_types.py",
+          "tests/test_options.py",
+          "tests/test_arguments.py",
+          "tests/test_basic.py",
+          "tests/test_defaults.py",
+          "tests/test_normalization.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 90.0,
+        "killed_mutants": 27,
+        "passed": true,
+        "total_mutants": 30
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -461,6 +496,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_key_value_param_type.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_types.py",
+          "tests/test_options.py",
+          "tests/test_arguments.py",
+          "tests/test_basic.py",
+          "tests/test_defaults.py",
+          "tests/test_normalization.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 93.3,
+        "killed_mutants": 28,
+        "passed": true,
+        "total_mutants": 30
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -640,6 +710,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_choice_prefix_match.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_types.py",
+          "tests/test_options.py",
+          "tests/test_arguments.py",
+          "tests/test_basic.py",
+          "tests/test_defaults.py",
+          "tests/test_normalization.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 93.8,
+        "killed_mutants": 15,
+        "passed": true,
+        "total_mutants": 16
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -769,6 +874,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_pass_meta_key_guard.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_context.py",
+          "tests/test_commands.py",
+          "tests/test_chain.py",
+          "tests/test_command_decorators.py",
+          "tests/test_basic.py",
+          "tests/test_info_dict.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 100.0,
+        "killed_mutants": 6,
+        "passed": true,
+        "total_mutants": 6
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -923,6 +1063,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_context_lookup_default_hierarchy.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_context.py",
+          "tests/test_commands.py",
+          "tests/test_chain.py",
+          "tests/test_command_decorators.py",
+          "tests/test_basic.py",
+          "tests/test_info_dict.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 100.0,
+        "killed_mutants": 11,
+        "passed": true,
+        "total_mutants": 11
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -1047,6 +1222,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_context_with_resource_hook.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_context.py",
+          "tests/test_commands.py",
+          "tests/test_chain.py",
+          "tests/test_command_decorators.py",
+          "tests/test_basic.py",
+          "tests/test_info_dict.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 100.0,
+        "killed_mutants": 5,
+        "passed": true,
+        "total_mutants": 5
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -1206,6 +1416,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_shell_completion_hidden_filter.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_shell_completion.py",
+          "tests/test_options.py",
+          "tests/test_commands.py",
+          "tests/test_basic.py",
+          "tests/test_parser.py",
+          "tests/test_arguments.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 91.7,
+        "killed_mutants": 11,
+        "passed": true,
+        "total_mutants": 12
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -1325,6 +1570,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_bash_complete_escaping.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_shell_completion.py",
+          "tests/test_options.py",
+          "tests/test_commands.py",
+          "tests/test_basic.py",
+          "tests/test_parser.py",
+          "tests/test_arguments.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 100.0,
+        "killed_mutants": 4,
+        "passed": true,
+        "total_mutants": 4
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -1469,6 +1749,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_resolve_incomplete_double_dash.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_shell_completion.py",
+          "tests/test_options.py",
+          "tests/test_commands.py",
+          "tests/test_basic.py",
+          "tests/test_parser.py",
+          "tests/test_arguments.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 100.0,
+        "killed_mutants": 9,
+        "passed": true,
+        "total_mutants": 9
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -1593,6 +1908,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_click_exception_no_color.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_formatting.py",
+          "tests/test_basic.py",
+          "tests/test_commands.py",
+          "tests/test_options.py",
+          "tests/test_utils.py",
+          "tests/test_testing.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 100.0,
+        "killed_mutants": 5,
+        "passed": true,
+        "total_mutants": 5
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -1707,6 +2057,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_no_such_option_sorting.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_formatting.py",
+          "tests/test_basic.py",
+          "tests/test_commands.py",
+          "tests/test_options.py",
+          "tests/test_utils.py",
+          "tests/test_testing.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 100.0,
+        "killed_mutants": 3,
+        "passed": true,
+        "total_mutants": 3
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -1856,6 +2241,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_missing_parameter_envvar_hint.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_formatting.py",
+          "tests/test_basic.py",
+          "tests/test_commands.py",
+          "tests/test_options.py",
+          "tests/test_utils.py",
+          "tests/test_testing.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 100.0,
+        "killed_mutants": 10,
+        "passed": true,
+        "total_mutants": 10
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -1995,6 +2415,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_parameter_callback_trace.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_options.py",
+          "tests/test_arguments.py",
+          "tests/test_normalization.py",
+          "tests/test_context.py",
+          "tests/test_basic.py",
+          "tests/test_defaults.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 87.5,
+        "killed_mutants": 7,
+        "passed": true,
+        "total_mutants": 8
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -2104,6 +2559,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_context_call_on_close_args.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_options.py",
+          "tests/test_arguments.py",
+          "tests/test_normalization.py",
+          "tests/test_context.py",
+          "tests/test_basic.py",
+          "tests/test_defaults.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 100.0,
+        "killed_mutants": 2,
+        "passed": true,
+        "total_mutants": 2
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0
@@ -2263,6 +2753,41 @@
         "path": "tests/pass_to_pass.json"
       }
     ],
+    "gates": {
+      "gate_0_security": {
+        "passed": true,
+        "security_scan": "PASSED",
+        "violations": []
+      },
+      "gate_1_nop": {
+        "passed": true,
+        "reward": "0"
+      },
+      "gate_2_oracle": {
+        "passed": true,
+        "reward": "1"
+      },
+      "gate_3_regression": {
+        "fail_to_pass": [
+          "tests/test_group_invoke_result_callback.py"
+        ],
+        "pass_to_pass": [
+          "tests/test_options.py",
+          "tests/test_arguments.py",
+          "tests/test_normalization.py",
+          "tests/test_context.py",
+          "tests/test_basic.py",
+          "tests/test_defaults.py"
+        ],
+        "passed": true
+      },
+      "gate_4_mutation": {
+        "kill_rate_pct": 91.7,
+        "killed_mutants": 11,
+        "passed": true,
+        "total_mutants": 12
+      }
+    },
     "meta": {
       "agent": {
         "timeout_sec": 900.0

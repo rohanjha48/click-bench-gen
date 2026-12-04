@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
+<div class="app-shell">
 
   <!-- Top Navigation Bar (#1D4ED8 Royal Blue) -->
   <header class="top-navbar">
@@ -100,7 +101,7 @@
           <code id="explorer-cli-preview" class="cli-preview-code">harbor run -p artifacts/verified/task_001 -a oracle -k 1</code>
           <div class="sidebar-footer-btns">
             <button type="button" id="btn-copy-cli" class="btn-secondary">Copy CLI</button>
-            <button type="button" id="btn-export-selected-zip" class="btn-primary-small" disabled>Preview Selected Harbor (.zip) (0)</button>
+            <button type="button" id="btn-export-selected-zip" class="btn-primary-small" disabled>Export Selected Harbor .zip (0)</button>
           </div>
         </div>
       </aside>
@@ -223,6 +224,7 @@
     </div>
 
   </main>
+</div>
 
   <!-- In-Memory Harbor Package Preview Modal (Parsed ZIP Stream in Memory) -->
   <div id="artifact-preview-modal" class="exploit-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title" hidden>
@@ -236,14 +238,22 @@
         <button type="button" id="btn-close-preview-modal" class="modal-close-btn" aria-label="Close Preview Modal">&times;</button>
       </header>
       <div class="exploit-modal-body">
+        <div id="preview-task-pills" class="preview-task-pills" role="group" aria-label="Previewed Task Selector Pills"></div>
         <nav class="preview-modal-tabs" role="tablist" aria-label="Artifact Preview Tabs">
           <button type="button" class="preview-tab active" role="tab" aria-selected="true" data-preview-tab="side-by-side">Side-by-Side Overview</button>
           <button type="button" class="preview-tab" role="tab" aria-selected="false" data-preview-tab="instruction">instruction.md</button>
           <button type="button" class="preview-tab" role="tab" aria-selected="false" data-preview-tab="toml">task.toml</button>
-          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-preview-tab="solution">Solution Scripts</button>
+          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-preview-tab="solution">Solution &amp; Test Patches</button>
         </nav>
         <div id="artifact-preview-body" class="preview-modal-content"></div>
       </div>
+      <footer class="exploit-modal-footer">
+        <span id="preview-footer-summary" class="kpi-subtext mono-count">Parsed strictly in memory — zero forced downloads</span>
+        <div class="sidebar-footer-btns">
+          <button type="button" id="btn-download-preview-zip" class="btn-secondary">Download .zip Copy</button>
+          <button type="button" id="btn-footer-close-preview" class="btn-primary-small">Close</button>
+        </div>
+      </footer>
     </div>
   </div>
 

@@ -498,7 +498,18 @@
     },
     "total_mutants": 163,
     "killed_mutants": 154,
-    "mean_mutation_kill_rate_pct": 94.5
+    "mean_mutation_kill_rate_pct": 94.5,
+    "five_gate_cache": {
+      "tasks_cached": 15,
+      "gate_0_security_passed": 15,
+      "gate_1_nop_passed": 15,
+      "gate_2_oracle_passed": 15,
+      "gate_3_regression_passed": 15,
+      "gate_4_mutation_passed": 15,
+      "killed_mutants": 154,
+      "total_mutants": 163,
+      "kill_rate_pct": 94.5
+    }
   },
   "models_benchmark": {
     "gemini:gemini-3.5-flash-lite": {

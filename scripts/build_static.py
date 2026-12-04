@@ -321,6 +321,10 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
             ev_dir = project_root / "artifacts" / "evidence" / tid
             mb_file = ev_dir / "mutant_breakdown.json"
             mb_dict = json.loads(mb_file.read_text(encoding="utf-8")) if mb_file.is_file() else {}
+            vr_file = tdir / "validation_record.json"
+            val_rec = json.loads(vr_file.read_text(encoding="utf-8")) if vr_file.is_file() else {}
+            f2p_list = json.loads((tdir / "tests" / "fail_to_pass.json").read_text(encoding="utf-8")) if (tdir / "tests" / "fail_to_pass.json").is_file() else []
+            p2p_list = json.loads((tdir / "tests" / "pass_to_pass.json").read_text(encoding="utf-8")) if (tdir / "tests" / "pass_to_pass.json").is_file() else []
             ev_obj = {
                 "reward_nop": (ev_dir / "reward_nop.txt").read_text(encoding="utf-8") if (ev_dir / "reward_nop.txt").is_file() else "",
                 "reward_oracle": (ev_dir / "reward_oracle.txt").read_text(encoding="utf-8") if (ev_dir / "reward_oracle.txt").is_file() else "",
@@ -329,11 +333,42 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
                 "mutant_patch": (ev_dir / "mutant.patch").read_text(encoding="utf-8") if (ev_dir / "mutant.patch").is_file() else "",
                 "mutant_breakdown": mb_dict,
             }
+            g0_blk = val_rec.get("gate_0_security") or {}
+            g0_pass = bool(g0_blk.get("passed", True))
+            k_mut = int(mb_dict.get("killed_mutants", 0) or 0)
+            t_mut = int(mb_dict.get("total_mutants", 0) or 0)
+            gates_obj = {
+                "gate_0_security": {
+                    "passed": g0_pass,
+                    "security_scan": "PASSED" if g0_pass else "FAILED",
+                    "violations": list(g0_blk.get("violations") or []),
+                },
+                "gate_1_nop": {
+                    "passed": ev_obj["reward_nop"] == "0\n",
+                    "reward": ev_obj["reward_nop"].strip(),
+                },
+                "gate_2_oracle": {
+                    "passed": ev_obj["reward_oracle"] == "1\n",
+                    "reward": ev_obj["reward_oracle"].strip(),
+                },
+                "gate_3_regression": {
+                    "passed": bool(ev_obj["reward_oracle"] == "1\n" and f2p_list and p2p_list),
+                    "fail_to_pass": f2p_list,
+                    "pass_to_pass": p2p_list,
+                },
+                "gate_4_mutation": {
+                    "passed": bool(t_mut > 0 and (k_mut / t_mut) >= 0.85),
+                    "killed_mutants": k_mut,
+                    "total_mutants": t_mut,
+                    "kill_rate_pct": round(100.0 * k_mut / t_mut, 1) if t_mut else 0.0,
+                },
+            }
             tasks_full_list.append({
                 "task_id": tid,
                 "meta": meta_obj,
                 "files": files_arr,
                 "evidence": ev_obj,
+                "gates": gates_obj,
             })
     (data_dir / "tasks_full.json").write_text(
         json.dumps(tasks_full_list, indent=2, sort_keys=True), encoding="utf-8"
@@ -360,6 +395,17 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     mut_blk["total_mutants"] = agg_total_muts
     mut_blk["killed_mutants"] = agg_killed_muts
     mut_blk["mean_mutation_kill_rate_pct"] = agg_kill_pct
+    gv["five_gate_cache"] = {
+        "tasks_cached": len(tasks_full_list),
+        "gate_0_security_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_0_security"]["passed"]),
+        "gate_1_nop_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_1_nop"]["passed"]),
+        "gate_2_oracle_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_2_oracle"]["passed"]),
+        "gate_3_regression_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_3_regression"]["passed"]),
+        "gate_4_mutation_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_4_mutation"]["passed"]),
+        "killed_mutants": agg_killed_muts,
+        "total_mutants": agg_total_muts,
+        "kill_rate_pct": agg_kill_pct,
+    }
     models_bench = metrics_data.get("models_benchmark", {})
     for m_stats in models_bench.values():
         n_runs = int(m_stats.get("num_runs", 0) or 0)

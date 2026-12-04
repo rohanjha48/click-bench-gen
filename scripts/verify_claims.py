@@ -132,6 +132,18 @@ def main() -> int:
                 g_entry = actual_grp.get(grp_key, {})
                 if g_entry.get("killed_mutants") != exp_k or g_entry.get("total_mutants") != exp_t:
                     errors.append(f"{label} {grp_name}[{grp_key}] {g_entry.get('killed_mutants')}/{g_entry.get('total_mutants')} != {exp_k}/{exp_t}")
+        fg_cache = gv.get("five_gate_cache", {})
+        if (
+            fg_cache.get("tasks_cached") != 15
+            or fg_cache.get("gate_0_security_passed") != 15
+            or fg_cache.get("gate_1_nop_passed") != 15
+            or fg_cache.get("gate_2_oracle_passed") != 15
+            or fg_cache.get("gate_3_regression_passed") != 15
+            or fg_cache.get("gate_4_mutation_passed") != 15
+            or fg_cache.get("killed_mutants") != killed_muts
+            or fg_cache.get("total_mutants") != total_muts
+        ):
+            errors.append(f"{label} five_gate_cache incomplete or mismatched: {fg_cache}")
 
     pub_bench = json.loads((root / "public" / "data" / "benchmark.json").read_text(encoding="utf-8"))
     models_bench = pub_bench.get("models_benchmark", {})
@@ -187,6 +199,23 @@ def main() -> int:
                 errors.append(f"tasks_full.json nop_stdout mismatch for {tid}")
             if ev.get("oracle_stdout") != (ev_dir / "oracle_stdout.log").read_text(encoding="utf-8"):
                 errors.append(f"tasks_full.json oracle_stdout mismatch for {tid}")
+            gates = entry.get("gates", {})
+            exp_k, exp_t, exp_pct = per_task_stats[tid]
+            g0 = gates.get("gate_0_security", {})
+            g1 = gates.get("gate_1_nop", {})
+            g2 = gates.get("gate_2_oracle", {})
+            g3 = gates.get("gate_3_regression", {})
+            g4 = gates.get("gate_4_mutation", {})
+            if g0.get("security_scan") != "PASSED" or g0.get("passed") is not True:
+                errors.append(f"tasks_full.json gate_0_security invalid for {tid}")
+            if not g1.get("passed") or g1.get("reward") != "0":
+                errors.append(f"tasks_full.json gate_1_nop invalid for {tid}")
+            if not g2.get("passed") or g2.get("reward") != "1":
+                errors.append(f"tasks_full.json gate_2_oracle invalid for {tid}")
+            if not g3.get("passed") or not g3.get("fail_to_pass") or not g3.get("pass_to_pass"):
+                errors.append(f"tasks_full.json gate_3_regression invalid for {tid}")
+            if not g4.get("passed") or g4.get("killed_mutants") != exp_k or g4.get("total_mutants") != exp_t or g4.get("kill_rate_pct") != exp_pct:
+                errors.append(f"tasks_full.json gate_4_mutation mismatch for {tid}")
 
     # 5. Verify clean Harbor ZIP & SHA256SUMS.txt
     zip_path = root / "public" / "harbor_click_benchmark.zip"

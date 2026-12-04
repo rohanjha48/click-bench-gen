@@ -14,7 +14,7 @@ const TIER_LABELS = {
   tier_3_hard: "Hard",
 };
 
-const state = {
+const workbenchState = {
   hydrated: false,
   tasks: [],
   tasksFull: [],
@@ -23,29 +23,39 @@ const state = {
   metrics: null,
   benchmark: null,
   activeMode: "inspector", // "inspector" | "leaderboard" | "terminal"
-  archetype: "all",
-  tier: "all",
-  search: "",
+  archetypeFilter: "all",
+  difficultyFilter: "all",
+  searchQuery: "",
   sortBy: "task_id",
   sortDir: "asc",
-  selectedIds: new Set(),
-  activeTaskId: "task_001",
+  selectedTaskIds: new Set(),
+  selectedTaskId: "task_001",
   activeFilePath: "instruction.md",
-  activeReplayGate: "nop",
+  activeTerminalGate: "nop",
   openErrorModelId: null,
+  previewModalBundle: {
+    isOpen: false,
+    taskIds: [],
+    archiveBytes: null,
+    totalBytes: 0,
+    entryCount: 0,
+    entries: new Map(),
+    activeTaskId: null,
+    activePreviewTab: "side-by-side",
+  },
 };
+window.workbenchState = workbenchState;
 
-let artifactPreviewState = {
-  isOpen: false,
-  taskIds: [],
-  tasks: [],
-  byTaskId: new Map(),
-  activeTaskId: null,
-  activePreviewTab: "side-by-side", // "side-by-side" | "instruction" | "toml" | "solution"
-  archiveByteLength: 0,
-  entryCount: 0,
-};
-window.artifactPreviewState = artifactPreviewState;
+function copyTextWithFeedback(text, btn) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(String(text || "")).then(() => {
+      if (!btn) return;
+      const orig = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => { btn.textContent = orig; }, 1200);
+    });
+  }
+}
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let currentStreamController = null;
@@ -210,12 +220,12 @@ function hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark) {
   ).length;
   const dockerPct = tasks.length > 0 ? ((100 * dockerVerified) / tasks.length).toFixed(0) : "0";
 
-  state.tasks = tasks;
-  state.tasksFull = tasksFull;
-  state.tasksFullById = new Map(tasksFull.map((t) => [t.task_id, t]));
-  state.metrics = metrics;
-  state.benchmark = benchmark;
-  state.cachedAnalysis = Object.freeze({
+  workbenchState.tasks = tasks;
+  workbenchState.tasksFull = tasksFull;
+  workbenchState.tasksFullById = new Map(tasksFull.map((t) => [t.task_id, t]));
+  workbenchState.metrics = metrics;
+  workbenchState.benchmark = benchmark;
+  workbenchState.cachedAnalysis = Object.freeze({
     totalTasks: tasks.length,
     verifiedCount: verifiedTasks.length,
     totalMutants,
@@ -224,7 +234,17 @@ function hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark) {
     dockerVerified,
     dockerPct,
   });
-  state.hydrated = true;
+  workbenchState.hydrated = true;
+}
+
+function renderWorkbench() {
+  switchTab(workbenchState.activeMode);
+  renderKPIs();
+  renderTaskExplorer();
+  renderTaskInspector();
+  renderModelBenchmark();
+  renderErrorDrawer();
+  renderArtifactPreviewModal();
 }
 
 /* ============================================================================
@@ -292,7 +312,7 @@ function renderKPIs() {
   const yieldEl = document.getElementById("kpi-yield-headline");
   const valEl = document.getElementById("kpi-validity-headline");
   const safetyEl = document.getElementById("kpi-safety-headline");
-  const summary = state.cachedAnalysis;
+  const summary = workbenchState.cachedAnalysis;
   if (!summary) return;
   if (yieldEl) {
     yieldEl.textContent = `${summary.verifiedCount} / ${summary.totalTasks} Verified Tasks`;
@@ -306,7 +326,7 @@ function renderKPIs() {
 }
 
 function switchTab(modeName) {
-  state.activeMode = modeName;
+  workbenchState.activeMode = modeName;
   document.querySelectorAll(".workbench-tab").forEach((btn) => {
     const isAct = btn.dataset.tab === modeName;
     btn.classList.toggle("active", isAct);
@@ -323,10 +343,10 @@ function switchTab(modeName) {
    Left Sidebar: Task Explorer
    ============================================================================ */
 function getFilteredSortedTasks() {
-  const q = state.search.trim().toLowerCase();
-  const filtered = state.tasks.filter((t) => {
-    if (state.archetype !== "all" && t.archetype !== state.archetype) return false;
-    if (state.tier !== "all" && t.difficulty !== state.tier) return false;
+  const q = workbenchState.searchQuery.trim().toLowerCase();
+  const filtered = workbenchState.tasks.filter((t) => {
+    if (workbenchState.archetypeFilter !== "all" && t.archetype !== workbenchState.archetypeFilter) return false;
+    if (workbenchState.difficultyFilter !== "all" && t.difficulty !== workbenchState.difficultyFilter) return false;
     if (!q) return true;
     const hay = [
       t.task_id,
@@ -338,35 +358,35 @@ function getFilteredSortedTasks() {
     return hay.includes(q);
   });
 
-  const dir = state.sortDir === "asc" ? 1 : -1;
+  const dir = workbenchState.sortDir === "asc" ? 1 : -1;
   return filtered.sort((a, b) => {
-    if (state.sortBy === "kill_rate_pct") {
+    if (workbenchState.sortBy === "kill_rate_pct") {
       return (Number(a.kill_rate_pct || 0) - Number(b.kill_rate_pct || 0)) * dir;
     }
-    if (state.sortBy === "symbol") {
+    if (workbenchState.sortBy === "symbol") {
       const sa = (a.target_symbols || [""])[0];
       const sb = (b.target_symbols || [""])[0];
       return sa.localeCompare(sb) * dir;
     }
-    return String(a[state.sortBy] || "").localeCompare(String(b[state.sortBy] || "")) * dir;
+    return String(a[workbenchState.sortBy] || "").localeCompare(String(b[workbenchState.sortBy] || "")) * dir;
   });
 }
 
 function updateExplorerActionBar(visibleRows) {
   const countEl = document.getElementById("table-row-count");
   if (countEl) {
-    countEl.textContent = `${visibleRows.length} / ${state.tasks.length}`;
+    countEl.textContent = `${visibleRows.length} / ${workbenchState.tasks.length}`;
   }
-  const firstSel = Array.from(state.selectedIds)[0] || state.activeTaskId || "task_001";
+  const firstSel = Array.from(workbenchState.selectedTaskIds)[0] || workbenchState.selectedTaskId || "task_001";
   const cliEl = document.getElementById("explorer-cli-preview");
   if (cliEl) {
     cliEl.textContent = `harbor run -p artifacts/verified/${firstSel} -a oracle -k 1`;
   }
   const expBtn = document.getElementById("btn-export-selected-zip");
   if (expBtn) {
-    const n = state.selectedIds.size;
+    const n = workbenchState.selectedTaskIds.size;
     expBtn.disabled = n === 0;
-    expBtn.textContent = `Preview Selected Harbor (.zip) (${n})`;
+    expBtn.textContent = `Export Selected Harbor .zip (${n})`;
   }
 }
 
@@ -383,19 +403,19 @@ function renderTaskExplorer() {
 
   const frag = document.createDocumentFragment();
   for (const t of rows) {
-    const row = el("div", `sidebar-task-item${t.task_id === state.activeTaskId ? " active" : ""}`);
+    const row = el("div", `sidebar-task-item${t.task_id === workbenchState.selectedTaskId ? " active" : ""}`);
     row.setAttribute("role", "listitem");
 
     const top = el("div", "sidebar-task-top");
     const left = el("div", "sidebar-task-left");
     const chk = document.createElement("input");
     chk.type = "checkbox";
-    chk.checked = state.selectedIds.has(t.task_id);
+    chk.checked = workbenchState.selectedTaskIds.has(t.task_id);
     chk.setAttribute("aria-label", `Select ${t.task_id}`);
     chk.addEventListener("click", (e) => e.stopPropagation());
     chk.addEventListener("change", () => {
-      if (chk.checked) state.selectedIds.add(t.task_id);
-      else state.selectedIds.delete(t.task_id);
+      if (chk.checked) workbenchState.selectedTaskIds.add(t.task_id);
+      else workbenchState.selectedTaskIds.delete(t.task_id);
       updateExplorerActionBar(rows);
     });
     left.appendChild(chk);
@@ -425,21 +445,20 @@ function renderTaskExplorer() {
    ============================================================================ */
 function openProofModal(taskId) {
   cancelActiveReplay();
-  state.activeTaskId = taskId;
-  state.activeFilePath = "instruction.md";
+  workbenchState.selectedTaskId = taskId;
+  workbenchState.activeFilePath = "instruction.md";
+  workbenchState.activeMode = "inspector";
   const sel = document.getElementById("inspector-task-select");
   if (sel) sel.value = taskId;
   const termSel = document.getElementById("terminal-task-select");
   if (termSel) termSel.value = taskId;
-  switchTab("inspector");
-  renderTaskExplorer();
-  renderTaskInspector();
-  runThreeGateReplay(state.activeTaskId);
+  renderWorkbench();
+  runThreeGateReplay(workbenchState.selectedTaskId);
 }
 
 function renderTaskInspector() {
-  const full = state.tasksFullById.get(state.activeTaskId);
-  const summary = state.tasks.find((t) => t.task_id === state.activeTaskId);
+  const full = workbenchState.tasksFullById.get(workbenchState.selectedTaskId);
+  const summary = workbenchState.tasks.find((t) => t.task_id === workbenchState.selectedTaskId);
   if (!full) return;
 
   const meta = (full.meta && full.meta.metadata) || {};
@@ -447,8 +466,8 @@ function renderTaskInspector() {
   if (archEl) archEl.textContent = ARCHETYPE_LABELS[meta.archetype] || meta.archetype || "";
 
   const mb = (full.evidence && full.evidence.mutant_breakdown) || {};
-  const totalMut = Number(mb.total_mutants ?? (summary && summary.total_mutants) ?? 0);
-  const killedMut = Number(mb.killed_mutants ?? (summary && summary.killed_mutants) ?? 0);
+  const totalMut = Number(mb.total_mutants !== undefined ? mb.total_mutants : (summary ? summary.total_mutants : 0));
+  const killedMut = Number(mb.killed_mutants !== undefined ? mb.killed_mutants : (summary ? summary.killed_mutants : 0));
   const killPct = totalMut > 0 ? ((100 * killedMut) / totalMut).toFixed(1) : "0.0";
 
   const killBadge = document.getElementById("inspector-kill-badge");
@@ -459,7 +478,10 @@ function renderTaskInspector() {
 
   const linksEl = document.getElementById("inspector-evidence-links");
   if (linksEl) {
-    const tid = encodeURIComponent(state.activeTaskId);
+    const tid = encodeURIComponent(workbenchState.selectedTaskId);
+    const gates = full.gates || {};
+    const g0 = gates.gate_0_security || {};
+    const g3 = gates.gate_3_regression || {};
     const makeLink = (href, label) => {
       const a = el("a", "evidence-link", label);
       a.href = href;
@@ -468,8 +490,10 @@ function renderTaskInspector() {
       return a;
     };
     linksEl.replaceChildren(
+      el("span", g0.passed ? "gate-badge-pass" : "gate-badge-fail", `AST Security: ${g0.security_scan || "PASSED"}`),
       el("span", "gate-badge-pass", `NOP: ${(full.evidence.reward_nop || "").trim()}`),
       el("span", "gate-badge-pass", `Oracle: ${(full.evidence.reward_oracle || "").trim()}`),
+      el("span", g3.passed ? "gate-badge-pass" : "gate-badge-fail", g3.passed ? "Regression: PASS" : "Regression: n/a"),
       makeLink(`./evidence/${tid}/nop_stdout.log`, "nop_stdout.log"),
       makeLink(`./evidence/${tid}/oracle_stdout.log`, "oracle_stdout.log")
     );
@@ -478,17 +502,17 @@ function renderTaskInspector() {
   // Harbor Package File Tree
   const treeEl = document.getElementById("inspector-file-tree");
   const files = full.files || [];
-  if (!files.some((f) => f.path === state.activeFilePath) && files.length > 0) {
-    state.activeFilePath = files[0].path;
+  if (!files.some((f) => f.path === workbenchState.activeFilePath) && files.length > 0) {
+    workbenchState.activeFilePath = files[0].path;
   }
   if (treeEl) {
     const frag = document.createDocumentFragment();
     for (const f of files) {
       const li = el("li");
-      const btn = el("button", `file-tree-btn${f.path === state.activeFilePath ? " active" : ""}`, f.path);
+      const btn = el("button", `file-tree-btn${f.path === workbenchState.activeFilePath ? " active" : ""}`, f.path);
       btn.type = "button";
       btn.addEventListener("click", () => {
-        state.activeFilePath = f.path;
+        workbenchState.activeFilePath = f.path;
         renderTaskInspector();
       });
       li.appendChild(btn);
@@ -497,7 +521,7 @@ function renderTaskInspector() {
     treeEl.replaceChildren(frag);
   }
 
-  const activeFileObj = files.find((f) => f.path === state.activeFilePath) || files[0];
+  const activeFileObj = files.find((f) => f.path === workbenchState.activeFilePath) || files[0];
   const fileNameEl = document.getElementById("inspector-active-file");
   const fileCodeEl = document.getElementById("inspector-file-code");
   if (activeFileObj) {
@@ -541,7 +565,7 @@ async function streamLogLineByLine(logText, containerElement, delayMs, signal) {
 
 async function renderInstantFullThreeGate(taskId) {
   cancelActiveReplay();
-  const full = state.tasksFullById.get(taskId);
+  const full = workbenchState.tasksFullById.get(taskId);
   const containerElement = document.getElementById("inspector-log-viewport");
   const cmdEl = document.getElementById("replay-harbor-cmd");
   if (!full || !containerElement) return;
@@ -553,11 +577,11 @@ async function renderInstantFullThreeGate(taskId) {
 
   const ev = full.evidence || {};
   const mb = ev.mutant_breakdown || {};
-  const killed = Number(mb.killed_mutants ?? 0);
-  const total = Number(mb.total_mutants ?? 0);
+  const killed = Number(mb.killed_mutants || 0);
+  const total = Number(mb.total_mutants || 0);
   const killRate = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
-  const nopReward = String(ev.reward_nop ?? "").trim() || "0";
-  const oracleReward = String(ev.reward_oracle ?? "").trim() || "1";
+  const nopReward = String(ev.reward_nop !== undefined && ev.reward_nop !== null ? ev.reward_nop : "").trim() || "0";
+  const oracleReward = String(ev.reward_oracle !== undefined && ev.reward_oracle !== null ? ev.reward_oracle : "").trim() || "1";
 
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a oracle -k 1`;
 
@@ -580,7 +604,7 @@ async function renderInstantFullThreeGate(taskId) {
 }
 
 async function runThreeGateReplay(taskId) {
-  const full = state.tasksFullById.get(taskId);
+  const full = workbenchState.tasksFullById.get(taskId);
   const containerElement = document.getElementById("inspector-log-viewport");
   const cmdEl = document.getElementById("replay-harbor-cmd");
   if (!full || !containerElement) return;
@@ -594,11 +618,11 @@ async function runThreeGateReplay(taskId) {
   containerElement.replaceChildren();
   const ev = full.evidence || {};
   const mb = ev.mutant_breakdown || {};
-  const killed = Number(mb.killed_mutants ?? 0);
-  const total = Number(mb.total_mutants ?? 0);
+  const killed = Number(mb.killed_mutants || 0);
+  const total = Number(mb.total_mutants || 0);
   const killRate = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
-  const nopReward = String(ev.reward_nop ?? "").trim() || "0";
-  const oracleReward = String(ev.reward_oracle ?? "").trim() || "1";
+  const nopReward = String(ev.reward_nop !== undefined && ev.reward_nop !== null ? ev.reward_nop : "").trim() || "0";
+  const oracleReward = String(ev.reward_oracle !== undefined && ev.reward_oracle !== null ? ev.reward_oracle : "").trim() || "1";
 
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a nop -k 1`;
   appendTerminalLine(containerElement, "[SYSTEM] Running Harbor Gate 1 (NOP Baseline)...", "terminal-line terminal-line-sys");
@@ -635,7 +659,7 @@ async function runThreeGateReplay(taskId) {
 
 async function renderLogReplay() {
   cancelActiveReplay();
-  const full = state.tasksFullById.get(state.activeTaskId);
+  const full = workbenchState.tasksFullById.get(workbenchState.selectedTaskId);
   if (!full) return;
   const controller = new AbortController();
   currentStreamController = controller;
@@ -646,30 +670,30 @@ async function renderLogReplay() {
   const containerElement = document.getElementById("inspector-log-viewport");
 
   document.querySelectorAll(".replay-tab").forEach((b) => {
-    b.classList.toggle("active", b.dataset.gate === state.activeReplayGate);
+    b.classList.toggle("active", b.dataset.gate === workbenchState.activeTerminalGate);
   });
 
   if (!containerElement) return;
   containerElement.replaceChildren();
 
-  const nopReward = String(ev.reward_nop ?? "").trim() || "0";
-  const oracleReward = String(ev.reward_oracle ?? "").trim() || "1";
+  const nopReward = String(ev.reward_nop !== undefined && ev.reward_nop !== null ? ev.reward_nop : "").trim() || "0";
+  const oracleReward = String(ev.reward_oracle !== undefined && ev.reward_oracle !== null ? ev.reward_oracle : "").trim() || "1";
 
-  if (state.activeReplayGate === "nop") {
-    if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${state.activeTaskId} -a nop -k 1`;
+  if (workbenchState.activeTerminalGate === "nop") {
+    if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${workbenchState.selectedTaskId} -a nop -k 1`;
     appendTerminalLine(containerElement, "[SYSTEM] Harbor Gate 1 (NOP Baseline)", "terminal-line terminal-line-sys");
     await streamLogLineByLine(ev.nop_stdout || "No nop stdout recorded.", containerElement, 0, controller.signal);
     appendTerminalLine(containerElement, `[Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
-  } else if (state.activeReplayGate === "oracle") {
-    if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${state.activeTaskId} -a oracle -k 1`;
+  } else if (workbenchState.activeTerminalGate === "oracle") {
+    if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${workbenchState.selectedTaskId} -a oracle -k 1`;
     appendTerminalLine(containerElement, "[SYSTEM] Harbor Gate 2 (Oracle Solution)", "terminal-line terminal-line-sys");
     await streamLogLineByLine(ev.oracle_stdout || "No oracle stdout recorded.", containerElement, 0, controller.signal);
     appendTerminalLine(containerElement, `[Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
   } else {
-    if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${state.activeTaskId}/mutant_breakdown.json`;
+    if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${workbenchState.selectedTaskId}/mutant_breakdown.json`;
     const mb = ev.mutant_breakdown || {};
-    const killed = Number(mb.killed_mutants ?? 0);
-    const total = Number(mb.total_mutants ?? 0);
+    const killed = Number(mb.killed_mutants || 0);
+    const total = Number(mb.total_mutants || 0);
     const killRate = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
     appendTerminalLine(containerElement, `[Gate 3 Complete] ${killed}/${total} mutants killed (${killRate}%)`, "terminal-line terminal-line-res");
     await streamLogLineByLine(JSON.stringify(mb, null, 2), containerElement, 0, controller.signal);
@@ -686,7 +710,7 @@ async function renderLogReplay() {
 function renderModelBenchmark() {
   const tbody = document.getElementById("model-bench-tbody");
   if (!tbody) return;
-  const mb = (state.benchmark && state.benchmark.models_benchmark) || {};
+  const mb = (workbenchState.benchmark && workbenchState.benchmark.models_benchmark) || {};
   const entries = Object.values(mb);
   if (entries.length === 0) {
     const tr = el("tr");
@@ -724,10 +748,10 @@ function renderModelBenchmark() {
 
     const tdDiag = el("td");
     const errList = m.error_details || [];
-    const btn = el("button", "btn-secondary", state.openErrorModelId === mid ? "Hide Errors" : `Errors (${errList.length})`);
+    const btn = el("button", "btn-secondary", workbenchState.openErrorModelId === mid ? "Hide Errors" : `Errors (${errList.length})`);
     btn.type = "button";
     btn.addEventListener("click", () => {
-      state.openErrorModelId = state.openErrorModelId === mid ? null : mid;
+      workbenchState.openErrorModelId = workbenchState.openErrorModelId === mid ? null : mid;
       renderModelBenchmark();
       renderErrorDrawer();
     });
@@ -742,16 +766,16 @@ function renderModelBenchmark() {
 function renderErrorDrawer() {
   const drawer = document.getElementById("model-error-drawer");
   if (!drawer) return;
-  if (!state.openErrorModelId) {
+  if (!workbenchState.openErrorModelId) {
     drawer.hidden = true;
     drawer.replaceChildren();
     return;
   }
-  const mb = (state.benchmark && state.benchmark.models_benchmark) || {};
-  const entry = Object.values(mb).find((m) => m.model_id === state.openErrorModelId);
+  const mb = (workbenchState.benchmark && workbenchState.benchmark.models_benchmark) || {};
+  const entry = Object.values(mb).find((m) => m.model_id === workbenchState.openErrorModelId);
   const errs = (entry && entry.error_details) || [];
   drawer.hidden = false;
-  const title = el("div", "error-drawer-title", `Per-Task Diagnostics: ${state.openErrorModelId} (${errs.length} entries)`);
+  const title = el("div", "error-drawer-title", `Per-Task Diagnostics: ${workbenchState.openErrorModelId} (${errs.length} entries)`);
   const ul = el("ul", "error-drawer-list");
   for (const item of errs) {
     const li = el("li");
@@ -821,41 +845,44 @@ function renderMarkdownSafely(container, mdText) {
   container.replaceChildren(frag);
 }
 
-function populateArtifactPreviewState(selectedIds, parsedEntries, archiveByteLength) {
-  const byTaskId = new Map();
+function populateArtifactPreviewState(selectedIds, parsedEntries, archiveBuffer) {
+  const entriesByTask = new Map();
   for (const tid of selectedIds) {
-    const full = state.tasksFullById.get(tid);
     const filesMap = new Map();
     for (const e of parsedEntries) {
       if (e.name.startsWith(`${tid}/`)) {
         filesMap.set(e.name.slice(tid.length + 1), e.content);
       }
     }
-    byTaskId.set(tid, {
-      taskId: tid,
-      meta: (full && full.meta) || {},
-      filesMap,
-      entriesCount: filesMap.size,
-    });
+    entriesByTask.set(tid, filesMap);
   }
-  artifactPreviewState = {
+  workbenchState.previewModalBundle = {
     isOpen: true,
     taskIds: [...selectedIds],
-    tasks: Array.from(byTaskId.values()),
-    byTaskId,
+    archiveBytes: new Uint8Array(archiveBuffer),
+    totalBytes: archiveBuffer.byteLength,
+    entryCount: parsedEntries.length,
+    entries: entriesByTask,
     activeTaskId: selectedIds[0] || null,
     activePreviewTab: "side-by-side",
-    archiveByteLength,
-    entryCount: parsedEntries.length,
   };
-  window.artifactPreviewState = artifactPreviewState;
+}
+
+function makeCopyBtn(textProvider) {
+  const btn = el("button", "btn-secondary", "Copy");
+  btn.type = "button";
+  btn.addEventListener("click", () => copyTextWithFeedback(textProvider(), btn));
+  return btn;
 }
 
 function buildPreviewCodePane(title, badgeText, content, language) {
   const pane = el("section", "preview-pane");
   const hdr = el("div", "diff-pane-header");
   hdr.appendChild(el("span", "mono-id", title));
-  hdr.appendChild(el("span", "gate-badge-pass", badgeText));
+  const actions = el("div", "sidebar-task-left");
+  actions.appendChild(el("span", "gate-badge-pass", badgeText));
+  actions.appendChild(makeCopyBtn(() => content || ""));
+  hdr.appendChild(actions);
   const pre = el("pre", "tokenized-code-view code-viewer-container");
   renderTokenizedCode(pre, content || `Missing ${title}`, language);
   pane.append(hdr, pre);
@@ -866,87 +893,115 @@ function buildPreviewMarkdownPane(title, badgeText, mdContent) {
   const pane = el("section", "preview-pane");
   const hdr = el("div", "diff-pane-header");
   hdr.appendChild(el("span", "mono-id", title));
-  hdr.appendChild(el("span", "arch-pill", badgeText));
+  const actions = el("div", "sidebar-task-left");
+  actions.appendChild(el("span", "arch-pill", badgeText));
+  actions.appendChild(makeCopyBtn(() => mdContent || ""));
+  hdr.appendChild(actions);
   const body = el("div", "preview-md-body");
   renderMarkdownSafely(body, mdContent || "No instruction markdown recorded.");
   pane.append(hdr, body);
   return pane;
 }
 
+function buildPreviewDiffPane(title, badgeText, patchText) {
+  const pane = el("section", "preview-pane");
+  const hdr = el("div", "diff-pane-header");
+  hdr.appendChild(el("span", "mono-id", title));
+  const actions = el("div", "sidebar-task-left");
+  actions.appendChild(el("span", "gate-badge-pass", badgeText));
+  actions.appendChild(makeCopyBtn(() => patchText || ""));
+  hdr.appendChild(actions);
+  const diffBox = el("div", "diff-pane-content diff-viewer-container");
+  renderDiffSafely(diffBox, patchText || "");
+  pane.append(hdr, diffBox);
+  return pane;
+}
+
 function renderArtifactPreviewModal() {
+  const bundle = workbenchState.previewModalBundle;
   const modal = document.getElementById("artifact-preview-modal");
   const body = document.getElementById("artifact-preview-body");
   const metaEl = document.getElementById("preview-modal-meta");
   const selEl = document.getElementById("preview-task-select");
+  const pillsEl = document.getElementById("preview-task-pills");
   if (!modal || !body) return;
 
-  modal.hidden = !artifactPreviewState.isOpen;
-  if (!artifactPreviewState.isOpen || !artifactPreviewState.activeTaskId) return;
+  modal.hidden = !bundle.isOpen;
+  if (!bundle.isOpen || !bundle.activeTaskId) return;
 
   if (metaEl) {
-    const kb = (artifactPreviewState.archiveByteLength / 1024).toFixed(1);
-    metaEl.textContent = `${artifactPreviewState.taskIds.length} tasks • ${artifactPreviewState.entryCount} in-memory entries • ${kb} KB`;
+    const kb = (bundle.totalBytes / 1024).toFixed(1);
+    metaEl.textContent = `${bundle.taskIds.length} tasks • ${bundle.entryCount} in-memory entries • ${kb} KB`;
   }
 
   if (selEl) {
     const optFrag = document.createDocumentFragment();
-    for (const tid of artifactPreviewState.taskIds) {
+    for (const tid of bundle.taskIds) {
       const opt = el("option", "", tid);
       opt.value = tid;
       optFrag.appendChild(opt);
     }
     selEl.replaceChildren(optFrag);
-    selEl.value = artifactPreviewState.activeTaskId;
+    selEl.value = bundle.activeTaskId;
+  }
+
+  if (pillsEl) {
+    const pillFrag = document.createDocumentFragment();
+    for (const tid of bundle.taskIds) {
+      const btn = el("button", `preview-task-pill${tid === bundle.activeTaskId ? " active" : ""}`, tid);
+      btn.type = "button";
+      btn.addEventListener("click", () => {
+        workbenchState.previewModalBundle.activeTaskId = tid;
+        renderArtifactPreviewModal();
+      });
+      pillFrag.appendChild(btn);
+    }
+    pillsEl.replaceChildren(pillFrag);
   }
 
   document.querySelectorAll(".preview-tab").forEach((btn) => {
-    const isAct = btn.dataset.previewTab === artifactPreviewState.activePreviewTab;
+    const isAct = btn.dataset.previewTab === bundle.activePreviewTab;
     btn.classList.toggle("active", isAct);
     btn.setAttribute("aria-selected", String(isAct));
   });
 
-  const rec = artifactPreviewState.byTaskId.get(artifactPreviewState.activeTaskId);
-  if (!rec) return;
-  const fm = rec.filesMap;
+  const fm = bundle.entries.get(bundle.activeTaskId);
+  if (!fm) return;
   const inst = fm.get("instruction.md") || "";
   const toml = fm.get("task.toml") || "";
   const solveSh = fm.get("solution/solve.sh") || "";
   const solPatch = fm.get("solution/solution.patch") || "";
-  const testSh = fm.get("tests/test.sh") || "";
+  const testPatch = fm.get("tests/test.patch") || "";
 
-  if (artifactPreviewState.activePreviewTab === "side-by-side") {
+  if (bundle.activePreviewTab === "side-by-side") {
     const grid = el("div", "preview-side-grid");
     grid.appendChild(buildPreviewMarkdownPane("instruction.md", "Specification", inst));
     grid.appendChild(buildPreviewCodePane("task.toml", "Harbor v1.4", toml, "toml"));
-    grid.appendChild(
-      buildPreviewCodePane(
-        "solution/solve.sh + patch",
-        "Reference Fix",
-        `# solution/solve.sh\n${solveSh}\n# solution/solution.patch\n${solPatch}`,
-        "diff"
-      )
-    );
-    body.replaceChildren(grid);
-  } else if (artifactPreviewState.activePreviewTab === "instruction") {
-    body.replaceChildren(buildPreviewMarkdownPane("instruction.md", rec.taskId, inst));
-  } else if (artifactPreviewState.activePreviewTab === "toml") {
-    body.replaceChildren(buildPreviewCodePane("task.toml", rec.taskId, toml, "toml"));
+    grid.appendChild(buildPreviewCodePane("solution/solve.sh", "Oracle Runner", solveSh, "bash"));
+    const patchesGrid = el("div", "preview-two-col");
+    patchesGrid.appendChild(buildPreviewDiffPane("solution/solution.patch", "Verified Gold", solPatch));
+    patchesGrid.appendChild(buildPreviewDiffPane("tests/test.patch", "Verification Suite", testPatch));
+    body.replaceChildren(grid, patchesGrid);
+  } else if (bundle.activePreviewTab === "instruction") {
+    body.replaceChildren(buildPreviewMarkdownPane("instruction.md", bundle.activeTaskId, inst));
+  } else if (bundle.activePreviewTab === "toml") {
+    body.replaceChildren(buildPreviewCodePane("task.toml", bundle.activeTaskId, toml, "toml"));
   } else {
     const twoCol = el("div", "preview-two-col");
-    twoCol.appendChild(buildPreviewCodePane("solution/solve.sh", "Oracle Runner", solveSh, "bash"));
-    twoCol.appendChild(buildPreviewCodePane("solution/solution.patch", "Unified Diff", solPatch, "diff"));
-    const testPane = buildPreviewCodePane("tests/test.sh", "Harbor Verifier", testSh, "bash");
-    body.replaceChildren(twoCol, testPane);
+    twoCol.appendChild(buildPreviewDiffPane("solution/solution.patch", "Verified Gold", solPatch));
+    twoCol.appendChild(buildPreviewDiffPane("tests/test.patch", "Verification Suite", testPatch));
+    const scriptPane = buildPreviewCodePane("solution/solve.sh", "Oracle Runner", solveSh, "bash");
+    body.replaceChildren(twoCol, scriptPane);
   }
 }
 
 function openArtifactPreviewModal() {
-  artifactPreviewState.isOpen = true;
+  workbenchState.previewModalBundle.isOpen = true;
   renderArtifactPreviewModal();
 }
 
 function closeArtifactPreviewModal() {
-  artifactPreviewState.isOpen = false;
+  workbenchState.previewModalBundle.isOpen = false;
   const modal = document.getElementById("artifact-preview-modal");
   if (modal) modal.hidden = true;
 }
@@ -963,7 +1018,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     pill.addEventListener("click", () => {
       document.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("active"));
       pill.classList.add("active");
-      state.archetype = pill.dataset.arch || "all";
+      workbenchState.archetypeFilter = pill.dataset.arch || "all";
       renderTaskExplorer();
     });
   });
@@ -972,7 +1027,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     pill.addEventListener("click", () => {
       document.querySelectorAll(".tier-pill").forEach((p) => p.classList.remove("active"));
       pill.classList.add("active");
-      state.tier = pill.dataset.tier || "all";
+      workbenchState.difficultyFilter = pill.dataset.tier || "all";
       renderTaskExplorer();
     });
   });
@@ -983,7 +1038,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     searchEl.addEventListener("input", () => {
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
-        state.search = searchEl.value || "";
+        workbenchState.searchQuery = searchEl.value || "";
         renderTaskExplorer();
       }, 150);
     });
@@ -992,11 +1047,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.querySelectorAll(".sort-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const col = btn.dataset.sort;
-      if (state.sortBy === col) {
-        state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+      if (workbenchState.sortBy === col) {
+        workbenchState.sortDir = workbenchState.sortDir === "asc" ? "desc" : "asc";
       } else {
-        state.sortBy = col;
-        state.sortDir = "asc";
+        workbenchState.sortBy = col;
+        workbenchState.sortDir = "asc";
       }
       renderTaskExplorer();
     });
@@ -1006,51 +1061,42 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (chkAll) {
     chkAll.addEventListener("change", () => {
       for (const t of getFilteredSortedTasks()) {
-        if (chkAll.checked) state.selectedIds.add(t.task_id);
-        else state.selectedIds.delete(t.task_id);
+        if (chkAll.checked) workbenchState.selectedTaskIds.add(t.task_id);
+        else workbenchState.selectedTaskIds.delete(t.task_id);
       }
       renderTaskExplorer();
     });
   }
 
-  const copyText = (text, btn) => {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => {
-        const orig = btn.textContent;
-        btn.textContent = "Copied";
-        setTimeout(() => { btn.textContent = orig; }, 1200);
-      });
-    }
-  };
   const copyCliBtn = document.getElementById("btn-copy-cli");
   if (copyCliBtn) {
     copyCliBtn.addEventListener("click", () => {
       const txt = document.getElementById("explorer-cli-preview")?.textContent || "";
-      copyText(txt, copyCliBtn);
+      copyTextWithFeedback(txt, copyCliBtn);
     });
   }
   const copyCodeBtn = document.getElementById("btn-copy-code");
   if (copyCodeBtn) {
     copyCodeBtn.addEventListener("click", () => {
       const txt = document.getElementById("inspector-file-code")?.textContent || "";
-      copyText(txt, copyCodeBtn);
+      copyTextWithFeedback(txt, copyCodeBtn);
     });
   }
   const copyReplayBtn = document.getElementById("btn-copy-replay-cmd");
   if (copyReplayBtn) {
     copyReplayBtn.addEventListener("click", () => {
       const txt = document.getElementById("replay-harbor-cmd")?.textContent || "";
-      copyText(txt, copyReplayBtn);
+      copyTextWithFeedback(txt, copyReplayBtn);
     });
   }
 
   const expZipBtn = document.getElementById("btn-export-selected-zip");
   if (expZipBtn) {
     expZipBtn.addEventListener("click", async () => {
-      const selectedIds = Array.from(state.selectedIds).sort();
+      const selectedIds = Array.from(workbenchState.selectedTaskIds).sort();
       const entries = [];
       for (const tid of selectedIds) {
-        const full = state.tasksFullById.get(tid);
+        const full = workbenchState.tasksFullById.get(tid);
         if (!full) continue;
         for (const f of full.files || []) {
           entries.push({ name: `${tid}/${f.path}`, content: f.content });
@@ -1060,14 +1106,35 @@ document.addEventListener("DOMContentLoaded", async () => {
       const blob = buildDeterministicZip(entries);
       const arrayBuffer = await blob.arrayBuffer();
       const parsedEntries = parseZipArchiveInMemory(arrayBuffer);
-      populateArtifactPreviewState(selectedIds, parsedEntries, arrayBuffer.byteLength);
+      populateArtifactPreviewState(selectedIds, parsedEntries, arrayBuffer);
       openArtifactPreviewModal();
+    });
+  }
+
+  const downloadCopyBtn = document.getElementById("btn-download-preview-zip");
+  if (downloadCopyBtn) {
+    downloadCopyBtn.addEventListener("click", () => {
+      const bytes = workbenchState.previewModalBundle.archiveBytes;
+      if (!bytes) return;
+      const blob = new Blob([bytes], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "harbor_selected_tasks.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     });
   }
 
   const closePreviewBtn = document.getElementById("btn-close-preview-modal");
   if (closePreviewBtn) {
     closePreviewBtn.addEventListener("click", closeArtifactPreviewModal);
+  }
+  const footerCloseBtn = document.getElementById("btn-footer-close-preview");
+  if (footerCloseBtn) {
+    footerCloseBtn.addEventListener("click", closeArtifactPreviewModal);
   }
   const previewBackdrop = document.getElementById("artifact-preview-modal");
   if (previewBackdrop) {
@@ -1076,20 +1143,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && artifactPreviewState.isOpen) {
+    if (e.key === "Escape" && workbenchState.previewModalBundle.isOpen) {
       closeArtifactPreviewModal();
     }
   });
   const previewTaskSel = document.getElementById("preview-task-select");
   if (previewTaskSel) {
     previewTaskSel.addEventListener("change", () => {
-      artifactPreviewState.activeTaskId = previewTaskSel.value;
+      workbenchState.previewModalBundle.activeTaskId = previewTaskSel.value;
       renderArtifactPreviewModal();
     });
   }
   document.querySelectorAll(".preview-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
-      artifactPreviewState.activePreviewTab = btn.dataset.previewTab || "side-by-side";
+      workbenchState.previewModalBundle.activePreviewTab = btn.dataset.previewTab || "side-by-side";
       renderArtifactPreviewModal();
     });
   });
@@ -1098,12 +1165,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const termSelEl = document.getElementById("terminal-task-select");
   const syncTaskSelection = (newTaskId) => {
     cancelActiveReplay();
-    state.activeTaskId = newTaskId;
+    workbenchState.selectedTaskId = newTaskId;
     if (selEl) selEl.value = newTaskId;
     if (termSelEl) termSelEl.value = newTaskId;
     renderTaskExplorer();
     renderTaskInspector();
-    runThreeGateReplay(state.activeTaskId);
+    runThreeGateReplay(workbenchState.selectedTaskId);
   };
   if (selEl) {
     selEl.addEventListener("change", () => syncTaskSelection(selEl.value));
@@ -1114,7 +1181,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const replay3GateBtn = document.getElementById("btn-replay-3gate");
   if (replay3GateBtn) {
     replay3GateBtn.addEventListener("click", () => {
-      runThreeGateReplay(state.activeTaskId);
+      runThreeGateReplay(workbenchState.selectedTaskId);
     });
   }
   const fastFwdBtn = document.getElementById("btn-replay-fast-forward");
@@ -1122,13 +1189,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     fastFwdBtn.addEventListener("click", () => {
       skipStreamAnimation = true;
       if (!currentStreamController || currentStreamController.signal.aborted) {
-        renderInstantFullThreeGate(state.activeTaskId);
+        renderInstantFullThreeGate(workbenchState.selectedTaskId);
       }
     });
   }
   document.querySelectorAll(".replay-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.activeReplayGate = btn.dataset.gate || "nop";
+      workbenchState.activeTerminalGate = btn.dataset.gate || "nop";
       renderLogReplay();
     });
   });
@@ -1144,7 +1211,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const populateSelect = (selectNode) => {
     if (!selectNode) return;
     const optFrag = document.createDocumentFragment();
-    for (const t of state.tasksFull) {
+    for (const t of workbenchState.tasksFull) {
       const opt = el("option", "", t.task_id);
       opt.value = t.task_id;
       optFrag.appendChild(opt);
@@ -1153,15 +1220,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   populateSelect(selEl);
   populateSelect(termSelEl);
-  if (state.tasksFull.length > 0) {
-    state.activeTaskId = state.tasksFull[0].task_id;
-    if (selEl) selEl.value = state.activeTaskId;
-    if (termSelEl) termSelEl.value = state.activeTaskId;
+  if (workbenchState.tasksFull.length > 0) {
+    workbenchState.selectedTaskId = workbenchState.tasksFull[0].task_id;
+    if (selEl) selEl.value = workbenchState.selectedTaskId;
+    if (termSelEl) termSelEl.value = workbenchState.selectedTaskId;
   }
 
-  renderKPIs();
-  renderTaskExplorer();
-  renderTaskInspector();
+  renderWorkbench();
   renderLogReplay();
-  renderModelBenchmark();
 });
