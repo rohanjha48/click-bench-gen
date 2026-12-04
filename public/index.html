@@ -39,8 +39,8 @@
     <section class="scorecard-grid" aria-label="Executive Scorecard">
       <div class="kpi-card">
         <div class="kpi-label">Yield</div>
-        <div id="kpi-yield-headline" class="kpi-headline">15 / 15 Verified Tasks</div>
-        <div class="kpi-subtext">Deterministic seed-42 synthesis across 5 click archetypes.</div>
+        <div id="kpi-yield-headline" class="kpi-headline">24 / 24 Verified Tasks</div>
+        <div class="kpi-subtext">Deterministic seed-42 synthesis across 8 click archetypes.</div>
       </div>
 
       <div class="kpi-card">
@@ -70,6 +70,9 @@
             <button type="button" class="filter-pill" data-arch="shell_completion">Completion</button>
             <button type="button" class="filter-pill" data-arch="error_formatting">Errors</button>
             <button type="button" class="filter-pill" data-arch="lifecycle_hooks">Lifecycle</button>
+            <button type="button" class="filter-pill" data-arch="help_and_formatting">Formatting</button>
+            <button type="button" class="filter-pill" data-arch="option_parsing_bugfix">Bugfixes</button>
+            <button type="button" class="filter-pill" data-arch="testing_and_io">Testing/IO</button>
           </div>
           <div class="sidebar-tier-sort-row">
             <div class="filter-pills-group" role="group" aria-label="Filter by Difficulty Tier">
@@ -89,7 +92,7 @@
               <input type="checkbox" id="chk-select-all" aria-label="Select all visible tasks">
               <span>Select all visible</span>
             </label>
-            <span id="table-row-count" class="kpi-subtext mono-count">15 / 15</span>
+            <span id="table-row-count" class="kpi-subtext mono-count">24 / 24</span>
           </div>
         </div>
 
@@ -197,6 +200,30 @@
             </div>
           </section>
           <div id="model-error-drawer" class="error-drawer-container" hidden></div>
+
+          <div class="analytics-grid">
+            <section class="table-card analytics-card" aria-label="Mutation Score vs Difficulty">
+              <div class="section-header-bar">
+                <span class="kpi-label">Mutation Kill Rate vs. Empirical Difficulty Tier</span>
+              </div>
+              <div id="mutation-difficulty-chart" class="analytics-card-body"></div>
+            </section>
+
+            <section class="table-card analytics-card" aria-label="Model by Tier Heatmap">
+              <div class="section-header-bar">
+                <span class="kpi-label">Model &times; Empirical Tier Heatmap (pass@1 / pass@3)</span>
+              </div>
+              <div id="model-tier-heatmap" class="analytics-card-body table-scroll-wrapper"></div>
+            </section>
+          </div>
+
+          <section class="table-card analytics-card" aria-label="LLM Synthesis Yield Funnel">
+            <div class="section-header-bar">
+              <span class="kpi-label">LLM Task Synthesis Funnel (AST+Source-Grounded Gate Drop-Off)</span>
+              <span id="synthesis-funnel-summary" class="kpi-subtext mono-count">Loading funnel...</span>
+            </div>
+            <div id="synthesis-funnel-body" class="analytics-card-body"></div>
+          </section>
         </section>
 
         <!-- MODE 3: Interactive Terminal (Decoupled 3-Gate Execution Stream) -->

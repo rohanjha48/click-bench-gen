@@ -1,0 +1,12 @@
+{
+  "candidate_id": "cand_ast_llm_005",
+  "model": "gemini-3.5-flash-lite",
+  "mode": "ast_source_grounded",
+  "target_file": "src/click/types.py",
+  "symbol": "FloatRange",
+  "status": "ACCEPTED_CANDIDATE",
+  "reached_stage": "gate_3_mutation",
+  "tokens": 4445,
+  "latency_sec": 3.79,
+  "reason": "Passed Gate 0 (Security), Gate 1 (NOP), Gate 2 (Oracle), and Gate 3 (>=85% Mutation)"
+}

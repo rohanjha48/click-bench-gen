@@ -1,0 +1,12 @@
+{
+  "candidate_id": "cand_ast_llm_002",
+  "model": "gemini-3.5-flash-lite",
+  "mode": "ast_source_grounded",
+  "target_file": "src/click/utils.py",
+  "symbol": "safecall",
+  "status": "REJECTED",
+  "reached_stage": "gate_1_nop",
+  "tokens": 6377,
+  "latency_sec": 2.37,
+  "reason": "Gate 2 Oracle failed: generated tests failed on proposed patch"
+}

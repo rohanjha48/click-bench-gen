@@ -1,0 +1,9 @@
+```json
+{
+  "title": "Guard empty or whitespace-only option string in split_opt",
+  "search_block": "def split_opt(opt: str) -> t.Tuple[str, str]:\n    first = opt[:1]\n    if first.isalnum():\n        return \"\", opt\n    if opt[1:2] == first:\n        return opt[:2], opt[2:]\n    return first, opt[1:]",
+  "replace_block": "def split_opt(opt: str) -> t.Tuple[str, str]:\n    if not opt or not opt.strip():\n        return \"\", opt\n    first = opt[:1]\n    if first.isalnum():\n        return \"\", opt\n    if opt[1:2] == first:\n        return opt[:2], opt[2:]\n    return first, opt[1:]",
+  "test_file_path": "tests/test_split_opt_guard.py",
+  "test_code": "import pytest\nfrom click.parser import split_opt\n\n\ndef test_split_opt_empty_and_whitespace() -> None:\n    assert split_opt(\"\") == (\"\", \"\")\n    assert split_opt(\"   \") == (\"\", \"   \")\n"
+}
+```

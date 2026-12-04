@@ -1,9 +1,91 @@
 {
   "model": "gemini-3.5-flash-lite",
-  "ast_guided_verified": 15,
+  "ast_curated_verified": 24,
+  "ast_guided_verified": 24,
   "unguided_llm_attempts": 3,
   "unguided_llm_rejected": 3,
+  "grounded_llm_attempts": 6,
+  "grounded_llm_stages": {
+    "ast_grounded_proposed": 6,
+    "patch_grounded": 5,
+    "gate_0_security_passed": 4,
+    "gate_1_nop_passed": 4,
+    "gate_2_oracle_passed": 3,
+    "gate_3_mutation_passed": 1
+  },
   "attempts": [
+    {
+      "candidate_id": "cand_ast_llm_001",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "ast_source_grounded",
+      "target_file": "src/click/formatting.py",
+      "symbol": "measure_table",
+      "status": "REJECTED",
+      "reached_stage": "patch_grounded",
+      "tokens": 3242,
+      "latency_sec": 2.49,
+      "reason": "Gate 0 Security failed: tests/test_measure_table_empty_width.py: SyntaxError during Gate 0 AST scan: invalid syntax (test_measure_table_empty_width.py, line 5)"
+    },
+    {
+      "candidate_id": "cand_ast_llm_002",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "ast_source_grounded",
+      "target_file": "src/click/utils.py",
+      "symbol": "safecall",
+      "status": "REJECTED",
+      "reached_stage": "gate_1_nop",
+      "tokens": 6377,
+      "latency_sec": 2.37,
+      "reason": "Gate 2 Oracle failed: generated tests failed on proposed patch"
+    },
+    {
+      "candidate_id": "cand_ast_llm_003",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "ast_source_grounded",
+      "target_file": "src/click/utils.py",
+      "symbol": "format_filename",
+      "status": "REJECTED",
+      "reached_stage": "proposed",
+      "tokens": 7082,
+      "latency_sec": 7.96,
+      "reason": "Gate Precheck: SEARCH block did not match target source or no diff produced"
+    },
+    {
+      "candidate_id": "cand_ast_llm_004",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "ast_source_grounded",
+      "target_file": "src/click/exceptions.py",
+      "symbol": "UsageError",
+      "status": "REJECTED",
+      "reached_stage": "gate_2_oracle",
+      "tokens": 3248,
+      "latency_sec": 6.26,
+      "reason": "Gate 3 Mutation kill 14/20 (70.0%) below 85% threshold"
+    },
+    {
+      "candidate_id": "cand_ast_llm_005",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "ast_source_grounded",
+      "target_file": "src/click/types.py",
+      "symbol": "FloatRange",
+      "status": "ACCEPTED_CANDIDATE",
+      "reached_stage": "gate_3_mutation",
+      "tokens": 4445,
+      "latency_sec": 3.79,
+      "reason": "Passed Gate 0 (Security), Gate 1 (NOP), Gate 2 (Oracle), and Gate 3 (>=85% Mutation)"
+    },
+    {
+      "candidate_id": "cand_ast_llm_006",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "ast_source_grounded",
+      "target_file": "src/click/parser.py",
+      "symbol": "split_opt",
+      "status": "REJECTED",
+      "reached_stage": "gate_2_oracle",
+      "tokens": 5704,
+      "latency_sec": 3.07,
+      "reason": "Gate 3 Mutation kill 4/20 (20.0%) below 85% threshold"
+    },
     {
       "candidate_id": "cand_llm_001",
       "model": "gemini-3.5-flash-lite",

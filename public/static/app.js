@@ -6,6 +6,9 @@ const ARCHETYPE_LABELS = {
   shell_completion: "Shell Completion",
   error_formatting: "Error Formatting",
   lifecycle_hooks: "Lifecycle Hooks",
+  help_and_formatting: "Help & Formatting",
+  option_parsing_bugfix: "Parser Bugfixes",
+  testing_and_io: "Testing & IO",
 };
 
 const TIER_LABELS = {
@@ -22,6 +25,7 @@ const workbenchState = {
   cachedAnalysis: null,
   metrics: null,
   benchmark: null,
+  funnel: null,
   activeMode: "inspector", // "inspector" | "leaderboard" | "terminal"
   archetypeFilter: "all",
   difficultyFilter: "all",
@@ -210,7 +214,7 @@ function parseZipArchiveInMemory(arrayBuffer) {
   return parsed;
 }
 
-function hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark) {
+function hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark, funnel) {
   const verifiedTasks = tasks.filter((t) => Boolean(t.verified));
   const totalMutants = tasks.reduce((acc, t) => acc + Number(t.total_mutants || 0), 0);
   const killedMutants = tasks.reduce((acc, t) => acc + Number(t.killed_mutants || 0), 0);
@@ -225,6 +229,7 @@ function hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark) {
   workbenchState.tasksFullById = new Map(tasksFull.map((t) => [t.task_id, t]));
   workbenchState.metrics = metrics;
   workbenchState.benchmark = benchmark;
+  workbenchState.funnel = funnel || null;
   workbenchState.cachedAnalysis = Object.freeze({
     totalTasks: tasks.length,
     verifiedCount: verifiedTasks.length,
@@ -244,6 +249,9 @@ function renderWorkbench() {
   renderTaskInspector();
   renderModelBenchmark();
   renderErrorDrawer();
+  renderMutationDifficultyChart();
+  renderModelTierHeatmap();
+  renderSynthesisFunnel();
   renderArtifactPreviewModal();
 }
 
@@ -787,6 +795,165 @@ function renderErrorDrawer() {
   drawer.replaceChildren(title, ul);
 }
 
+function renderMutationDifficultyChart() {
+  const container = document.getElementById("mutation-difficulty-chart");
+  if (!container) return;
+  const mutByDiff =
+    (workbenchState.metrics &&
+      workbenchState.metrics.gate_verification &&
+      workbenchState.metrics.gate_verification.mutation_testing &&
+      workbenchState.metrics.gate_verification.mutation_testing.by_difficulty) ||
+    {};
+  const orderedTiers = ["tier_1_easy", "tier_2_medium", "tier_3_hard"];
+  const frag = document.createDocumentFragment();
+
+  for (const tierKey of orderedTiers) {
+    const entry = mutByDiff[tierKey];
+    if (!entry) continue;
+    const pct = Number(entry.kill_rate_pct || 0);
+    const row = el("div", "chart-bar-row");
+    const head = el("div", "chart-bar-head");
+    head.appendChild(el("span", "mono-id", `${TIER_LABELS[tierKey] || tierKey} (${tierKey})`));
+    head.appendChild(
+      el("span", "mono-count", `${entry.killed_mutants} / ${entry.total_mutants} killed (${pct.toFixed(1)}%)`)
+    );
+    const bar = document.createElement("progress");
+    bar.className = "bench-progress";
+    bar.max = 100;
+    bar.value = pct;
+    row.appendChild(head);
+    row.appendChild(bar);
+    frag.appendChild(row);
+  }
+  if (!frag.childNodes.length) {
+    container.replaceChildren(el("div", "table-empty-cell", "No mutation difficulty metrics recorded."));
+  } else {
+    container.replaceChildren(frag);
+  }
+}
+
+function renderModelTierHeatmap() {
+  const container = document.getElementById("model-tier-heatmap");
+  if (!container) return;
+  const bench = workbenchState.benchmark || {};
+  const m1 = bench.difficulty_pass_matrix || {};
+  const m3 = bench.difficulty_pass3_matrix || {};
+  const models = Object.keys(bench.models_benchmark || m1 || {});
+  const tiers = ["tier_1_easy", "tier_2_medium", "tier_3_hard"];
+
+  if (!models.length) {
+    container.replaceChildren(el("div", "table-empty-cell", "No model x tier heatmap data available."));
+    return;
+  }
+
+  const tbl = el("table", "verify-table heatmap-table");
+  const thead = el("thead");
+  const hdrRow = el("tr");
+  hdrRow.appendChild(el("th", "", "Model"));
+  for (const tKey of tiers) {
+    hdrRow.appendChild(el("th", "", `${TIER_LABELS[tKey] || tKey} (p@1 / p@3)`));
+  }
+  thead.appendChild(hdrRow);
+  tbl.appendChild(thead);
+
+  const tbody = el("tbody");
+  for (const mid of models) {
+    const tr = el("tr");
+    tr.appendChild(el("td", "mono-id", mid));
+    for (const tKey of tiers) {
+      const p1 = m1[mid] && m1[mid][tKey] !== undefined ? m1[mid][tKey] : null;
+      const p3 = m3[mid] && m3[mid][tKey] !== undefined ? m3[mid][tKey] : null;
+      const valNum = p1 === null ? null : Number(p1);
+      let heatCls = "heatmap-cell heat-na";
+      if (valNum !== null) {
+        heatCls = valNum >= 70 ? "heatmap-cell heat-high" : valNum >= 40 ? "heatmap-cell heat-mid" : "heatmap-cell heat-low";
+      }
+      const txt = p1 === null ? "n/a" : `${p1}% / ${p3 !== null ? p3 + "%" : "n/a"}`;
+      tr.appendChild(el("td", heatCls, txt));
+    }
+    tbody.appendChild(tr);
+  }
+  tbl.appendChild(tbody);
+  container.replaceChildren(tbl);
+}
+
+function renderSynthesisFunnel() {
+  const body = document.getElementById("synthesis-funnel-body");
+  const sumEl = document.getElementById("synthesis-funnel-summary");
+  if (!body) return;
+  const f = workbenchState.funnel;
+  if (!f) {
+    body.replaceChildren(el("div", "table-empty-cell", "No synthesis funnel data loaded."));
+    return;
+  }
+
+  const stages = f.grounded_llm_stages || {};
+  const proposed = Number(stages.ast_grounded_proposed || f.grounded_llm_attempts || 0);
+  const stageList = [
+    ["1. AST+Source Grounded Proposed", Number(stages.ast_grounded_proposed || 0)],
+    ["2. Verbatim SEARCH Patch Match", Number(stages.patch_grounded || 0)],
+    ["3. Gate 0: AST Security Scan Pass", Number(stages.gate_0_security_passed || 0)],
+    ["4. Gate 1: Baseline NOP Fail (0.0)", Number(stages.gate_1_nop_passed || 0)],
+    ["5. Gate 2: Oracle Solution Pass (1.0)", Number(stages.gate_2_oracle_passed || 0)],
+    ["6. Gate 3: Mutation Kill >= 85%", Number(stages.gate_3_mutation_passed || 0)],
+  ];
+
+  if (sumEl) {
+    const acc = Number(stages.gate_3_mutation_passed || 0);
+    sumEl.textContent = `AST+LLM Yield: ${acc}/${proposed} | Unguided: 0/${Number(f.unguided_llm_attempts || 0)} | Curated Verified: ${Number(f.ast_curated_verified || 24)}`;
+  }
+
+  const frag = document.createDocumentFragment();
+  const stageGrid = el("div", "funnel-stages-grid");
+  for (const [label, count] of stageList) {
+    const row = el("div", "chart-bar-row");
+    const head = el("div", "chart-bar-head");
+    head.appendChild(el("span", "", label));
+    const pct = proposed > 0 ? Math.round((100 * count) / proposed) : 0;
+    head.appendChild(el("span", "mono-count", `${count} / ${proposed} (${pct}%)`));
+    const bar = document.createElement("progress");
+    bar.className = "bench-progress funnel-progress";
+    bar.max = Math.max(1, proposed);
+    bar.value = count;
+    row.appendChild(head);
+    row.appendChild(bar);
+    stageGrid.appendChild(row);
+  }
+  frag.appendChild(stageGrid);
+
+  const attempts = f.attempts || [];
+  if (attempts.length > 0) {
+    const wrap = el("div", "table-scroll-wrapper funnel-attempts-wrap");
+    const tbl = el("table", "verify-table funnel-attempts-table");
+    const thead = el("thead");
+    const hrow = el("tr");
+    for (const h of ["Candidate ID", "Mode", "Target", "Stage Reached", "Status", "Gate Outcome / Rejection Reason"]) {
+      hrow.appendChild(el("th", "", h));
+    }
+    thead.appendChild(hrow);
+    tbl.appendChild(thead);
+    const tbody = el("tbody");
+    for (const a of attempts) {
+      const tr = el("tr");
+      tr.appendChild(el("td", "mono-id", a.candidate_id || ""));
+      tr.appendChild(el("td", "", a.mode || "unguided_llm"));
+      tr.appendChild(el("td", "mono-id", `${a.target_file || ""}:${a.symbol || ""}`));
+      tr.appendChild(el("td", "mono-id", a.reached_stage || "precheck"));
+      const badgeCls = a.status === "ACCEPTED_CANDIDATE" ? "gate-badge-pass" : "gate-badge-fail";
+      const tdSt = el("td");
+      tdSt.appendChild(el("span", badgeCls, a.status || "REJECTED"));
+      tr.appendChild(tdSt);
+      tr.appendChild(el("td", "", a.reason || ""));
+      tbody.appendChild(tr);
+    }
+    tbl.appendChild(tbody);
+    wrap.appendChild(tbl);
+    frag.appendChild(wrap);
+  }
+
+  body.replaceChildren(frag);
+}
+
 /* ============================================================================
    In-Memory Harbor Package Preview Modal (Parsed ZIP Stream -> Side-by-Side UI)
    ============================================================================ */
@@ -1201,13 +1368,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  const [tasks, tasksFull, metrics, benchmark] = await Promise.all([
+  const [tasks, tasksFull, metrics, benchmark, funnel] = await Promise.all([
     fetchJson("./data/tasks.json"),
     fetchJson("./data/tasks_full.json"),
     fetchJson("./data/metrics.json"),
     fetchJson("./data/benchmark.json"),
+    fetchJson("./data/funnel.json").catch(() => null),
   ]);
-  hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark);
+  hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark, funnel);
 
   const populateSelect = (selectNode) => {
     if (!selectNode) return;

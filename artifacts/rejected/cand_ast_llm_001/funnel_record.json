@@ -1,0 +1,12 @@
+{
+  "candidate_id": "cand_ast_llm_001",
+  "model": "gemini-3.5-flash-lite",
+  "mode": "ast_source_grounded",
+  "target_file": "src/click/formatting.py",
+  "symbol": "measure_table",
+  "status": "REJECTED",
+  "reached_stage": "patch_grounded",
+  "tokens": 3242,
+  "latency_sec": 2.49,
+  "reason": "Gate 0 Security failed: tests/test_measure_table_empty_width.py: SyntaxError during Gate 0 AST scan: invalid syntax (test_measure_table_empty_width.py, line 5)"
+}

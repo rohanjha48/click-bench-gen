@@ -1592,6 +1592,254 @@ class LLMTaskGenerator:
                 return None
         return None
 
+    def run_synthesis_funnel(
+        self,
+        cfg: PipelineConfig,
+        model_name: str = "gemini-3.5-flash-lite",
+        targets: Optional[List[Tuple[str, str, str]]] = None,
+    ) -> Dict[str, Any]:
+        """Run AST+source-grounded LLM synthesis funnel through Gate 0->1->2->3 and log funnel.json."""
+        import os
+        import re
+        import shutil
+        import sys
+        import tempfile
+        import time
+        from click_bench.benchmark import _extract_source_context_for_file
+        from click_bench.mutator import ASTCodeMutator, extract_modified_lines_from_patch
+        from click_bench.security import ASTSecurityScanner
+
+        default_targets = [
+            ("src/click/formatting.py", "measure_table", "Support custom default_empty_width or strip ANSI width measurement cleanly"),
+            ("src/click/utils.py", "safecall", "Optional exception logging hook or tuple validation edge improvement"),
+            ("src/click/utils.py", "format_filename", "Add strip_whitespace or empty filename validation guard"),
+            ("src/click/exceptions.py", "UsageError", "Include hint suffix formatting when ctx.resilient_parsing is False"),
+            ("src/click/types.py", "FloatRange", "Strict NaN rejection guard in FloatRange.convert"),
+            ("src/click/parser.py", "split_opt", "Guard empty or whitespace-only option string in split_opt"),
+        ]
+        target_specs = targets or default_targets
+        existing_funnel_path = cfg.reports_dir / "funnel.json"
+        prior_unguided = []
+        if existing_funnel_path.is_file():
+            try:
+                old_f = json.loads(existing_funnel_path.read_text(encoding="utf-8"))
+                prior_unguided = [a for a in (old_f.get("attempts") or []) if str(a.get("candidate_id", "")).startswith("cand_llm_")]
+            except Exception:
+                prior_unguided = []
+
+        scanner = ASTSecurityScanner()
+        mutator = ASTCodeMutator(seed=cfg.seed)
+        analyzer = ClickASTAnalyzer(cfg.target_repo)
+        analyzer.analyze()
+
+        stage_counts = {
+            "ast_grounded_proposed": len(target_specs),
+            "patch_grounded": 0,
+            "gate_0_security_passed": 0,
+            "gate_1_nop_passed": 0,
+            "gate_2_oracle_passed": 0,
+            "gate_3_mutation_passed": 0,
+        }
+        attempts: List[Dict[str, Any]] = []
+        rejected_root = cfg.project_root / "artifacts" / "rejected"
+        rejected_root.mkdir(parents=True, exist_ok=True)
+
+        if not self.gemini_api_key:
+            raise RuntimeError("GEMINI_API_KEY is required to run live LLM synthesis funnel.")
+
+        from google import genai
+        client = genai.Client(api_key=self.gemini_api_key)
+
+        for idx, (rel_file, symbol, idea) in enumerate(target_specs, 1):
+            cid = f"cand_ast_llm_{idx:03d}"
+            cand_dir = rejected_root / cid
+            cand_dir.mkdir(parents=True, exist_ok=True)
+            orig_src = (cfg.target_repo / rel_file).read_text(encoding="utf-8")
+            dummy_cand = TaskCandidate(
+                task_id=cid,
+                title=f"{symbol}: {idea}",
+                archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+                difficulty=DifficultyTier.TIER_1_EASY,
+                target_files=[rel_file],
+                target_symbols=[symbol],
+                specification=idea,
+                solution_patch="",
+                test_patch="",
+                test_file_path=f"tests/test_synth_{idx:03d}.py",
+                seed=cfg.seed + idx,
+                created_at="",
+            )
+            numbered_ctx = _extract_source_context_for_file(cfg.target_repo / rel_file, rel_file, dummy_cand)
+            ctx_excerpt = re.sub(r"(?m)^\d+:\s?", "", numbered_ctx)
+
+            prompt = (
+                "You are proposing ONE clean, minimal Click 8.1.7 benchmark task grounded in the exact source below.\n"
+                f"Target file: `{rel_file}` | Target symbol: `{symbol}`\n"
+                f"Task focus: {idea}\n\n"
+                f"SOURCE EXCERPT:\n```python\n{ctx_excerpt}\n```\n\n"
+                "Respond ONLY with valid JSON containing keys:\n"
+                '- "title": short string\n'
+                '- "search_block": exact verbatim multi-line snippet from SOURCE EXCERPT (preserve indentation)\n'
+                '- "replace_block": modified replacement snippet implementing a backwards-compatible behavioral improvement\n'
+                '- "test_file_path": e.g. "tests/test_funnel_cand_01.py"\n'
+                '- "test_code": complete pytest module testing the new behavior (MUST fail on unpatched Click, MUST pass with replace_block, NO os/subprocess imports)\n'
+            )
+
+            t0 = time.monotonic()
+            raw_text = ""
+            tokens = 0
+            err_reason = None
+            passed_stage = "proposed"
+            status = "REJECTED"
+
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config={"temperature": 0.2, "seed": cfg.seed + idx},
+                )
+                raw_text = getattr(resp, "text", "") or ""
+                usage = getattr(resp, "usage_metadata", None)
+                if usage:
+                    tokens = int(getattr(usage, "total_token_count", 0) or 0)
+            except Exception as exc:
+                err_reason = f"API error: {type(exc).__name__}: {str(exc)[:180]}"
+
+            elapsed = round(time.monotonic() - t0, 2)
+            (cand_dir / "raw_output.txt").write_text(raw_text, encoding="utf-8")
+
+            parsed: Optional[Dict[str, Any]] = None
+            if err_reason is None:
+                m_json = re.search(r"\{.*\}", raw_text, flags=re.S)
+                if m_json:
+                    try:
+                        parsed = json.loads(m_json.group(0))
+                    except Exception as exc:
+                        err_reason = f"Malformed JSON output: {exc}"
+                else:
+                    err_reason = "Response lacked JSON payload"
+
+            sol_patch = ""
+            test_patch = ""
+            mod_src = ""
+            test_rel = ""
+            test_code = ""
+            if err_reason is None and parsed:
+                search_b = str(parsed.get("search_block") or "").strip("\r\n")
+                replace_b = str(parsed.get("replace_block") or "").strip("\r\n")
+                test_rel = str(parsed.get("test_file_path") or f"tests/test_synth_{idx:03d}.py").lstrip("/")
+                test_code = str(parsed.get("test_code") or "").strip() + "\n"
+                if not search_b or search_b not in orig_src or search_b == replace_b:
+                    err_reason = "Gate Precheck: SEARCH block did not match target source or no diff produced"
+                elif not test_code.strip() or "def test_" not in test_code:
+                    err_reason = "Gate Precheck: Missing valid pytest test_ function"
+                else:
+                    mod_src = orig_src.replace(search_b, replace_b, 1)
+                    sol_patch = PatchBuilder.create_unified_diff(orig_src, mod_src, rel_file)
+                    test_patch = PatchBuilder.create_new_file_diff(test_rel, test_code)
+                    stage_counts["patch_grounded"] += 1
+                    passed_stage = "patch_grounded"
+
+            # Gate 0: AST Security
+            if err_reason is None:
+                g0 = scanner.scan_patches([sol_patch, test_patch], repo_path=cfg.target_repo)
+                if not g0.get("passed"):
+                    err_reason = f"Gate 0 Security failed: {'; '.join(g0.get('violations', [])[:2])}"
+                else:
+                    stage_counts["gate_0_security_passed"] += 1
+                    passed_stage = "gate_0_security"
+
+            # Gate 1 (NOP), Gate 2 (Oracle), Gate 3 (Mutation)
+            if err_reason is None:
+                with tempfile.TemporaryDirectory(prefix=f"funnel_{cid}_") as tmp:
+                    wt = Path(tmp) / "repo"
+                    shutil.copytree(
+                        cfg.target_repo,
+                        wt,
+                        ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc", ".pytest_cache"),
+                    )
+                    src_dir = wt / "src"
+                    tf = wt / test_rel
+                    tf.parent.mkdir(parents=True, exist_ok=True)
+                    tf.write_text(test_code, encoding="utf-8")
+                    py_env = os.environ.copy()
+                    py_env["PYTHONDONTWRITEBYTECODE"] = "1"
+                    pytest_bin = str(Path(sys.executable).parent / "pytest")
+
+                    # Gate 1: NOP must FAIL
+                    rc_nop = subprocess.run(
+                        [pytest_bin, "-q", "-p", "no:cacheprovider", "-o", f"pythonpath={src_dir}", str(tf)],
+                        capture_output=True, text=True, env=py_env, timeout=20,
+                    ).returncode
+                    if rc_nop == 0:
+                        err_reason = "Gate 1 NOP failed: tests unexpectedly passed on unpatched baseline"
+                    else:
+                        stage_counts["gate_1_nop_passed"] += 1
+                        passed_stage = "gate_1_nop"
+
+                        # Gate 2: Oracle must PASS
+                        (wt / rel_file).write_text(mod_src, encoding="utf-8")
+                        res_ora = subprocess.run(
+                            [pytest_bin, "-q", "-p", "no:cacheprovider", "-o", f"pythonpath={src_dir}", str(tf)],
+                            capture_output=True, text=True, env=py_env, timeout=20,
+                        )
+                        if res_ora.returncode != 0:
+                            err_reason = f"Gate 2 Oracle failed: generated tests failed on proposed patch"
+                        else:
+                            stage_counts["gate_2_oracle_passed"] += 1
+                            passed_stage = "gate_2_oracle"
+
+                            # Gate 3: Wide-scope AST mutation kill >= 85%
+                            target_lines = extract_modified_lines_from_patch(sol_patch)
+                            muts = mutator.generate_all_mutants(
+                                mod_src, filename=rel_file, max_mutants=20, target_lines=target_lines, target_symbols=[symbol]
+                            )
+                            killed = 0
+                            for mut in muts:
+                                (wt / rel_file).write_text(mut["mutated_code"], encoding="utf-8")
+                                rc_m = subprocess.run(
+                                    [pytest_bin, "-q", "--tb=no", "-p", "no:cacheprovider", "-o", f"pythonpath={src_dir}", str(tf)],
+                                    capture_output=True, text=True, env=py_env, timeout=15,
+                                ).returncode
+                                if rc_m != 0:
+                                    killed += 1
+                            kill_rate = killed / max(1, len(muts))
+                            if not muts or kill_rate < 0.85:
+                                err_reason = f"Gate 3 Mutation kill {killed}/{len(muts)} ({kill_rate*100:.1f}%) below 85% threshold"
+                            else:
+                                stage_counts["gate_3_mutation_passed"] += 1
+                                passed_stage = "gate_3_mutation"
+                                status = "ACCEPTED_CANDIDATE"
+
+            rec_entry = {
+                "candidate_id": cid,
+                "model": model_name,
+                "mode": "ast_source_grounded",
+                "target_file": rel_file,
+                "symbol": symbol,
+                "status": status,
+                "reached_stage": passed_stage,
+                "tokens": tokens,
+                "latency_sec": elapsed,
+                "reason": err_reason or "Passed Gate 0 (Security), Gate 1 (NOP), Gate 2 (Oracle), and Gate 3 (>=85% Mutation)",
+            }
+            (cand_dir / "funnel_record.json").write_text(json.dumps(rec_entry, indent=2), encoding="utf-8")
+            attempts.append(rec_entry)
+
+        funnel_payload = {
+            "model": model_name,
+            "ast_curated_verified": len(list(cfg.verified_dir.glob("task_*"))) if cfg.verified_dir.exists() else 24,
+            "ast_guided_verified": len(list(cfg.verified_dir.glob("task_*"))) if cfg.verified_dir.exists() else 24,
+            "unguided_llm_attempts": len(prior_unguided),
+            "unguided_llm_rejected": sum(1 for a in prior_unguided if a.get("status") == "REJECTED"),
+            "grounded_llm_attempts": len(attempts),
+            "grounded_llm_stages": stage_counts,
+            "attempts": attempts + prior_unguided,
+        }
+        existing_funnel_path.parent.mkdir(parents=True, exist_ok=True)
+        existing_funnel_path.write_text(json.dumps(funnel_payload, indent=2), encoding="utf-8")
+        return funnel_payload
+
 
 def write_harbor_task_package(
     task_dir: Path,

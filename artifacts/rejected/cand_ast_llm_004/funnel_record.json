@@ -1,0 +1,12 @@
+{
+  "candidate_id": "cand_ast_llm_004",
+  "model": "gemini-3.5-flash-lite",
+  "mode": "ast_source_grounded",
+  "target_file": "src/click/exceptions.py",
+  "symbol": "UsageError",
+  "status": "REJECTED",
+  "reached_stage": "gate_2_oracle",
+  "tokens": 3248,
+  "latency_sec": 6.26,
+  "reason": "Gate 3 Mutation kill 14/20 (70.0%) below 85% threshold"
+}

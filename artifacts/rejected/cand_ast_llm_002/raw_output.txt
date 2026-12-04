@@ -1,0 +1,9 @@
+```json
+{
+  "title": "Add optional exception logging hook or tuple validation edge improvement to safecall",
+  "search_block": "def safecall(func: \"t.Callable[P, R]\") -> \"t.Callable[P, t.Optional[R]]\":\n    \"\"\"Wraps a function so that it swallows exceptions.\"\"\"\n\n    def wrapper(*args: \"P.args\", **kwargs: \"P.kwargs\") -> t.Optional[R]:\n        try:\n            return func(*args, **kwargs)\n        except Exception:\n            pass\n        return None\n\n    return update_wrapper(wrapper, func)",
+  "replace_block": "def safecall(\n    func: \"t.Callable[P, R]\",\n    *,\n    on_exception: t.Optional[t.Callable[[BaseException], None]] = None,\n) -> \"t.Callable[P, t.Optional[R]]\":\n    \"\"\"Wraps a function so that it swallows exceptions.\"\"\"\n\n    def wrapper(*args: \"P.args\", **kwargs: \"P.kwargs\") -> t.Optional[R]:\n        try:\n            return func(*args, **kwargs)\n        except Exception as e:\n            if on_exception is not None:\n                on_exception(e)\n            pass\n        return None\n\n    return update_wrapper(wrapper, func)",
+  "test_file_path": "tests/test_safecall_hook.py",
+  "test_code": "import pytest\nfrom click.utils import safecall\n\n\ndef test_safecall_basic():\n    @safecall\n    def failing_func():\n        raise ValueError(\"boom\")\n\n    assert failing_func() is None\n\n\ndef test_safecall_on_exception_hook():\n    caught = []\n\n    @safecall(on_exception=lambda e: caught.append(type(e)))\n    def failing_func():\n        raise KeyError(\"missing\")\n\n    res = failing_func()\n    assert res is None\n    assert caught == [KeyError]\n"
+}
+```

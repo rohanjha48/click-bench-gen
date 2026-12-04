@@ -1,0 +1,9 @@
+```json
+{
+  "title": "Support custom default_empty_width in measure_table",
+  "search_block": "def measure_table(rows: t.Iterable[t.Tuple[str, str]]) -> t.Tuple[int, ...]:\n    widths: t.Dict[int, int] = {}\n\n    for row in rows:\n        for idx, col in enumerate(row):\n            widths[idx] = max(widths.get(idx, 0), term_len(col))",
+  "replace_block": "def measure_table(\n    rows: t.Iterable[t.Tuple[str, str]], default_empty_width: int = 0\n) -> t.Tuple[int, ...]:\n    widths: t.Dict[int, int] = {}\n\n    for row in rows:\n        for idx, col in enumerate(row):\n            widths[idx] = max(widths.get(idx, default_empty_width), term_len(col))",
+  "test_file_path": "tests/test_measure_table_empty_width.py",
+  "test_code": "import pytest\nfrom click.formatting import measure_table\n\n\ndef:\n    rows = [(\"\", \"\")]\n    widths = measure_table(rows, default_empty_width=10)\n    assert widths == (10, 10)\n\n\ndef test_measure_table_default_empty_width_missing_columns():\n    rows = [(\"short\",)]\n    widths = measure_table(rows, default_empty_width=5)\n    assert widths == (5, 5)\n"
+}
+```

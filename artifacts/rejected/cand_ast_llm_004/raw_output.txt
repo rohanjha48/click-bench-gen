@@ -1,0 +1,9 @@
+```json
+{
+  "title": "Include hint suffix formatting when ctx.resilient_parsing is False in UsageError.show",
+  "search_block": "        if (\n            self.ctx is not None\n            and self.ctx.command.get_help_option(self.ctx) is not None\n        ):\n            hint = _(\"Try '{command} {option}' for help.\").format(\n                command=self.ctx.command_path, option=self.ctx.help_option_names[0]\n            )\n            hint = f\"{hint}\\n\"",
+  "replace_block": "        if (\n            self.ctx is not None\n            and not self.ctx.resilient_parsing\n            and self.ctx.command.get_help_option(self.ctx) is not None\n        ):\n            hint = _(\"Try '{command} {option}' for help.\").format(\n                command=self.ctx.command_path, option=self.ctx.help_option_names[0]\n            )\n            hint = f\"{hint}\\n\"",
+  "test_file_path": "tests/test_usage_error_resilient.py",
+  "test_code": "import io\nimport pytest\nimport click\n\n\ndef test_usage_error_resilient_parsing_hint():\n    @click.command()\n    @click.option(\"--foo\")\n    def cli(foo):\n        pass\n\n    # Test when resilient_parsing is True: hint should not be appended/shown\n    ctx = click.Context(cli, resilient_parsing=True)\n    err = click.UsageError(\"Invalid usage\", ctx=ctx)\n    f = io.StringIO()\n    err.show(file=f)\n    output = f.getvalue()\n    assert \"Try\" not in output\n\n    # Test when resilient_parsing is False: hint should be shown\n    ctx2 = click.Context(cli, resilient_parsing=False)\n    err2 = click.UsageError(\"Invalid usage\", ctx=ctx2)\n    f2 = io.StringIO()\n    err2.show(file=f2)\n    output2 = f2.getvalue()\n    assert \"Try\" in output2\n"
+}
+```

@@ -1,0 +1,12 @@
+{
+  "candidate_id": "cand_ast_llm_003",
+  "model": "gemini-3.5-flash-lite",
+  "mode": "ast_source_grounded",
+  "target_file": "src/click/utils.py",
+  "symbol": "format_filename",
+  "status": "REJECTED",
+  "reached_stage": "proposed",
+  "tokens": 7082,
+  "latency_sec": 7.96,
+  "reason": "Gate Precheck: SEARCH block did not match target source or no diff produced"
+}

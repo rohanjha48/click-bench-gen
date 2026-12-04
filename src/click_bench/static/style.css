@@ -1458,3 +1458,109 @@ body {
   font-family: var(--font-mono);
   font-size: 12px;
 }
+
+/* Step 4: Leaderboard Analytics (Mutation vs Difficulty, Model x Tier Heatmap, Synthesis Funnel) */
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 960px) {
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.analytics-card-body {
+  padding: 14px 16px;
+}
+
+.chart-bar-row {
+  margin-bottom: 12px;
+}
+
+.chart-bar-row:last-child {
+  margin-bottom: 0;
+}
+
+.chart-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  margin-bottom: 4px;
+}
+
+.bench-progress {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  overflow: hidden;
+  appearance: none;
+}
+
+.bench-progress::-webkit-progress-bar {
+  background: var(--canvas);
+  border-radius: 999px;
+}
+
+.bench-progress::-webkit-progress-value {
+  background: var(--royal-blue);
+  border-radius: 999px;
+}
+
+.bench-progress.funnel-progress::-webkit-progress-value {
+  background: #0F766E;
+}
+
+.heatmap-table td.heatmap-cell {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-align: center;
+  border-radius: 4px;
+}
+
+.heat-high {
+  background: #DCFCE7;
+  color: #166534;
+}
+
+.heat-mid {
+  background: #FEF9C3;
+  color: #854D0E;
+}
+
+.heat-low {
+  background: #FEE2E2;
+  color: #991B1B;
+}
+
+.heat-na {
+  background: var(--canvas);
+  color: var(--ink-muted);
+}
+
+.funnel-stages-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 900px) {
+  .funnel-stages-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.funnel-attempts-wrap {
+  max-height: 280px;
+  border-top: 1px solid var(--border);
+}

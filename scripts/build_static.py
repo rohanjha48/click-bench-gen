@@ -480,6 +480,24 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     (data_dir / "benchmark.json").write_text(json.dumps(benchmark_payload, indent=2), encoding="utf-8")
     logger.info("Exported public/data/benchmark.json")
 
+    funnel_src = cfg.reports_dir / "funnel.json"
+    funnel_dst = data_dir / "funnel.json"
+    if funnel_src.is_file():
+        funnel_data = json.loads(funnel_src.read_text(encoding="utf-8"))
+    else:
+        funnel_data = {
+            "model": "gemini-3.5-flash-lite",
+            "ast_curated_verified": len(tasks_full_list),
+            "ast_guided_verified": len(tasks_full_list),
+            "unguided_llm_attempts": 0,
+            "unguided_llm_rejected": 0,
+            "grounded_llm_attempts": 0,
+            "grounded_llm_stages": {},
+            "attempts": [],
+        }
+    funnel_dst.write_text(json.dumps(funnel_data, indent=2), encoding="utf-8")
+    logger.info("Exported public/data/funnel.json")
+
     # 8. Export SWE-bench JSONL dataset to artifacts/reports/ and public/
     scripts_dir = project_root / "scripts"
     if str(scripts_dir) not in sys.path:
