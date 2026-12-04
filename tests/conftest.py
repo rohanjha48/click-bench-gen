@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 import pytest
@@ -11,7 +12,9 @@ PINNED_COMMIT = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
 
 @pytest.fixture(autouse=True, scope="session")
 def ensure_target_repo() -> None:
-    """Ensure pinned pallets/click target_repo exists for standalone pytest runs."""
+    """Ensure pinned pallets/click target_repo exists and disable OTel auto-telemetry for standalone pytest runs."""
+    os.environ.setdefault("OTEL_SDK_DISABLED", "true")
+    os.environ.setdefault("FASTAPI_OTEL_AUTO_CONFIGURE", "false")
     project_root = Path(__file__).resolve().parent.parent
     target_repo = project_root / "target_repo"
     if (target_repo / "src" / "click").is_dir():

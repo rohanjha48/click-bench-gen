@@ -6,6 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 import datetime
 import difflib
+import inspect
 import json
 import logging
 import os
@@ -719,16 +720,25 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
         runner_manager.loop = asyncio.get_running_loop()
         yield
 
-    app = FastAPI(
-        title="click-bench-gen Interactive Pipeline & Live Runner",
-        description="Deterministic 5-Step AST Synthesis, 3-Gate Verification & Benchmark Suite for pallets/click",
-        version="0.2.0",
-        debug=debug_enabled,
-        docs_url="/docs" if debug_enabled else None,
-        redoc_url="/redoc" if debug_enabled else None,
-        openapi_url="/openapi.json" if debug_enabled else None,
-        lifespan=lifespan,
-    )
+    fastapi_kwargs: Dict[str, Any] = {
+        "title": "click-bench-gen Interactive Pipeline & Live Runner",
+        "description": "Deterministic 5-Step AST Synthesis, 3-Gate Verification & Benchmark Suite for pallets/click",
+        "version": "0.2.0",
+        "debug": debug_enabled,
+        "docs_url": "/docs" if debug_enabled else None,
+        "redoc_url": "/redoc" if debug_enabled else None,
+        "openapi_url": "/openapi.json" if debug_enabled else None,
+        "lifespan": lifespan,
+    }
+    if "telemetry" in inspect.signature(FastAPI).parameters:
+        fastapi_kwargs["telemetry"] = {
+            "tracing": False,
+            "metrics": False,
+            "logs": False,
+            "operation_spans": False,
+            "auto_configure": False,
+        }
+    app = FastAPI(**fastapi_kwargs)
     app.state.security = security
 
     # Explicit CORS origins only (never fallback to wildcard "*")

@@ -961,6 +961,29 @@ def test_benchmark_rejects_malformed_non_unified_diff(config, monkeypatch):
     assert "Malformed diff format" in (rec.error_message or "")
 
 
+def test_fastapi_native_telemetry_disabled_compat(config, monkeypatch):
+    """Verify create_app disables NativeTelemetry so opentelemetry-api>=1.46.0 does not raise TypeError."""
+    from fastapi.testclient import TestClient
+    from opentelemetry import _logs
+    from click_bench.server import create_app
+
+    class StrictLoggerProvider:
+        def get_logger(self, name, version=None):
+            return None
+
+    monkeypatch.setattr(_logs, "get_logger_provider", lambda: StrictLoggerProvider())
+
+    def _boom_get_logger(*args, **kwargs):
+        raise TypeError("simulated opentelemetry-api>=1.46.0 signature mismatch")
+
+    monkeypatch.setattr(_logs, "get_logger", _boom_get_logger)
+
+    app = create_app(config)
+    assert app._native_telemetry.enabled() is False
+    res = TestClient(app).get("/api/health")
+    assert res.status_code == 200
+
+
 
 
 
