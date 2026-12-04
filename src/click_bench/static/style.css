@@ -888,30 +888,52 @@ tr.mutated-operator-line td {
   word-break: break-word;
 }
 
-.log-replay-viewport {
+.terminal-window {
   margin: 0;
-  padding: 14px;
-  font-family: var(--font-mono);
+  padding: 14px 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
   line-height: 1.55;
   overflow-y: auto;
-  max-height: 420px;
+  max-height: 400px;
   background: #0F172A;
   color: #10B981;
+  border-radius: 8px;
   white-space: pre-wrap;
   word-break: break-word;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #0F172A;
 }
 
-.replay-line {
+.terminal-window::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.terminal-window::-webkit-scrollbar-track {
+  background: #0F172A;
+  border-radius: 8px;
+}
+
+.terminal-window::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+.terminal-window::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+.terminal-line {
   min-height: 1.2em;
 }
 
-.replay-line-sys {
+.terminal-line-sys {
   color: #38BDF8;
   font-weight: 700;
 }
 
-.replay-line-res {
+.terminal-line-res {
   color: #34D399;
   font-weight: 700;
 }

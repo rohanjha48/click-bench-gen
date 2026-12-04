@@ -31,11 +31,11 @@ const state = {
   activeFilePath: "instruction.md",
   activeReplayGate: "nop",
   openErrorModelId: null,
-  replayAbortController: null,
-  replayFastForward: false,
 };
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let currentStreamController = null;
+let skipStreamAnimation = false;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -59,9 +59,9 @@ function fmtMetric(val, suffix, modelId, fieldName) {
 }
 
 function cancelActiveReplay() {
-  if (state.replayAbortController) {
-    state.replayAbortController.abort();
-    state.replayAbortController = null;
+  if (currentStreamController) {
+    currentStreamController.abort();
+    currentStreamController = null;
   }
 }
 
@@ -362,6 +362,7 @@ function openProofModal(taskId) {
   switchTab("inspector");
   renderTaskExplorer();
   renderTaskInspector();
+  runThreeGateReplay(state.activeTaskId);
 }
 
 function renderTaskInspector() {
@@ -435,27 +436,30 @@ function renderTaskInspector() {
   const solFile = files.find((f) => f.path === "solution/solution.patch");
   renderDiffSafely(document.getElementById("inspector-solution-diff"), solFile ? solFile.content : "");
   renderDiffSafely(document.getElementById("inspector-mutant-diff"), (full.evidence && full.evidence.mutant_patch) || "");
-
-  renderLogReplay();
 }
 
-function appendTerminalLine(terminalContainer, text, className = "replay-line") {
-  const div = el("div", className, text);
-  terminalContainer.appendChild(div);
-  terminalContainer.scrollTop = terminalContainer.scrollHeight;
+function appendTerminalLine(containerElement, text, className = "terminal-line") {
+  const lineEl = document.createElement("div");
+  lineEl.className = className;
+  lineEl.textContent = text || " ";
+  containerElement.appendChild(lineEl);
+  containerElement.scrollTop = containerElement.scrollHeight;
 }
 
-async function streamLogToTerminal(logText, terminalContainer, delayMs, taskId, signal) {
-  const lines = String(logText || "").split("\n");
+async function streamLogLineByLine(logText, containerElement, delayMs, signal) {
+  const lines = String(logText ?? "").split("\n");
   for (const line of lines) {
-    if ((signal && signal.aborted) || state.activeTaskId !== taskId) {
+    if (signal && signal.aborted) {
       return false;
     }
-    appendTerminalLine(terminalContainer, line);
-    const effectiveDelay = state.replayFastForward ? 0 : delayMs;
-    if (effectiveDelay > 0) {
-      await sleep(effectiveDelay);
-      if ((signal && signal.aborted) || state.activeTaskId !== taskId) {
+    const lineEl = document.createElement("div");
+    lineEl.className = "terminal-line";
+    lineEl.textContent = line || " ";
+    containerElement.appendChild(lineEl);
+    containerElement.scrollTop = containerElement.scrollHeight;
+    if (!skipStreamAnimation && delayMs > 0) {
+      await sleep(delayMs);
+      if (signal && signal.aborted) {
         return false;
       }
     }
@@ -463,122 +467,145 @@ async function streamLogToTerminal(logText, terminalContainer, delayMs, taskId, 
   return true;
 }
 
-function renderInstantFullThreeGate(taskId) {
+async function renderInstantFullThreeGate(taskId) {
   cancelActiveReplay();
   const full = state.tasksFullById.get(taskId);
-  const terminalContainer = document.getElementById("inspector-log-viewport");
+  const containerElement = document.getElementById("inspector-log-viewport");
   const cmdEl = document.getElementById("replay-harbor-cmd");
-  if (!full || !terminalContainer) return;
+  if (!full || !containerElement) return;
+
+  const controller = new AbortController();
+  currentStreamController = controller;
+  skipStreamAnimation = true;
+  containerElement.replaceChildren();
 
   const ev = full.evidence || {};
   const mb = ev.mutant_breakdown || {};
   const killed = Number(mb.killed_mutants ?? 0);
   const total = Number(mb.total_mutants ?? 0);
-  const killPct = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
+  const killRate = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
+  const nopReward = String(ev.reward_nop ?? "").trim() || "0";
+  const oracleReward = String(ev.reward_oracle ?? "").trim() || "1";
 
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a oracle -k 1`;
-  const frag = document.createDocumentFragment();
-  const push = (txt, cls = "replay-line") => frag.appendChild(el("div", cls, txt));
 
-  push("[SYSTEM] Running Harbor Gate 1 (NOP Baseline)...", "replay-line replay-line-sys");
-  for (const l of String(ev.nop_stdout || "").split("\n")) push(l);
-  push("[Gate 1 Complete] Reward: 0.0 (Baseline failed as expected)", "replay-line replay-line-res");
+  appendTerminalLine(containerElement, "[SYSTEM] Running Harbor Gate 1 (NOP Baseline)...", "terminal-line terminal-line-sys");
+  await streamLogLineByLine(ev.nop_stdout || "", containerElement, 0, controller.signal);
+  appendTerminalLine(containerElement, `[Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
 
-  push("");
-  push("[SYSTEM] Running Harbor Gate 2 (Oracle Solution)...", "replay-line replay-line-sys");
-  for (const l of String(ev.oracle_stdout || "").split("\n")) push(l);
-  push("[Gate 2 Complete] Reward: 1.0 (Oracle passed + regression suite green)", "replay-line replay-line-res");
+  appendTerminalLine(containerElement, "");
+  appendTerminalLine(containerElement, "[SYSTEM] Running Harbor Gate 2 (Oracle Solution)...", "terminal-line terminal-line-sys");
+  await streamLogLineByLine(ev.oracle_stdout || "", containerElement, 0, controller.signal);
+  appendTerminalLine(containerElement, `[Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
 
-  push("");
-  push("[SYSTEM] Running AST Mutation Kill-Check...", "replay-line replay-line-sys");
-  push(`[Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killPct}%)`, "replay-line replay-line-res");
+  appendTerminalLine(containerElement, "");
+  appendTerminalLine(containerElement, "[SYSTEM] Running AST Mutation Kill-Check...", "terminal-line terminal-line-sys");
+  appendTerminalLine(containerElement, `[Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killRate}%)`, "terminal-line terminal-line-res");
 
-  terminalContainer.replaceChildren(frag);
-  terminalContainer.scrollTop = terminalContainer.scrollHeight;
+  if (currentStreamController === controller) {
+    currentStreamController = null;
+  }
 }
 
 async function runThreeGateReplay(taskId) {
-  if (state.replayFastForward) {
-    renderInstantFullThreeGate(taskId);
-    return;
-  }
   const full = state.tasksFullById.get(taskId);
-  const terminalContainer = document.getElementById("inspector-log-viewport");
+  const containerElement = document.getElementById("inspector-log-viewport");
   const cmdEl = document.getElementById("replay-harbor-cmd");
-  if (!full || !terminalContainer) return;
+  if (!full || !containerElement) return;
 
   cancelActiveReplay();
   const controller = new AbortController();
-  state.replayAbortController = controller;
+  currentStreamController = controller;
+  skipStreamAnimation = false;
   const { signal } = controller;
 
-  terminalContainer.replaceChildren();
+  containerElement.replaceChildren();
   const ev = full.evidence || {};
   const mb = ev.mutant_breakdown || {};
   const killed = Number(mb.killed_mutants ?? 0);
   const total = Number(mb.total_mutants ?? 0);
-  const killPct = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
+  const killRate = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
+  const nopReward = String(ev.reward_nop ?? "").trim() || "0";
+  const oracleReward = String(ev.reward_oracle ?? "").trim() || "1";
 
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a nop -k 1`;
-  appendTerminalLine(terminalContainer, "[SYSTEM] Running Harbor Gate 1 (NOP Baseline)...", "replay-line replay-line-sys");
-  const ok1 = await streamLogToTerminal(ev.nop_stdout || "", terminalContainer, 10, taskId, signal);
-  if (!ok1) return;
-  appendTerminalLine(terminalContainer, "[Gate 1 Complete] Reward: 0.0 (Baseline failed as expected)", "replay-line replay-line-res");
+  appendTerminalLine(containerElement, "[SYSTEM] Running Harbor Gate 1 (NOP Baseline)...", "terminal-line terminal-line-sys");
+  const ok1 = await streamLogLineByLine(ev.nop_stdout || "", containerElement, 15, signal);
+  if (!ok1 || signal.aborted) return;
+  appendTerminalLine(containerElement, `[Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
 
-  await sleep(120);
-  if (signal.aborted || state.activeTaskId !== taskId) return;
+  if (!skipStreamAnimation) {
+    await sleep(120);
+    if (signal.aborted) return;
+  }
 
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a oracle -k 1`;
-  appendTerminalLine(terminalContainer, "", "replay-line");
-  appendTerminalLine(terminalContainer, "[SYSTEM] Running Harbor Gate 2 (Oracle Solution)...", "replay-line replay-line-sys");
-  const ok2 = await streamLogToTerminal(ev.oracle_stdout || "", terminalContainer, 10, taskId, signal);
-  if (!ok2) return;
-  appendTerminalLine(terminalContainer, "[Gate 2 Complete] Reward: 1.0 (Oracle passed + regression suite green)", "replay-line replay-line-res");
+  appendTerminalLine(containerElement, "");
+  appendTerminalLine(containerElement, "[SYSTEM] Running Harbor Gate 2 (Oracle Solution)...", "terminal-line terminal-line-sys");
+  const ok2 = await streamLogLineByLine(ev.oracle_stdout || "", containerElement, 15, signal);
+  if (!ok2 || signal.aborted) return;
+  appendTerminalLine(containerElement, `[Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
 
-  await sleep(120);
-  if (signal.aborted || state.activeTaskId !== taskId) return;
+  if (!skipStreamAnimation) {
+    await sleep(120);
+    if (signal.aborted) return;
+  }
 
   if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${taskId}/mutant_breakdown.json`;
-  appendTerminalLine(terminalContainer, "", "replay-line");
-  appendTerminalLine(terminalContainer, "[SYSTEM] Running AST Mutation Kill-Check...", "replay-line replay-line-sys");
-  appendTerminalLine(terminalContainer, `[Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killPct}%)`, "replay-line replay-line-res");
+  appendTerminalLine(containerElement, "");
+  appendTerminalLine(containerElement, "[SYSTEM] Running AST Mutation Kill-Check...", "terminal-line terminal-line-sys");
+  appendTerminalLine(containerElement, `[Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killRate}%)`, "terminal-line terminal-line-res");
+
+  if (currentStreamController === controller) {
+    currentStreamController = null;
+  }
 }
 
-function renderLogReplay() {
+async function renderLogReplay() {
+  cancelActiveReplay();
   const full = state.tasksFullById.get(state.activeTaskId);
   if (!full) return;
+  const controller = new AbortController();
+  currentStreamController = controller;
+  skipStreamAnimation = true;
+
   const ev = full.evidence || {};
   const cmdEl = document.getElementById("replay-harbor-cmd");
-  const viewEl = document.getElementById("inspector-log-viewport");
+  const containerElement = document.getElementById("inspector-log-viewport");
 
   document.querySelectorAll(".replay-tab").forEach((b) => {
     b.classList.toggle("active", b.dataset.gate === state.activeReplayGate);
   });
 
-  if (!viewEl) return;
-  const frag = document.createDocumentFragment();
-  const push = (txt, cls = "replay-line") => frag.appendChild(el("div", cls, txt));
+  if (!containerElement) return;
+  containerElement.replaceChildren();
+
+  const nopReward = String(ev.reward_nop ?? "").trim() || "0";
+  const oracleReward = String(ev.reward_oracle ?? "").trim() || "1";
 
   if (state.activeReplayGate === "nop") {
     if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${state.activeTaskId} -a nop -k 1`;
-    push("[SYSTEM] Harbor Gate 1 (NOP Baseline)", "replay-line replay-line-sys");
-    for (const l of String(ev.nop_stdout || "No nop stdout recorded.").split("\n")) push(l);
-    push("[Gate 1 Complete] Reward: 0.0 (Baseline failed as expected)", "replay-line replay-line-res");
+    appendTerminalLine(containerElement, "[SYSTEM] Harbor Gate 1 (NOP Baseline)", "terminal-line terminal-line-sys");
+    await streamLogLineByLine(ev.nop_stdout || "No nop stdout recorded.", containerElement, 0, controller.signal);
+    appendTerminalLine(containerElement, `[Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
   } else if (state.activeReplayGate === "oracle") {
     if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${state.activeTaskId} -a oracle -k 1`;
-    push("[SYSTEM] Harbor Gate 2 (Oracle Solution)", "replay-line replay-line-sys");
-    for (const l of String(ev.oracle_stdout || "No oracle stdout recorded.").split("\n")) push(l);
-    push("[Gate 2 Complete] Reward: 1.0 (Oracle passed + regression suite green)", "replay-line replay-line-res");
+    appendTerminalLine(containerElement, "[SYSTEM] Harbor Gate 2 (Oracle Solution)", "terminal-line terminal-line-sys");
+    await streamLogLineByLine(ev.oracle_stdout || "No oracle stdout recorded.", containerElement, 0, controller.signal);
+    appendTerminalLine(containerElement, `[Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
   } else {
     if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${state.activeTaskId}/mutant_breakdown.json`;
     const mb = ev.mutant_breakdown || {};
     const killed = Number(mb.killed_mutants ?? 0);
     const total = Number(mb.total_mutants ?? 0);
-    const killPct = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
-    push(`[Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killPct}%)`, "replay-line replay-line-res");
-    for (const l of JSON.stringify(mb, null, 2).split("\n")) push(l);
+    const killRate = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
+    appendTerminalLine(containerElement, `[Gate 3 Complete] ${killed}/${total} mutants killed (${killRate}%)`, "terminal-line terminal-line-res");
+    await streamLogLineByLine(JSON.stringify(mb, null, 2), containerElement, 0, controller.signal);
   }
-  viewEl.replaceChildren(frag);
+
+  if (currentStreamController === controller) {
+    currentStreamController = null;
+  }
 }
 
 /* ============================================================================
@@ -785,25 +812,26 @@ document.addEventListener("DOMContentLoaded", async () => {
       state.activeTaskId = selEl.value;
       renderTaskExplorer();
       renderTaskInspector();
+      runThreeGateReplay(state.activeTaskId);
     });
   }
   const replay3GateBtn = document.getElementById("btn-replay-3gate");
   if (replay3GateBtn) {
     replay3GateBtn.addEventListener("click", () => {
-      state.replayFastForward = false;
       runThreeGateReplay(state.activeTaskId);
     });
   }
   const fastFwdBtn = document.getElementById("btn-replay-fast-forward");
   if (fastFwdBtn) {
     fastFwdBtn.addEventListener("click", () => {
-      state.replayFastForward = true;
-      renderInstantFullThreeGate(state.activeTaskId);
+      skipStreamAnimation = true;
+      if (!currentStreamController || currentStreamController.signal.aborted) {
+        renderInstantFullThreeGate(state.activeTaskId);
+      }
     });
   }
   document.querySelectorAll(".replay-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
-      cancelActiveReplay();
       state.activeReplayGate = btn.dataset.gate || "nop";
       renderLogReplay();
     });
@@ -835,5 +863,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderKPIs();
   renderTaskExplorer();
   renderTaskInspector();
+  renderLogReplay();
   renderModelBenchmark();
 });
