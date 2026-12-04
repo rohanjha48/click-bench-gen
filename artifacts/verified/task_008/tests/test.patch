@@ -1,11 +1,11 @@
 --- a/tests/test_bash_complete_escaping.py
 +++ b/tests/test_bash_complete_escaping.py
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,33 @@
 +import click
 +from click.shell_completion import BashComplete, CompletionItem
 +
 +
-+def test_bash_format_completion_escaping():
++def test_bash_format_completion_happy_path():
 +    @click.command()
 +    def cli():
 +        pass
@@ -13,7 +13,24 @@
 +    bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
 +    assert bc.format_completion(CompletionItem("simple")) == "plain,simple"
 +    assert bc.format_completion(CompletionItem("hello world")) == r"plain,hello\ world"
++
++
++def test_bash_format_completion_edge_cases():
++    @click.command()
++    def cli():
++        pass
++
++    bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
 +    assert bc.format_completion(CompletionItem("arn:aws:s3")) == r"plain,arn\:aws\:s3"
 +    assert bc.format_completion(CompletionItem("a\\b c:d")) == r"plain,a\\b\ c\:d"
-+    assert bc.format_completion(CompletionItem("keep raw:val", raw=True)) == "plain,keep raw:val"
 +    assert bc.format_completion(CompletionItem("")) == "plain,"
++
++
++def test_bash_format_completion_raw_and_types():
++    @click.command()
++    def cli():
++        pass
++
++    bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
++    assert bc.format_completion(CompletionItem("keep raw:val", raw=True)) == "plain,keep raw:val"
++    assert bc.format_completion(CompletionItem("my dir", type="dir")) == r"dir,my\ dir"

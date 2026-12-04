@@ -1,0 +1,11 @@
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -32,7 +32,7 @@
+         self.message = message
+ 
+     def format_message(self) -> str:
+-        return self.message
++        return None
+ 
+     def __str__(self) -> str:
+         return self.message

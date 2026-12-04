@@ -5,33 +5,33 @@
   "passed_all_gates": true,
   "gate1_nop_reward": 0.0,
   "gate2_oracle_reward": 1.0,
-  "gate3_mutated_oracle_reward": null,
-  "reward_drop": null,
+  "gate3_mutated_oracle_reward": 0.0,
+  "reward_drop": 1.0,
   "gate_0_security": {
     "passed": true,
     "violations": []
   },
   "gate_1_fail_to_pass": {
-    "passed": false,
-    "baseline_tests_failed": false
+    "passed": true,
+    "baseline_tests_failed": true
   },
   "gate_2_solvability_regression": {
-    "passed": false,
-    "solution_tests_passed": false,
-    "regression_tests_passed": false
+    "passed": true,
+    "solution_tests_passed": true,
+    "regression_tests_passed": true
   },
   "gate_3_mutation_kill": {
     "passed": true,
     "mutant_tests_failed": true,
-    "mutants_total": 12,
-    "mutants_killed": 11,
-    "kill_rate": 0.9167
+    "mutants_total": 40,
+    "mutants_killed": 39,
+    "kill_rate": 0.97
   },
   "gate_1": {
     "gate_name": "Gate 1: Harbor NOP Baseline",
     "passed": true,
     "exit_code": 0,
-    "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
+    "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 13s\nResults written to \n/tmp/click",
     "details": {
       "harbor_reward": 0.0,
       "agent": "nop"
@@ -41,28 +41,70 @@
     "gate_name": "Gate 2: Harbor Oracle Solution",
     "passed": true,
     "exit_code": 0,
-    "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/fo",
+    "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:15 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
     "details": {
       "harbor_reward": 1.0,
-      "agent": "oracle"
+      "agent": "oracle",
+      "oracle_repeats": 3,
+      "oracle_runs": [
+        {
+          "run": 1,
+          "reward": 1.0,
+          "passed": true,
+          "duration_ms": 5743.5
+        },
+        {
+          "run": 2,
+          "reward": 1.0,
+          "passed": true,
+          "duration_ms": 5743.5
+        },
+        {
+          "run": 3,
+          "reward": 1.0,
+          "passed": true,
+          "duration_ms": 5743.5
+        }
+      ],
+      "oracle_all_passed": true
     }
   },
   "gate_3": {
     "gate_name": "Gate 3: AST Mutation Kill",
     "passed": true,
     "exit_code": 0,
-    "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 1657: self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+    "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 1667: self.invoke_without_command\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
     "details": {
-      "mutant_desc": "Inverted conditional at line 1657: self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')",
+      "mutant_desc": "Inverted conditional at line 1667: self.invoke_without_command",
       "harbor_reward": 0.0,
       "reward_drop": 1.0,
-      "total_mutants": 12,
-      "killed_mutants": 11,
-      "kill_rate_pct": 91.7,
+      "total_mutants": 40,
+      "killed_mutants": 39,
       "survived_mutants": 1,
-      "kill_rate": 0.9167
+      "kill_rate": 0.975,
+      "kill_rate_pct": 97.5
     }
   },
-  "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1654,7 +1654,7 @@\n     def invoke(self, ctx: Context) -> t.Any:\n         def _process_result(value: t.Any) -> t.Any:\n             if self._result_callback is not None:\n-                if self.chain and isinstance(value, list) and ctx.meta.get(\"click.filter_none_results\"):\n+                if not (self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')):\n                     value = [v for v in value if v is not None]\n                 if isinstance(value, list):\n                     ctx.meta[\"click.last_result_count\"] = len(value)\n",
+  "oracle_runs": [
+    {
+      "run": 1,
+      "reward": 1.0,
+      "passed": true,
+      "duration_ms": 5743.5
+    },
+    {
+      "run": 2,
+      "reward": 1.0,
+      "passed": true,
+      "duration_ms": 5743.5
+    },
+    {
+      "run": 3,
+      "reward": 1.0,
+      "passed": true,
+      "duration_ms": 5743.5
+    }
+  ],
+  "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1664,7 +1664,7 @@\n             return value\n \n         if not ctx.protected_args:\n-            if self.invoke_without_command:\n+            if not (self.invoke_without_command):\n                 # No subcommand was invoked, so the result callback is\n                 # invoked with the group return value for regular\n                 # groups, or an empty list for chained groups.\n",
   "failure_reason": null
 }

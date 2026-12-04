@@ -1,22 +1,27 @@
-  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:06 0:00:00
-adhoc • nop
-┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
-┃ Trials ┃ Exceptions ┃  Mean ┃
-┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
-│      1 │          0 │ 0.000 │
-└────────┴────────────┴───────┘
+patching file tests/test_context_with_resource_hook.py
+F.................................................................x..... [ 48%]
+........................................................................ [ 96%]
+.....                                                                    [100%]
+=================================== FAILURES ===================================
+____________________ test_context_with_resource_happy_path _____________________
 
-┏━━━━━━━━┳━━━━━━━┓
-┃ Reward ┃ Count ┃
-┡━━━━━━━━╇━━━━━━━┩
-│ 0.0    │     1 │
-└────────┴───────┘
+    def test_context_with_resource_happy_path():
+        events = []
+    
+        class DummyRes:
+            def __enter__(self):
+                events.append("enter")
+                return "handle"
+    
+            def __exit__(self, exc_type, exc, tb):
+                events.append("exit")
+    
+        ctx = click.Context(click.Command("run"))
+        with ctx:
+>           res = ctx.with_resource(DummyRes(), on_exit=lambda: events.append("on_exit"))
+E           TypeError: Context.with_resource() got an unexpected keyword argument 'on_exit'
 
-Job Info
-Total runtime: 6s
-Results written to 
-artifacts/harbor_runs/task_006/nop/2026-12-04__05-16-29/result.json
-Inspect results by running `harbor view artifacts/harbor_runs/task_006/nop`
-Share results by running `harbor upload 
-artifacts/harbor_runs/task_006/nop/2026-12-04__05-16-29`
-
+tests/test_context_with_resource_hook.py:18: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_context_with_resource_hook.py::test_context_with_resource_happy_path
+1 failed, 147 passed, 1 xfailed in 0.14s

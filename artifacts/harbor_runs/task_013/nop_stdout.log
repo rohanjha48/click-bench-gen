@@ -1,22 +1,53 @@
-  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:06 0:00:00
-adhoc • nop
-┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
-┃ Trials ┃ Exceptions ┃  Mean ┃
-┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
-│      1 │          0 │ 0.000 │
-└────────┴────────────┴───────┘
+patching file tests/test_parameter_callback_trace.py
+FF...................................................................... [ 30%]
+........................................................................ [ 60%]
+........................................................................ [ 91%]
+.....................                                                    [100%]
+=================================== FAILURES ===================================
+___________________ test_parameter_callback_trace_happy_path ___________________
 
-┏━━━━━━━━┳━━━━━━━┓
-┃ Reward ┃ Count ┃
-┡━━━━━━━━╇━━━━━━━┩
-│ 0.0    │     1 │
-└────────┴───────┘
+    def test_parameter_callback_trace_happy_path():
+        def on_eager(ctx, param, value):
+            return value
+    
+        def on_normal(ctx, param, value):
+            return value
+    
+        @click.command(add_help_option=False)
+        @click.option("--normal", callback=on_normal, expose_value=False)
+        @click.option("--eager", is_eager=True, callback=on_eager, expose_value=False)
+        def cli():
+            pass
+    
+        ctx = click.Context(cli)
+        ctx.meta["click.track_callbacks"] = True
+        with ctx:
+            cli.parse_args(ctx, ["--normal", "a", "--eager", "b"])
+>           assert ctx.meta["click.callback_trace"] == [
+                ("eager", True, False),
+                ("normal", False, False),
+            ]
+E           KeyError: 'click.callback_trace'
 
-Job Info
-Total runtime: 6s
-Results written to 
-artifacts/harbor_runs/task_013/nop/2026-12-04__05-17-05/result.json
-Inspect results by running `harbor view artifacts/harbor_runs/task_013/nop`
-Share results by running `harbor upload 
-artifacts/harbor_runs/task_013/nop/2026-12-04__05-17-05`
+tests/test_parameter_callback_trace.py:22: KeyError
+___________________ test_parameter_callback_trace_edge_cases ___________________
 
+    def test_parameter_callback_trace_edge_cases():
+        @click.command(add_help_option=False)
+        @click.option("--flag", default="def", expose_value=True, callback=lambda c, p, v: v.upper())
+        def cli(flag):
+            return flag
+    
+        ctx = click.Context(cli)
+        ctx.meta["click.track_callbacks"] = True
+        with ctx:
+            cli.parse_args(ctx, ["--flag", "hi"])
+            assert ctx.params["flag"] == "HI"
+>           assert ctx.meta["click.callback_trace"] == [("flag", False, True)]
+E           KeyError: 'click.callback_trace'
+
+tests/test_parameter_callback_trace.py:40: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_parameter_callback_trace.py::test_parameter_callback_trace_happy_path
+FAILED tests/test_parameter_callback_trace.py::test_parameter_callback_trace_edge_cases
+2 failed, 235 passed in 0.24s

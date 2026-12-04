@@ -1,0 +1,32 @@
+patching file tests/test_key_value_param_type.py
+FFF..................................................................... [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 85%]
+....................................                                     [100%]
+=================================== FAILURES ===================================
+_____________________ test_key_value_param_type_happy_path _____________________
+
+    def test_key_value_param_type_happy_path():
+>       from click.types import KeyValueParamType
+E       ImportError: cannot import name 'KeyValueParamType' from 'click.types' (/app/src/click/types.py)
+
+tests/test_key_value_param_type.py:6: ImportError
+_____________________ test_key_value_param_type_edge_cases _____________________
+
+    def test_key_value_param_type_edge_cases():
+>       from click.types import KeyValueParamType
+E       ImportError: cannot import name 'KeyValueParamType' from 'click.types' (/app/src/click/types.py)
+
+tests/test_key_value_param_type.py:19: ImportError
+_____________ test_key_value_param_type_error_and_regression_cases _____________
+
+    def test_key_value_param_type_error_and_regression_cases():
+>       from click.types import KeyValueParamType
+E       ImportError: cannot import name 'KeyValueParamType' from 'click.types' (/app/src/click/types.py)
+
+tests/test_key_value_param_type.py:29: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_key_value_param_type.py::test_key_value_param_type_happy_path
+FAILED tests/test_key_value_param_type.py::test_key_value_param_type_edge_cases
+FAILED tests/test_key_value_param_type.py::test_key_value_param_type_error_and_regression_cases
+3 failed, 249 passed in 0.15s

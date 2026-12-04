@@ -1,67 +1,294 @@
 {
   "task_id": "task_015",
-  "total_mutants": 12,
-  "killed_mutants": 11,
-  "kill_rate": 0.9167,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 40,
+  "killed_mutants": 39,
+  "survived_mutants": 1,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 1,
+  "kill_rate": 0.975,
+  "kill_rate_pct": 97.5,
   "mutants": [
     {
       "id": "mutant_01",
-      "desc": "Inverted conditional at line 1657: self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')",
+      "strategy": "condition",
+      "lineno": 1656,
+      "desc": "Inverted conditional at line 1656: self._result_callback is not None",
       "killed": true
     },
     {
       "id": "mutant_02",
-      "desc": "Mutated boolean op at line 1657: 'self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')' -> 'self.chain or isinstance(value, list) or ctx.meta.get('click.filter_none_results')'",
-      "killed": false
+      "strategy": "comparison",
+      "lineno": 1656,
+      "desc": "Mutated comparison at line 1656: 'self._result_callback is not None' -> 'self._result_callback is None'",
+      "killed": true
     },
     {
       "id": "mutant_03",
-      "desc": "Mutated assignment at line 1658: value set to None",
+      "strategy": "condition",
+      "lineno": 1657,
+      "desc": "Inverted conditional at line 1657: self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')",
       "killed": true
     },
     {
       "id": "mutant_04",
-      "desc": "Mutated comparison at line 1658: 'v is not None' -> 'v is None'",
+      "strategy": "binary_op",
+      "lineno": 1657,
+      "desc": "Mutated boolean op at line 1657: 'self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')' -> 'self.chain or isinstance(value, list) or ctx.meta.get('click.filter_none_results')'",
       "killed": true
     },
     {
       "id": "mutant_05",
-      "desc": "Inverted conditional at line 1659: isinstance(value, list)",
+      "strategy": "assign",
+      "lineno": 1658,
+      "desc": "Mutated assignment at line 1658: value set to None",
       "killed": true
     },
     {
       "id": "mutant_06",
-      "desc": "Mutated assignment at line 1660: value set to None",
+      "strategy": "comparison",
+      "lineno": 1658,
+      "desc": "Mutated comparison at line 1658: 'v is not None' -> 'v is None'",
       "killed": true
     },
     {
       "id": "mutant_07",
-      "desc": "Mutated assignment at line 1662: value set to None",
+      "strategy": "condition",
+      "lineno": 1659,
+      "desc": "Inverted conditional at line 1659: isinstance(value, list)",
       "killed": true
     },
     {
       "id": "mutant_08",
-      "desc": "Swapped ternary branches at line 1662",
+      "strategy": "assign",
+      "lineno": 1660,
+      "desc": "Mutated assignment at line 1660: value set to None",
       "killed": true
     },
     {
       "id": "mutant_09",
-      "desc": "Mutated comparison at line 1662: 'value is None' -> 'value is not None'",
+      "strategy": "assign",
+      "lineno": 1662,
+      "desc": "Mutated assignment at line 1662: value set to None",
       "killed": true
     },
     {
       "id": "mutant_10",
-      "desc": "Mutated integer constant at line 1662: 0 -> 1",
+      "strategy": "condition",
+      "lineno": 1662,
+      "desc": "Swapped ternary branches at line 1662",
       "killed": true
     },
     {
       "id": "mutant_11",
-      "desc": "Mutated integer constant at line 1662: 1 -> 2",
+      "strategy": "comparison",
+      "lineno": 1662,
+      "desc": "Mutated comparison at line 1662: 'value is None' -> 'value is not None'",
       "killed": true
     },
     {
       "id": "mutant_12",
+      "strategy": "constant",
+      "lineno": 1662,
+      "desc": "Mutated integer constant at line 1662: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "strategy": "constant",
+      "lineno": 1662,
+      "desc": "Mutated integer constant at line 1662: 1 -> 2",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "strategy": "constant",
+      "lineno": 1662,
       "desc": "Mutated integer constant at line 1662: 1 -> 0",
+      "killed": true
+    },
+    {
+      "id": "mutant_15",
+      "strategy": "assign",
+      "lineno": 1663,
+      "desc": "Mutated assignment at line 1663: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "strategy": "assign",
+      "lineno": 1663,
+      "desc": "Dropped **kwargs forwarding in call at line 1663",
+      "killed": true
+    },
+    {
+      "id": "mutant_17",
+      "strategy": "return_val",
+      "lineno": 1664,
+      "desc": "Mutated return statement at line 1664: 'return value' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_18",
+      "strategy": "condition",
+      "lineno": 1666,
+      "desc": "Inverted conditional at line 1666: not ctx.protected_args",
+      "killed": true
+    },
+    {
+      "id": "mutant_19",
+      "strategy": "condition",
+      "lineno": 1667,
+      "desc": "Inverted conditional at line 1667: self.invoke_without_command",
+      "killed": true
+    },
+    {
+      "id": "mutant_20",
+      "strategy": "assign",
+      "lineno": 1672,
+      "desc": "Mutated assignment at line 1672: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_21",
+      "strategy": "return_val",
+      "lineno": 1673,
+      "desc": "Mutated return statement at line 1673: 'return _process_result([] if self.chain else rv)' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_22",
+      "strategy": "condition",
+      "lineno": 1673,
+      "desc": "Swapped ternary branches at line 1673",
+      "killed": true
+    },
+    {
+      "id": "mutant_23",
+      "strategy": "condition",
+      "lineno": 1674,
+      "desc": "Skipped call statement at line 1674: 'ctx.fail(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_24",
+      "strategy": "assign",
+      "lineno": 1677,
+      "desc": "Mutated assignment at line 1677: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_25",
+      "strategy": "assign",
+      "lineno": 1678,
+      "desc": "Mutated assignment at line 1678: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_26",
+      "strategy": "assign",
+      "lineno": 1679,
+      "desc": "Mutated assignment at line 1679: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_27",
+      "strategy": "condition",
+      "lineno": 1684,
+      "desc": "Inverted conditional at line 1684: not self.chain",
+      "killed": true
+    },
+    {
+      "id": "mutant_28",
+      "strategy": "assign",
+      "lineno": 1688,
+      "desc": "Mutated assignment at line 1688: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_29",
+      "strategy": "comparison",
+      "lineno": 1689,
+      "desc": "Mutated comparison at line 1689: 'cmd is not None' -> 'cmd is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_30",
+      "strategy": "assign",
+      "lineno": 1690,
+      "desc": "Mutated assignment at line 1690: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_31",
+      "strategy": "condition",
+      "lineno": 1691,
+      "desc": "Skipped call statement at line 1691: 'super().invoke(...)' -> 'pass'",
+      "killed": false,
+      "reason": "test_gap",
+      "survival_note": "Non-equivalent condition mutant survived; add assertions covering this branch."
+    },
+    {
+      "id": "mutant_32",
+      "strategy": "assign",
+      "lineno": 1692,
+      "desc": "Mutated assignment at line 1692: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_33",
+      "strategy": "return_val",
+      "lineno": 1694,
+      "desc": "Mutated return statement at line 1694: 'return _process_result(sub_ctx.command.invoke(sub_ctx))' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_34",
+      "strategy": "assign",
+      "lineno": 1702,
+      "desc": "Mutated assignment at line 1702: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_35",
+      "strategy": "condition",
+      "lineno": 1702,
+      "desc": "Swapped ternary branches at line 1702",
+      "killed": true
+    },
+    {
+      "id": "mutant_36",
+      "strategy": "condition",
+      "lineno": 1703,
+      "desc": "Skipped call statement at line 1703: 'super().invoke(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_37",
+      "strategy": "assign",
+      "lineno": 1708,
+      "desc": "Mutated assignment at line 1708: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_38",
+      "strategy": "assign",
+      "lineno": 1710,
+      "desc": "Mutated assignment at line 1710: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_39",
+      "strategy": "comparison",
+      "lineno": 1711,
+      "desc": "Mutated comparison at line 1711: 'cmd is not None' -> 'cmd is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_40",
+      "strategy": "assign",
+      "lineno": 1712,
+      "desc": "Mutated assignment at line 1712: value set to None",
       "killed": true
     }
   ]

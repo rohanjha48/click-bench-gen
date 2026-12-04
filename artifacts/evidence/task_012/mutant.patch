@@ -1,11 +1,11 @@
 --- a/src/click/exceptions.py
 +++ b/src/click/exceptions.py
-@@ -187,7 +187,7 @@
-         out = f"{missing}{param_hint}.{msg}"
-         envvar = getattr(self.param, "envvar", None) if self.param is not None else None
-         if envvar:
--            env_str = envvar if isinstance(envvar, str) else ", ".join(str(e) for e in envvar)
-+            env_str = (', '.join((str(e) for e in envvar)) if isinstance(envvar, str) else envvar)
-             if env_str:
-                 out = f"{out} (or set {env_str})"
-         return out
+@@ -151,7 +151,7 @@
+     def format_message(self) -> str:
+         if self.param_hint is not None:
+             param_hint: t.Optional[str] = self.param_hint
+-        elif self.param is not None:
++        elif self.param is None:
+             param_hint = self.param.get_error_hint(self.ctx)  # type: ignore
+         else:
+             param_hint = None

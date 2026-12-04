@@ -1,8 +1,8 @@
 patching file tests/test_resolve_incomplete_double_dash.py
-F....................................................................... [ 25%]
+..F..................................................................... [ 25%]
 ........................................................................ [ 51%]
 ........................................................................ [ 77%]
-.............................................................            [100%]
+...............................................................          [100%]
 =================================== FAILURES ===================================
 __________________ test_resolve_incomplete_after_double_dash ___________________
 
@@ -14,20 +14,6 @@ __________________ test_resolve_incomplete_after_double_dash ___________________
             pass
     
         ctx = _resolve_context(cli, {}, "cli", [])
-        args_before = []
-        obj1, inc1 = _resolve_incomplete(ctx, args_before, "--mode=slow")
-        assert getattr(obj1, "name", None) == "mode"
-        assert inc1 == "slow"
-    
-        args_pos = []
-        obj_pos, inc_pos = _resolve_incomplete(ctx, args_pos, "foo=bar")
-        assert getattr(obj_pos, "name", None) == "items"
-        assert inc_pos == "foo=bar"
-        assert args_pos == []
-    
-        _, inc_eq = _resolve_incomplete(ctx, [], "=")
-        assert inc_eq == ""
-    
         args_after_dash = ["--"]
         obj2, inc2 = _resolve_incomplete(ctx, args_after_dash, "--foo=bar")
         assert getattr(obj2, "name", None) == "items"
@@ -37,7 +23,7 @@ E
 E         - --foo=bar
 E         + bar
 
-tests/test_resolve_incomplete_double_dash.py:30: AssertionError
+tests/test_resolve_incomplete_double_dash.py:59: AssertionError
 =========================== short test summary info ============================
 FAILED tests/test_resolve_incomplete_double_dash.py::test_resolve_incomplete_after_double_dash
-1 failed, 276 passed in 0.17s
+1 failed, 278 passed in 0.22s

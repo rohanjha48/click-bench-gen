@@ -1,15 +1,11 @@
 --- a/src/click/exceptions.py
 +++ b/src/click/exceptions.py
-@@ -221,11 +221,7 @@
- 
-         unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))
-         possibility_str = ", ".join(unique_sorted)
--        suggest = ngettext(
--            "Did you mean {possibility}?",
--            "(Possible options: {possibilities})",
--            len(unique_sorted),
--        ).format(possibility=possibility_str, possibilities=possibility_str)
-+        suggest = None
-         return f"{self.message} {suggest}"
+@@ -226,7 +226,7 @@
+             "(Possible options: {possibilities})",
+             len(unique_sorted),
+         ).format(possibility=possibility_str, possibilities=possibility_str)
+-        return f"{self.message} {suggest}"
++        return None
  
  
+ class BadOptionUsage(UsageError):

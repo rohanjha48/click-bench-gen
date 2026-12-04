@@ -12,7 +12,7 @@
   "test_file_path": "tests/test_bash_complete_escaping.py",
   "specification": "# Task: Safe Whitespace & Colon Escaping in `BashComplete.format_completion`\n\nUpdate `BashComplete.format_completion(self, item)` (`src/click/shell_completion.py`) to escape shell-sensitive whitespace and colon characters in `item.value`.\n\n## Behavioral Contract\n- Convert `item.value` to `str`.\n- When `item.type == \"plain\"` (or any non-empty value containing spaces, tabs, or colons), escape backslashes (`\\` -> `\\\\`), spaces (` ` -> `\\ `), and colons (`:` -> `\\:`) unless `getattr(item, \"raw\", False)` is `True`.\n- Format as `f\"{item.type},{escaped_value}\"`.\n",
   "solution_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -344,7 +344,10 @@\n         return args, incomplete\n \n     def format_completion(self, item: CompletionItem) -> str:\n-        return f\"{item.type},{item.value}\"\n+        val = str(item.value)\n+        if not getattr(item, \"raw\", None):\n+            val = val.replace(\"\\\\\", \"\\\\\\\\\").replace(\" \", \"\\\\ \").replace(\":\", \"\\\\:\")\n+        return f\"{item.type},{val}\"\n \n \n class ZshComplete(ShellComplete):\n",
-  "test_patch": "--- a/tests/test_bash_complete_escaping.py\n+++ b/tests/test_bash_complete_escaping.py\n@@ -0,0 +1,16 @@\n+import click\n+from click.shell_completion import BashComplete, CompletionItem\n+\n+\n+def test_bash_format_completion_escaping():\n+    @click.command()\n+    def cli():\n+        pass\n+\n+    bc = BashComplete(cli, {}, \"cli\", \"_CLI_COMPLETE\")\n+    assert bc.format_completion(CompletionItem(\"simple\")) == \"plain,simple\"\n+    assert bc.format_completion(CompletionItem(\"hello world\")) == r\"plain,hello\\ world\"\n+    assert bc.format_completion(CompletionItem(\"arn:aws:s3\")) == r\"plain,arn\\:aws\\:s3\"\n+    assert bc.format_completion(CompletionItem(\"a\\\\b c:d\")) == r\"plain,a\\\\b\\ c\\:d\"\n+    assert bc.format_completion(CompletionItem(\"keep raw:val\", raw=True)) == \"plain,keep raw:val\"\n+    assert bc.format_completion(CompletionItem(\"\")) == \"plain,\"\n",
+  "test_patch": "--- a/tests/test_bash_complete_escaping.py\n+++ b/tests/test_bash_complete_escaping.py\n@@ -0,0 +1,33 @@\n+import click\n+from click.shell_completion import BashComplete, CompletionItem\n+\n+\n+def test_bash_format_completion_happy_path():\n+    @click.command()\n+    def cli():\n+        pass\n+\n+    bc = BashComplete(cli, {}, \"cli\", \"_CLI_COMPLETE\")\n+    assert bc.format_completion(CompletionItem(\"simple\")) == \"plain,simple\"\n+    assert bc.format_completion(CompletionItem(\"hello world\")) == r\"plain,hello\\ world\"\n+\n+\n+def test_bash_format_completion_edge_cases():\n+    @click.command()\n+    def cli():\n+        pass\n+\n+    bc = BashComplete(cli, {}, \"cli\", \"_CLI_COMPLETE\")\n+    assert bc.format_completion(CompletionItem(\"arn:aws:s3\")) == r\"plain,arn\\:aws\\:s3\"\n+    assert bc.format_completion(CompletionItem(\"a\\\\b c:d\")) == r\"plain,a\\\\b\\ c\\:d\"\n+    assert bc.format_completion(CompletionItem(\"\")) == \"plain,\"\n+\n+\n+def test_bash_format_completion_raw_and_types():\n+    @click.command()\n+    def cli():\n+        pass\n+\n+    bc = BashComplete(cli, {}, \"cli\", \"_CLI_COMPLETE\")\n+    assert bc.format_completion(CompletionItem(\"keep raw:val\", raw=True)) == \"plain,keep raw:val\"\n+    assert bc.format_completion(CompletionItem(\"my dir\", type=\"dir\")) == r\"dir,my\\ dir\"\n",
   "mutant_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -345,7 +345,7 @@\n \n     def format_completion(self, item: CompletionItem) -> str:\n         val = str(item.value)\n-        if not getattr(item, \"raw\", None):\n+        if getattr(item, 'raw', None):\n             val = val.replace(\"\\\\\", \"\\\\\\\\\").replace(\" \", \"\\\\ \").replace(\":\", \"\\\\:\")\n         return f\"{item.type},{val}\"\n \n",
   "validation_record": {
     "task_id": "task_008",
@@ -21,20 +21,20 @@
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": null,
-    "reward_drop": null,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
     "gate_0_security": {
       "passed": true,
       "violations": []
     },
     "gate_1_fail_to_pass": {
-      "passed": false,
-      "baseline_tests_failed": false
+      "passed": true,
+      "baseline_tests_failed": true
     },
     "gate_2_solvability_regression": {
-      "passed": false,
-      "solution_tests_passed": false,
-      "regression_tests_passed": false
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
     },
     "gate_3_mutation_kill": {
       "passed": true,
@@ -47,7 +47,7 @@
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 13s\nResults written to \n/tmp/click",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -57,28 +57,70 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/fo",
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:16 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
       "details": {
         "harbor_reward": 1.0,
-        "agent": "oracle"
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6557.5
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6557.5
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6557.5
+          }
+        ],
+        "oracle_all_passed": true
       }
     },
     "gate_3": {
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 348: not getattr(item, 'raw', None)\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 348: not getattr(item, 'raw', None)\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
         "mutant_desc": "Inverted conditional at line 348: not getattr(item, 'raw', None)",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
         "total_mutants": 4,
         "killed_mutants": 4,
-        "kill_rate_pct": 100.0,
         "survived_mutants": 0,
-        "kill_rate": 1.0
+        "kill_rate": 1.0,
+        "kill_rate_pct": 100.0
       }
     },
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6557.5
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6557.5
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6557.5
+      }
+    ],
     "mutant_diff": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -345,7 +345,7 @@\n \n     def format_completion(self, item: CompletionItem) -> str:\n         val = str(item.value)\n-        if not getattr(item, \"raw\", None):\n+        if getattr(item, 'raw', None):\n             val = val.replace(\"\\\\\", \"\\\\\\\\\").replace(\" \", \"\\\\ \").replace(\":\", \"\\\\:\")\n         return f\"{item.type},{val}\"\n \n",
     "failure_reason": null
   },

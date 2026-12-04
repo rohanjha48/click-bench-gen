@@ -1,11 +1,11 @@
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -587,7 +587,7 @@
- 
-         :param f: The function to execute on teardown.
+@@ -589,7 +589,7 @@
          """
--        if not callable(f):
-+        if callable(f):
+         if not callable(f):
              raise TypeError("call_on_close requires a callable.")
-         return self._exit_stack.callback(f, *args, **kwargs)
+-        return self._exit_stack.callback(f, *args, **kwargs)
++        return None
  
+     def close(self) -> None:
+         """Invoke all close callbacks registered with

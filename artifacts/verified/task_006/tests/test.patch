@@ -1,11 +1,11 @@
 --- a/tests/test_context_with_resource_hook.py
 +++ b/tests/test_context_with_resource_hook.py
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,63 @@
 +import pytest
 +import click
 +
 +
-+def test_context_with_resource_validation_and_lifo():
++def test_context_with_resource_happy_path():
 +    events = []
 +
 +    class DummyRes:
@@ -24,17 +24,43 @@
 +
 +    assert events == ["enter", "exit", "on_exit"]
 +
++
++def test_context_with_resource_without_on_exit():
++    events = []
++
++    class SimpleRes:
++        def __enter__(self):
++            events.append("enter")
++            return 123
++
++        def __exit__(self, exc_type, exc, tb):
++            events.append("exit")
++
++    ctx = click.Context(click.Command("run"))
++    with ctx:
++        assert ctx.with_resource(SimpleRes()) == 123
++    assert events == ["enter", "exit"]
++
++
++def test_context_with_resource_error_cases():
++    class DummyRes:
++        def __enter__(self):
++            return "ok"
++
++        def __exit__(self, exc_type, exc, tb):
++            return None
++
 +    class EnterOnly:
 +        def __enter__(self):
 +            return "bad"
 +
 +    leaked = []
-+    ctx2 = click.Context(click.Command("run2"))
++    ctx = click.Context(click.Command("run"))
 +    with pytest.raises(TypeError):
-+        ctx2.with_resource("not_a_cm")  # type: ignore[arg-type]
++        ctx.with_resource("not_a_cm")  # type: ignore[arg-type]
 +    with pytest.raises(TypeError):
-+        ctx2.with_resource(EnterOnly(), on_exit=lambda: leaked.append(1))  # type: ignore[arg-type]
++        ctx.with_resource(EnterOnly(), on_exit=lambda: leaked.append(1))  # type: ignore[arg-type]
 +    with pytest.raises(TypeError):
-+        ctx2.with_resource(DummyRes(), on_exit="not_callable")  # type: ignore[arg-type]
-+    ctx2.close()
++        ctx.with_resource(DummyRes(), on_exit="not_callable")  # type: ignore[arg-type]
++    ctx.close()
 +    assert leaked == []

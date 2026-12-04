@@ -12,8 +12,8 @@
   "test_file_path": "tests/test_parameter_callback_trace.py",
   "specification": "# Task: Eager/Non-Eager Callback Order Tracking in `Parameter.handle_parse_result`\n\nUpdate `Parameter.handle_parse_result` (`src/click/core.py`) to record callback execution order on `ctx.meta` when `ctx.meta.get(\"click.track_callbacks\")` is enabled, even when `expose_value=False`.\n\n## Behavioral Contract\n- When `ctx.meta.get(\"click.track_callbacks\")` is truthy and `self.callback is not None` (and `not ctx.resilient_parsing`):\n  - Append `(self.name, bool(self.is_eager), bool(self.expose_value))` to `ctx.meta.setdefault(\"click.callback_trace\", [])`.\n- Ensure `ctx.params` is still **not** populated when `expose_value=False`, while `callback` still executes and receives the processed value.\n",
   "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2404,6 +2404,11 @@\n \n                 value = None\n \n+        if ctx.meta.get(\"click.track_callbacks\") and self.callback is not None and not ctx.resilient_parsing:\n+            trace = ctx.meta.setdefault(\"click.callback_trace\", [])\n+            if isinstance(trace, list) and self.name is not None:\n+                trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n+\n         if self.expose_value:\n             ctx.params[self.name] = value  # type: ignore\n \n",
-  "test_patch": "--- a/tests/test_parameter_callback_trace.py\n+++ b/tests/test_parameter_callback_trace.py\n@@ -0,0 +1,35 @@\n+import click\n+from click.testing import CliRunner\n+\n+\n+def test_eager_and_non_eager_callback_trace_with_expose_false():\n+    seen_params = {}\n+\n+    def on_eager(ctx, param, value):\n+        return value\n+\n+    def on_normal(ctx, param, value):\n+        seen_params.update(ctx.params)\n+        return value\n+\n+    @click.command(add_help_option=False)\n+    @click.option(\"--normal\", callback=on_normal, expose_value=False)\n+    @click.option(\"--eager\", is_eager=True, callback=on_eager, expose_value=False)\n+    @click.pass_context\n+    def cli(ctx):\n+        click.echo(f\"trace={ctx.meta.get('click.callback_trace')};params={list(ctx.params.keys())}\")\n+\n+    ctx = click.Context(cli)\n+    ctx.meta[\"click.track_callbacks\"] = True\n+    with ctx:\n+        cli.parse_args(ctx, [\"--normal\", \"a\", \"--eager\", \"b\"])\n+        assert ctx.meta[\"click.callback_trace\"] == [\n+            (\"eager\", True, False),\n+            (\"normal\", False, False),\n+        ]\n+        assert \"eager\" not in ctx.params and \"normal\" not in ctx.params\n+\n+    ctx_no_track = click.Context(cli)\n+    with ctx_no_track:\n+        cli.parse_args(ctx_no_track, [\"--normal\", \"a\", \"--eager\", \"b\"])\n+        assert \"click.callback_trace\" not in ctx_no_track.meta\n",
-  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2404,7 +2404,7 @@\n \n                 value = None\n \n-        if ctx.meta.get(\"click.track_callbacks\") and self.callback is not None and not ctx.resilient_parsing:\n+        if not (ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)):\n             trace = ctx.meta.setdefault(\"click.callback_trace\", [])\n             if isinstance(trace, list) and self.name is not None:\n                 trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n",
+  "test_patch": "--- a/tests/test_parameter_callback_trace.py\n+++ b/tests/test_parameter_callback_trace.py\n@@ -0,0 +1,65 @@\n+import pytest\n+import click\n+\n+\n+def test_parameter_callback_trace_happy_path():\n+    def on_eager(ctx, param, value):\n+        return value\n+\n+    def on_normal(ctx, param, value):\n+        return value\n+\n+    @click.command(add_help_option=False)\n+    @click.option(\"--normal\", callback=on_normal, expose_value=False)\n+    @click.option(\"--eager\", is_eager=True, callback=on_eager, expose_value=False)\n+    def cli():\n+        pass\n+\n+    ctx = click.Context(cli)\n+    ctx.meta[\"click.track_callbacks\"] = True\n+    with ctx:\n+        cli.parse_args(ctx, [\"--normal\", \"a\", \"--eager\", \"b\"])\n+        assert ctx.meta[\"click.callback_trace\"] == [\n+            (\"eager\", True, False),\n+            (\"normal\", False, False),\n+        ]\n+        assert \"eager\" not in ctx.params and \"normal\" not in ctx.params\n+\n+\n+def test_parameter_callback_trace_edge_cases():\n+    @click.command(add_help_option=False)\n+    @click.option(\"--flag\", default=\"def\", expose_value=True, callback=lambda c, p, v: v.upper())\n+    def cli(flag):\n+        return flag\n+\n+    ctx = click.Context(cli)\n+    ctx.meta[\"click.track_callbacks\"] = True\n+    with ctx:\n+        cli.parse_args(ctx, [\"--flag\", \"hi\"])\n+        assert ctx.params[\"flag\"] == \"HI\"\n+        assert ctx.meta[\"click.callback_trace\"] == [(\"flag\", False, True)]\n+        assert ctx.get_parameter_source(\"flag\") == click.core.ParameterSource.COMMANDLINE\n+\n+    ctx_no_track = click.Context(cli)\n+    with ctx_no_track:\n+        cli.parse_args(ctx_no_track, [])\n+        assert \"click.callback_trace\" not in ctx_no_track.meta\n+\n+\n+def test_parameter_callback_resilient_and_error_cases():\n+    @click.command(add_help_option=False)\n+    @click.option(\"--num\", type=int, callback=lambda c, p, v: v)\n+    def cli(num):\n+        return num\n+\n+    ctx_err = click.Context(cli)\n+    with ctx_err:\n+        with pytest.raises(click.BadParameter):\n+            cli.parse_args(ctx_err, [\"--num\", \"not_int\"])\n+\n+    ctx_res = click.Context(cli, resilient_parsing=True)\n+    ctx_res.meta[\"click.track_callbacks\"] = True\n+    with ctx_res:\n+        cli.parse_args(ctx_res, [\"--num\", \"not_int\"])\n+        assert ctx_res.params[\"num\"] is None\n+        assert \"click.callback_trace\" not in ctx_res.meta\n",
+  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2409,7 +2409,7 @@\n             if isinstance(trace, list) and self.name is not None:\n                 trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n \n-        if self.expose_value:\n+        if not (self.expose_value):\n             ctx.params[self.name] = value  # type: ignore\n \n         return value, args\n",
   "validation_record": {
     "task_id": "task_013",
     "archetype": "lifecycle_hooks",
@@ -21,33 +21,33 @@
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": null,
-    "reward_drop": null,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
     "gate_0_security": {
       "passed": true,
       "violations": []
     },
     "gate_1_fail_to_pass": {
-      "passed": false,
-      "baseline_tests_failed": false
+      "passed": true,
+      "baseline_tests_failed": true
     },
     "gate_2_solvability_regression": {
-      "passed": false,
-      "solution_tests_passed": false,
-      "regression_tests_passed": false
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
     },
     "gate_3_mutation_kill": {
       "passed": true,
       "mutant_tests_failed": true,
-      "mutants_total": 8,
-      "mutants_killed": 7,
-      "kill_rate": 0.875
+      "mutants_total": 16,
+      "mutants_killed": 15,
+      "kill_rate": 0.94
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 19s\nResults written to \n/var/folde",
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 13s\nResults written to \n/tmp/click",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -57,29 +57,71 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/fo",
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:16 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
       "details": {
         "harbor_reward": 1.0,
-        "agent": "oracle"
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6434.0
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6434.0
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6434.0
+          }
+        ],
+        "oracle_all_passed": true
       }
     },
     "gate_3": {
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 2412: self.expose_value\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "mutant_desc": "Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)",
+        "mutant_desc": "Inverted conditional at line 2412: self.expose_value",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 8,
-        "killed_mutants": 7,
-        "kill_rate_pct": 87.5,
+        "total_mutants": 16,
+        "killed_mutants": 15,
         "survived_mutants": 1,
-        "kill_rate": 0.875
+        "kill_rate": 0.9375,
+        "kill_rate_pct": 93.8
       }
     },
-    "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2404,7 +2404,7 @@\n \n                 value = None\n \n-        if ctx.meta.get(\"click.track_callbacks\") and self.callback is not None and not ctx.resilient_parsing:\n+        if not (ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)):\n             trace = ctx.meta.setdefault(\"click.callback_trace\", [])\n             if isinstance(trace, list) and self.name is not None:\n                 trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n",
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6434.0
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6434.0
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6434.0
+      }
+    ],
+    "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2409,7 +2409,7 @@\n             if isinstance(trace, list) and self.name is not None:\n                 trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n \n-        if self.expose_value:\n+        if not (self.expose_value):\n             ctx.params[self.name] = value  # type: ignore\n \n         return value, args\n",
     "failure_reason": null
   },
   "prompt_context": "# Task Specification: Parameter.handle_parse_result: Eager vs Non-Eager Callback Metadata Tracking\n\n# Task: Eager/Non-Eager Callback Order Tracking in `Parameter.handle_parse_result`\n\nUpdate `Parameter.handle_parse_result` (`src/click/core.py`) to record callback execution order on `ctx.meta` when `ctx.meta.get(\"click.track_callbacks\")` is enabled, even when `expose_value=False`.\n\n## Behavioral Contract\n- When `ctx.meta.get(\"click.track_callbacks\")` is truthy and `self.callback is not None` (and `not ctx.resilient_parsing`):\n  - Append `(self.name, bool(self.is_eager), bool(self.expose_value))` to `ctx.meta.setdefault(\"click.callback_trace\", [])`.\n- Ensure `ctx.params` is still **not** populated when `expose_value=False`, while `callback` still executes and receives the processed value.\n",

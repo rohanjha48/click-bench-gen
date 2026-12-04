@@ -1,22 +1,6 @@
-  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:06 0:00:00
-adhoc • oracle
-┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
-┃ Trials ┃ Exceptions ┃  Mean ┃
-┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
-│      1 │          0 │ 1.000 │
-└────────┴────────────┴───────┘
-
-┏━━━━━━━━┳━━━━━━━┓
-┃ Reward ┃ Count ┃
-┡━━━━━━━━╇━━━━━━━┩
-│ 1.0    │     1 │
-└────────┴───────┘
-
-Job Info
-Total runtime: 6s
-Results written to 
-artifacts/harbor_runs/task_014/oracle/2026-12-04__05-17-13/result.json
-Inspect results by running `harbor view artifacts/harbor_runs/task_014/oracle`
-Share results by running `harbor upload 
-artifacts/harbor_runs/task_014/oracle/2026-12-04__05-17-13`
-
+patching file tests/test_context_call_on_close_args.py
+........................................................................ [ 30%]
+........................................................................ [ 60%]
+........................................................................ [ 91%]
+.....................                                                    [100%]
+237 passed in 0.19s

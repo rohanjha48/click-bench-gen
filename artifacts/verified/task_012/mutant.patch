@@ -1,0 +1,11 @@
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -151,7 +151,7 @@
+     def format_message(self) -> str:
+         if self.param_hint is not None:
+             param_hint: t.Optional[str] = self.param_hint
+-        elif self.param is not None:
++        elif self.param is None:
+             param_hint = self.param.get_error_hint(self.ctx)  # type: ignore
+         else:
+             param_hint = None

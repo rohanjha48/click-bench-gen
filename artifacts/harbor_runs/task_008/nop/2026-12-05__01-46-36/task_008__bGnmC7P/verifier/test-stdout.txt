@@ -1,0 +1,61 @@
+patching file tests/test_bash_complete_escaping.py
+FFF..................................................................... [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+...............................................................          [100%]
+=================================== FAILURES ===================================
+____________________ test_bash_format_completion_happy_path ____________________
+
+    def test_bash_format_completion_happy_path():
+        @click.command()
+        def cli():
+            pass
+    
+        bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
+        assert bc.format_completion(CompletionItem("simple")) == "plain,simple"
+>       assert bc.format_completion(CompletionItem("hello world")) == r"plain,hello\ world"
+E       AssertionError: assert 'plain,hello world' == 'plain,hello\\ world'
+E         
+E         - plain,hello\ world
+E         ?            -
+E         + plain,hello world
+
+tests/test_bash_complete_escaping.py:12: AssertionError
+____________________ test_bash_format_completion_edge_cases ____________________
+
+    def test_bash_format_completion_edge_cases():
+        @click.command()
+        def cli():
+            pass
+    
+        bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
+>       assert bc.format_completion(CompletionItem("arn:aws:s3")) == r"plain,arn\:aws\:s3"
+E       AssertionError: assert 'plain,arn:aws:s3' == 'plain,arn\\:aws\\:s3'
+E         
+E         - plain,arn\:aws\:s3
+E         ?          -    -
+E         + plain,arn:aws:s3
+
+tests/test_bash_complete_escaping.py:21: AssertionError
+__________________ test_bash_format_completion_raw_and_types ___________________
+
+    def test_bash_format_completion_raw_and_types():
+        @click.command()
+        def cli():
+            pass
+    
+        bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
+        assert bc.format_completion(CompletionItem("keep raw:val", raw=True)) == "plain,keep raw:val"
+>       assert bc.format_completion(CompletionItem("my dir", type="dir")) == r"dir,my\ dir"
+E       AssertionError: assert 'dir,my dir' == 'dir,my\\ dir'
+E         
+E         - dir,my\ dir
+E         ?       -
+E         + dir,my dir
+
+tests/test_bash_complete_escaping.py:33: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_bash_complete_escaping.py::test_bash_format_completion_happy_path
+FAILED tests/test_bash_complete_escaping.py::test_bash_format_completion_edge_cases
+FAILED tests/test_bash_complete_escaping.py::test_bash_format_completion_raw_and_types
+3 failed, 276 passed in 0.25s

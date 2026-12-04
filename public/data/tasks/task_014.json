@@ -12,8 +12,8 @@
   "test_file_path": "tests/test_context_call_on_close_args.py",
   "specification": "# Task: Callable Guard & `*args/**kwargs` Forwarding in `Context.call_on_close`\n\nEnhance `Context.call_on_close` (`src/click/core.py`).\n\n## Behavioral Contract\n- Accept `f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any`.\n- Validate that `f` is callable; raise `TypeError` immediately if not.\n- Register `f(*args, **kwargs)` with `self._exit_stack.callback(f, *args, **kwargs)` so teardown invokes `f` with the provided positional and keyword arguments in LIFO order, and return `f`.\n",
   "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -575,7 +575,9 @@\n         \"\"\"\n         return self._exit_stack.enter_context(context_manager)\n \n-    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:\n+    def call_on_close(\n+        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any\n+    ) -> t.Callable[..., t.Any]:\n         \"\"\"Register a function to be called when the context tears down.\n \n         This can be used to close resources opened during the script\n@@ -585,7 +587,9 @@\n \n         :param f: The function to execute on teardown.\n         \"\"\"\n-        return self._exit_stack.callback(f)\n+        if not callable(f):\n+            raise TypeError(\"call_on_close requires a callable.\")\n+        return self._exit_stack.callback(f, *args, **kwargs)\n \n     def close(self) -> None:\n         \"\"\"Invoke all close callbacks registered with\n",
-  "test_patch": "--- a/tests/test_context_call_on_close_args.py\n+++ b/tests/test_context_call_on_close_args.py\n@@ -0,0 +1,22 @@\n+import pytest\n+import click\n+\n+\n+def test_call_on_close_validation_and_args():\n+    closed = []\n+\n+    def cleanup(name, *, force=False):\n+        closed.append((name, force))\n+\n+    ctx = click.Context(click.Command(\"run\"))\n+    with ctx:\n+        ret = ctx.call_on_close(cleanup, \"db\", force=True)\n+        assert ret is cleanup\n+        ctx.call_on_close(cleanup, \"cache\")\n+        assert closed == []\n+\n+    assert closed == [(\"cache\", False), (\"db\", True)]\n+\n+    ctx2 = click.Context(click.Command(\"run2\"))\n+    with pytest.raises(TypeError):\n+        ctx2.call_on_close(\"not_callable\")  # type: ignore[arg-type]\n",
-  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -587,7 +587,7 @@\n \n         :param f: The function to execute on teardown.\n         \"\"\"\n-        if not callable(f):\n+        if callable(f):\n             raise TypeError(\"call_on_close requires a callable.\")\n         return self._exit_stack.callback(f, *args, **kwargs)\n \n",
+  "test_patch": "--- a/tests/test_context_call_on_close_args.py\n+++ b/tests/test_context_call_on_close_args.py\n@@ -0,0 +1,33 @@\n+import pytest\n+import click\n+\n+\n+def test_call_on_close_happy_path_and_args():\n+    closed = []\n+\n+    def cleanup(name, *, force=False):\n+        closed.append((name, force))\n+\n+    ctx = click.Context(click.Command(\"run\"))\n+    with ctx:\n+        ret = ctx.call_on_close(cleanup, \"db\", force=True)\n+        assert ret is cleanup\n+        ctx.call_on_close(cleanup, \"cache\")\n+        assert closed == []\n+\n+    assert closed == [(\"cache\", False), (\"db\", True)]\n+\n+\n+def test_call_on_close_edge_case_zero_extra_args():\n+    hits = []\n+    ctx = click.Context(click.Command(\"run\"))\n+    with ctx:\n+        ret = ctx.call_on_close(lambda: hits.append(\"done\"))\n+        assert callable(ret)\n+    assert hits == [\"done\"]\n+\n+\n+def test_call_on_close_error_non_callable():\n+    ctx2 = click.Context(click.Command(\"run2\"))\n+    with pytest.raises(TypeError):\n+        ctx2.call_on_close(\"not_callable\", 1, force=True)  # type: ignore[arg-type]\n",
+  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -589,7 +589,7 @@\n         \"\"\"\n         if not callable(f):\n             raise TypeError(\"call_on_close requires a callable.\")\n-        return self._exit_stack.callback(f, *args, **kwargs)\n+        return None\n \n     def close(self) -> None:\n         \"\"\"Invoke all close callbacks registered with\n",
   "validation_record": {
     "task_id": "task_014",
     "archetype": "lifecycle_hooks",
@@ -21,33 +21,33 @@
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": null,
-    "reward_drop": null,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
     "gate_0_security": {
       "passed": true,
       "violations": []
     },
     "gate_1_fail_to_pass": {
-      "passed": false,
-      "baseline_tests_failed": false
+      "passed": true,
+      "baseline_tests_failed": true
     },
     "gate_2_solvability_regression": {
-      "passed": false,
-      "solution_tests_passed": false,
-      "regression_tests_passed": false
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
     },
     "gate_3_mutation_kill": {
       "passed": true,
       "mutant_tests_failed": true,
-      "mutants_total": 2,
-      "mutants_killed": 2,
+      "mutants_total": 5,
+      "mutants_killed": 5,
       "kill_rate": 1.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 19s\nResults written to \n/var/folde",
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/tmp/click",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -57,29 +57,71 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/fo",
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:15 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
       "details": {
         "harbor_reward": 1.0,
-        "agent": "oracle"
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 5953.6
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 5953.6
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 5953.6
+          }
+        ],
+        "oracle_all_passed": true
       }
     },
     "gate_3": {
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 590: not callable(f)\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Mutated return statement at line 592: 'return self._exit_stack.callback(f, *args, **kwargs)' -> 'return None'\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "mutant_desc": "Inverted conditional at line 590: not callable(f)",
+        "mutant_desc": "Mutated return statement at line 592: 'return self._exit_stack.callback(f, *args, **kwargs)' -> 'return None'",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 2,
-        "killed_mutants": 2,
-        "kill_rate_pct": 100.0,
+        "total_mutants": 5,
+        "killed_mutants": 5,
         "survived_mutants": 0,
-        "kill_rate": 1.0
+        "kill_rate": 1.0,
+        "kill_rate_pct": 100.0
       }
     },
-    "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -587,7 +587,7 @@\n \n         :param f: The function to execute on teardown.\n         \"\"\"\n-        if not callable(f):\n+        if callable(f):\n             raise TypeError(\"call_on_close requires a callable.\")\n         return self._exit_stack.callback(f, *args, **kwargs)\n \n",
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 5953.6
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 5953.6
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 5953.6
+      }
+    ],
+    "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -589,7 +589,7 @@\n         \"\"\"\n         if not callable(f):\n             raise TypeError(\"call_on_close requires a callable.\")\n-        return self._exit_stack.callback(f, *args, **kwargs)\n+        return None\n \n     def close(self) -> None:\n         \"\"\"Invoke all close callbacks registered with\n",
     "failure_reason": null
   },
   "prompt_context": "# Task Specification: Context.call_on_close: Callable Validation & Argument Forwarding\n\n# Task: Callable Guard & `*args/**kwargs` Forwarding in `Context.call_on_close`\n\nEnhance `Context.call_on_close` (`src/click/core.py`).\n\n## Behavioral Contract\n- Accept `f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any`.\n- Validate that `f` is callable; raise `TypeError` immediately if not.\n- Register `f(*args, **kwargs)` with `self._exit_stack.callback(f, *args, **kwargs)` so teardown invokes `f` with the provided positional and keyword arguments in LIFO order, and return `f`.\n",

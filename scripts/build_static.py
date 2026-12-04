@@ -350,6 +350,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
                 "gate_2_oracle": {
                     "passed": ev_obj["reward_oracle"] == "1\n",
                     "reward": ev_obj["reward_oracle"].strip(),
+                    "oracle_runs": list(val_rec.get("oracle_runs") or []),
                 },
                 "gate_3_regression": {
                     "passed": bool(ev_obj["reward_oracle"] == "1\n" and f2p_list and p2p_list),
@@ -395,6 +396,44 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     mut_blk["total_mutants"] = agg_total_muts
     mut_blk["killed_mutants"] = agg_killed_muts
     mut_blk["mean_mutation_kill_rate_pct"] = agg_kill_pct
+    by_task_agg: Dict[str, Dict[str, Any]] = {}
+    by_arch_agg: Dict[str, List[int]] = {}
+    by_diff_agg: Dict[str, List[int]] = {}
+    for t in tasks_summary:
+        tid = t["task_id"]
+        km = int(t.get("killed_mutants", 0))
+        tm = int(t.get("total_mutants", 0))
+        pct = round((km / tm) * 100.0, 1) if tm else 0.0
+        by_task_agg[tid] = {
+            "killed_mutants": km,
+            "total_mutants": tm,
+            "kill_rate_pct": pct,
+        }
+        a_key = t.get("archetype", "unknown")
+        d_key = t.get("difficulty", "unknown")
+        by_arch_agg.setdefault(a_key, [0, 0])
+        by_arch_agg[a_key][0] += km
+        by_arch_agg[a_key][1] += tm
+        by_diff_agg.setdefault(d_key, [0, 0])
+        by_diff_agg[d_key][0] += km
+        by_diff_agg[d_key][1] += tm
+    mut_blk["by_task"] = by_task_agg
+    mut_blk["by_archetype"] = {
+        k: {
+            "killed_mutants": v[0],
+            "total_mutants": v[1],
+            "kill_rate_pct": round((v[0] / v[1]) * 100.0, 1) if v[1] else 0.0,
+        }
+        for k, v in sorted(by_arch_agg.items())
+    }
+    mut_blk["by_difficulty"] = {
+        k: {
+            "killed_mutants": v[0],
+            "total_mutants": v[1],
+            "kill_rate_pct": round((v[0] / v[1]) * 100.0, 1) if v[1] else 0.0,
+        }
+        for k, v in sorted(by_diff_agg.items())
+    }
     gv["five_gate_cache"] = {
         "tasks_cached": len(tasks_full_list),
         "gate_0_security_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_0_security"]["passed"]),

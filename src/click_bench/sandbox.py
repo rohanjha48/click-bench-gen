@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -16,7 +17,11 @@ from click_bench.config import (
     TaskCandidate,
     TaskValidationRecord,
 )
-from click_bench.mutator import ASTMutator, extract_modified_lines_from_patch
+from click_bench.mutator import (
+    ASTMutator,
+    expand_lines_to_enclosing_scope,
+    extract_modified_lines_from_patch,
+)
 from click_bench.security import ASTSecurityScanner
 from click_bench.synthesizer import (
     PatchBuilder,
@@ -94,9 +99,24 @@ class ThreeGateVerificationEngine:
         task_dir: Path,
         agent: str,
         out_dir: Path,
+        repeats: int = 1,
     ) -> Tuple[Optional[float], str]:
         """Execute `harbor run` CLI and parse verifier reward.txt."""
+        rewards, combined_output = self._run_harbor_cli_batch(
+            task_dir=task_dir, agent=agent, out_dir=out_dir, repeats=repeats
+        )
+        return (rewards[-1] if rewards else None), combined_output
+
+    def _run_harbor_cli_batch(
+        self,
+        task_dir: Path,
+        agent: str,
+        out_dir: Path,
+        repeats: int = 1,
+    ) -> Tuple[List[Optional[float]], str]:
+        """Execute `harbor run -k repeats` CLI and parse all verifier reward.txt files."""
         out_dir.mkdir(parents=True, exist_ok=True)
+        n_conc = str(min(4, max(1, repeats)))
         cmd = [
             self._harbor_binary(),
             "run",
@@ -105,10 +125,11 @@ class ThreeGateVerificationEngine:
             "-a",
             agent,
             "-k",
-            "1",
+            str(max(1, repeats)),
+            "-n",
+            n_conc,
             "-o",
             str(out_dir),
-            "--no-delete",
             "-y",
         ]
         import os
@@ -119,16 +140,16 @@ class ThreeGateVerificationEngine:
 
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=env)
         reward_files = sorted(out_dir.rglob("reward.txt"))
-        reward_val: Optional[float] = None
-        if reward_files:
+        rewards: List[Optional[float]] = []
+        for rf in reward_files:
             try:
-                reward_val = float(reward_files[-1].read_text(encoding="utf-8").strip())
+                rewards.append(float(rf.read_text(encoding="utf-8").strip()))
             except ValueError:
-                reward_val = None
+                rewards.append(None)
         combined_output = f"{res.stdout}\n{res.stderr}".strip()
         log_file = out_dir.parent / f"{agent}_stdout.log"
         log_file.write_text(combined_output + "\n", encoding="utf-8")
-        return reward_val, combined_output
+        return rewards, combined_output
 
     def _ensure_candidate_dir(self, candidate: TaskCandidate) -> Path:
         """Ensure Harbor task directory exists in candidates_dir."""
@@ -158,17 +179,69 @@ class ThreeGateVerificationEngine:
             details={"harbor_reward": reward, "agent": "nop"},
         )
 
-    def _run_gate_2(self, candidate: TaskCandidate, task_dir: Path, out_root: Path) -> GateResult:
-        """Gate 2: Harbor `oracle` gold solution check (reward MUST equal 1.0)."""
+    def _run_gate_2(
+        self, candidate: TaskCandidate, task_dir: Path, out_root: Path, repeats: int = 3
+    ) -> GateResult:
+        """Gate 2: Harbor `oracle` determinism check across repeated runs (all MUST equal 1.0)."""
         gate_name = "Gate 2: Harbor Oracle Solution"
-        reward, out = self._run_harbor_cli(task_dir, "oracle", out_root / "gate2")
-        passed = reward == 1.0
+        target_repeats = max(1, repeats)
+        gate2_dir = out_root / "gate2"
+        if gate2_dir.exists():
+            shutil.rmtree(gate2_dir, ignore_errors=True)
+        t0 = time.monotonic()
+        rewards, last_out = self._run_harbor_cli_batch(
+            task_dir, "oracle", gate2_dir, repeats=target_repeats
+        )
+        total_ms = (time.monotonic() - t0) * 1000.0
+        # If a test double or single-trial runner returned 1 result for -k > 1, complete remaining trials
+        if len(rewards) < target_repeats:
+            oracle_runs: List[Dict[str, Any]] = []
+            if rewards:
+                oracle_runs.append({
+                    "run": 1,
+                    "reward": rewards[0],
+                    "passed": rewards[0] == 1.0,
+                    "duration_ms": round(total_ms, 1),
+                })
+            for idx in range(len(rewards) + 1, target_repeats + 1):
+                rt0 = time.monotonic()
+                run_dir = out_root / f"gate2_run_{idx}"
+                if run_dir.exists():
+                    shutil.rmtree(run_dir, ignore_errors=True)
+                reward, out = self._run_harbor_cli(task_dir, "oracle", run_dir)
+                rewards.append(reward)
+                last_out = out
+                oracle_runs.append({
+                    "run": idx,
+                    "reward": reward,
+                    "passed": reward == 1.0,
+                    "duration_ms": round((time.monotonic() - rt0) * 1000.0, 1),
+                })
+        else:
+            per_ms = round(total_ms / max(1, len(rewards)), 1)
+            oracle_runs = [
+                {
+                    "run": idx + 1,
+                    "reward": r,
+                    "passed": r == 1.0,
+                    "duration_ms": per_ms,
+                }
+                for idx, r in enumerate(rewards[:target_repeats])
+            ]
+        passed = len(oracle_runs) == target_repeats and all(r["passed"] for r in oracle_runs)
+        final_reward = 1.0 if passed else next((r for r in rewards if r != 1.0), None)
         return GateResult(
             gate_name=gate_name,
             passed=passed,
             exit_code=0 if passed else 1,
-            output=f"Harbor oracle reward={reward}\n{out[:400]}".strip(),
-            details={"harbor_reward": reward, "agent": "oracle"},
+            output=f"Harbor oracle rewards={rewards[:target_repeats]} ({len(oracle_runs)}x determinism)\n{last_out[:400]}".strip(),
+            details={
+                "harbor_reward": final_reward,
+                "agent": "oracle",
+                "oracle_repeats": len(oracle_runs),
+                "oracle_runs": oracle_runs,
+                "oracle_all_passed": passed,
+            },
         )
 
     def _run_gate_3(
@@ -192,7 +265,10 @@ class ThreeGateVerificationEngine:
 
         orig_source = orig_file.read_text(encoding="utf-8")
         sol_source = _apply_unified_diff_in_memory(orig_source, candidate.solution_patch)
-        target_lines = extract_modified_lines_from_patch(candidate.solution_patch)
+        raw_lines = extract_modified_lines_from_patch(candidate.solution_patch)
+        target_lines = expand_lines_to_enclosing_scope(
+            sol_source, raw_lines, target_symbols=candidate.target_symbols
+        )
 
         mutated_code, desc, mutant_diff = self.mutator.mutate_source(
             sol_source,
@@ -246,7 +322,7 @@ class ThreeGateVerificationEngine:
         )
 
     def verify_candidate(
-        self, candidate: TaskCandidate, promote: bool = True
+        self, candidate: TaskCandidate, promote: bool = True, oracle_repeats: int = 3
     ) -> TaskValidationRecord:
         """Execute Gate 0 (Security) and Harbor CLI Gates 1-3 on a task candidate."""
         gate_0_res = self._run_gate_0(candidate)
@@ -341,7 +417,7 @@ class ThreeGateVerificationEngine:
                 failure_reason=f"Gate 1 failed: {gate_1_res.output[:200]}",
             )
 
-        gate_2_res = self._run_gate_2(candidate, cand_dir, out_root)
+        gate_2_res = self._run_gate_2(candidate, cand_dir, out_root, repeats=oracle_repeats)
         g2_reward = gate_2_res.details.get("harbor_reward")
         if not gate_2_res.passed:
             return TaskValidationRecord(
@@ -419,6 +495,7 @@ class ThreeGateVerificationEngine:
             gate_1=gate_1_res,
             gate_2=gate_2_res,
             gate_3=gate_3_res,
+            oracle_runs=list((gate_2_res.details or {}).get("oracle_runs", [])),
             mutant_diff=mutant_diff,
             failure_reason=None if passed_all else f"Gate 3 failed: {gate_3_res.output[:200]}",
         )

@@ -1,0 +1,11 @@
+{
+    "task": {
+        "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/candidates/task_009"
+    },
+    "trial_name": "task_009__QAsWe2e",
+    "trials_dir": "/tmp/click_bench_worktrees/harbor_runs_task_009/gate1/2026-12-05__01-46-43",
+    "agent": {
+        "name": "nop"
+    },
+    "job_id": "93803a14-6d21-42b5-a16b-921b14f5b7fc"
+}

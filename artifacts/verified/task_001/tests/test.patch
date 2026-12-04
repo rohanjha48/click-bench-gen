@@ -1,11 +1,12 @@
 --- a/tests/test_duration_param_type.py
 +++ b/tests/test_duration_param_type.py
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,44 @@
 +import pytest
 +import click
++from click.testing import CliRunner
 +
 +
-+def test_duration_param_type_units_and_errors():
++def test_duration_param_type_happy_path():
 +    from click.types import DurationParamType
 +
 +    dt = DurationParamType()
@@ -15,11 +16,32 @@
 +    assert dt.convert("2m", None, None) == pytest.approx(120.0)
 +    assert dt.convert("1.5h", None, None) == pytest.approx(5400.0)
 +    assert dt.convert("1d", None, None) == pytest.approx(86400.0)
-+    assert dt.convert("15", None, None) == pytest.approx(15.0)
++
++
++def test_duration_param_type_edge_cases():
++    from click.types import DurationParamType
++
++    dt = DurationParamType()
++    assert dt.convert("0", None, None) == pytest.approx(0.0)
++    assert dt.convert(" 15 ", None, None) == pytest.approx(15.0)
++    assert dt.convert(" 2.5 S ", None, None) == pytest.approx(2.5)
 +    assert dt.convert(0, None, None) == pytest.approx(0.0)
 +    assert dt.convert("0s", None, None) == pytest.approx(0.0)
 +    assert dt.convert(42, None, None) == pytest.approx(42.0)
 +
-+    for bad in ("", "   ", "-5s", -1, "10w", "abc", "ms", True):
++    @click.command()
++    @click.option("--timeout", type=DurationParamType())
++    def cli(timeout):
++        click.echo(f"{timeout:.1f}")
++
++    res = CliRunner().invoke(cli, ["--timeout", "1.5m"])
++    assert res.exit_code == 0 and res.output.strip() == "90.0"
++
++
++def test_duration_param_type_error_and_regression_cases():
++    from click.types import DurationParamType
++
++    dt = DurationParamType()
++    for bad in ("", "   ", "-5s", "-1", -1, -0.5, "10w", "abc", "abcs", "ms", True, False, None, [1]):
 +        with pytest.raises(click.BadParameter):
 +            dt.convert(bad, None, None)

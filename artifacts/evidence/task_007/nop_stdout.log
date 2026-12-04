@@ -1,12 +1,12 @@
 patching file tests/test_shell_completion_hidden_filter.py
-F....................................................................... [ 25%]
+.FF..................................................................... [ 25%]
 ........................................................................ [ 51%]
 ........................................................................ [ 77%]
-.............................................................            [100%]
+...............................................................          [100%]
 =================================== FAILURES ===================================
-____________ test_shell_complete_excludes_hidden_unless_double_dash ____________
+_______________ test_shell_complete_edge_case_double_dash_prefix _______________
 
-    def test_shell_complete_excludes_hidden_unless_double_dash():
+    def test_shell_complete_edge_case_double_dash_prefix():
         @click.command()
         @click.option("--visible", help="Normal opt")
         @click.option("--secret-flag", hidden=True, help="Hidden opt")
@@ -14,16 +14,33 @@ ____________ test_shell_complete_excludes_hidden_unless_double_dash ____________
             pass
     
         sc = ShellComplete(cli, {}, "cli", "_CLI_COMPLETE")
-        no_prefix = [i.value for i in sc.get_completions([], "-")]
-        assert "--visible" in no_prefix
-        assert "--secret-flag" not in no_prefix
-    
         with_prefix = [i.value for i in sc.get_completions([], "--")]
         assert "--visible" in with_prefix
 >       assert "--secret-flag" in with_prefix
 E       AssertionError: assert '--secret-flag' in ['--visible', '--help']
 
-tests/test_shell_completion_hidden_filter.py:19: AssertionError
+tests/test_shell_completion_hidden_filter.py:28: AssertionError
+____________ test_shell_complete_no_duplicate_hidden_on_subcommand _____________
+
+    def test_shell_complete_no_duplicate_hidden_on_subcommand():
+        @click.group()
+        def root():
+            pass
+    
+        @root.command()
+        @click.option("--hidden-sub", hidden=True, help="Sub hidden")
+        def sub(hidden_sub):
+            pass
+    
+        sc = ShellComplete(root, {}, "root", "_ROOT_COMPLETE")
+        vals = [i.value for i in sc.get_completions(["sub"], "--hidden")]
+>       assert vals.count("--hidden-sub") == 1
+E       AssertionError: assert 0 == 1
+E        +  where 0 = <built-in method count of list object at 0xffff817fb4c0>('--hidden-sub')
+E        +    where <built-in method count of list object at 0xffff817fb4c0> = [].count
+
+tests/test_shell_completion_hidden_filter.py:48: AssertionError
 =========================== short test summary info ============================
-FAILED tests/test_shell_completion_hidden_filter.py::test_shell_complete_excludes_hidden_unless_double_dash
-1 failed, 276 passed in 0.17s
+FAILED tests/test_shell_completion_hidden_filter.py::test_shell_complete_edge_case_double_dash_prefix
+FAILED tests/test_shell_completion_hidden_filter.py::test_shell_complete_no_duplicate_hidden_on_subcommand
+2 failed, 277 passed in 0.22s

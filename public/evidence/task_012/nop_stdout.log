@@ -1,13 +1,13 @@
 patching file tests/test_missing_parameter_envvar_hint.py
-F....................................................................... [ 21%]
+FFF..................................................................... [ 21%]
 ........................................................................ [ 43%]
 ........................................................................ [ 65%]
-........................................................................ [ 87%]
-..........................................                               [100%]
+........................................................................ [ 86%]
+............................................                             [100%]
 =================================== FAILURES ===================================
-______________________ test_missing_parameter_envvar_hint ______________________
+___________________ test_missing_parameter_envvar_happy_path ___________________
 
-    def test_missing_parameter_envvar_hint():
+    def test_missing_parameter_envvar_happy_path():
         opt_plain = click.Option(["--token"], required=True)
         assert MissingParameter(param=opt_plain).format_message() == "Missing option '--token'."
     
@@ -19,6 +19,32 @@ E         - Missing option '--token'. (or set API_TOKEN)
 E         + Missing option '--token'.
 
 tests/test_missing_parameter_envvar_hint.py:10: AssertionError
+______________________ test_missing_parameter_edge_cases _______________________
+
+    def test_missing_parameter_edge_cases():
+        opt_multi = click.Option(["--token"], required=True, envvar=["PRIMARY_TOKEN", "ALT_TOKEN"])
+>       assert "(or set PRIMARY_TOKEN, ALT_TOKEN)" in MissingParameter(param=opt_multi).format_message()
+E       assert '(or set PRIMARY_TOKEN, ALT_TOKEN)' in "Missing option '--token'."
+E        +  where "Missing option '--token'." = format_message()
+E        +    where format_message = MissingParameter('').format_message
+E        +      where MissingParameter('') = MissingParameter(param=<Option token>)
+
+tests/test_missing_parameter_envvar_hint.py:15: AssertionError
+______________ test_missing_parameter_hint_message_and_regression ______________
+
+    def test_missing_parameter_hint_message_and_regression():
+        err = MissingParameter(message="Needed now.", param_hint="--key", param_type="option")
+        assert err.format_message() == "Missing option --key. Needed now."
+    
+        choice_opt = click.Option(["--env"], type=click.Choice(["dev", "prod"]), required=True, envvar="APP_ENV")
+        choice_msg = MissingParameter(message="Pick one", param=choice_opt).format_message()
+        assert "Choose from" in choice_msg
+>       assert "(or set APP_ENV)" in choice_msg
+E       assert '(or set APP_ENV)' in "Missing option '--env'. Pick one. Choose from:\n\tdev,\n\tprod"
+
+tests/test_missing_parameter_envvar_hint.py:33: AssertionError
 =========================== short test summary info ============================
-FAILED tests/test_missing_parameter_envvar_hint.py::test_missing_parameter_envvar_hint
-1 failed, 329 passed in 0.18s
+FAILED tests/test_missing_parameter_envvar_hint.py::test_missing_parameter_envvar_happy_path
+FAILED tests/test_missing_parameter_envvar_hint.py::test_missing_parameter_edge_cases
+FAILED tests/test_missing_parameter_envvar_hint.py::test_missing_parameter_hint_message_and_regression
+3 failed, 329 passed in 0.23s

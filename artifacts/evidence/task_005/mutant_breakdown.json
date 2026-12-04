@@ -1,61 +1,95 @@
 {
   "task_id": "task_005",
-  "total_mutants": 11,
-  "killed_mutants": 11,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 12,
+  "killed_mutants": 12,
+  "survived_mutants": 0,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 0,
   "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
   "mutants": [
     {
       "id": "mutant_01",
-      "desc": "Mutated comparison at line 669: 'node is not None' -> 'node is None'",
+      "strategy": "constant",
+      "lineno": 658,
+      "desc": "Flipped boolean constant at line 658: True -> False",
       "killed": true
     },
     {
       "id": "mutant_02",
-      "desc": "Inverted conditional at line 670: node.default_map is not None and name in node.default_map",
+      "strategy": "comparison",
+      "lineno": 669,
+      "desc": "Mutated comparison at line 669: 'node is not None' -> 'node is None'",
       "killed": true
     },
     {
       "id": "mutant_03",
-      "desc": "Mutated boolean op at line 670: 'node.default_map is not None and name in node.default_map' -> 'node.default_map is not None or name in node.default_map'",
+      "strategy": "condition",
+      "lineno": 670,
+      "desc": "Inverted conditional at line 670: node.default_map is not None and name in node.default_map",
       "killed": true
     },
     {
       "id": "mutant_04",
-      "desc": "Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'",
+      "strategy": "binary_op",
+      "lineno": 670,
+      "desc": "Mutated boolean op at line 670: 'node.default_map is not None and name in node.default_map' -> 'node.default_map is not None or name in node.default_map'",
       "killed": true
     },
     {
       "id": "mutant_05",
-      "desc": "Mutated comparison at line 670: 'name in node.default_map' -> 'name not in node.default_map'",
+      "strategy": "comparison",
+      "lineno": 670,
+      "desc": "Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'",
       "killed": true
     },
     {
       "id": "mutant_06",
-      "desc": "Mutated assignment at line 671: value set to None",
+      "strategy": "comparison",
+      "lineno": 670,
+      "desc": "Mutated comparison at line 670: 'name in node.default_map' -> 'name not in node.default_map'",
       "killed": true
     },
     {
       "id": "mutant_07",
-      "desc": "Inverted conditional at line 672: call and callable(value)",
+      "strategy": "assign",
+      "lineno": 671,
+      "desc": "Mutated assignment at line 671: value set to None",
       "killed": true
     },
     {
       "id": "mutant_08",
-      "desc": "Mutated boolean op at line 672: 'call and callable(value)' -> 'call or callable(value)'",
+      "strategy": "condition",
+      "lineno": 672,
+      "desc": "Inverted conditional at line 672: call and callable(value)",
       "killed": true
     },
     {
       "id": "mutant_09",
-      "desc": "Mutated return statement at line 673: 'return value()' -> 'return None'",
+      "strategy": "binary_op",
+      "lineno": 672,
+      "desc": "Mutated boolean op at line 672: 'call and callable(value)' -> 'call or callable(value)'",
       "killed": true
     },
     {
       "id": "mutant_10",
-      "desc": "Mutated return statement at line 674: 'return value' -> 'return None'",
+      "strategy": "return_val",
+      "lineno": 673,
+      "desc": "Mutated return statement at line 673: 'return value()' -> 'return None'",
       "killed": true
     },
     {
       "id": "mutant_11",
+      "strategy": "return_val",
+      "lineno": 674,
+      "desc": "Mutated return statement at line 674: 'return value' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "strategy": "assign",
+      "lineno": 675,
       "desc": "Mutated assignment at line 675: value set to None",
       "killed": true
     }

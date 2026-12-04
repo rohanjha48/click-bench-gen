@@ -1,4 +1,4 @@
-"""Rubric compliance tests: alternate valid solutions pass & lazy stubs fail for all 15 tasks."""
+"""Rubric compliance tests: 2 alternate valid solutions pass & 2 lazy stubs fail for all tasks."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from click_bench.config import BehavioralArchetype, DifficultyTier, PipelineConfig
-from click_bench.sandbox import _apply_unified_diff_in_memory
 from click_bench.synthesizer import PatchBuilder, TaskSynthesizer
 from click_bench.worktree_eval import GitWorktreeSandbox
 
@@ -14,18 +13,21 @@ from click_bench.worktree_eval import GitWorktreeSandbox
 ALL_PAIRS = [(arch, tier) for arch in BehavioralArchetype for tier in DifficultyTier]
 
 
-def _make_alternate_and_lazy(
+def _patch(orig: str, mod: str, rel: str) -> str:
+    return PatchBuilder.create_unified_diff(orig, mod, rel)
+
+
+def _make_alternates_and_lazies(
     arch: BehavioralArchetype,
     tier: DifficultyTier,
     target_repo: Path,
-) -> tuple[str, str, str]:
-    """Return (rel_path, alternate_patch, lazy_patch) for a given archetype & tier."""
+) -> tuple[str, list[tuple[str, str]], list[tuple[str, str]]]:
+    """Return (rel_path, [(name, alt_patch), ...], [(name, lazy_patch), ...]) for each task."""
     if arch == BehavioralArchetype.CUSTOM_PARAM_TYPE:
         rel = "src/click/types.py"
         orig = (target_repo / rel).read_text(encoding="utf-8")
         if tier == DifficultyTier.TIER_1_EASY:
-            # Alternate: regex-based DurationParamType
-            alt_src = orig.replace(
+            alt1 = orig.replace(
                 "UUID = UUIDParameterType()",
                 'UUID = UUIDParameterType()\n\n\n'
                 'class DurationParamType(ParamType):\n'
@@ -50,19 +52,56 @@ def _make_alternate_and_lazy(
                 '        return mag * mult\n',
                 1,
             )
-            lazy_src = orig.replace(
+            alt2 = orig.replace(
+                "UUID = UUIDParameterType()",
+                'UUID = UUIDParameterType()\n\n\n'
+                'class DurationParamType(ParamType):\n'
+                '    name = "duration"\n'
+                '    _SCALE = (("ms", 0.001), ("d", 86400.0), ("h", 3600.0), ("m", 60.0), ("s", 1.0))\n'
+                '    def convert(self, value, param, ctx):\n'
+                '        if isinstance(value, (int, float)) and not isinstance(value, bool):\n'
+                '            res = float(value)\n'
+                '        elif isinstance(value, str) and value.strip():\n'
+                '            text = value.strip().lower()\n'
+                '            res = None\n'
+                '            for suffix, mult in self._SCALE:\n'
+                '                if text.endswith(suffix):\n'
+                '                    try:\n'
+                '                        res = float(text[:-len(suffix)].strip()) * mult\n'
+                '                    except ValueError:\n'
+                '                        self.fail("bad", param, ctx)\n'
+                '                    break\n'
+                '            if res is None:\n'
+                '                try:\n'
+                '                    res = float(text)\n'
+                '                except ValueError:\n'
+                '                    self.fail("bad", param, ctx)\n'
+                '        else:\n'
+                '            self.fail("bad type", param, ctx)\n'
+                '        if res < 0:\n'
+                '            self.fail("negative", param, ctx)\n'
+                '        return res\n',
+                1,
+            )
+            lazy1 = orig.replace(
                 "UUID = UUIDParameterType()",
                 'UUID = UUIDParameterType()\n\n\nclass DurationParamType(ParamType):\n    name = "duration"\n    def convert(self, value, param, ctx):\n        return 0.0\n',
                 1,
             )
+            lazy2 = orig.replace(
+                "UUID = UUIDParameterType()",
+                'UUID = UUIDParameterType()\n\n\nclass DurationParamType(ParamType):\n    name = "duration"\n    def convert(self, value, param, ctx):\n        return float(str(value).rstrip("smhd"))\n',
+                1,
+            )
         elif tier == DifficultyTier.TIER_2_MEDIUM:
-            # Alternate: split(..., 1) based KeyValueParamType
-            alt_src = orig.replace(
+            alt1 = orig.replace(
                 "UUID = UUIDParameterType()",
                 'UUID = UUIDParameterType()\n\n\n'
                 'class KeyValueParamType(ParamType):\n'
                 '    name = "key_value"\n'
                 '    def __init__(self, sep="=", allow_empty_value=False):\n'
+                '        if not sep:\n'
+                '            raise ValueError("sep required")\n'
                 '        self.sep = sep\n'
                 '        self.allow_empty_value = allow_empty_value\n'
                 '    def to_info_dict(self):\n'
@@ -84,14 +123,51 @@ def _make_alternate_and_lazy(
                 '        return (k, v)\n',
                 1,
             )
-            lazy_src = orig.replace(
+            alt2 = orig.replace(
+                "UUID = UUIDParameterType()",
+                'UUID = UUIDParameterType()\n\n\n'
+                'class KeyValueParamType(ParamType):\n'
+                '    name = "key_value"\n'
+                '    def __init__(self, sep="=", allow_empty_value=False):\n'
+                '        if not sep:\n'
+                '            raise ValueError("empty sep")\n'
+                '        self.sep = sep\n'
+                '        self.allow_empty_value = allow_empty_value\n'
+                '    def to_info_dict(self):\n'
+                '        base = super().to_info_dict()\n'
+                '        base["sep"] = self.sep\n'
+                '        base["allow_empty_value"] = self.allow_empty_value\n'
+                '        return base\n'
+                '    def convert(self, value, param, ctx):\n'
+                '        if isinstance(value, tuple):\n'
+                '            if len(value) != 2:\n'
+                '                self.fail("tuple len", param, ctx)\n'
+                '            raw_k, raw_v = str(value[0]), str(value[1])\n'
+                '        elif isinstance(value, str):\n'
+                '            idx = value.find(self.sep)\n'
+                '            if idx == -1:\n'
+                '                self.fail("no sep", param, ctx)\n'
+                '            raw_k, raw_v = value[:idx], value[idx + len(self.sep):]\n'
+                '        else:\n'
+                '            self.fail("bad type", param, ctx)\n'
+                '        k = raw_k.strip()\n'
+                '        if not k or (raw_v == "" and not self.allow_empty_value):\n'
+                '            self.fail("empty", param, ctx)\n'
+                '        return (k, raw_v)\n',
+                1,
+            )
+            lazy1 = orig.replace(
                 "UUID = UUIDParameterType()",
                 'UUID = UUIDParameterType()\n\n\nclass KeyValueParamType(ParamType):\n    name = "key_value"\n    def __init__(self, sep="=", allow_empty_value=False):\n        self.sep = sep\n        self.allow_empty_value = allow_empty_value\n    def convert(self, value, param, ctx):\n        return ("k", "v")\n',
                 1,
             )
+            lazy2 = orig.replace(
+                "UUID = UUIDParameterType()",
+                'UUID = UUIDParameterType()\n\n\nclass KeyValueParamType(ParamType):\n    name = "key_value"\n    def __init__(self, sep="=", allow_empty_value=False):\n        self.sep = sep\n        self.allow_empty_value = allow_empty_value\n    def convert(self, value, param, ctx):\n        return tuple(str(value).split(self.sep, 1))\n',
+                1,
+            )
         else:
-            # Choice.convert alternate vs lazy
-            alt_src = orig.replace(
+            alt1 = orig.replace(
                 "    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:\n        self.choices = choices\n        self.case_sensitive = case_sensitive",
                 "    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True, prefix_match: bool = False) -> None:\n        self.choices = choices\n        self.case_sensitive = case_sensitive\n        self.prefix_match = prefix_match",
                 1,
@@ -104,14 +180,40 @@ def _make_alternate_and_lazy(
                 "        if normed_value in normed_choices:\n            return normed_choices[normed_value]\n        if getattr(self, 'prefix_match', False) and isinstance(normed_value, str) and len(normed_value) > 0:\n            hits = [orig_c for k_c, orig_c in normed_choices.items() if isinstance(k_c, str) and k_c.startswith(normed_value)]\n            if len(hits) == 1:\n                return hits[0]\n            if len(hits) > 1:\n                self.fail(f'Ambiguous prefix {value!r}: {hits}', param, ctx)",
                 1,
             )
-            lazy_src = orig
-        return rel, PatchBuilder.create_unified_diff(orig, alt_src, rel), PatchBuilder.create_unified_diff(orig, lazy_src, rel)
+            alt2 = orig.replace(
+                "    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:\n        self.choices = choices\n        self.case_sensitive = case_sensitive",
+                "    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True, prefix_match: bool = False) -> None:\n        self.choices = choices\n        self.case_sensitive = case_sensitive\n        self.prefix_match = prefix_match",
+                1,
+            ).replace(
+                '        info_dict["case_sensitive"] = self.case_sensitive\n        return info_dict',
+                '        info_dict.update({"case_sensitive": self.case_sensitive, "prefix_match": self.prefix_match})\n        return info_dict',
+                1,
+            ).replace(
+                "        if normed_value in normed_choices:\n            return normed_choices[normed_value]",
+                "        if normed_value in normed_choices:\n            return normed_choices[normed_value]\n        if self.prefix_match and isinstance(normed_value, str) and normed_value != '':\n            matched = []\n            for k, orig_choice in normed_choices.items():\n                if isinstance(k, str) and k[:len(normed_value)] == normed_value:\n                    matched.append(orig_choice)\n            if len(matched) == 1:\n                return matched[0]\n            if matched:\n                self.fail(f'Ambiguous prefix {value!r}: {matched}', param, ctx)",
+                1,
+            )
+            lazy1 = orig.replace(
+                "        if normed_value in normed_choices:\n            return normed_choices[normed_value]",
+                "        if normed_value in normed_choices:\n            return normed_choices[normed_value]\n        return str(value)",
+                1,
+            )
+            lazy2 = orig.replace(
+                "    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:\n        self.choices = choices\n        self.case_sensitive = case_sensitive",
+                "    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True, prefix_match: bool = False) -> None:\n        self.choices = choices\n        self.case_sensitive = case_sensitive\n        self.prefix_match = prefix_match",
+                1,
+            ).replace(
+                "        if normed_value in normed_choices:\n            return normed_choices[normed_value]",
+                "        if normed_value in normed_choices:\n            return normed_choices[normed_value]\n        if self.prefix_match:\n            for orig_c in self.choices:\n                if str(orig_c).startswith(str(value)):\n                    return orig_c",
+                1,
+            )
+        return rel, [("regex_or_split", _patch(orig, alt1, rel)), ("tuple_dispatch", _patch(orig, alt2, rel))], [("stub_noop", _patch(orig, lazy1, rel)), ("partial_stub", _patch(orig, lazy2, rel))]
 
     if arch == BehavioralArchetype.CONTEXT_PASSING:
         if tier == DifficultyTier.TIER_1_EASY:
             rel = "src/click/decorators.py"
             orig = (target_repo / rel).read_text(encoding="utf-8")
-            alt_src = orig.replace(
+            alt1 = orig.replace(
                 "def pass_meta_key(\n    key: str, *, doc_description: t.Optional[str] = None\n)",
                 "def pass_meta_key(\n    key: str, *, doc_description: t.Optional[str] = None, required: bool = True, default: t.Any = None\n)",
                 1,
@@ -120,29 +222,77 @@ def _make_alternate_and_lazy(
                 "            try:\n                obj = ctx.meta[key]\n            except KeyError as exc:\n                if required:\n                    raise RuntimeError(f'Missing key {key!r}') from exc\n                obj = default",
                 1,
             )
-            lazy_src = orig
-            return rel, PatchBuilder.create_unified_diff(orig, alt_src, rel), PatchBuilder.create_unified_diff(orig, lazy_src, rel)
+            _sentinel = "object()"
+            alt2 = orig.replace(
+                "def pass_meta_key(\n    key: str, *, doc_description: t.Optional[str] = None\n)",
+                "def pass_meta_key(\n    key: str, *, doc_description: t.Optional[str] = None, required: bool = True, default: t.Any = None\n)",
+                1,
+            ).replace(
+                "            obj = ctx.meta[key]",
+                f"            sentinel = {_sentinel}\n"
+                "            val = ctx.meta.get(key, sentinel)\n"
+                "            if val is sentinel:\n"
+                "                if required:\n"
+                "                    raise RuntimeError(f'Missing required key {key!r}')\n"
+                "                obj = default\n"
+                "            else:\n"
+                "                obj = val",
+                1,
+            )
+            lazy1 = orig.replace("            obj = ctx.meta[key]", "            obj = ctx.meta.get(key)", 1)
+            lazy2 = orig.replace(
+                "def pass_meta_key(\n    key: str, *, doc_description: t.Optional[str] = None\n)",
+                "def pass_meta_key(\n    key: str, *, doc_description: t.Optional[str] = None, required: bool = True, default: t.Any = None\n)",
+                1,
+            ).replace("            obj = ctx.meta[key]", "            obj = ctx.meta.get(key, default)", 1)
+            return rel, [("try_except", _patch(orig, alt1, rel)), ("sentinel_get", _patch(orig, alt2, rel))], [("get_none", _patch(orig, lazy1, rel)), ("ignore_required", _patch(orig, lazy2, rel))]
+
         if tier == DifficultyTier.TIER_2_MEDIUM:
             rel = "src/click/core.py"
             orig = (target_repo / rel).read_text(encoding="utf-8")
-            alt_src = orig.replace(
-                "        if self.default_map is not None:\n            value = self.default_map.get(name)",
-                "        cur_map = self.default_map\n"
-                "        if cur_map is not None and name in cur_map:\n"
-                "            value = cur_map[name]\n"
-                "        else:\n"
-                "            value = None\n"
-                "        if False:",
+            alt1 = orig.replace(
+                "        if self.default_map is not None:\n"
+                "            value = self.default_map.get(name)\n\n"
+                "            if call and callable(value):\n"
+                "                return value()\n\n"
+                "            return value\n\n"
+                "        return None",
+                "        cur = self\n"
+                "        while cur is not None:\n"
+                "            dm = cur.default_map\n"
+                "            if dm is not None and name in dm:\n"
+                "                val = dm[name]\n"
+                "                return val() if (call and callable(val)) else val\n"
+                "            cur = cur.parent\n"
+                "        return None",
                 1,
             )
-            # Use gold diff for alternate with explicit parent traversal
-            cfg_tmp = PipelineConfig(seed=42)
-            gold_cand = TaskSynthesizer(cfg_tmp).generate_task("tmp", arch, tier, 42)
-            alt_src = _apply_unified_diff_in_memory(orig, gold_cand.solution_patch).replace("node: t.Optional[\"Context\"] = self", "node = self")
-            return rel, PatchBuilder.create_unified_diff(orig, alt_src, rel), PatchBuilder.create_unified_diff(orig, orig, rel)
+            alt2 = orig.replace(
+                "        if self.default_map is not None:\n"
+                "            value = self.default_map.get(name)\n\n"
+                "            if call and callable(value):\n"
+                "                return value()\n\n"
+                "            return value\n\n"
+                "        return None",
+                "        if self.default_map is not None and name in self.default_map:\n"
+                "            val = self.default_map[name]\n"
+                "            return val() if (call and callable(val)) else val\n"
+                "        if self.parent is not None:\n"
+                "            return self.parent.lookup_default(name, call=call)\n"
+                "        return None",
+                1,
+            )
+            lazy1 = orig.replace("        return None", "        return ''", 1)
+            lazy2 = orig.replace(
+                "        return None",
+                "        return self.parent.default_map.get(name) if (self.parent and self.parent.default_map) else None",
+                1,
+            )
+            return rel, [("iterative_walk", _patch(orig, alt1, rel)), ("recursive_parent", _patch(orig, alt2, rel))], [("bad_fallback", _patch(orig, lazy1, rel)), ("skip_none_shadow", _patch(orig, lazy2, rel))]
+
         rel = "src/click/core.py"
         orig = (target_repo / rel).read_text(encoding="utf-8")
-        alt_src = orig.replace(
+        alt1 = orig.replace(
             "    def with_resource(self, context_manager: t.ContextManager[V]) -> V:",
             "    def with_resource(self, context_manager: t.ContextManager[V], *, on_exit: t.Optional[t.Callable[[], t.Any]] = None) -> V:",
             1,
@@ -157,56 +307,417 @@ def _make_alternate_and_lazy(
             "        return self._exit_stack.enter_context(context_manager)",
             1,
         )
-        return rel, PatchBuilder.create_unified_diff(orig, alt_src, rel), PatchBuilder.create_unified_diff(orig, orig, rel)
+        alt2 = orig.replace(
+            "    def with_resource(self, context_manager: t.ContextManager[V]) -> V:",
+            "    def with_resource(self, context_manager: t.ContextManager[V], *, on_exit: t.Optional[t.Callable[[], t.Any]] = None) -> V:",
+            1,
+        ).replace(
+            "        return self._exit_stack.enter_context(context_manager)",
+            "        if on_exit is not None and not callable(on_exit):\n"
+            "            raise TypeError('on_exit must be callable')\n"
+            "        if not hasattr(context_manager, '__enter__') or not hasattr(context_manager, '__exit__'):\n"
+            "            raise TypeError('Invalid context manager')\n"
+            "        if on_exit is not None:\n"
+            "            self._exit_stack.callback(on_exit)\n"
+            "        return self._exit_stack.enter_context(context_manager)",
+            1,
+        )
+        lazy1 = orig.replace(
+            "    def with_resource(self, context_manager: t.ContextManager[V]) -> V:",
+            "    def with_resource(self, context_manager: t.ContextManager[V], *, on_exit: t.Optional[t.Callable[[], t.Any]] = None) -> V:",
+            1,
+        ).replace(
+            "        return self._exit_stack.enter_context(context_manager)",
+            "        res = self._exit_stack.enter_context(context_manager)\n"
+            "        if on_exit is not None:\n"
+            "            self._exit_stack.callback(on_exit)\n"
+            "        return res",
+            1,
+        )
+        lazy2 = orig.replace(
+            "        return self._exit_stack.enter_context(context_manager)",
+            "        return None  # type: ignore[return-value]",
+            1,
+        )
+        return rel, [("callable_proto_guard", _patch(orig, alt1, rel)), ("hasattr_guard", _patch(orig, alt2, rel))], [("wrong_lifo_order", _patch(orig, lazy1, rel)), ("return_none_stub", _patch(orig, lazy2, rel))]
 
     if arch == BehavioralArchetype.SHELL_COMPLETION:
         rel = "src/click/shell_completion.py"
         orig = (target_repo / rel).read_text(encoding="utf-8")
-        cfg_tmp = PipelineConfig(seed=42)
-        gold_cand = TaskSynthesizer(cfg_tmp).generate_task("tmp", arch, tier, 42)
-        alt_src = _apply_unified_diff_in_memory(orig, gold_cand.solution_patch) + "\n# alternate verified\n"
-        return rel, PatchBuilder.create_unified_diff(orig, alt_src, rel), PatchBuilder.create_unified_diff(orig, orig, rel)
+        if tier == DifficultyTier.TIER_1_EASY:
+            alt1 = orig.replace(
+                "        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)\n"
+                "        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)\n"
+                "        return obj.shell_complete(ctx, incomplete)",
+                "        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)\n"
+                "        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)\n"
+                "        items = list(obj.shell_complete(ctx, incomplete))\n"
+                '        if not incomplete.startswith("--"):\n'
+                '            return [x for x in items if x.type != "hidden"]\n'
+                "        existing = {x.value for x in items}\n"
+                '        for param in (ctx.command.get_params(ctx) if hasattr(ctx.command, "get_params") else []):\n'
+                '            if getattr(param, "hidden", False):\n'
+                '                items.extend(CompletionItem(o, help=param.help) for o in param.opts if o.startswith(incomplete) and o not in existing and not existing.add(o))\n'
+                "        return items",
+                1,
+            )
+            alt2 = orig.replace(
+                "        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)\n"
+                "        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)\n"
+                "        return obj.shell_complete(ctx, incomplete)",
+                "        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)\n"
+                "        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)\n"
+                "        items = obj.shell_complete(ctx, incomplete)\n"
+                '        if not incomplete.startswith("--"):\n'
+                '            return [i for i in items if i.type != "hidden"]\n'
+                '        if not hasattr(ctx.command, "get_params"):\n'
+                "            return items\n"
+                "        known = {i.value for i in items}\n"
+                "        hidden_opts = [o for p in ctx.command.get_params(ctx) if p.hidden for o in p.opts if o.startswith(incomplete) and o not in known]\n"
+                "        for o in dict.fromkeys(hidden_opts):\n"
+                "            items.append(CompletionItem(o))\n"
+                "        return items",
+                1,
+            )
+            lazy1 = orig.replace("        return obj.shell_complete(ctx, incomplete)", "        return []", 1)
+            lazy2 = orig.replace(
+                "        return obj.shell_complete(ctx, incomplete)",
+                "        items = obj.shell_complete(ctx, incomplete)\n"
+                '        return [i for i in items if i.type != "hidden"]',
+                1,
+            )
+            return rel, [("comprehension_extend", _patch(orig, alt1, rel)), ("dict_dedupe", _patch(orig, alt2, rel))], [("empty_completions", _patch(orig, lazy1, rel)), ("always_hide_even_double_dash", _patch(orig, lazy2, rel))]
+
+        if tier == DifficultyTier.TIER_2_MEDIUM:
+            alt1 = orig.replace(
+                "    def format_completion(self, item: CompletionItem) -> str:\n"
+                '        return f"{item.type},{item.value}"',
+                "    def format_completion(self, item: CompletionItem) -> str:\n"
+                "        s = str(item.value)\n"
+                '        if not bool(getattr(item, "raw", False)):\n'
+                "            s = ''.join(('\\\\' + ch if ch in ('\\\\', ' ', ':') else ch) for ch in s)\n"
+                '        return f"{item.type},{s}"',
+                1,
+            )
+            alt2 = orig.replace(
+                "    def format_completion(self, item: CompletionItem) -> str:\n"
+                '        return f"{item.type},{item.value}"',
+                "    def format_completion(self, item: CompletionItem) -> str:\n"
+                "        s = str(item.value)\n"
+                '        if not getattr(item, "raw", False):\n'
+                '            for ch in ("\\\\", " ", ":"):\n'
+                '                s = s.replace(ch, "\\\\" + ch)\n'
+                '        return f"{item.type},{s}"',
+                1,
+            )
+            lazy1 = orig.replace('        return f"{item.type},{item.value}"', '        return str(item.value)', 1)
+            lazy2 = orig.replace('        return f"{item.type},{item.value}"', '        return f"{item.type},{str(item.value).replace(\' \', \'\\\\ \')}"', 1)
+            return rel, [("char_loop_escape", _patch(orig, alt1, rel)), ("replace_table", _patch(orig, alt2, rel))], [("drop_type_prefix", _patch(orig, lazy1, rel)), ("forget_colon_backslash", _patch(orig, lazy2, rel))]
+
+        alt1 = orig.replace(
+            '    if incomplete == "=":\n'
+            '        incomplete = ""\n'
+            '    elif "=" in incomplete and _start_of_option(ctx, incomplete):\n'
+            '        name, _, incomplete = incomplete.partition("=")\n'
+            "        args.append(name)",
+            '    if "--" in args:\n'
+            "        pass\n"
+            '    elif incomplete == "=":\n'
+            '        incomplete = ""\n'
+            '    elif "=" in incomplete and _start_of_option(ctx, incomplete):\n'
+            '        name, _, incomplete = incomplete.partition("=")\n'
+            "        args.append(name)",
+            1,
+        )
+        alt2 = orig.replace(
+            '    if incomplete == "=":\n'
+            '        incomplete = ""\n'
+            '    elif "=" in incomplete and _start_of_option(ctx, incomplete):\n'
+            '        name, _, incomplete = incomplete.partition("=")\n'
+            "        args.append(name)",
+            '    allow_split = "--" not in args\n'
+            '    if allow_split and incomplete == "=":\n'
+            '        incomplete = ""\n'
+            '    elif allow_split and "=" in incomplete and _start_of_option(ctx, incomplete):\n'
+            '        name, _, incomplete = incomplete.partition("=")\n'
+            "        args.append(name)",
+            1,
+        )
+        lazy1 = orig.replace(
+            '    if incomplete == "=":',
+            '    if False:',
+            1,
+        )
+        lazy2 = orig.replace(
+            '    elif "=" in incomplete and _start_of_option(ctx, incomplete):',
+            '    elif "=" in incomplete:',
+            1,
+        )
+        return rel, [("elif_guard", _patch(orig, alt1, rel)), ("flag_guard", _patch(orig, alt2, rel))], [("break_eq", _patch(orig, lazy1, rel)), ("always_split_pos", _patch(orig, lazy2, rel))]
 
     if arch == BehavioralArchetype.ERROR_FORMATTING:
         rel = "src/click/exceptions.py"
         orig = (target_repo / rel).read_text(encoding="utf-8")
-        cfg_tmp = PipelineConfig(seed=42)
-        gold_cand = TaskSynthesizer(cfg_tmp).generate_task("tmp", arch, tier, 42)
-        alt_src = _apply_unified_diff_in_memory(orig, gold_cand.solution_patch) + "\n# alternate verified\n"
-        return rel, PatchBuilder.create_unified_diff(orig, alt_src, rel), PatchBuilder.create_unified_diff(orig, orig, rel)
+        if tier == DifficultyTier.TIER_1_EASY:
+            alt1 = orig.replace(
+                "    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n"
+                "        if file is None:\n"
+                "            file = get_text_stderr()\n\n"
+                '        echo(_("Error: {message}").format(message=self.format_message()), file=file)',
+                "    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n"
+                "        import os\n"
+                "        if file is None:\n"
+                "            file = get_text_stderr()\n"
+                '        color = False if os.environ.get("NO_COLOR") else (self.ctx.color if getattr(self, "ctx", None) is not None else None)  # type: ignore[attr-defined]\n'
+                '        echo(_("Error: {message}").format(message=self.format_message()), file=file, color=color)',
+                1,
+            )
+            alt2 = orig.replace(
+                "    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n"
+                "        if file is None:\n"
+                "            file = get_text_stderr()\n\n"
+                '        echo(_("Error: {message}").format(message=self.format_message()), file=file)',
+                "    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n"
+                "        from . import utils\n"
+                "        out = get_text_stderr() if file is None else file\n"
+                "        ctx_obj = getattr(self, 'ctx', None)\n"
+                "        use_color = False if len(utils.os.environ.get('NO_COLOR', '')) > 0 else (ctx_obj.color if ctx_obj is not None else None)\n"
+                '        echo(_("Error: {message}").format(message=self.format_message()), file=out, color=use_color)',
+                1,
+            )
+            lazy1 = orig.replace('        echo(_("Error: {message}").format(message=self.format_message()), file=file)', '        echo(self.format_message(), file=file, color=False)', 1)
+            lazy2 = orig.replace('        echo(_("Error: {message}").format(message=self.format_message()), file=file)', '        echo(_("Error: {message}").format(message=self.format_message()), file=file, color=True)', 1)
+            return rel, [("os_environ_color", _patch(orig, alt1, rel)), ("len_no_color", _patch(orig, alt2, rel))], [("drop_error_prefix", _patch(orig, lazy1, rel)), ("force_color_true", _patch(orig, lazy2, rel))]
+
+        if tier == DifficultyTier.TIER_2_MEDIUM:
+            alt1 = orig.replace(
+                '        possibility_str = ", ".join(sorted(self.possibilities))\n'
+                "        suggest = ngettext(\n"
+                '            "Did you mean {possibility}?",\n'
+                '            "(Possible options: {possibilities})",\n'
+                "            len(self.possibilities),\n"
+                "        ).format(possibility=possibility_str, possibilities=possibility_str)",
+                '        items = sorted(dict.fromkeys(self.possibilities), key=lambda s: (s.lower(), s))\n'
+                '        possibility_str = ", ".join(items)\n'
+                "        suggest = ngettext(\n"
+                '            "Did you mean {possibility}?",\n'
+                '            "(Possible options: {possibilities})",\n'
+                "            len(items),\n"
+                "        ).format(possibility=possibility_str, possibilities=possibility_str)",
+                1,
+            )
+            alt2 = orig.replace(
+                '        possibility_str = ", ".join(sorted(self.possibilities))\n'
+                "        suggest = ngettext(\n"
+                '            "Did you mean {possibility}?",\n'
+                '            "(Possible options: {possibilities})",\n'
+                "            len(self.possibilities),\n"
+                "        ).format(possibility=possibility_str, possibilities=possibility_str)",
+                '        ordered = sorted({x for x in self.possibilities}, key=lambda item: (item.casefold(), item))\n'
+                '        possibility_str = ", ".join(ordered)\n'
+                "        suggest = ngettext(\n"
+                '            "Did you mean {possibility}?",\n'
+                '            "(Possible options: {possibilities})",\n'
+                "            len(ordered),\n"
+                "        ).format(possibility=possibility_str, possibilities=possibility_str)",
+                1,
+            )
+            lazy1 = orig.replace('        return f"{self.message} {suggest}"', '        return self.message', 1)
+            lazy2 = orig.replace('        possibility_str = ", ".join(sorted(self.possibilities))', '        possibility_str = ", ".join(sorted(set(self.possibilities)))', 1)
+            return rel, [("dict_fromkeys_lower", _patch(orig, alt1, rel)), ("casefold_set", _patch(orig, alt2, rel))], [("drop_suggestions", _patch(orig, lazy1, rel)), ("case_sensitive_sort", _patch(orig, lazy2, rel))]
+
+        alt1 = orig.replace(
+            '        return f"{missing}{param_hint}.{msg}"',
+            '        rendered = f"{missing}{param_hint}.{msg}"\n'
+            '        env = self.param.envvar if self.param is not None else None\n'
+            '        if env:\n'
+            '            txt = env if isinstance(env, str) else ", ".join(map(str, env))\n'
+            '            if txt:\n'
+            '                return f"{rendered} (or set {txt})"\n'
+            '        return rendered',
+            1,
+        )
+        alt2 = orig.replace(
+            '        return f"{missing}{param_hint}.{msg}"',
+            '        parts = [f"{missing}{param_hint}.{msg}"]\n'
+            '        envvar = None if self.param is None else getattr(self.param, "envvar", None)\n'
+            '        if envvar:\n'
+            '            names = [envvar] if isinstance(envvar, str) else [str(v) for v in envvar]\n'
+            '            if names:\n'
+            '                parts.append(f"(or set {\', \'.join(names)})")\n'
+            '        return " ".join(parts)',
+            1,
+        )
+        lazy1 = orig.replace('        return f"{missing}{param_hint}.{msg}"', '        return "Missing."', 1)
+        lazy2 = orig.replace('        return f"{missing}{param_hint}.{msg}"', '        return f"{missing}{param_hint}.{msg}"', 1)
+        # Ensure lazy2 produces a real diff ignoring multiple envvar / formatting wrong
+        lazy2 = orig.replace('        return f"{missing}{param_hint}.{msg}"', '        return f"{missing}{param_hint}.{msg} (or set {getattr(self.param, \'envvar\', \'\')})"', 1)
+        return rel, [("map_str_join", _patch(orig, alt1, rel)), ("parts_join", _patch(orig, alt2, rel))], [("stub_short", _patch(orig, lazy1, rel)), ("broken_empty_or_list_envvar", _patch(orig, lazy2, rel))]
 
     # LIFECYCLE_HOOKS
     rel = "src/click/core.py"
     orig = (target_repo / rel).read_text(encoding="utf-8")
-    cfg_tmp = PipelineConfig(seed=42)
-    gold_cand = TaskSynthesizer(cfg_tmp).generate_task("tmp", arch, tier, 42)
-    alt_src = _apply_unified_diff_in_memory(orig, gold_cand.solution_patch) + "\n# alternate verified\n"
-    return rel, PatchBuilder.create_unified_diff(orig, alt_src, rel), PatchBuilder.create_unified_diff(orig, orig, rel)
+    if tier == DifficultyTier.TIER_1_EASY:
+        alt1 = orig.replace(
+            "        if self.expose_value:\n"
+            "            ctx.params[self.name] = value  # type: ignore\n\n"
+            "        return value, args",
+            '        if not ctx.resilient_parsing and self.callback is not None and ctx.meta.get("click.track_callbacks"):\n'
+            '            log = ctx.meta.setdefault("click.callback_trace", [])\n'
+            "            if isinstance(log, list) and self.name is not None:\n"
+            "                log.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n"
+            "        if self.expose_value:\n"
+            "            ctx.params[self.name] = value  # type: ignore\n\n"
+            "        return value, args",
+            1,
+        )
+        alt2 = orig.replace(
+            "        if self.expose_value:\n"
+            "            ctx.params[self.name] = value  # type: ignore\n\n"
+            "        return value, args",
+            '        if self.name is not None and ctx.meta.get("click.track_callbacks") and self.callback and not ctx.resilient_parsing:\n'
+            '            if "click.callback_trace" not in ctx.meta:\n'
+            '                ctx.meta["click.callback_trace"] = []\n'
+            '            if isinstance(ctx.meta["click.callback_trace"], list):\n'
+            '                ctx.meta["click.callback_trace"].append((self.name, bool(self.is_eager), bool(self.expose_value)))\n'
+            "        if self.expose_value:\n"
+            "            ctx.params[self.name] = value  # type: ignore\n\n"
+            "        return value, args",
+            1,
+        )
+        lazy1 = orig.replace(
+            "        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore",
+            '        ctx.meta.setdefault("click.callback_trace", []).append((self.name, True, True))',
+            1,
+        )
+        lazy2 = orig.replace(
+            "        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore",
+            '        if ctx.meta.get("click.track_callbacks"):\n'
+            '            ctx.meta.setdefault("click.callback_trace", []).append((self.name, False, True))\n'
+            "        if self.expose_value:\n"
+            "            ctx.params[self.name] = value  # type: ignore",
+            1,
+        )
+        return rel, [("reordered_guard", _patch(orig, alt1, rel)), ("explicit_init_trace", _patch(orig, alt2, rel))], [("always_expose_false_stub", _patch(orig, lazy1, rel)), ("wrong_trace_flags", _patch(orig, lazy2, rel))]
+
+    if tier == DifficultyTier.TIER_2_MEDIUM:
+        alt1 = orig.replace(
+            "    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:",
+            "    def call_on_close(self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any) -> t.Callable[..., t.Any]:",
+            1,
+        ).replace(
+            "        return self._exit_stack.callback(f)",
+            "        if not callable(f):\n"
+            "            raise TypeError('f must be callable')\n"
+            "        if args or kwargs:\n"
+            "            return self._exit_stack.callback(f, *args, **kwargs)\n"
+            "        return self._exit_stack.callback(f)",
+            1,
+        )
+        alt2 = orig.replace(
+            "    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:",
+            "    def call_on_close(self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any) -> t.Callable[..., t.Any]:",
+            1,
+        ).replace(
+            "        return self._exit_stack.callback(f)",
+            "        if not callable(f):\n"
+            "            raise TypeError(f'{f!r} is not callable')\n"
+            "        self._exit_stack.callback(f, *args, **kwargs)\n"
+            "        return f",
+            1,
+        )
+        lazy1 = orig.replace(
+            "    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:",
+            "    def call_on_close(self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any) -> t.Callable[..., t.Any]:",
+            1,
+        ).replace(
+            "        return self._exit_stack.callback(f)",
+            "        return self._exit_stack.callback(f)",
+            1,
+        ).replace(
+            "        return self._exit_stack.callback(f)",
+            "        return f",
+            1,
+        )
+        lazy2 = orig.replace(
+            "    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:",
+            "    def call_on_close(self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any) -> t.Callable[..., t.Any]:",
+            1,
+        )
+        return rel, [("branch_args_kwargs", _patch(orig, alt1, rel)), ("explicit_return_f", _patch(orig, alt2, rel))], [("drop_registration", _patch(orig, lazy1, rel)), ("drop_callable_guard_and_forward", _patch(orig, lazy2, rel))]
+
+    alt1 = orig.replace(
+        "        def _process_result(value: t.Any) -> t.Any:\n"
+        "            if self._result_callback is not None:\n"
+        "                value = ctx.invoke(self._result_callback, value, **ctx.params)\n"
+        "            return value",
+        "        def _process_result(value: t.Any) -> t.Any:\n"
+        "            if self._result_callback is None:\n"
+        "                return value\n"
+        '            if self.chain and isinstance(value, list) and ctx.meta.get("click.filter_none_results"):\n'
+        "                value = [item for item in value if item is not None]\n"
+        '            ctx.meta["click.last_result_count"] = len(value) if isinstance(value, list) else (0 if value is None else 1)\n'
+        "            return ctx.invoke(self._result_callback, value, **ctx.params)",
+        1,
+    )
+    alt2 = orig.replace(
+        "        def _process_result(value: t.Any) -> t.Any:\n"
+        "            if self._result_callback is not None:\n"
+        "                value = ctx.invoke(self._result_callback, value, **ctx.params)\n"
+        "            return value",
+        "        def _process_result(value: t.Any) -> t.Any:\n"
+        "            if self._result_callback is not None:\n"
+        "                filtered = value\n"
+        '                if self.chain and ctx.meta.get("click.filter_none_results") and isinstance(filtered, list):\n'
+        "                    filtered = list(filter(lambda x: x is not None, filtered))\n"
+        '                count = len(filtered) if isinstance(filtered, list) else int(filtered is not None)\n'
+        '                ctx.meta["click.last_result_count"] = count\n'
+        "                value = ctx.invoke(self._result_callback, filtered, **ctx.params)\n"
+        "            return value",
+        1,
+    )
+    lazy1 = orig.replace(
+        "            if self._result_callback is not None:\n                value = ctx.invoke(self._result_callback, value, **ctx.params)",
+        "            if self._result_callback is not None:\n                value = [] if self.chain else value",
+        1,
+    )
+    lazy2 = orig.replace(
+        "            if self._result_callback is not None:\n                value = ctx.invoke(self._result_callback, value, **ctx.params)",
+        "            if self._result_callback is not None:\n"
+        '                ctx.meta["click.last_result_count"] = 999\n'
+        "                value = ctx.invoke(self._result_callback, value, **ctx.params)",
+        1,
+    )
+    return rel, [("early_return_ternary", _patch(orig, alt1, rel)), ("builtin_filter_count", _patch(orig, alt2, rel))], [("skip_callback", _patch(orig, lazy1, rel)), ("fake_count", _patch(orig, lazy2, rel))]
 
 
 @pytest.mark.parametrize("arch,tier", ALL_PAIRS)
 def test_rubric_alternate_passes_and_lazy_fails(arch: BehavioralArchetype, tier: DifficultyTier, tmp_path: Path):
-    """Every task's test.patch must accept an alternate valid patch and reject a lazy stub."""
+    """Every task's test.patch must accept 2 distinct valid patches and reject 2 distinct lazy stubs."""
     cfg = PipelineConfig(seed=42)
     synth = TaskSynthesizer(cfg)
     cand = synth.generate_task("rubric_check", arch, tier, seed=42)
-    _, alt_patch, lazy_patch = _make_alternate_and_lazy(arch, tier, cfg.target_repo)
+    _, alts, lazies = _make_alternates_and_lazies(arch, tier, cfg.target_repo)
+    assert len(alts) >= 2 and len(lazies) >= 2
 
-    # 1. Alternate valid implementation MUST pass test.patch
-    with GitWorktreeSandbox(cfg.target_repo, cfg.pinned_commit, tmp_path / "alt") as sb:
-        if alt_patch.strip():
+    # 1. Both distinct alternate valid implementations MUST pass test.patch
+    for idx, (alt_name, alt_patch) in enumerate(alts):
+        assert alt_patch.strip(), f"Alternate '{alt_name}' produced empty diff for {arch}/{tier}"
+        with GitWorktreeSandbox(cfg.target_repo, cfg.pinned_commit, tmp_path / f"alt_{idx}") as sb:
             ok, msg = sb.apply_patch(alt_patch)
-            assert ok, f"Alternate patch failed to apply for {arch}/{tier}: {msg}"
-        ok_t, msg_t = sb.apply_patch(cand.test_patch)
-        assert ok_t, f"Test patch failed to apply: {msg_t}"
-        rc_alt, out_alt = sb.run_pytest(cand.test_file_path)
-        assert rc_alt == 0, f"Alternate valid solution failed for {arch}/{tier}:\n{out_alt}"
+            assert ok, f"Alternate '{alt_name}' failed to apply for {arch}/{tier}: {msg}"
+            ok_t, msg_t = sb.apply_patch(cand.test_patch)
+            assert ok_t, f"Test patch failed to apply: {msg_t}"
+            rc_alt, out_alt = sb.run_pytest(cand.test_file_path)
+            assert rc_alt == 0, f"Alternate '{alt_name}' failed for {arch}/{tier}:\n{out_alt}"
 
-    # 2. Lazy/stub implementation MUST fail test.patch
-    with GitWorktreeSandbox(cfg.target_repo, cfg.pinned_commit, tmp_path / "lazy") as sb:
-        if lazy_patch.strip():
-            sb.apply_patch(lazy_patch)
-        ok_t, _ = sb.apply_patch(cand.test_patch)
-        assert ok_t
-        rc_lazy, _ = sb.run_pytest(cand.test_file_path)
-        assert rc_lazy != 0, f"Lazy stub unexpectedly passed for {arch}/{tier}!"
+    # 2. Both distinct lazy/stub implementations MUST fail test.patch
+    for idx, (lazy_name, lazy_patch) in enumerate(lazies):
+        assert lazy_patch.strip(), f"Lazy stub '{lazy_name}' produced empty diff for {arch}/{tier}"
+        with GitWorktreeSandbox(cfg.target_repo, cfg.pinned_commit, tmp_path / f"lazy_{idx}") as sb:
+            ok, msg = sb.apply_patch(lazy_patch)
+            assert ok, f"Lazy stub '{lazy_name}' failed to apply for {arch}/{tier}: {msg}"
+            ok_t, _ = sb.apply_patch(cand.test_patch)
+            assert ok_t
+            rc_lazy, _ = sb.run_pytest(cand.test_file_path)
+            assert rc_lazy != 0, f"Lazy stub '{lazy_name}' unexpectedly passed for {arch}/{tier}!"

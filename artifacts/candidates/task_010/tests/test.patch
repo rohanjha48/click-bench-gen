@@ -1,22 +1,29 @@
 --- a/tests/test_click_exception_no_color.py
 +++ b/tests/test_click_exception_no_color.py
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,46 @@
 +import io
 +import click
 +from click.exceptions import ClickException
 +
 +
-+def test_click_exception_show_respects_no_color(monkeypatch):
++def test_click_exception_show_happy_path(monkeypatch):
 +    monkeypatch.delenv("NO_COLOR", raising=False)
 +    styled = click.style("boom", fg="red")
 +    exc = ClickException(styled)
-+    exc.ctx = click.Context(click.Command("c"), color=False)
++    assert exc.exit_code == 1
++    assert exc.args == (styled,)
++    assert str(exc) == styled
++    assert exc.format_message() == styled
 +
++    exc.ctx = click.Context(click.Command("c"), color=False)
 +    buf = io.StringIO()
 +    exc.show(file=buf)
 +    assert "\x1b[" not in buf.getvalue()
 +    assert "Error: boom" in buf.getvalue()
 +
++
++def test_click_exception_show_env_no_color(monkeypatch):
++    styled = click.style("boom", fg="red")
 +    monkeypatch.setenv("NO_COLOR", "1")
 +    exc2 = ClickException(styled)
 +    exc2.ctx = click.Context(click.Command("c"), color=True)
@@ -31,9 +38,12 @@
 +    exc3.show(file=buf3)
 +    assert "\x1b[" in buf3.getvalue()
 +
-+    exc_no_ctx = ClickException(styled)
-+    buf4 = io.StringIO()
++
++def test_click_exception_show_stderr_default_and_no_ctx(monkeypatch, capsys):
++    styled = click.style("boom", fg="red")
 +    monkeypatch.setenv("NO_COLOR", "1")
-+    exc_no_ctx.show(file=buf4)
-+    assert "\x1b[" not in buf4.getvalue()
-+    assert "Error: boom" in buf4.getvalue()
++    exc_no_ctx = ClickException(styled)
++    exc_no_ctx.show()
++    captured = capsys.readouterr()
++    assert "\x1b[" not in captured.err
++    assert "Error: boom" in captured.err

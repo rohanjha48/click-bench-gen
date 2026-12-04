@@ -1,0 +1,11 @@
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1664,7 +1664,7 @@
+             return value
+ 
+         if not ctx.protected_args:
+-            if self.invoke_without_command:
++            if not (self.invoke_without_command):
+                 # No subcommand was invoked, so the result callback is
+                 # invoked with the group return value for regular
+                 # groups, or an empty list for chained groups.

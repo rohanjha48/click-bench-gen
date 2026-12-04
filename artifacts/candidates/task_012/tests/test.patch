@@ -1,16 +1,46 @@
 --- a/tests/test_missing_parameter_envvar_hint.py
 +++ b/tests/test_missing_parameter_envvar_hint.py
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,43 @@
 +import click
 +from click.exceptions import MissingParameter
 +
 +
-+def test_missing_parameter_envvar_hint():
++def test_missing_parameter_envvar_happy_path():
 +    opt_plain = click.Option(["--token"], required=True)
 +    assert MissingParameter(param=opt_plain).format_message() == "Missing option '--token'."
 +
 +    opt_env = click.Option(["--token"], required=True, envvar="API_TOKEN")
 +    assert MissingParameter(param=opt_env).format_message() == "Missing option '--token'. (or set API_TOKEN)"
 +
++
++def test_missing_parameter_edge_cases():
 +    opt_multi = click.Option(["--token"], required=True, envvar=["PRIMARY_TOKEN", "ALT_TOKEN"])
 +    assert "(or set PRIMARY_TOKEN, ALT_TOKEN)" in MissingParameter(param=opt_multi).format_message()
++
++    arg = click.Argument(["src_path"], required=True, envvar="SRC_PATH")
++    arg_msg = MissingParameter(param=arg).format_message()
++    assert "Missing argument 'SRC_PATH'" in arg_msg
++    assert "(or set SRC_PATH)" in arg_msg
++
++    opt_empty_env = click.Option(["--empty"], required=True, envvar=[])
++    assert "(or set" not in MissingParameter(param=opt_empty_env).format_message()
++
++
++def test_missing_parameter_hint_message_and_regression():
++    err = MissingParameter(message="Needed now.", param_hint="--key", param_type="option")
++    assert err.format_message() == "Missing option --key. Needed now."
++
++    choice_opt = click.Option(["--env"], type=click.Choice(["dev", "prod"]), required=True, envvar="APP_ENV")
++    choice_msg = MissingParameter(message="Pick one", param=choice_opt).format_message()
++    assert "Choose from" in choice_msg
++    assert "(or set APP_ENV)" in choice_msg
++
++    choice_no_msg = MissingParameter(param=choice_opt).format_message()
++    assert "Choose from" in choice_no_msg
++
++    custom_err = MissingParameter(param_hint="cfg", param_type="widget")
++    assert custom_err.format_message() == "Missing widget cfg."
++
++    bare = MissingParameter(param_type="parameter")
++    assert bare.format_message() == "Missing parameter."
++    assert str(bare) == "Missing parameter: None"

@@ -1,12 +1,12 @@
 --- a/tests/test_choice_prefix_match.py
 +++ b/tests/test_choice_prefix_match.py
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,54 @@
 +import pytest
 +import click
 +from click.testing import CliRunner
 +
 +
-+def test_choice_prefix_collision():
++def test_choice_prefix_happy_path():
 +    runner = CliRunner()
 +
 +    @click.command()
@@ -16,16 +16,37 @@
 +
 +    assert runner.invoke(cli, ["--mode", "s"]).output.strip() == "mode=status"
 +    assert runner.invoke(cli, ["--mode", "ST"]).output.strip() == "mode=status"
-+
-+    amb = runner.invoke(cli, ["--mode", "de"])
-+    assert amb.exit_code != 0 and "Ambiguous prefix" in amb.output
-+
-+    assert runner.invoke(cli, ["--mode", ""]).exit_code != 0
-+    assert runner.invoke(cli, ["--mode", "xyz"]).exit_code != 0
-+
 +    c_pre = click.Choice(["deploy", "describe", "status"], prefix_match=True)
 +    assert c_pre.convert("deploy", None, None) == "deploy"
 +    assert c_pre.convert("st", None, None) == "status"
++    assert c_pre.to_info_dict()["prefix_match"] is True
++
++
++def test_choice_prefix_edge_cases():
++    @click.command()
++    @click.option("--action", type=click.Choice(["Build-All", "Clean"], case_sensitive=True, prefix_match=True))
++    def cli(action):
++        return action
++
++    ctx = click.Context(cli, token_normalize_func=str.lower)
++    choice = click.Choice(["Build-All", "Clean"], case_sensitive=True, prefix_match=True)
++    assert choice.convert("bui", None, ctx) == "Build-All"
++    assert "Choice" in repr(choice)
++    assert choice.get_metavar(click.Option(["--action"])) is not None
++
++
++def test_choice_prefix_error_and_regression_cases():
++    runner = CliRunner()
++
++    @click.command()
++    @click.option("--mode", type=click.Choice(["deploy", "describe", "status"], case_sensitive=False, prefix_match=True))
++    def cli(mode):
++        click.echo(f"mode={mode}")
++
++    amb = runner.invoke(cli, ["--mode", "de"])
++    assert amb.exit_code != 0 and "Ambiguous prefix" in amb.output
++    assert runner.invoke(cli, ["--mode", ""]).exit_code != 0
++    assert runner.invoke(cli, ["--mode", "xyz"]).exit_code != 0
 +
 +    c_def = click.Choice(["Alpha", "Beta"])
 +    assert c_def.to_info_dict()["prefix_match"] is False

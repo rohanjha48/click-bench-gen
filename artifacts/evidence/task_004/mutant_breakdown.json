@@ -1,37 +1,131 @@
 {
   "task_id": "task_004",
-  "total_mutants": 6,
-  "killed_mutants": 6,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 17,
+  "killed_mutants": 17,
+  "survived_mutants": 0,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 0,
   "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
   "mutants": [
     {
       "id": "mutant_01",
+      "strategy": "constant",
+      "lineno": 103,
       "desc": "Flipped boolean constant at line 103: True -> False",
       "killed": true
     },
     {
       "id": "mutant_02",
-      "desc": "Inverted conditional at line 121: key not in ctx.meta",
+      "strategy": "assign",
+      "lineno": 120,
+      "desc": "Mutated assignment at line 120: value set to None",
       "killed": true
     },
     {
       "id": "mutant_03",
-      "desc": "Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'",
+      "strategy": "condition",
+      "lineno": 121,
+      "desc": "Inverted conditional at line 121: key not in ctx.meta",
       "killed": true
     },
     {
       "id": "mutant_04",
-      "desc": "Inverted conditional at line 122: required",
+      "strategy": "comparison",
+      "lineno": 121,
+      "desc": "Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'",
       "killed": true
     },
     {
       "id": "mutant_05",
-      "desc": "Mutated assignment at line 124: value set to None",
+      "strategy": "condition",
+      "lineno": 122,
+      "desc": "Inverted conditional at line 122: required",
       "killed": true
     },
     {
       "id": "mutant_06",
+      "strategy": "condition",
+      "lineno": 123,
+      "desc": "Bypassed raise at line 123: 'raise RuntimeError(f'Required context.meta key {key!r} is not set.')' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "strategy": "assign",
+      "lineno": 124,
+      "desc": "Mutated assignment at line 124: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "strategy": "assign",
+      "lineno": 126,
       "desc": "Mutated assignment at line 126: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "strategy": "return_val",
+      "lineno": 127,
+      "desc": "Mutated return statement at line 127: 'return ctx.invoke(f, obj, *args, **kwargs)' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "strategy": "assign",
+      "lineno": 127,
+      "desc": "Dropped *args forwarding in call at line 127",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "strategy": "assign",
+      "lineno": 127,
+      "desc": "Dropped **kwargs forwarding in call at line 127",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "strategy": "return_val",
+      "lineno": 129,
+      "desc": "Mutated return statement at line 129: 'return update_wrapper(new_func, f)' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "strategy": "condition",
+      "lineno": 131,
+      "desc": "Inverted conditional at line 131: doc_description is None",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "strategy": "comparison",
+      "lineno": 131,
+      "desc": "Mutated comparison at line 131: 'doc_description is None' -> 'doc_description is not None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_15",
+      "strategy": "assign",
+      "lineno": 132,
+      "desc": "Mutated assignment at line 132: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "strategy": "assign",
+      "lineno": 134,
+      "desc": "Mutated assignment at line 134: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_17",
+      "strategy": "return_val",
+      "lineno": 138,
+      "desc": "Mutated return statement at line 138: 'return decorator' -> 'return None'",
       "killed": true
     }
   ]

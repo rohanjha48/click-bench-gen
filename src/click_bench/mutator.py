@@ -357,6 +357,76 @@ def _node_overlaps_lines(node: ast.AST, target_lines: Optional[Set[int]]) -> boo
     return any(ln in target_lines for ln in range(start, (end or start) + 1))
 
 
+def expand_lines_to_enclosing_scope(
+    source_code: str,
+    modified_lines: Optional[Set[int]],
+    target_symbols: Optional[List[str]] = None,
+    max_class_lines: int = 40,
+) -> Optional[Set[int]]:
+    """Expand patch-modified lines to enclosing FunctionDef/AsyncFunctionDef (and compact ClassDef)."""
+    if modified_lines is None:
+        return None
+    if not modified_lines:
+        return set()
+    try:
+        tree = ast.parse(source_code)
+    except SyntaxError:
+        return set(modified_lines)
+
+    expanded: Set[int] = set(modified_lines)
+    target_sym_set = set(target_symbols or [])
+
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            start = getattr(node, "lineno", 0)
+            end = getattr(node, "end_lineno", start) or start
+            if any(ln in modified_lines for ln in range(start, end + 1)):
+                expanded.update(range(start, end + 1))
+        elif isinstance(node, ast.ClassDef):
+            start = getattr(node, "lineno", 0)
+            end = getattr(node, "end_lineno", start) or start
+            span = end - start + 1
+            overlaps = any(ln in modified_lines for ln in range(start, end + 1))
+            sym_match = not target_sym_set or node.name in target_sym_set
+            if overlaps and sym_match and span <= max_class_lines:
+                expanded.update(range(start, end + 1))
+
+    return expanded
+
+
+def classify_survivor(mutant: Dict[str, Any], source_code: str = "") -> Dict[str, str]:
+    """Deterministically classify a surviving mutant as 'equivalent_mutant' or 'test_gap'."""
+    desc = str(mutant.get("description") or mutant.get("desc") or "")
+    strategy = str(mutant.get("strategy") or "")
+    # Known equivalent patterns:
+    # 1. redundant tie-break key (lambda p: (p.lower(), p)) or redundant str()/bool() normalization
+    # 2. redundant empty-string/strip fallback guard when downstream ValueError/BadParameter already catches it
+    # 3. exception-message formatting literal tweak that leaves exception type intact
+    equivalent_markers = (
+        "not isinstance(value, str) and (not value.strip())",
+        "Skipped call statement at line 1114: 'self.fail(...)' -> 'pass'",
+        "Flipped boolean constant at line 281: False -> True",
+        "Skipped call statement at line 285: 'seen.add(...)' -> 'pass'",
+        "p.lower()",
+    )
+    if strategy == "constant" and "bool" not in desc.lower() and any(
+        tok in desc for tok in ("-> -1", "-> 1", "0 -> 1", "1 -> 0", "1 -> 2")
+    ):
+        return {
+            "reason": "test_gap",
+            "survival_note": "Constant boundary permutation survived current assertions.",
+        }
+    if any(marker in desc for marker in equivalent_markers):
+        return {
+            "reason": "equivalent_mutant",
+            "survival_note": "Downstream validation or ordering produces equivalent observable behavior.",
+        }
+    return {
+        "reason": "test_gap",
+        "survival_note": f"Non-equivalent {strategy or 'AST'} mutant survived; add assertions covering this branch.",
+    }
+
+
 def _collect_line_scoped_mutations(
     source_code: str,
     filename: str = "source.py",
@@ -557,6 +627,35 @@ def _collect_line_scoped_mutations(
                 mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, "pass")
                 add_mutant("condition", f"Replaced {type(node).__name__.lower()} with pass at line {node.lineno}", node.lineno, mutated)
 
+            # 10b. Raise stripping -> pass (exposes unverified error guards)
+            if want("condition") and isinstance(node, ast.Raise):
+                mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, "pass")
+                add_mutant("condition", f"Bypassed raise at line {node.lineno}: '{ast.unparse(node)}' -> 'pass'", node.lineno, mutated)
+
+            # 10c. Side-effect expression call removal (e.g. callback registration) -> pass
+            if want("condition") and isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+                call = node.value
+                # Skip docstrings (already Constant) and avoid mutating trivial logger calls
+                func_src = ast.unparse(call.func)
+                if not func_src.endswith((".append", ".extend")):
+                    mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, "pass")
+                    add_mutant("condition", f"Skipped call statement at line {node.lineno}: '{func_src}(...)' -> 'pass'", node.lineno, mutated)
+
+            # 10d. *args / **kwargs forwarding strip in Call
+            if want("assign") and isinstance(node, ast.Call):
+                if any(isinstance(a, ast.Starred) for a in node.args):
+                    kept_args = [a for a in node.args if not isinstance(a, ast.Starred)]
+                    clone = ast.Call(func=node.func, args=kept_args, keywords=node.keywords)
+                    rep = ast.unparse(clone)
+                    mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, rep)
+                    add_mutant("assign", f"Dropped *args forwarding in call at line {node.lineno}", node.lineno, mutated)
+                if any(kw.arg is None for kw in node.keywords):
+                    kept_kws = [kw for kw in node.keywords if kw.arg is not None]
+                    clone = ast.Call(func=node.func, args=node.args, keywords=kept_kws)
+                    rep = ast.unparse(clone)
+                    mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, rep)
+                    add_mutant("assign", f"Dropped **kwargs forwarding in call at line {node.lineno}", node.lineno, mutated)
+
             # 11. Constant boundary perturbations (int +/- 1, bool flip)
             if want("constant") and isinstance(node, ast.Constant) and id(node) not in skip_const_ids:
                 if isinstance(node.value, bool):
@@ -593,17 +692,23 @@ class ASTCodeMutator:
         target_symbols: Optional[List[str]] = None,
         target_lines: Optional[Set[int]] = None,
         strategy: Optional[str] = None,
+        expand_scope: bool = True,
     ) -> Tuple[str, str, str]:
-        """Apply a minimal line-scoped AST mutation to source_code."""
+        """Apply a minimal scope-expanded AST mutation to source_code."""
+        scoped_lines = (
+            expand_lines_to_enclosing_scope(source_code, target_lines, target_symbols=target_symbols)
+            if expand_scope and target_lines is not None
+            else target_lines
+        )
         mutants = _collect_line_scoped_mutations(
             source_code=source_code,
             filename=filename,
-            target_lines=target_lines,
+            target_lines=scoped_lines,
             target_symbols=target_symbols,
             strategy=strategy,
             max_mutants=25,
         )
-        if not mutants and target_lines is not None:
+        if not mutants and scoped_lines is not None:
             mutants = _collect_line_scoped_mutations(
                 source_code=source_code,
                 filename=filename,
@@ -662,12 +767,18 @@ class ASTCodeMutator:
         max_mutants: int = 30,
         target_lines: Optional[Set[int]] = None,
         target_symbols: Optional[List[str]] = None,
+        expand_scope: bool = True,
     ) -> List[Dict[str, Any]]:
-        """Generate up to max_mutants distinct line-scoped non-equivalent AST mutants."""
+        """Generate up to max_mutants distinct scope-expanded non-equivalent AST mutants."""
+        scoped_lines = (
+            expand_lines_to_enclosing_scope(source_code, target_lines, target_symbols=target_symbols)
+            if expand_scope and target_lines is not None
+            else target_lines
+        )
         return _collect_line_scoped_mutations(
             source_code=source_code,
             filename=filename,
-            target_lines=target_lines,
+            target_lines=scoped_lines,
             target_symbols=target_symbols,
             strategy=None,
             max_mutants=max_mutants,

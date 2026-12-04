@@ -1,16 +1,25 @@
 --- a/tests/test_no_such_option_sorting.py
 +++ b/tests/test_no_such_option_sorting.py
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,22 @@
 +from click.exceptions import NoSuchOption
 +
 +
-+def test_no_such_option_case_insensitive_dedupe():
++def test_no_such_option_happy_path():
 +    plain = NoSuchOption("--foo")
++    assert plain.option_name == "--foo"
 +    assert plain.format_message() == "No such option: --foo"
 +
++
++def test_no_such_option_edge_cases():
 +    dup = NoSuchOption("--foo", possibilities=["--for", "--for"])
 +    assert "Did you mean --for?" in dup.format_message()
 +
 +    mixed = NoSuchOption("--v", possibilities=["--zeta", "--Beta", "--alpha"])
 +    msg = mixed.format_message()
 +    assert "(Possible options: --alpha, --Beta, --zeta)" in msg
++
++
++def test_no_such_option_custom_message_and_empty_possibilities():
++    custom = NoSuchOption("--bad", message="Custom missing opt", possibilities=[])
++    assert custom.option_name == "--bad"
++    assert custom.format_message() == "Custom missing opt"

@@ -1,156 +1,279 @@
 {
   "task_id": "task_001",
-  "total_mutants": 30,
-  "killed_mutants": 27,
-  "kill_rate": 0.9,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 38,
+  "killed_mutants": 37,
+  "survived_mutants": 1,
+  "equivalent_survivors": 1,
+  "test_gap_survivors": 0,
+  "kill_rate": 0.9737,
+  "kill_rate_pct": 97.4,
   "mutants": [
     {
       "id": "mutant_01",
+      "strategy": "assign",
+      "lineno": 1095,
       "desc": "Mutated assignment at line 1095: value set to None",
       "killed": true
     },
     {
       "id": "mutant_02",
+      "strategy": "assign",
+      "lineno": 1096,
       "desc": "Mutated assignment at line 1096: value set to None",
       "killed": true
     },
     {
       "id": "mutant_03",
+      "strategy": "condition",
+      "lineno": 1101,
       "desc": "Inverted conditional at line 1101: isinstance(value, bool)",
       "killed": true
     },
     {
       "id": "mutant_04",
-      "desc": "Inverted conditional at line 1103: isinstance(value, (int, float))",
+      "strategy": "condition",
+      "lineno": 1102,
+      "desc": "Skipped call statement at line 1102: 'self.fail(...)' -> 'pass'",
       "killed": true
     },
     {
       "id": "mutant_05",
-      "desc": "Inverted conditional at line 1104: value < 0",
+      "strategy": "condition",
+      "lineno": 1103,
+      "desc": "Inverted conditional at line 1103: isinstance(value, (int, float))",
       "killed": true
     },
     {
       "id": "mutant_06",
-      "desc": "Mutated comparison at line 1104: 'value < 0' -> 'value <= 0'",
+      "strategy": "condition",
+      "lineno": 1104,
+      "desc": "Inverted conditional at line 1104: value < 0",
       "killed": true
     },
     {
       "id": "mutant_07",
-      "desc": "Mutated comparison at line 1104: 'value < 0' -> 'value >= 0'",
+      "strategy": "comparison",
+      "lineno": 1104,
+      "desc": "Mutated comparison at line 1104: 'value < 0' -> 'value <= 0'",
       "killed": true
     },
     {
       "id": "mutant_08",
-      "desc": "Mutated integer constant at line 1104: 0 -> 1",
+      "strategy": "comparison",
+      "lineno": 1104,
+      "desc": "Mutated comparison at line 1104: 'value < 0' -> 'value >= 0'",
       "killed": true
     },
     {
       "id": "mutant_09",
-      "desc": "Mutated return statement at line 1106: 'return float(value)' -> 'return None'",
+      "strategy": "constant",
+      "lineno": 1104,
+      "desc": "Mutated integer constant at line 1104: 0 -> 1",
       "killed": true
     },
     {
       "id": "mutant_10",
-      "desc": "Inverted conditional at line 1107: not isinstance(value, str) or not value.strip()",
+      "strategy": "condition",
+      "lineno": 1105,
+      "desc": "Skipped call statement at line 1105: 'self.fail(...)' -> 'pass'",
       "killed": true
     },
     {
       "id": "mutant_11",
-      "desc": "Mutated boolean op at line 1107: 'not isinstance(value, str) or not value.strip()' -> 'not isinstance(value, str) and (not value.strip())'",
-      "killed": false
+      "strategy": "return_val",
+      "lineno": 1106,
+      "desc": "Mutated return statement at line 1106: 'return float(value)' -> 'return None'",
+      "killed": true
     },
     {
       "id": "mutant_12",
-      "desc": "Removed negation at line 1107: 'not isinstance(value, str)' -> 'isinstance(value, str)'",
+      "strategy": "condition",
+      "lineno": 1107,
+      "desc": "Inverted conditional at line 1107: not isinstance(value, str) or not value.strip()",
       "killed": true
     },
     {
       "id": "mutant_13",
-      "desc": "Removed negation at line 1107: 'not value.strip()' -> 'value.strip()'",
+      "strategy": "binary_op",
+      "lineno": 1107,
+      "desc": "Mutated boolean op at line 1107: 'not isinstance(value, str) or not value.strip()' -> 'not isinstance(value, str) and (not value.strip())'",
       "killed": true
     },
     {
       "id": "mutant_14",
-      "desc": "Mutated assignment at line 1109: value set to None",
+      "strategy": "condition",
+      "lineno": 1107,
+      "desc": "Removed negation at line 1107: 'not isinstance(value, str)' -> 'isinstance(value, str)'",
       "killed": true
     },
     {
       "id": "mutant_15",
-      "desc": "Inverted conditional at line 1111: raw.endswith(unit)",
+      "strategy": "condition",
+      "lineno": 1107,
+      "desc": "Removed negation at line 1107: 'not value.strip()' -> 'value.strip()'",
       "killed": true
     },
     {
       "id": "mutant_16",
-      "desc": "Mutated assignment at line 1112: value set to None",
+      "strategy": "condition",
+      "lineno": 1108,
+      "desc": "Skipped call statement at line 1108: 'self.fail(...)' -> 'pass'",
       "killed": true
     },
     {
       "id": "mutant_17",
-      "desc": "Inverted conditional at line 1113: not num_part",
+      "strategy": "assign",
+      "lineno": 1109,
+      "desc": "Mutated assignment at line 1109: value set to None",
       "killed": true
     },
     {
       "id": "mutant_18",
-      "desc": "Mutated assignment at line 1116: value set to None",
+      "strategy": "condition",
+      "lineno": 1111,
+      "desc": "Inverted conditional at line 1111: raw.endswith(unit)",
       "killed": true
     },
     {
       "id": "mutant_19",
-      "desc": "Inverted conditional at line 1119: num < 0",
+      "strategy": "assign",
+      "lineno": 1112,
+      "desc": "Mutated assignment at line 1112: value set to None",
       "killed": true
     },
     {
       "id": "mutant_20",
-      "desc": "Mutated comparison at line 1119: 'num < 0' -> 'num <= 0'",
+      "strategy": "condition",
+      "lineno": 1113,
+      "desc": "Inverted conditional at line 1113: not num_part",
       "killed": true
     },
     {
       "id": "mutant_21",
-      "desc": "Mutated comparison at line 1119: 'num < 0' -> 'num >= 0'",
-      "killed": true
+      "strategy": "condition",
+      "lineno": 1114,
+      "desc": "Skipped call statement at line 1114: 'self.fail(...)' -> 'pass'",
+      "killed": false,
+      "reason": "equivalent_mutant",
+      "survival_note": "Downstream validation or ordering produces equivalent observable behavior."
     },
     {
       "id": "mutant_22",
-      "desc": "Mutated integer constant at line 1119: 0 -> 1",
+      "strategy": "assign",
+      "lineno": 1116,
+      "desc": "Mutated assignment at line 1116: value set to None",
       "killed": true
     },
     {
       "id": "mutant_23",
-      "desc": "Mutated return statement at line 1121: 'return num * self._UNITS[unit]' -> 'return None'",
+      "strategy": "condition",
+      "lineno": 1118,
+      "desc": "Skipped call statement at line 1118: 'self.fail(...)' -> 'pass'",
       "killed": true
     },
     {
       "id": "mutant_24",
-      "desc": "Mutated binary op at line 1121: 'num * self._UNITS[unit]' -> 'num // self._UNITS[unit]'",
+      "strategy": "condition",
+      "lineno": 1119,
+      "desc": "Inverted conditional at line 1119: num < 0",
       "killed": true
     },
     {
       "id": "mutant_25",
-      "desc": "Mutated assignment at line 1123: value set to None",
+      "strategy": "comparison",
+      "lineno": 1119,
+      "desc": "Mutated comparison at line 1119: 'num < 0' -> 'num <= 0'",
       "killed": true
     },
     {
       "id": "mutant_26",
-      "desc": "Inverted conditional at line 1126: num < 0",
+      "strategy": "comparison",
+      "lineno": 1119,
+      "desc": "Mutated comparison at line 1119: 'num < 0' -> 'num >= 0'",
       "killed": true
     },
     {
       "id": "mutant_27",
-      "desc": "Mutated comparison at line 1126: 'num < 0' -> 'num <= 0'",
-      "killed": false
+      "strategy": "constant",
+      "lineno": 1119,
+      "desc": "Mutated integer constant at line 1119: 0 -> 1",
+      "killed": true
     },
     {
       "id": "mutant_28",
-      "desc": "Mutated comparison at line 1126: 'num < 0' -> 'num >= 0'",
+      "strategy": "condition",
+      "lineno": 1120,
+      "desc": "Skipped call statement at line 1120: 'self.fail(...)' -> 'pass'",
       "killed": true
     },
     {
       "id": "mutant_29",
-      "desc": "Mutated integer constant at line 1126: 0 -> 1",
-      "killed": false
+      "strategy": "return_val",
+      "lineno": 1121,
+      "desc": "Mutated return statement at line 1121: 'return num * self._UNITS[unit]' -> 'return None'",
+      "killed": true
     },
     {
       "id": "mutant_30",
+      "strategy": "binary_op",
+      "lineno": 1121,
+      "desc": "Mutated binary op at line 1121: 'num * self._UNITS[unit]' -> 'num // self._UNITS[unit]'",
+      "killed": true
+    },
+    {
+      "id": "mutant_31",
+      "strategy": "assign",
+      "lineno": 1123,
+      "desc": "Mutated assignment at line 1123: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_32",
+      "strategy": "condition",
+      "lineno": 1125,
+      "desc": "Skipped call statement at line 1125: 'self.fail(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_33",
+      "strategy": "condition",
+      "lineno": 1126,
+      "desc": "Inverted conditional at line 1126: num < 0",
+      "killed": true
+    },
+    {
+      "id": "mutant_34",
+      "strategy": "comparison",
+      "lineno": 1126,
+      "desc": "Mutated comparison at line 1126: 'num < 0' -> 'num <= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_35",
+      "strategy": "comparison",
+      "lineno": 1126,
+      "desc": "Mutated comparison at line 1126: 'num < 0' -> 'num >= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_36",
+      "strategy": "constant",
+      "lineno": 1126,
+      "desc": "Mutated integer constant at line 1126: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_37",
+      "strategy": "condition",
+      "lineno": 1127,
+      "desc": "Skipped call statement at line 1127: 'self.fail(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_38",
+      "strategy": "return_val",
+      "lineno": 1128,
       "desc": "Mutated return statement at line 1128: 'return num' -> 'return None'",
       "killed": true
     }

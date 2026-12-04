@@ -1,17 +1,47 @@
 {
   "task_id": "task_014",
-  "total_mutants": 2,
-  "killed_mutants": 2,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 5,
+  "killed_mutants": 5,
+  "survived_mutants": 0,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 0,
   "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
   "mutants": [
     {
       "id": "mutant_01",
+      "strategy": "condition",
+      "lineno": 590,
       "desc": "Inverted conditional at line 590: not callable(f)",
       "killed": true
     },
     {
       "id": "mutant_02",
+      "strategy": "condition",
+      "lineno": 591,
+      "desc": "Bypassed raise at line 591: 'raise TypeError('call_on_close requires a callable.')' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "strategy": "return_val",
+      "lineno": 592,
       "desc": "Mutated return statement at line 592: 'return self._exit_stack.callback(f, *args, **kwargs)' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "strategy": "assign",
+      "lineno": 592,
+      "desc": "Dropped *args forwarding in call at line 592",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "strategy": "assign",
+      "lineno": 592,
+      "desc": "Dropped **kwargs forwarding in call at line 592",
       "killed": true
     }
   ]

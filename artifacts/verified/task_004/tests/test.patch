@@ -1,27 +1,33 @@
 --- a/tests/test_pass_meta_key_guard.py
 +++ b/tests/test_pass_meta_key_guard.py
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,49 @@
 +import pytest
 +import click
 +from click.decorators import pass_meta_key
 +
 +
-+def test_pass_meta_key_missing_and_default():
++def test_pass_meta_key_happy_path():
 +    @click.command()
 +    @pass_meta_key("trace_id")
-+    def strict_cmd(trace_id):
-+        return trace_id
++    def greet(trace_id, target, prefix="hi"):
++        return f"{prefix}:{target}:{trace_id}"
++
++    ctx = click.Context(greet)
++    ctx.meta["trace_id"] = "req-42"
++    with ctx:
++        assert greet.callback("world", prefix="yo") == "yo:world:req-42"
++
++
++def test_pass_meta_key_edge_cases():
++    dec_default = pass_meta_key("trace_id", required=False, default="none")
++    dec_custom = pass_meta_key("trace_id", doc_description="the custom trace")
++    assert "'trace_id'" in dec_default.__doc__
++    assert "the custom trace" in dec_custom.__doc__
 +
 +    @click.command()
-+    @pass_meta_key("trace_id", required=False, default="none")
++    @dec_default
 +    def optional_cmd(trace_id):
 +        return trace_id
-+
-+    ctx_empty = click.Context(strict_cmd)
-+    with ctx_empty:
-+        with pytest.raises(RuntimeError) as exc:
-+            strict_cmd.callback()
-+        assert "trace_id" in str(exc.value)
 +
 +    ctx_opt = click.Context(optional_cmd)
 +    with ctx_opt:
@@ -31,3 +37,16 @@
 +    ctx_false.meta["trace_id"] = False
 +    with ctx_false:
 +        assert optional_cmd.callback() is False
++
++
++def test_pass_meta_key_error_cases():
++    @click.command()
++    @pass_meta_key("trace_id")
++    def strict_cmd(trace_id):
++        return trace_id
++
++    ctx_empty = click.Context(strict_cmd)
++    with ctx_empty:
++        with pytest.raises(RuntimeError) as exc:
++            strict_cmd.callback()
++        assert "trace_id" in str(exc.value)

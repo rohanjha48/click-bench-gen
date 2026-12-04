@@ -342,164 +342,134 @@
     "total_verified": 15,
     "verification_yield_pct": 100.0,
     "mutation_testing": {
-      "mean_mutation_kill_rate_pct": 94.5,
-      "total_mutants": 163,
-      "killed_mutants": 154,
+      "mean_mutation_kill_rate_pct": 96.6,
+      "total_mutants": 322,
+      "killed_mutants": 311,
       "by_archetype": {
-        "custom_param_type": {
-          "total_mutants": 76,
-          "killed_mutants": 70,
-          "kill_rate_pct": 92.1
-        },
         "context_passing": {
-          "total_mutants": 22,
-          "killed_mutants": 22,
+          "killed_mutants": 38,
+          "total_mutants": 38,
           "kill_rate_pct": 100.0
         },
-        "shell_completion": {
-          "total_mutants": 25,
-          "killed_mutants": 24,
-          "kill_rate_pct": 96.0
+        "custom_param_type": {
+          "killed_mutants": 113,
+          "total_mutants": 117,
+          "kill_rate_pct": 96.6
         },
         "error_formatting": {
-          "total_mutants": 18,
-          "killed_mutants": 18,
-          "kill_rate_pct": 100.0
+          "killed_mutants": 66,
+          "total_mutants": 68,
+          "kill_rate_pct": 97.1
         },
         "lifecycle_hooks": {
-          "total_mutants": 22,
-          "killed_mutants": 20,
-          "kill_rate_pct": 90.9
+          "killed_mutants": 59,
+          "total_mutants": 61,
+          "kill_rate_pct": 96.7
+        },
+        "shell_completion": {
+          "killed_mutants": 35,
+          "total_mutants": 38,
+          "kill_rate_pct": 92.1
         }
       },
       "by_difficulty": {
         "tier_1_easy": {
-          "total_mutants": 61,
-          "killed_mutants": 56,
-          "kill_rate_pct": 91.8
+          "killed_mutants": 97,
+          "total_mutants": 102,
+          "kill_rate_pct": 95.1
         },
         "tier_2_medium": {
-          "total_mutants": 50,
-          "killed_mutants": 48,
-          "kill_rate_pct": 96.0
+          "killed_mutants": 73,
+          "total_mutants": 73,
+          "kill_rate_pct": 100.0
         },
         "tier_3_hard": {
-          "total_mutants": 52,
-          "killed_mutants": 50,
-          "kill_rate_pct": 96.2
+          "killed_mutants": 141,
+          "total_mutants": 147,
+          "kill_rate_pct": 95.9
         }
       },
       "by_task": {
         "task_001": {
-          "total_mutants": 30,
-          "killed_mutants": 27,
-          "kill_rate_pct": 90.0,
-          "mutant_desc": "Mutated comparison at line 1104: 'value < 0' -> 'value <= 0'",
-          "status": "SURVIVED"
+          "killed_mutants": 37,
+          "total_mutants": 38,
+          "kill_rate_pct": 97.4
         },
         "task_002": {
-          "total_mutants": 30,
-          "killed_mutants": 28,
-          "kill_rate_pct": 93.3,
-          "mutant_desc": "Inverted conditional at line 1098: not sep",
-          "status": "SURVIVED"
+          "killed_mutants": 40,
+          "total_mutants": 40,
+          "kill_rate_pct": 100.0
         },
         "task_003": {
-          "total_mutants": 16,
-          "killed_mutants": 15,
-          "kill_rate_pct": 93.8,
-          "mutant_desc": "Mutated return statement at line 309: 'return matches[0]' -> 'return None'",
-          "status": "SURVIVED"
+          "killed_mutants": 36,
+          "total_mutants": 39,
+          "kill_rate_pct": 92.3
         },
         "task_004": {
-          "total_mutants": 6,
-          "killed_mutants": 6,
-          "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'",
-          "status": "KILLED"
+          "killed_mutants": 17,
+          "total_mutants": 17,
+          "kill_rate_pct": 100.0
         },
         "task_005": {
-          "total_mutants": 11,
-          "killed_mutants": 11,
-          "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'",
-          "status": "KILLED"
+          "killed_mutants": 12,
+          "total_mutants": 12,
+          "kill_rate_pct": 100.0
         },
         "task_006": {
-          "total_mutants": 5,
-          "killed_mutants": 5,
-          "kill_rate_pct": 100.0,
-          "mutant_desc": "Inverted conditional at line 581: not (hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'))",
-          "status": "KILLED"
+          "killed_mutants": 9,
+          "total_mutants": 9,
+          "kill_rate_pct": 100.0
         },
         "task_007": {
-          "total_mutants": 12,
-          "killed_mutants": 11,
-          "kill_rate_pct": 91.7,
-          "mutant_desc": "Mutated return statement at line 277: 'return [item for item in items if item.type != 'hidden']' -> 'return None'",
-          "status": "SURVIVED"
+          "killed_mutants": 13,
+          "total_mutants": 15,
+          "kill_rate_pct": 86.7
         },
         "task_008": {
-          "total_mutants": 4,
           "killed_mutants": 4,
-          "kill_rate_pct": 100.0,
-          "mutant_desc": "Inverted conditional at line 348: not getattr(item, 'raw', None)",
-          "status": "KILLED"
+          "total_mutants": 4,
+          "kill_rate_pct": 100.0
         },
         "task_009": {
-          "total_mutants": 9,
-          "killed_mutants": 9,
-          "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated boolean op at line 570: ''=' in incomplete and _start_of_option(ctx, incomplete)' -> ''=' in incomplete or _start_of_option(ctx, incomplete)'",
-          "status": "KILLED"
+          "killed_mutants": 18,
+          "total_mutants": 19,
+          "kill_rate_pct": 94.7
         },
         "task_010": {
-          "total_mutants": 5,
-          "killed_mutants": 5,
-          "kill_rate_pct": 100.0,
-          "mutant_desc": "Swapped ternary branches at line 47",
-          "status": "KILLED"
+          "killed_mutants": 15,
+          "total_mutants": 16,
+          "kill_rate_pct": 93.8
         },
         "task_011": {
-          "total_mutants": 3,
-          "killed_mutants": 3,
-          "kill_rate_pct": 100.0,
-          "mutant_desc": "Mutated assignment at line 224: value set to None",
-          "status": "KILLED"
+          "killed_mutants": 12,
+          "total_mutants": 12,
+          "kill_rate_pct": 100.0
         },
         "task_012": {
-          "total_mutants": 10,
-          "killed_mutants": 10,
-          "kill_rate_pct": 100.0,
-          "mutant_desc": "Swapped ternary branches at line 190",
-          "status": "KILLED"
+          "killed_mutants": 39,
+          "total_mutants": 40,
+          "kill_rate_pct": 97.5
         },
         "task_013": {
-          "total_mutants": 8,
-          "killed_mutants": 7,
-          "kill_rate_pct": 87.5,
-          "mutant_desc": "Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)",
-          "status": "SURVIVED"
+          "killed_mutants": 15,
+          "total_mutants": 16,
+          "kill_rate_pct": 93.8
         },
         "task_014": {
-          "total_mutants": 2,
-          "killed_mutants": 2,
-          "kill_rate_pct": 100.0,
-          "mutant_desc": "Inverted conditional at line 590: not callable(f)",
-          "status": "KILLED"
+          "killed_mutants": 5,
+          "total_mutants": 5,
+          "kill_rate_pct": 100.0
         },
         "task_015": {
-          "total_mutants": 12,
-          "killed_mutants": 11,
-          "kill_rate_pct": 91.7,
-          "mutant_desc": "Inverted conditional at line 1657: self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')",
-          "status": "SURVIVED"
+          "killed_mutants": 39,
+          "total_mutants": 40,
+          "kill_rate_pct": 97.5
         }
       }
     },
-    "total_mutants": 163,
-    "killed_mutants": 154,
-    "mean_mutation_kill_rate_pct": 94.5,
+    "total_mutants": 322,
+    "killed_mutants": 311,
+    "mean_mutation_kill_rate_pct": 96.6,
     "five_gate_cache": {
       "tasks_cached": 15,
       "gate_0_security_passed": 15,
@@ -507,9 +477,9 @@
       "gate_2_oracle_passed": 15,
       "gate_3_regression_passed": 15,
       "gate_4_mutation_passed": 15,
-      "killed_mutants": 154,
-      "total_mutants": 163,
-      "kill_rate_pct": 94.5
+      "killed_mutants": 311,
+      "total_mutants": 322,
+      "kill_rate_pct": 96.6
     }
   },
   "models_benchmark": {

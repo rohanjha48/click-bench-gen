@@ -12,8 +12,8 @@
   "test_file_path": "tests/test_context_lookup_default_hierarchy.py",
   "specification": "# Task: Hierarchical `default_map` Precedence in `Context.lookup_default`\n\nEnhance `Context.lookup_default(self, name: str, call: bool = True)` (`src/click/core.py`) to support parent `default_map` fallback when a child context does not define `name`.\n\n## Behavioral Contract\n- If `self.default_map` contains `name`, return it (calling it if `call=True` and `callable(value)`), preserving exact local precedence even if the mapped value is `None` or falsy.\n- If `name` is not in `self.default_map` (or `self.default_map is None`), walk `self.parent` up the context chain and check each ancestor's `default_map` for `name` (applying `call` if callable).\n- Return `None` if no context in the chain defines `name` in `default_map`.\n",
   "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -665,13 +665,14 @@\n         .. versionchanged:: 8.0\n             Added the ``call`` parameter.\n         \"\"\"\n-        if self.default_map is not None:\n-            value = self.default_map.get(name)\n-\n-            if call and callable(value):\n-                return value()\n-\n-            return value\n+        node: t.Optional[\"Context\"] = self\n+        while node is not None:\n+            if node.default_map is not None and name in node.default_map:\n+                value = node.default_map[name]\n+                if call and callable(value):\n+                    return value()\n+                return value\n+            node = node.parent\n \n         return None\n \n",
-  "test_patch": "--- a/tests/test_context_lookup_default_hierarchy.py\n+++ b/tests/test_context_lookup_default_hierarchy.py\n@@ -0,0 +1,16 @@\n+import click\n+\n+\n+def test_context_lookup_default_hierarchical():\n+    root = click.Context(\n+        click.Command(\"root\"),\n+        default_map={\"retries\": 3, \"token\": lambda: \"dyn-tok\", \"timeout\": 30},\n+    )\n+    mid = click.Context(click.Command(\"mid\"), parent=root, default_map={\"timeout\": None})\n+    leaf = click.Context(click.Command(\"leaf\"), parent=mid, default_map={\"retries\": 5})\n+\n+    assert leaf.lookup_default(\"retries\") == 5\n+    assert leaf.lookup_default(\"timeout\") is None\n+    assert leaf.lookup_default(\"token\") == \"dyn-tok\"\n+    assert callable(leaf.lookup_default(\"token\", call=False))\n+    assert leaf.lookup_default(\"missing\") is None\n",
-  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -667,7 +667,7 @@\n         \"\"\"\n         node: t.Optional[\"Context\"] = self\n         while node is not None:\n-            if node.default_map is not None and name in node.default_map:\n+            if node.default_map is None and name in node.default_map:\n                 value = node.default_map[name]\n                 if call and callable(value):\n                     return value()\n",
+  "test_patch": "--- a/tests/test_context_lookup_default_hierarchy.py\n+++ b/tests/test_context_lookup_default_hierarchy.py\n@@ -0,0 +1,25 @@\n+import click\n+\n+\n+def test_context_lookup_default_happy_path():\n+    root = click.Context(click.Command(\"root\"), default_map={\"retries\": 3, \"mode\": \"fast\"})\n+    child = click.Context(click.Command(\"child\"), parent=root, default_map={\"retries\": 7})\n+    assert child.lookup_default(\"retries\") == 7\n+    assert child.lookup_default(\"mode\") == \"fast\"\n+\n+\n+def test_context_lookup_default_edge_cases():\n+    root = click.Context(click.Command(\"root\"), default_map={\"token\": lambda: \"dyn-tok\", \"timeout\": 30})\n+    mid = click.Context(click.Command(\"mid\"), parent=root, default_map={\"timeout\": None})\n+    leaf = click.Context(click.Command(\"leaf\"), parent=mid, default_map=None)\n+\n+    assert leaf.lookup_default(\"timeout\") is None\n+    assert leaf.lookup_default(\"token\") == \"dyn-tok\"\n+    assert callable(leaf.lookup_default(\"token\", call=False))\n+\n+\n+def test_context_lookup_default_missing_and_regression():\n+    root = click.Context(click.Command(\"root\"))\n+    leaf = click.Context(click.Command(\"leaf\"), parent=root, default_map={})\n+    assert leaf.lookup_default(\"missing\") is None\n+    assert root.lookup_default(\"missing\") is None\n",
+  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -667,7 +667,7 @@\n         \"\"\"\n         node: t.Optional[\"Context\"] = self\n         while node is not None:\n-            if node.default_map is not None and name in node.default_map:\n+            if not (node.default_map is not None and name in node.default_map):\n                 value = node.default_map[name]\n                 if call and callable(value):\n                     return value()\n",
   "validation_record": {
     "task_id": "task_005",
     "archetype": "context_passing",
@@ -21,33 +21,33 @@
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": null,
-    "reward_drop": null,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
     "gate_0_security": {
       "passed": true,
       "violations": []
     },
     "gate_1_fail_to_pass": {
-      "passed": false,
-      "baseline_tests_failed": false
+      "passed": true,
+      "baseline_tests_failed": true
     },
     "gate_2_solvability_regression": {
-      "passed": false,
-      "solution_tests_passed": false,
-      "regression_tests_passed": false
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
     },
     "gate_3_mutation_kill": {
       "passed": true,
       "mutant_tests_failed": true,
-      "mutants_total": 11,
-      "mutants_killed": 11,
+      "mutants_total": 12,
+      "mutants_killed": 12,
       "kill_rate": 1.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 13s\nResults written to \n/tmp/click",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -57,29 +57,71 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/fo",
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:16 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
       "details": {
         "harbor_reward": 1.0,
-        "agent": "oracle"
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6387.8
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6387.8
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6387.8
+          }
+        ],
+        "oracle_all_passed": true
       }
     },
     "gate_3": {
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 670: node.default_map is not None and name in node.default_map\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "mutant_desc": "Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'",
+        "mutant_desc": "Inverted conditional at line 670: node.default_map is not None and name in node.default_map",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 11,
-        "killed_mutants": 11,
-        "kill_rate_pct": 100.0,
+        "total_mutants": 12,
+        "killed_mutants": 12,
         "survived_mutants": 0,
-        "kill_rate": 1.0
+        "kill_rate": 1.0,
+        "kill_rate_pct": 100.0
       }
     },
-    "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -667,7 +667,7 @@\n         \"\"\"\n         node: t.Optional[\"Context\"] = self\n         while node is not None:\n-            if node.default_map is not None and name in node.default_map:\n+            if node.default_map is None and name in node.default_map:\n                 value = node.default_map[name]\n                 if call and callable(value):\n                     return value()\n",
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6387.8
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6387.8
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6387.8
+      }
+    ],
+    "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -667,7 +667,7 @@\n         \"\"\"\n         node: t.Optional[\"Context\"] = self\n         while node is not None:\n-            if node.default_map is not None and name in node.default_map:\n+            if not (node.default_map is not None and name in node.default_map):\n                 value = node.default_map[name]\n                 if call and callable(value):\n                     return value()\n",
     "failure_reason": null
   },
   "prompt_context": "# Task Specification: Context.lookup_default: Hierarchical default_map Precedence\n\n# Task: Hierarchical `default_map` Precedence in `Context.lookup_default`\n\nEnhance `Context.lookup_default(self, name: str, call: bool = True)` (`src/click/core.py`) to support parent `default_map` fallback when a child context does not define `name`.\n\n## Behavioral Contract\n- If `self.default_map` contains `name`, return it (calling it if `call=True` and `callable(value)`), preserving exact local precedence even if the mapped value is `None` or falsy.\n- If `name` is not in `self.default_map` (or `self.default_map is None`), walk `self.parent` up the context chain and check each ancestor's `default_map` for `name` (applying `call` if callable).\n- Return `None` if no context in the chain defines `name` in `default_map`.\n",

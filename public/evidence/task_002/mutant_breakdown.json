@@ -1,157 +1,292 @@
 {
   "task_id": "task_002",
-  "total_mutants": 30,
-  "killed_mutants": 28,
-  "kill_rate": 0.9333,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 40,
+  "killed_mutants": 40,
+  "survived_mutants": 0,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 0,
+  "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
   "mutants": [
     {
       "id": "mutant_01",
+      "strategy": "assign",
+      "lineno": 1095,
       "desc": "Mutated assignment at line 1095: value set to None",
       "killed": true
     },
     {
       "id": "mutant_02",
+      "strategy": "constant",
+      "lineno": 1097,
       "desc": "Flipped boolean constant at line 1097: False -> True",
       "killed": true
     },
     {
       "id": "mutant_03",
+      "strategy": "condition",
+      "lineno": 1098,
       "desc": "Inverted conditional at line 1098: not sep",
       "killed": true
     },
     {
       "id": "mutant_04",
-      "desc": "Mutated assignment at line 1100: value set to None",
+      "strategy": "condition",
+      "lineno": 1099,
+      "desc": "Bypassed raise at line 1099: 'raise ValueError('sep must be a non-empty string.')' -> 'pass'",
       "killed": true
     },
     {
       "id": "mutant_05",
-      "desc": "Mutated assignment at line 1101: value set to None",
+      "strategy": "assign",
+      "lineno": 1100,
+      "desc": "Mutated assignment at line 1100: value set to None",
       "killed": true
     },
     {
       "id": "mutant_06",
-      "desc": "Mutated assignment at line 1104: value set to None",
+      "strategy": "assign",
+      "lineno": 1101,
+      "desc": "Mutated assignment at line 1101: value set to None",
       "killed": true
     },
     {
       "id": "mutant_07",
-      "desc": "Mutated assignment at line 1105: value set to None",
+      "strategy": "assign",
+      "lineno": 1104,
+      "desc": "Mutated assignment at line 1104: value set to None",
       "killed": true
     },
     {
       "id": "mutant_08",
-      "desc": "Mutated assignment at line 1106: value set to None",
+      "strategy": "assign",
+      "lineno": 1105,
+      "desc": "Mutated assignment at line 1105: value set to None",
       "killed": true
     },
     {
       "id": "mutant_09",
-      "desc": "Mutated return statement at line 1107: 'return info_dict' -> 'return None'",
+      "strategy": "assign",
+      "lineno": 1106,
+      "desc": "Mutated assignment at line 1106: value set to None",
       "killed": true
     },
     {
       "id": "mutant_10",
-      "desc": "Inverted conditional at line 1112: isinstance(value, tuple) and len(value) == 2",
+      "strategy": "return_val",
+      "lineno": 1107,
+      "desc": "Mutated return statement at line 1107: 'return info_dict' -> 'return None'",
       "killed": true
     },
     {
       "id": "mutant_11",
-      "desc": "Mutated boolean op at line 1112: 'isinstance(value, tuple) and len(value) == 2' -> 'isinstance(value, tuple) or len(value) == 2'",
-      "killed": false
+      "strategy": "condition",
+      "lineno": 1112,
+      "desc": "Inverted conditional at line 1112: isinstance(value, tuple) and len(value) == 2",
+      "killed": true
     },
     {
       "id": "mutant_12",
-      "desc": "Mutated comparison at line 1112: 'len(value) == 2' -> 'len(value) != 2'",
+      "strategy": "binary_op",
+      "lineno": 1112,
+      "desc": "Mutated boolean op at line 1112: 'isinstance(value, tuple) and len(value) == 2' -> 'isinstance(value, tuple) or len(value) == 2'",
       "killed": true
     },
     {
       "id": "mutant_13",
-      "desc": "Mutated integer constant at line 1112: 2 -> 3",
+      "strategy": "comparison",
+      "lineno": 1112,
+      "desc": "Mutated comparison at line 1112: 'len(value) == 2' -> 'len(value) != 2'",
       "killed": true
     },
     {
       "id": "mutant_14",
-      "desc": "Mutated integer constant at line 1112: 2 -> 1",
+      "strategy": "constant",
+      "lineno": 1112,
+      "desc": "Mutated integer constant at line 1112: 2 -> 3",
       "killed": true
     },
     {
       "id": "mutant_15",
-      "desc": "Mutated assignment at line 1113: value set to None",
+      "strategy": "constant",
+      "lineno": 1112,
+      "desc": "Mutated integer constant at line 1112: 2 -> 1",
       "killed": true
     },
     {
       "id": "mutant_16",
-      "desc": "Mutated integer constant at line 1113: 0 -> 1",
+      "strategy": "assign",
+      "lineno": 1113,
+      "desc": "Mutated assignment at line 1113: value set to None",
       "killed": true
     },
     {
       "id": "mutant_17",
-      "desc": "Mutated integer constant at line 1113: 1 -> 2",
+      "strategy": "constant",
+      "lineno": 1113,
+      "desc": "Mutated integer constant at line 1113: 0 -> 1",
       "killed": true
     },
     {
       "id": "mutant_18",
-      "desc": "Mutated integer constant at line 1113: 1 -> 0",
+      "strategy": "constant",
+      "lineno": 1113,
+      "desc": "Mutated integer constant at line 1113: 1 -> 2",
       "killed": true
     },
     {
       "id": "mutant_19",
-      "desc": "Inverted conditional at line 1114: not k or (not v and (not self.allow_empty_value))",
+      "strategy": "constant",
+      "lineno": 1113,
+      "desc": "Mutated integer constant at line 1113: 1 -> 0",
       "killed": true
     },
     {
       "id": "mutant_20",
-      "desc": "Mutated boolean op at line 1114: 'not k or (not v and (not self.allow_empty_value))' -> 'not k and (not v and (not self.allow_empty_value))'",
+      "strategy": "condition",
+      "lineno": 1114,
+      "desc": "Inverted conditional at line 1114: not k or (not v and (not self.allow_empty_value))",
       "killed": true
     },
     {
       "id": "mutant_21",
-      "desc": "Removed negation at line 1114: 'not k' -> 'k'",
+      "strategy": "binary_op",
+      "lineno": 1114,
+      "desc": "Mutated boolean op at line 1114: 'not k or (not v and (not self.allow_empty_value))' -> 'not k and (not v and (not self.allow_empty_value))'",
       "killed": true
     },
     {
       "id": "mutant_22",
-      "desc": "Mutated boolean op at line 1114: 'not v and (not self.allow_empty_value)' -> 'not v or not self.allow_empty_value'",
+      "strategy": "condition",
+      "lineno": 1114,
+      "desc": "Removed negation at line 1114: 'not k' -> 'k'",
       "killed": true
     },
     {
       "id": "mutant_23",
-      "desc": "Removed negation at line 1114: 'not v' -> 'v'",
+      "strategy": "binary_op",
+      "lineno": 1114,
+      "desc": "Mutated boolean op at line 1114: 'not v and (not self.allow_empty_value)' -> 'not v or not self.allow_empty_value'",
       "killed": true
     },
     {
       "id": "mutant_24",
-      "desc": "Removed negation at line 1114: 'not self.allow_empty_value' -> 'self.allow_empty_value'",
+      "strategy": "condition",
+      "lineno": 1114,
+      "desc": "Removed negation at line 1114: 'not v' -> 'v'",
       "killed": true
     },
     {
       "id": "mutant_25",
-      "desc": "Mutated return statement at line 1116: 'return (k, v)' -> 'return None'",
+      "strategy": "condition",
+      "lineno": 1114,
+      "desc": "Removed negation at line 1114: 'not self.allow_empty_value' -> 'self.allow_empty_value'",
       "killed": true
     },
     {
       "id": "mutant_26",
-      "desc": "Inverted conditional at line 1117: not isinstance(value, str) or self.sep not in value",
+      "strategy": "condition",
+      "lineno": 1115,
+      "desc": "Skipped call statement at line 1115: 'self.fail(...)' -> 'pass'",
       "killed": true
     },
     {
       "id": "mutant_27",
-      "desc": "Mutated boolean op at line 1117: 'not isinstance(value, str) or self.sep not in value' -> 'not isinstance(value, str) and self.sep not in value'",
-      "killed": false
+      "strategy": "return_val",
+      "lineno": 1116,
+      "desc": "Mutated return statement at line 1116: 'return (k, v)' -> 'return None'",
+      "killed": true
     },
     {
       "id": "mutant_28",
-      "desc": "Removed negation at line 1117: 'not isinstance(value, str)' -> 'isinstance(value, str)'",
+      "strategy": "condition",
+      "lineno": 1117,
+      "desc": "Inverted conditional at line 1117: not isinstance(value, str) or self.sep not in value",
       "killed": true
     },
     {
       "id": "mutant_29",
-      "desc": "Mutated comparison at line 1117: 'self.sep not in value' -> 'self.sep in value'",
+      "strategy": "binary_op",
+      "lineno": 1117,
+      "desc": "Mutated boolean op at line 1117: 'not isinstance(value, str) or self.sep not in value' -> 'not isinstance(value, str) and self.sep not in value'",
       "killed": true
     },
     {
       "id": "mutant_30",
+      "strategy": "condition",
+      "lineno": 1117,
+      "desc": "Removed negation at line 1117: 'not isinstance(value, str)' -> 'isinstance(value, str)'",
+      "killed": true
+    },
+    {
+      "id": "mutant_31",
+      "strategy": "comparison",
+      "lineno": 1117,
+      "desc": "Mutated comparison at line 1117: 'self.sep not in value' -> 'self.sep in value'",
+      "killed": true
+    },
+    {
+      "id": "mutant_32",
+      "strategy": "condition",
+      "lineno": 1118,
+      "desc": "Skipped call statement at line 1118: 'self.fail(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_33",
+      "strategy": "assign",
+      "lineno": 1119,
       "desc": "Mutated assignment at line 1119: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_34",
+      "strategy": "assign",
+      "lineno": 1120,
+      "desc": "Mutated assignment at line 1120: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_35",
+      "strategy": "condition",
+      "lineno": 1121,
+      "desc": "Inverted conditional at line 1121: not key",
+      "killed": true
+    },
+    {
+      "id": "mutant_36",
+      "strategy": "condition",
+      "lineno": 1122,
+      "desc": "Skipped call statement at line 1122: 'self.fail(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_37",
+      "strategy": "condition",
+      "lineno": 1123,
+      "desc": "Inverted conditional at line 1123: not val and (not self.allow_empty_value)",
+      "killed": true
+    },
+    {
+      "id": "mutant_38",
+      "strategy": "binary_op",
+      "lineno": 1123,
+      "desc": "Mutated boolean op at line 1123: 'not val and (not self.allow_empty_value)' -> 'not val or not self.allow_empty_value'",
+      "killed": true
+    },
+    {
+      "id": "mutant_39",
+      "strategy": "condition",
+      "lineno": 1123,
+      "desc": "Removed negation at line 1123: 'not val' -> 'val'",
+      "killed": true
+    },
+    {
+      "id": "mutant_40",
+      "strategy": "condition",
+      "lineno": 1123,
+      "desc": "Removed negation at line 1123: 'not self.allow_empty_value' -> 'self.allow_empty_value'",
       "killed": true
     }
   ]

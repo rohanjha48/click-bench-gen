@@ -1,0 +1,11 @@
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1111,7 +1111,7 @@
+     ) -> t.Tuple[str, str]:
+         if isinstance(value, tuple) and len(value) == 2:
+             k, v = str(value[0]).strip(), str(value[1])
+-            if not k or (not v and not self.allow_empty_value):
++            if not k or (v and not self.allow_empty_value):
+                 self.fail(f"{value!r} is not a valid key{self.sep}value pair.", param, ctx)
+             return (k, v)
+         if not isinstance(value, str) or self.sep not in value:

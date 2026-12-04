@@ -1,32 +1,75 @@
 {
   "task_id": "task_006",
-  "total_mutants": 5,
-  "killed_mutants": 5,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 9,
+  "killed_mutants": 9,
+  "survived_mutants": 0,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 0,
   "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
   "mutants": [
     {
       "id": "mutant_01",
+      "strategy": "condition",
+      "lineno": 581,
       "desc": "Inverted conditional at line 581: not (hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'))",
       "killed": true
     },
     {
       "id": "mutant_02",
+      "strategy": "binary_op",
+      "lineno": 581,
       "desc": "Mutated boolean op at line 581: 'hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__')' -> 'hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__')'",
       "killed": true
     },
     {
       "id": "mutant_03",
-      "desc": "Inverted conditional at line 583: on_exit is not None",
+      "strategy": "condition",
+      "lineno": 582,
+      "desc": "Bypassed raise at line 582: 'raise TypeError('context_manager must implement __enter__ and __exit__.')' -> 'pass'",
       "killed": true
     },
     {
       "id": "mutant_04",
-      "desc": "Mutated comparison at line 583: 'on_exit is not None' -> 'on_exit is None'",
+      "strategy": "condition",
+      "lineno": 583,
+      "desc": "Inverted conditional at line 583: on_exit is not None",
       "killed": true
     },
     {
       "id": "mutant_05",
+      "strategy": "comparison",
+      "lineno": 583,
+      "desc": "Mutated comparison at line 583: 'on_exit is not None' -> 'on_exit is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "strategy": "condition",
+      "lineno": 584,
       "desc": "Inverted conditional at line 584: not callable(on_exit)",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "strategy": "condition",
+      "lineno": 585,
+      "desc": "Bypassed raise at line 585: 'raise TypeError('on_exit must be callable.')' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "strategy": "condition",
+      "lineno": 586,
+      "desc": "Skipped call statement at line 586: 'self._exit_stack.callback(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "strategy": "return_val",
+      "lineno": 587,
+      "desc": "Mutated return statement at line 587: 'return self._exit_stack.enter_context(context_manager)' -> 'return None'",
       "killed": true
     }
   ]

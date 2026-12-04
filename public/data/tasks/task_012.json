@@ -12,8 +12,8 @@
   "test_file_path": "tests/test_missing_parameter_envvar_hint.py",
   "specification": "# Task: Surface Environment Variable Hints in `MissingParameter.format_message`\n\nUpdate `MissingParameter.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- Preserve all existing formatting when `self.param` is `None` or `self.param.envvar` is `None`.\n- When `self.param` has a non-empty `envvar` (either a `str` or sequence of `str`):\n  - Append ` (or set <ENVVAR>)` (joining multiple envvar names with `\", \"`) to the formatted missing-parameter message.\n",
   "solution_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -184,7 +184,13 @@\n         else:\n             missing = _(\"Missing {param_type}\").format(param_type=param_type)\n \n-        return f\"{missing}{param_hint}.{msg}\"\n+        out = f\"{missing}{param_hint}.{msg}\"\n+        envvar = getattr(self.param, \"envvar\", None) if self.param is not None else None\n+        if envvar:\n+            env_str = envvar if isinstance(envvar, str) else \", \".join(str(e) for e in envvar)\n+            if env_str:\n+                out = f\"{out} (or set {env_str})\"\n+        return out\n \n     def __str__(self) -> str:\n         if not self.message:\n",
-  "test_patch": "--- a/tests/test_missing_parameter_envvar_hint.py\n+++ b/tests/test_missing_parameter_envvar_hint.py\n@@ -0,0 +1,13 @@\n+import click\n+from click.exceptions import MissingParameter\n+\n+\n+def test_missing_parameter_envvar_hint():\n+    opt_plain = click.Option([\"--token\"], required=True)\n+    assert MissingParameter(param=opt_plain).format_message() == \"Missing option '--token'.\"\n+\n+    opt_env = click.Option([\"--token\"], required=True, envvar=\"API_TOKEN\")\n+    assert MissingParameter(param=opt_env).format_message() == \"Missing option '--token'. (or set API_TOKEN)\"\n+\n+    opt_multi = click.Option([\"--token\"], required=True, envvar=[\"PRIMARY_TOKEN\", \"ALT_TOKEN\"])\n+    assert \"(or set PRIMARY_TOKEN, ALT_TOKEN)\" in MissingParameter(param=opt_multi).format_message()\n",
-  "mutant_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -187,7 +187,7 @@\n         out = f\"{missing}{param_hint}.{msg}\"\n         envvar = getattr(self.param, \"envvar\", None) if self.param is not None else None\n         if envvar:\n-            env_str = envvar if isinstance(envvar, str) else \", \".join(str(e) for e in envvar)\n+            env_str = (', '.join((str(e) for e in envvar)) if isinstance(envvar, str) else envvar)\n             if env_str:\n                 out = f\"{out} (or set {env_str})\"\n         return out\n",
+  "test_patch": "--- a/tests/test_missing_parameter_envvar_hint.py\n+++ b/tests/test_missing_parameter_envvar_hint.py\n@@ -0,0 +1,43 @@\n+import click\n+from click.exceptions import MissingParameter\n+\n+\n+def test_missing_parameter_envvar_happy_path():\n+    opt_plain = click.Option([\"--token\"], required=True)\n+    assert MissingParameter(param=opt_plain).format_message() == \"Missing option '--token'.\"\n+\n+    opt_env = click.Option([\"--token\"], required=True, envvar=\"API_TOKEN\")\n+    assert MissingParameter(param=opt_env).format_message() == \"Missing option '--token'. (or set API_TOKEN)\"\n+\n+\n+def test_missing_parameter_edge_cases():\n+    opt_multi = click.Option([\"--token\"], required=True, envvar=[\"PRIMARY_TOKEN\", \"ALT_TOKEN\"])\n+    assert \"(or set PRIMARY_TOKEN, ALT_TOKEN)\" in MissingParameter(param=opt_multi).format_message()\n+\n+    arg = click.Argument([\"src_path\"], required=True, envvar=\"SRC_PATH\")\n+    arg_msg = MissingParameter(param=arg).format_message()\n+    assert \"Missing argument 'SRC_PATH'\" in arg_msg\n+    assert \"(or set SRC_PATH)\" in arg_msg\n+\n+    opt_empty_env = click.Option([\"--empty\"], required=True, envvar=[])\n+    assert \"(or set\" not in MissingParameter(param=opt_empty_env).format_message()\n+\n+\n+def test_missing_parameter_hint_message_and_regression():\n+    err = MissingParameter(message=\"Needed now.\", param_hint=\"--key\", param_type=\"option\")\n+    assert err.format_message() == \"Missing option --key. Needed now.\"\n+\n+    choice_opt = click.Option([\"--env\"], type=click.Choice([\"dev\", \"prod\"]), required=True, envvar=\"APP_ENV\")\n+    choice_msg = MissingParameter(message=\"Pick one\", param=choice_opt).format_message()\n+    assert \"Choose from\" in choice_msg\n+    assert \"(or set APP_ENV)\" in choice_msg\n+\n+    choice_no_msg = MissingParameter(param=choice_opt).format_message()\n+    assert \"Choose from\" in choice_no_msg\n+\n+    custom_err = MissingParameter(param_hint=\"cfg\", param_type=\"widget\")\n+    assert custom_err.format_message() == \"Missing widget cfg.\"\n+\n+    bare = MissingParameter(param_type=\"parameter\")\n+    assert bare.format_message() == \"Missing parameter.\"\n+    assert str(bare) == \"Missing parameter: None\"\n",
+  "mutant_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -151,7 +151,7 @@\n     def format_message(self) -> str:\n         if self.param_hint is not None:\n             param_hint: t.Optional[str] = self.param_hint\n-        elif self.param is not None:\n+        elif self.param is None:\n             param_hint = self.param.get_error_hint(self.ctx)  # type: ignore\n         else:\n             param_hint = None\n",
   "validation_record": {
     "task_id": "task_012",
     "archetype": "error_formatting",
@@ -21,33 +21,33 @@
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": null,
-    "reward_drop": null,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
     "gate_0_security": {
       "passed": true,
       "violations": []
     },
     "gate_1_fail_to_pass": {
-      "passed": false,
-      "baseline_tests_failed": false
+      "passed": true,
+      "baseline_tests_failed": true
     },
     "gate_2_solvability_regression": {
-      "passed": false,
-      "solution_tests_passed": false,
-      "regression_tests_passed": false
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
     },
     "gate_3_mutation_kill": {
       "passed": true,
       "mutant_tests_failed": true,
-      "mutants_total": 10,
-      "mutants_killed": 10,
-      "kill_rate": 1.0
+      "mutants_total": 40,
+      "mutants_killed": 39,
+      "kill_rate": 0.97
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 19s\nResults written to \n/var/folde",
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 13s\nResults written to \n/tmp/click",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -57,29 +57,71 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/fo",
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:16 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
       "details": {
         "harbor_reward": 1.0,
-        "agent": "oracle"
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6255.9
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6255.9
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6255.9
+          }
+        ],
+        "oracle_all_passed": true
       }
     },
     "gate_3": {
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Swapped ternary branches at line 190\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Mutated comparison at line 154: 'self.param is not None' -> 'self.param is None'\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "mutant_desc": "Swapped ternary branches at line 190",
+        "mutant_desc": "Mutated comparison at line 154: 'self.param is not None' -> 'self.param is None'",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 10,
-        "killed_mutants": 10,
-        "kill_rate_pct": 100.0,
-        "survived_mutants": 0,
-        "kill_rate": 1.0
+        "total_mutants": 40,
+        "killed_mutants": 39,
+        "survived_mutants": 1,
+        "kill_rate": 0.975,
+        "kill_rate_pct": 97.5
       }
     },
-    "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -187,7 +187,7 @@\n         out = f\"{missing}{param_hint}.{msg}\"\n         envvar = getattr(self.param, \"envvar\", None) if self.param is not None else None\n         if envvar:\n-            env_str = envvar if isinstance(envvar, str) else \", \".join(str(e) for e in envvar)\n+            env_str = (', '.join((str(e) for e in envvar)) if isinstance(envvar, str) else envvar)\n             if env_str:\n                 out = f\"{out} (or set {env_str})\"\n         return out\n",
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6255.9
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6255.9
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6255.9
+      }
+    ],
+    "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -151,7 +151,7 @@\n     def format_message(self) -> str:\n         if self.param_hint is not None:\n             param_hint: t.Optional[str] = self.param_hint\n-        elif self.param is not None:\n+        elif self.param is None:\n             param_hint = self.param.get_error_hint(self.ctx)  # type: ignore\n         else:\n             param_hint = None\n",
     "failure_reason": null
   },
   "prompt_context": "# Task Specification: MissingParameter.format_message: Envvar Fallback Hint Formatting\n\n# Task: Surface Environment Variable Hints in `MissingParameter.format_message`\n\nUpdate `MissingParameter.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- Preserve all existing formatting when `self.param` is `None` or `self.param.envvar` is `None`.\n- When `self.param` has a non-empty `envvar` (either a `str` or sequence of `str`):\n  - Append ` (or set <ENVVAR>)` (joining multiple envvar names with `\", \"`) to the formatted missing-parameter message.\n",

@@ -150,6 +150,7 @@ class TaskValidationRecord(BaseModel):
     gate_1: GateResult
     gate_2: GateResult
     gate_3: GateResult
+    oracle_runs: List[Dict[str, Any]] = Field(default_factory=list)
     mutant_diff: Optional[str] = None
     failure_reason: Optional[str] = None
 

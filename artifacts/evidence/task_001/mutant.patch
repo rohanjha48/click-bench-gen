@@ -5,7 +5,7 @@
              self.fail(f"{value!r} is not a valid duration.", param, ctx)
          if isinstance(value, (int, float)):
 -            if value < 0:
-+            if value <= 0:
++            if not (value < 0):
                  self.fail(f"Duration {value!r} must be non-negative.", param, ctx)
              return float(value)
          if not isinstance(value, str) or not value.strip():

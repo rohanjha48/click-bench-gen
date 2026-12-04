@@ -1,19 +1,28 @@
 --- a/tests/test_context_lookup_default_hierarchy.py
 +++ b/tests/test_context_lookup_default_hierarchy.py
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +import click
 +
 +
-+def test_context_lookup_default_hierarchical():
-+    root = click.Context(
-+        click.Command("root"),
-+        default_map={"retries": 3, "token": lambda: "dyn-tok", "timeout": 30},
-+    )
-+    mid = click.Context(click.Command("mid"), parent=root, default_map={"timeout": None})
-+    leaf = click.Context(click.Command("leaf"), parent=mid, default_map={"retries": 5})
++def test_context_lookup_default_happy_path():
++    root = click.Context(click.Command("root"), default_map={"retries": 3, "mode": "fast"})
++    child = click.Context(click.Command("child"), parent=root, default_map={"retries": 7})
++    assert child.lookup_default("retries") == 7
++    assert child.lookup_default("mode") == "fast"
 +
-+    assert leaf.lookup_default("retries") == 5
++
++def test_context_lookup_default_edge_cases():
++    root = click.Context(click.Command("root"), default_map={"token": lambda: "dyn-tok", "timeout": 30})
++    mid = click.Context(click.Command("mid"), parent=root, default_map={"timeout": None})
++    leaf = click.Context(click.Command("leaf"), parent=mid, default_map=None)
++
 +    assert leaf.lookup_default("timeout") is None
 +    assert leaf.lookup_default("token") == "dyn-tok"
 +    assert callable(leaf.lookup_default("token", call=False))
++
++
++def test_context_lookup_default_missing_and_regression():
++    root = click.Context(click.Command("root"))
++    leaf = click.Context(click.Command("leaf"), parent=root, default_map={})
 +    assert leaf.lookup_default("missing") is None
++    assert root.lookup_default("missing") is None

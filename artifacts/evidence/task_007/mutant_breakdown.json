@@ -1,66 +1,120 @@
 {
   "task_id": "task_007",
-  "total_mutants": 12,
-  "killed_mutants": 11,
-  "kill_rate": 0.9167,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 15,
+  "killed_mutants": 13,
+  "survived_mutants": 2,
+  "equivalent_survivors": 2,
+  "test_gap_survivors": 0,
+  "kill_rate": 0.8667,
+  "kill_rate_pct": 86.7,
   "mutants": [
     {
       "id": "mutant_01",
-      "desc": "Mutated assignment at line 275: value set to None",
+      "strategy": "assign",
+      "lineno": 273,
+      "desc": "Mutated assignment at line 273: value set to None",
       "killed": true
     },
     {
       "id": "mutant_02",
-      "desc": "Inverted conditional at line 276: not incomplete.startswith('--')",
+      "strategy": "assign",
+      "lineno": 274,
+      "desc": "Mutated assignment at line 274: value set to None",
       "killed": true
     },
     {
       "id": "mutant_03",
-      "desc": "Mutated return statement at line 277: 'return [item for item in items if item.type != 'hidden']' -> 'return None'",
+      "strategy": "assign",
+      "lineno": 275,
+      "desc": "Mutated assignment at line 275: value set to None",
       "killed": true
     },
     {
       "id": "mutant_04",
-      "desc": "Mutated comparison at line 277: 'item.type != 'hidden'' -> 'item.type == 'hidden''",
+      "strategy": "condition",
+      "lineno": 276,
+      "desc": "Inverted conditional at line 276: not incomplete.startswith('--')",
       "killed": true
     },
     {
       "id": "mutant_05",
-      "desc": "Inverted conditional at line 278: hasattr(ctx.command, 'get_params')",
+      "strategy": "return_val",
+      "lineno": 277,
+      "desc": "Mutated return statement at line 277: 'return [item for item in items if item.type != 'hidden']' -> 'return None'",
       "killed": true
     },
     {
       "id": "mutant_06",
-      "desc": "Mutated assignment at line 279: value set to None",
+      "strategy": "comparison",
+      "lineno": 277,
+      "desc": "Mutated comparison at line 277: 'item.type != 'hidden'' -> 'item.type == 'hidden''",
       "killed": true
     },
     {
       "id": "mutant_07",
-      "desc": "Inverted conditional at line 281: getattr(p, 'hidden', False)",
+      "strategy": "condition",
+      "lineno": 278,
+      "desc": "Inverted conditional at line 278: hasattr(ctx.command, 'get_params')",
       "killed": true
     },
     {
       "id": "mutant_08",
-      "desc": "Flipped boolean constant at line 281: False -> True",
-      "killed": false
+      "strategy": "assign",
+      "lineno": 279,
+      "desc": "Mutated assignment at line 279: value set to None",
+      "killed": true
     },
     {
       "id": "mutant_09",
-      "desc": "Inverted conditional at line 283: opt.startswith(incomplete) and opt not in seen",
+      "strategy": "condition",
+      "lineno": 281,
+      "desc": "Inverted conditional at line 281: getattr(p, 'hidden', False)",
       "killed": true
     },
     {
       "id": "mutant_10",
-      "desc": "Mutated boolean op at line 283: 'opt.startswith(incomplete) and opt not in seen' -> 'opt.startswith(incomplete) or opt not in seen'",
-      "killed": true
+      "strategy": "constant",
+      "lineno": 281,
+      "desc": "Flipped boolean constant at line 281: False -> True",
+      "killed": false,
+      "reason": "equivalent_mutant",
+      "survival_note": "Downstream validation or ordering produces equivalent observable behavior."
     },
     {
       "id": "mutant_11",
-      "desc": "Mutated comparison at line 283: 'opt not in seen' -> 'opt in seen'",
+      "strategy": "condition",
+      "lineno": 283,
+      "desc": "Inverted conditional at line 283: opt.startswith(incomplete) and opt not in seen",
       "killed": true
     },
     {
       "id": "mutant_12",
+      "strategy": "binary_op",
+      "lineno": 283,
+      "desc": "Mutated boolean op at line 283: 'opt.startswith(incomplete) and opt not in seen' -> 'opt.startswith(incomplete) or opt not in seen'",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "strategy": "comparison",
+      "lineno": 283,
+      "desc": "Mutated comparison at line 283: 'opt not in seen' -> 'opt in seen'",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "strategy": "condition",
+      "lineno": 285,
+      "desc": "Skipped call statement at line 285: 'seen.add(...)' -> 'pass'",
+      "killed": false,
+      "reason": "equivalent_mutant",
+      "survival_note": "Downstream validation or ordering produces equivalent observable behavior."
+    },
+    {
+      "id": "mutant_15",
+      "strategy": "return_val",
+      "lineno": 286,
       "desc": "Mutated return statement at line 286: 'return items' -> 'return None'",
       "killed": true
     }

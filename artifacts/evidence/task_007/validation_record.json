@@ -1,0 +1,110 @@
+{
+  "task_id": "task_007",
+  "archetype": "shell_completion",
+  "difficulty": "tier_1_easy",
+  "passed_all_gates": true,
+  "gate1_nop_reward": 0.0,
+  "gate2_oracle_reward": 1.0,
+  "gate3_mutated_oracle_reward": 0.0,
+  "reward_drop": 1.0,
+  "gate_0_security": {
+    "passed": true,
+    "violations": []
+  },
+  "gate_1_fail_to_pass": {
+    "passed": true,
+    "baseline_tests_failed": true
+  },
+  "gate_2_solvability_regression": {
+    "passed": true,
+    "solution_tests_passed": true,
+    "regression_tests_passed": true
+  },
+  "gate_3_mutation_kill": {
+    "passed": true,
+    "mutant_tests_failed": true,
+    "mutants_total": 15,
+    "mutants_killed": 13,
+    "kill_rate": 0.87
+  },
+  "gate_1": {
+    "gate_name": "Gate 1: Harbor NOP Baseline",
+    "passed": true,
+    "exit_code": 0,
+    "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 13s\nResults written to \n/tmp/click",
+    "details": {
+      "harbor_reward": 0.0,
+      "agent": "nop"
+    }
+  },
+  "gate_2": {
+    "gate_name": "Gate 2: Harbor Oracle Solution",
+    "passed": true,
+    "exit_code": 0,
+    "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:17 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
+    "details": {
+      "harbor_reward": 1.0,
+      "agent": "oracle",
+      "oracle_repeats": 3,
+      "oracle_runs": [
+        {
+          "run": 1,
+          "reward": 1.0,
+          "passed": true,
+          "duration_ms": 6421.0
+        },
+        {
+          "run": 2,
+          "reward": 1.0,
+          "passed": true,
+          "duration_ms": 6421.0
+        },
+        {
+          "run": 3,
+          "reward": 1.0,
+          "passed": true,
+          "duration_ms": 6421.0
+        }
+      ],
+      "oracle_all_passed": true
+    }
+  },
+  "gate_3": {
+    "gate_name": "Gate 3: AST Mutation Kill",
+    "passed": true,
+    "exit_code": 0,
+    "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Mutated return statement at line 277: 'return [item for item in items if item.type != 'hidden']' -> 'return None'\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+    "details": {
+      "mutant_desc": "Mutated return statement at line 277: 'return [item for item in items if item.type != 'hidden']' -> 'return None'",
+      "harbor_reward": 0.0,
+      "reward_drop": 1.0,
+      "total_mutants": 15,
+      "killed_mutants": 13,
+      "survived_mutants": 2,
+      "kill_rate": 0.8667,
+      "kill_rate_pct": 86.7
+    }
+  },
+  "oracle_runs": [
+    {
+      "run": 1,
+      "reward": 1.0,
+      "passed": true,
+      "duration_ms": 6421.0
+    },
+    {
+      "run": 2,
+      "reward": 1.0,
+      "passed": true,
+      "duration_ms": 6421.0
+    },
+    {
+      "run": 3,
+      "reward": 1.0,
+      "passed": true,
+      "duration_ms": 6421.0
+    }
+  ],
+  "mutant_diff": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -274,7 +274,7 @@\n         obj, incomplete = _resolve_incomplete(ctx, args, incomplete)\n         items = obj.shell_complete(ctx, incomplete)\n         if not incomplete.startswith(\"--\"):\n-            return [item for item in items if item.type != \"hidden\"]\n+            return None\n         if hasattr(ctx.command, \"get_params\"):\n             seen = {i.value for i in items}\n             for p in ctx.command.get_params(ctx):\n",
+  "failure_reason": null
+}

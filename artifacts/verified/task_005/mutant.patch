@@ -1,0 +1,11 @@
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -667,7 +667,7 @@
+         """
+         node: t.Optional["Context"] = self
+         while node is not None:
+-            if node.default_map is not None and name in node.default_map:
++            if not (node.default_map is not None and name in node.default_map):
+                 value = node.default_map[name]
+                 if call and callable(value):
+                     return value()

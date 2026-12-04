@@ -1,11 +1,11 @@
 --- a/tests/test_key_value_param_type.py
 +++ b/tests/test_key_value_param_type.py
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,37 @@
 +import pytest
 +import click
 +
 +
-+def test_key_value_param_type_parsing_and_validation():
++def test_key_value_param_type_happy_path():
 +    from click.types import KeyValueParamType
 +
 +    kv = KeyValueParamType()
@@ -13,13 +13,28 @@
 +    assert kv.convert("env=prod", None, None) == ("env", "prod")
 +    assert kv.convert(" url = https://x.test?a=1 ", None, None) == ("url", " https://x.test?a=1 ")
 +    assert kv.convert(("host", "localhost"), None, None) == ("host", "localhost")
-+    assert kv.to_info_dict()["sep"] == "="
-+    assert kv.to_info_dict()["allow_empty_value"] is False
++    info = kv.to_info_dict()
++    assert info["sep"] == "="
++    assert info["allow_empty_value"] is False
 +
-+    for bad in ("no_sep", "=val", "   =val", "key=", ("", "v"), ("k", "")):
-+        with pytest.raises(click.BadParameter):
-+            kv.convert(bad, None, None)
++
++def test_key_value_param_type_edge_cases():
++    from click.types import KeyValueParamType
 +
 +    kv_colon = KeyValueParamType(sep=":", allow_empty_value=True)
 +    assert kv_colon.convert("flag:", None, None) == ("flag", "")
 +    assert kv_colon.convert("k:a:b", None, None) == ("k", "a:b")
++    assert kv_colon.convert((" key ", ""), None, None) == ("key", "")
++    assert kv_colon.to_info_dict()["allow_empty_value"] is True
++
++
++def test_key_value_param_type_error_and_regression_cases():
++    from click.types import KeyValueParamType
++
++    with pytest.raises(ValueError):
++        KeyValueParamType(sep="")
++
++    kv = KeyValueParamType()
++    for bad in ("no_sep", "=val", "   =val", "key=", ("", "v"), ("   ", "v"), ("k", ""), ("only_one",), 123, None):
++        with pytest.raises(click.BadParameter):
++            kv.convert(bad, None, None)

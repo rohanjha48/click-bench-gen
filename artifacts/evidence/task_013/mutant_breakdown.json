@@ -1,47 +1,126 @@
 {
   "task_id": "task_013",
-  "total_mutants": 8,
-  "killed_mutants": 7,
-  "kill_rate": 0.875,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 16,
+  "killed_mutants": 15,
+  "survived_mutants": 1,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 1,
+  "kill_rate": 0.9375,
+  "kill_rate_pct": 93.8,
   "mutants": [
     {
       "id": "mutant_01",
-      "desc": "Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)",
+      "strategy": "assign",
+      "lineno": 2396,
+      "desc": "Mutated assignment at line 2396: value set to None",
       "killed": true
     },
     {
       "id": "mutant_02",
-      "desc": "Mutated boolean op at line 2407: 'ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)' -> 'ctx.meta.get('click.track_callbacks') or self.callback is not None or (not ctx.resilient_parsing)'",
+      "strategy": "condition",
+      "lineno": 2397,
+      "desc": "Skipped call statement at line 2397: 'ctx.set_parameter_source(...)' -> 'pass'",
       "killed": true
     },
     {
       "id": "mutant_03",
-      "desc": "Mutated comparison at line 2407: 'self.callback is not None' -> 'self.callback is None'",
+      "strategy": "assign",
+      "lineno": 2400,
+      "desc": "Mutated assignment at line 2400: value set to None",
       "killed": true
     },
     {
       "id": "mutant_04",
-      "desc": "Removed negation at line 2407: 'not ctx.resilient_parsing' -> 'ctx.resilient_parsing'",
+      "strategy": "condition",
+      "lineno": 2402,
+      "desc": "Inverted conditional at line 2402: not ctx.resilient_parsing",
       "killed": true
     },
     {
       "id": "mutant_05",
-      "desc": "Mutated assignment at line 2408: value set to None",
+      "strategy": "condition",
+      "lineno": 2403,
+      "desc": "Bypassed raise at line 2403: 'raise' -> 'pass'",
       "killed": true
     },
     {
       "id": "mutant_06",
-      "desc": "Inverted conditional at line 2409: isinstance(trace, list) and self.name is not None",
+      "strategy": "condition",
+      "lineno": 2407,
+      "desc": "Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)",
       "killed": true
     },
     {
       "id": "mutant_07",
-      "desc": "Mutated boolean op at line 2409: 'isinstance(trace, list) and self.name is not None' -> 'isinstance(trace, list) or self.name is not None'",
-      "killed": false
+      "strategy": "binary_op",
+      "lineno": 2407,
+      "desc": "Mutated boolean op at line 2407: 'ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)' -> 'ctx.meta.get('click.track_callbacks') or self.callback is not None or (not ctx.resilient_parsing)'",
+      "killed": true
     },
     {
       "id": "mutant_08",
+      "strategy": "comparison",
+      "lineno": 2407,
+      "desc": "Mutated comparison at line 2407: 'self.callback is not None' -> 'self.callback is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "strategy": "condition",
+      "lineno": 2407,
+      "desc": "Removed negation at line 2407: 'not ctx.resilient_parsing' -> 'ctx.resilient_parsing'",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "strategy": "assign",
+      "lineno": 2408,
+      "desc": "Mutated assignment at line 2408: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "strategy": "condition",
+      "lineno": 2409,
+      "desc": "Inverted conditional at line 2409: isinstance(trace, list) and self.name is not None",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "strategy": "binary_op",
+      "lineno": 2409,
+      "desc": "Mutated boolean op at line 2409: 'isinstance(trace, list) and self.name is not None' -> 'isinstance(trace, list) or self.name is not None'",
+      "killed": false,
+      "reason": "test_gap",
+      "survival_note": "Non-equivalent binary_op mutant survived; add assertions covering this branch."
+    },
+    {
+      "id": "mutant_13",
+      "strategy": "comparison",
+      "lineno": 2409,
       "desc": "Mutated comparison at line 2409: 'self.name is not None' -> 'self.name is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "strategy": "condition",
+      "lineno": 2412,
+      "desc": "Inverted conditional at line 2412: self.expose_value",
+      "killed": true
+    },
+    {
+      "id": "mutant_15",
+      "strategy": "assign",
+      "lineno": 2413,
+      "desc": "Mutated assignment at line 2413: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "strategy": "return_val",
+      "lineno": 2415,
+      "desc": "Mutated return statement at line 2415: 'return (value, args)' -> 'return None'",
       "killed": true
     }
   ]

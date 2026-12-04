@@ -1,0 +1,32 @@
+patching file tests/test_duration_param_type.py
+FFF..................................................................... [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 85%]
+....................................                                     [100%]
+=================================== FAILURES ===================================
+_____________________ test_duration_param_type_happy_path ______________________
+
+    def test_duration_param_type_happy_path():
+>       from click.types import DurationParamType
+E       ImportError: cannot import name 'DurationParamType' from 'click.types' (/app/src/click/types.py)
+
+tests/test_duration_param_type.py:7: ImportError
+_____________________ test_duration_param_type_edge_cases ______________________
+
+    def test_duration_param_type_edge_cases():
+>       from click.types import DurationParamType
+E       ImportError: cannot import name 'DurationParamType' from 'click.types' (/app/src/click/types.py)
+
+tests/test_duration_param_type.py:19: ImportError
+_____________ test_duration_param_type_error_and_regression_cases ______________
+
+    def test_duration_param_type_error_and_regression_cases():
+>       from click.types import DurationParamType
+E       ImportError: cannot import name 'DurationParamType' from 'click.types' (/app/src/click/types.py)
+
+tests/test_duration_param_type.py:39: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_duration_param_type.py::test_duration_param_type_happy_path
+FAILED tests/test_duration_param_type.py::test_duration_param_type_edge_cases
+FAILED tests/test_duration_param_type.py::test_duration_param_type_error_and_regression_cases
+3 failed, 249 passed in 0.15s

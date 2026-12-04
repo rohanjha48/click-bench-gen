@@ -1,22 +1,96 @@
 {
   "task_id": "task_011",
-  "total_mutants": 3,
-  "killed_mutants": 3,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 12,
+  "killed_mutants": 12,
+  "survived_mutants": 0,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 0,
   "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
   "mutants": [
     {
       "id": "mutant_01",
-      "desc": "Mutated assignment at line 222: value set to None",
+      "strategy": "condition",
+      "lineno": 211,
+      "desc": "Inverted conditional at line 211: message is None",
       "killed": true
     },
     {
       "id": "mutant_02",
-      "desc": "Mutated assignment at line 223: value set to None",
+      "strategy": "comparison",
+      "lineno": 211,
+      "desc": "Mutated comparison at line 211: 'message is None' -> 'message is not None'",
       "killed": true
     },
     {
       "id": "mutant_03",
+      "strategy": "assign",
+      "lineno": 212,
+      "desc": "Mutated assignment at line 212: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "strategy": "condition",
+      "lineno": 214,
+      "desc": "Skipped call statement at line 214: 'super().__init__(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "strategy": "assign",
+      "lineno": 215,
+      "desc": "Mutated assignment at line 215: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "strategy": "assign",
+      "lineno": 216,
+      "desc": "Mutated assignment at line 216: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "strategy": "condition",
+      "lineno": 219,
+      "desc": "Inverted conditional at line 219: not self.possibilities",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "strategy": "return_val",
+      "lineno": 220,
+      "desc": "Mutated return statement at line 220: 'return self.message' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "strategy": "assign",
+      "lineno": 222,
+      "desc": "Mutated assignment at line 222: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "strategy": "assign",
+      "lineno": 223,
+      "desc": "Mutated assignment at line 223: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "strategy": "assign",
+      "lineno": 224,
       "desc": "Mutated assignment at line 224: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "strategy": "return_val",
+      "lineno": 229,
+      "desc": "Mutated return statement at line 229: 'return f'{self.message} {suggest}'' -> 'return None'",
       "killed": true
     }
   ]

@@ -1,22 +1,22 @@
 patching file tests/test_group_invoke_result_callback.py
-F....................................................................... [ 30%]
-........................................................................ [ 61%]
+FF...................................................................... [ 30%]
+........................................................................ [ 60%]
 ........................................................................ [ 91%]
-...................                                                      [100%]
+.....................                                                    [100%]
 =================================== FAILURES ===================================
-______________ test_group_invoke_chain_and_single_result_callback ______________
+______________________ test_group_invoke_chain_happy_path ______________________
 
-    def test_group_invoke_chain_and_single_result_callback():
-        captured = []
+    def test_group_invoke_chain_happy_path():
+        group_hits = []
     
         @click.group(chain=True)
-        def chained():
-            pass
+        @click.option("--tag", default="v1")
+        def chained(tag):
+            group_hits.append(f"group:{tag}")
     
         @chained.result_callback()
-        def process_chain(results):
-            captured.append(list(results))
-            return results
+        def process_chain(results, tag):
+            return [f"{tag}:{r}" for r in results]
     
         @chained.command()
         def step_a():
@@ -29,15 +29,47 @@ ______________ test_group_invoke_chain_and_single_result_callback ______________
         ctx = click.Context(chained)
         ctx.meta["click.filter_none_results"] = True
         with ctx:
-            chained.parse_args(ctx, ["step-a", "step-none"])
+            chained.parse_args(ctx, ["--tag", "x", "step-a", "step-none"])
             rv = chained.invoke(ctx)
->           assert rv == ["A"]
-E           AssertionError: assert ['A', None] == ['A']
+>           assert rv == ["x:A"]
+E           AssertionError: assert ['x:A', 'x:None'] == ['x:A']
 E             
-E             Left contains one more item: None
+E             Left contains one more item: 'x:None'
 E             Use -v to get more diff
 
-tests/test_group_invoke_result_callback.py:29: AssertionError
+tests/test_group_invoke_result_callback.py:30: AssertionError
+_____________ test_group_invoke_single_and_invoke_without_command ______________
+
+    def test_group_invoke_single_and_invoke_without_command():
+        single_hits = []
+    
+        @click.group(invoke_without_command=True)
+        def single():
+            single_hits.append("body")
+            return "base"
+    
+        @single.result_callback()
+        def process_single(res):
+            return f"got:{res}"
+    
+        @single.command()
+        def ping():
+            return None
+    
+        @single.command()
+        def pong():
+            return "ok"
+    
+        ctx_empty = click.Context(single)
+        ctx_empty.meta["click.filter_none_results"] = True
+        with ctx_empty:
+            single.parse_args(ctx_empty, [])
+            assert single.invoke(ctx_empty) == "got:base"
+>           assert ctx_empty.meta["click.last_result_count"] == 1
+E           KeyError: 'click.last_result_count'
+
+tests/test_group_invoke_result_callback.py:70: KeyError
 =========================== short test summary info ============================
-FAILED tests/test_group_invoke_result_callback.py::test_group_invoke_chain_and_single_result_callback
-1 failed, 234 passed in 0.14s
+FAILED tests/test_group_invoke_result_callback.py::test_group_invoke_chain_happy_path
+FAILED tests/test_group_invoke_result_callback.py::test_group_invoke_single_and_invoke_without_command
+2 failed, 235 passed in 0.20s

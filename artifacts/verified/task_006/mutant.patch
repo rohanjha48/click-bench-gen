@@ -1,0 +1,11 @@
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -578,7 +578,7 @@
+ 
+         .. versionadded:: 8.0
+         """
+-        if not (hasattr(context_manager, "__enter__") and hasattr(context_manager, "__exit__")):
++        if not ((hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__'))):
+             raise TypeError("context_manager must implement __enter__ and __exit__.")
+         if on_exit is not None:
+             if not callable(on_exit):

@@ -12,8 +12,8 @@
   "test_file_path": "tests/test_context_with_resource_hook.py",
   "specification": "# Task: Context-Manager Protocol Guard & `on_exit` Hook in `Context.with_resource`\n\nEnhance `Context.with_resource` (`src/click/core.py`).\n\n## Behavioral Contract\n- Accept an optional keyword-only `on_exit: t.Optional[t.Callable[[], t.Any]] = None` parameter.\n- Validate that `context_manager` implements both `__enter__` and `__exit__`; raise `TypeError` with a descriptive message if not.\n- If `on_exit` is provided, validate that it is callable (raise `TypeError` otherwise) and register it on `self._exit_stack` BEFORE entering `context_manager`, so teardown executes `context_manager.__exit__` first and `on_exit()` second (LIFO).\n- Return the value from `context_manager.__enter__()`.\n",
   "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -546,7 +546,12 @@\n             width=self.terminal_width, max_width=self.max_content_width\n         )\n \n-    def with_resource(self, context_manager: t.ContextManager[V]) -> V:\n+    def with_resource(\n+        self,\n+        context_manager: t.ContextManager[V],\n+        *,\n+        on_exit: t.Optional[t.Callable[[], t.Any]] = None,\n+    ) -> V:\n         \"\"\"Register a resource as if it were used in a ``with``\n         statement. The resource will be cleaned up when the context is\n         popped.\n@@ -573,6 +578,12 @@\n \n         .. versionadded:: 8.0\n         \"\"\"\n+        if not (hasattr(context_manager, \"__enter__\") and hasattr(context_manager, \"__exit__\")):\n+            raise TypeError(\"context_manager must implement __enter__ and __exit__.\")\n+        if on_exit is not None:\n+            if not callable(on_exit):\n+                raise TypeError(\"on_exit must be callable.\")\n+            self._exit_stack.callback(on_exit)\n         return self._exit_stack.enter_context(context_manager)\n \n     def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:\n",
-  "test_patch": "--- a/tests/test_context_with_resource_hook.py\n+++ b/tests/test_context_with_resource_hook.py\n@@ -0,0 +1,37 @@\n+import pytest\n+import click\n+\n+\n+def test_context_with_resource_validation_and_lifo():\n+    events = []\n+\n+    class DummyRes:\n+        def __enter__(self):\n+            events.append(\"enter\")\n+            return \"handle\"\n+\n+        def __exit__(self, exc_type, exc, tb):\n+            events.append(\"exit\")\n+\n+    ctx = click.Context(click.Command(\"run\"))\n+    with ctx:\n+        res = ctx.with_resource(DummyRes(), on_exit=lambda: events.append(\"on_exit\"))\n+        assert res == \"handle\"\n+        assert events == [\"enter\"]\n+\n+    assert events == [\"enter\", \"exit\", \"on_exit\"]\n+\n+    class EnterOnly:\n+        def __enter__(self):\n+            return \"bad\"\n+\n+    leaked = []\n+    ctx2 = click.Context(click.Command(\"run2\"))\n+    with pytest.raises(TypeError):\n+        ctx2.with_resource(\"not_a_cm\")  # type: ignore[arg-type]\n+    with pytest.raises(TypeError):\n+        ctx2.with_resource(EnterOnly(), on_exit=lambda: leaked.append(1))  # type: ignore[arg-type]\n+    with pytest.raises(TypeError):\n+        ctx2.with_resource(DummyRes(), on_exit=\"not_callable\")  # type: ignore[arg-type]\n+    ctx2.close()\n+    assert leaked == []\n",
-  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -578,7 +578,7 @@\n \n         .. versionadded:: 8.0\n         \"\"\"\n-        if not (hasattr(context_manager, \"__enter__\") and hasattr(context_manager, \"__exit__\")):\n+        if hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'):\n             raise TypeError(\"context_manager must implement __enter__ and __exit__.\")\n         if on_exit is not None:\n             if not callable(on_exit):\n",
+  "test_patch": "--- a/tests/test_context_with_resource_hook.py\n+++ b/tests/test_context_with_resource_hook.py\n@@ -0,0 +1,63 @@\n+import pytest\n+import click\n+\n+\n+def test_context_with_resource_happy_path():\n+    events = []\n+\n+    class DummyRes:\n+        def __enter__(self):\n+            events.append(\"enter\")\n+            return \"handle\"\n+\n+        def __exit__(self, exc_type, exc, tb):\n+            events.append(\"exit\")\n+\n+    ctx = click.Context(click.Command(\"run\"))\n+    with ctx:\n+        res = ctx.with_resource(DummyRes(), on_exit=lambda: events.append(\"on_exit\"))\n+        assert res == \"handle\"\n+        assert events == [\"enter\"]\n+\n+    assert events == [\"enter\", \"exit\", \"on_exit\"]\n+\n+\n+def test_context_with_resource_without_on_exit():\n+    events = []\n+\n+    class SimpleRes:\n+        def __enter__(self):\n+            events.append(\"enter\")\n+            return 123\n+\n+        def __exit__(self, exc_type, exc, tb):\n+            events.append(\"exit\")\n+\n+    ctx = click.Context(click.Command(\"run\"))\n+    with ctx:\n+        assert ctx.with_resource(SimpleRes()) == 123\n+    assert events == [\"enter\", \"exit\"]\n+\n+\n+def test_context_with_resource_error_cases():\n+    class DummyRes:\n+        def __enter__(self):\n+            return \"ok\"\n+\n+        def __exit__(self, exc_type, exc, tb):\n+            return None\n+\n+    class EnterOnly:\n+        def __enter__(self):\n+            return \"bad\"\n+\n+    leaked = []\n+    ctx = click.Context(click.Command(\"run\"))\n+    with pytest.raises(TypeError):\n+        ctx.with_resource(\"not_a_cm\")  # type: ignore[arg-type]\n+    with pytest.raises(TypeError):\n+        ctx.with_resource(EnterOnly(), on_exit=lambda: leaked.append(1))  # type: ignore[arg-type]\n+    with pytest.raises(TypeError):\n+        ctx.with_resource(DummyRes(), on_exit=\"not_callable\")  # type: ignore[arg-type]\n+    ctx.close()\n+    assert leaked == []\n",
+  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -578,7 +578,7 @@\n \n         .. versionadded:: 8.0\n         \"\"\"\n-        if not (hasattr(context_manager, \"__enter__\") and hasattr(context_manager, \"__exit__\")):\n+        if not ((hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__'))):\n             raise TypeError(\"context_manager must implement __enter__ and __exit__.\")\n         if on_exit is not None:\n             if not callable(on_exit):\n",
   "validation_record": {
     "task_id": "task_006",
     "archetype": "context_passing",
@@ -21,33 +21,33 @@
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": null,
-    "reward_drop": null,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
     "gate_0_security": {
       "passed": true,
       "violations": []
     },
     "gate_1_fail_to_pass": {
-      "passed": false,
-      "baseline_tests_failed": false
+      "passed": true,
+      "baseline_tests_failed": true
     },
     "gate_2_solvability_regression": {
-      "passed": false,
-      "solution_tests_passed": false,
-      "regression_tests_passed": false
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
     },
     "gate_3_mutation_kill": {
       "passed": true,
       "mutant_tests_failed": true,
-      "mutants_total": 5,
-      "mutants_killed": 5,
+      "mutants_total": 9,
+      "mutants_killed": 9,
       "kill_rate": 1.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/folde",
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/tmp/click",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -57,29 +57,71 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/fo",
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:17 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
       "details": {
         "harbor_reward": 1.0,
-        "agent": "oracle"
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6488.9
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6488.9
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6488.9
+          }
+        ],
+        "oracle_all_passed": true
       }
     },
     "gate_3": {
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 581: not (hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'))\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Mutated boolean op at line 581: 'hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__')' -> 'hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__')'\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "mutant_desc": "Inverted conditional at line 581: not (hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'))",
+        "mutant_desc": "Mutated boolean op at line 581: 'hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__')' -> 'hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__')'",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 5,
-        "killed_mutants": 5,
-        "kill_rate_pct": 100.0,
+        "total_mutants": 9,
+        "killed_mutants": 9,
         "survived_mutants": 0,
-        "kill_rate": 1.0
+        "kill_rate": 1.0,
+        "kill_rate_pct": 100.0
       }
     },
-    "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -578,7 +578,7 @@\n \n         .. versionadded:: 8.0\n         \"\"\"\n-        if not (hasattr(context_manager, \"__enter__\") and hasattr(context_manager, \"__exit__\")):\n+        if hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'):\n             raise TypeError(\"context_manager must implement __enter__ and __exit__.\")\n         if on_exit is not None:\n             if not callable(on_exit):\n",
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6488.9
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6488.9
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6488.9
+      }
+    ],
+    "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -578,7 +578,7 @@\n \n         .. versionadded:: 8.0\n         \"\"\"\n-        if not (hasattr(context_manager, \"__enter__\") and hasattr(context_manager, \"__exit__\")):\n+        if not ((hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__'))):\n             raise TypeError(\"context_manager must implement __enter__ and __exit__.\")\n         if on_exit is not None:\n             if not callable(on_exit):\n",
     "failure_reason": null
   },
   "prompt_context": "# Task Specification: Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook\n\n# Task: Context-Manager Protocol Guard & `on_exit` Hook in `Context.with_resource`\n\nEnhance `Context.with_resource` (`src/click/core.py`).\n\n## Behavioral Contract\n- Accept an optional keyword-only `on_exit: t.Optional[t.Callable[[], t.Any]] = None` parameter.\n- Validate that `context_manager` implements both `__enter__` and `__exit__`; raise `TypeError` with a descriptive message if not.\n- If `on_exit` is provided, validate that it is callable (raise `TypeError` otherwise) and register it on `self._exit_stack` BEFORE entering `context_manager`, so teardown executes `context_manager.__exit__` first and `on_exit()` second (LIFO).\n- Return the value from `context_manager.__enter__()`.\n",

@@ -1,0 +1,11 @@
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -226,7 +226,7 @@
+             "(Possible options: {possibilities})",
+             len(unique_sorted),
+         ).format(possibility=possibility_str, possibilities=possibility_str)
+-        return f"{self.message} {suggest}"
++        return None
+ 
+ 
+ class BadOptionUsage(UsageError):

@@ -1,0 +1,39 @@
+patching file tests/test_choice_prefix_match.py
+FFF..................................................................... [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 85%]
+....................................                                     [100%]
+=================================== FAILURES ===================================
+________________________ test_choice_prefix_happy_path _________________________
+
+    def test_choice_prefix_happy_path():
+        runner = CliRunner()
+    
+        @click.command()
+>       @click.option("--mode", type=click.Choice(["deploy", "describe", "status"], case_sensitive=False, prefix_match=True))
+E       TypeError: Choice.__init__() got an unexpected keyword argument 'prefix_match'
+
+tests/test_choice_prefix_match.py:10: TypeError
+________________________ test_choice_prefix_edge_cases _________________________
+
+    def test_choice_prefix_edge_cases():
+        @click.command()
+>       @click.option("--action", type=click.Choice(["Build-All", "Clean"], case_sensitive=True, prefix_match=True))
+E       TypeError: Choice.__init__() got an unexpected keyword argument 'prefix_match'
+
+tests/test_choice_prefix_match.py:24: TypeError
+________________ test_choice_prefix_error_and_regression_cases _________________
+
+    def test_choice_prefix_error_and_regression_cases():
+        runner = CliRunner()
+    
+        @click.command()
+>       @click.option("--mode", type=click.Choice(["deploy", "describe", "status"], case_sensitive=False, prefix_match=True))
+E       TypeError: Choice.__init__() got an unexpected keyword argument 'prefix_match'
+
+tests/test_choice_prefix_match.py:39: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_choice_prefix_match.py::test_choice_prefix_happy_path - Typ...
+FAILED tests/test_choice_prefix_match.py::test_choice_prefix_edge_cases - Typ...
+FAILED tests/test_choice_prefix_match.py::test_choice_prefix_error_and_regression_cases
+3 failed, 249 passed in 0.15s

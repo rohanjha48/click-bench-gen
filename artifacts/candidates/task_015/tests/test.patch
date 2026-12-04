@@ -1,20 +1,21 @@
 --- a/tests/test_group_invoke_result_callback.py
 +++ b/tests/test_group_invoke_result_callback.py
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,99 @@
++import pytest
 +import click
 +
 +
-+def test_group_invoke_chain_and_single_result_callback():
-+    captured = []
++def test_group_invoke_chain_happy_path():
++    group_hits = []
 +
 +    @click.group(chain=True)
-+    def chained():
-+        pass
++    @click.option("--tag", default="v1")
++    def chained(tag):
++        group_hits.append(f"group:{tag}")
 +
 +    @chained.result_callback()
-+    def process_chain(results):
-+        captured.append(list(results))
-+        return results
++    def process_chain(results, tag):
++        return [f"{tag}:{r}" for r in results]
 +
 +    @chained.command()
 +    def step_a():
@@ -27,14 +28,30 @@
 +    ctx = click.Context(chained)
 +    ctx.meta["click.filter_none_results"] = True
 +    with ctx:
-+        chained.parse_args(ctx, ["step-a", "step-none"])
++        chained.parse_args(ctx, ["--tag", "x", "step-a", "step-none"])
 +        rv = chained.invoke(ctx)
-+        assert rv == ["A"]
++        assert rv == ["x:A"]
 +        assert ctx.meta["click.last_result_count"] == 1
++        assert group_hits == ["group:x"]
++        assert ctx.invoked_subcommand == "*"
++        assert ctx.args == []
 +
-+    @click.group()
++    ctx_keep = click.Context(chained)
++    with ctx_keep:
++        chained.parse_args(ctx_keep, ["step-a", "step-none"])
++        rv_keep = chained.invoke(ctx_keep)
++        assert len(rv_keep) == 2
++        assert ctx_keep.meta["click.last_result_count"] == 2
++        assert ctx_keep.protected_args == []
++
++
++def test_group_invoke_single_and_invoke_without_command():
++    single_hits = []
++
++    @click.group(invoke_without_command=True)
 +    def single():
-+        pass
++        single_hits.append("body")
++        return "base"
 +
 +    @single.result_callback()
 +    def process_single(res):
@@ -48,14 +65,38 @@
 +    def pong():
 +        return "ok"
 +
++    ctx_empty = click.Context(single)
++    ctx_empty.meta["click.filter_none_results"] = True
++    with ctx_empty:
++        single.parse_args(ctx_empty, [])
++        assert single.invoke(ctx_empty) == "got:base"
++        assert ctx_empty.meta["click.last_result_count"] == 1
++
 +    ctx_s = click.Context(single)
++    ctx_s.meta["click.filter_none_results"] = True
 +    with ctx_s:
 +        single.parse_args(ctx_s, ["ping"])
 +        assert single.invoke(ctx_s) == "got:None"
 +        assert ctx_s.meta["click.last_result_count"] == 0
++        assert "body" in single_hits
 +
 +    ctx_s2 = click.Context(single)
 +    with ctx_s2:
 +        single.parse_args(ctx_s2, ["pong"])
 +        assert single.invoke(ctx_s2) == "got:ok"
 +        assert ctx_s2.meta["click.last_result_count"] == 1
++
++
++def test_group_invoke_missing_subcommand_error():
++    @click.group()
++    def strict():
++        pass
++
++    @strict.command()
++    def ok():
++        return "ok"
++
++    ctx = click.Context(strict)
++    ctx.protected_args = []
++    with pytest.raises(click.UsageError):
++        strict.invoke(ctx)

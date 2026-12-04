@@ -1,11 +1,11 @@
 --- a/tests/test_context_call_on_close_args.py
 +++ b/tests/test_context_call_on_close_args.py
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,33 @@
 +import pytest
 +import click
 +
 +
-+def test_call_on_close_validation_and_args():
++def test_call_on_close_happy_path_and_args():
 +    closed = []
 +
 +    def cleanup(name, *, force=False):
@@ -20,6 +20,17 @@
 +
 +    assert closed == [("cache", False), ("db", True)]
 +
++
++def test_call_on_close_edge_case_zero_extra_args():
++    hits = []
++    ctx = click.Context(click.Command("run"))
++    with ctx:
++        ret = ctx.call_on_close(lambda: hits.append("done"))
++        assert callable(ret)
++    assert hits == ["done"]
++
++
++def test_call_on_close_error_non_callable():
 +    ctx2 = click.Context(click.Command("run2"))
 +    with pytest.raises(TypeError):
-+        ctx2.call_on_close("not_callable")  # type: ignore[arg-type]
++        ctx2.call_on_close("not_callable", 1, force=True)  # type: ignore[arg-type]

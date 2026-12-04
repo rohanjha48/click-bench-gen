@@ -1,26 +1,39 @@
 {
   "task_id": "task_008",
+  "scope": "enclosing_function_and_compact_class",
   "total_mutants": 4,
   "killed_mutants": 4,
+  "survived_mutants": 0,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 0,
   "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
   "mutants": [
     {
       "id": "mutant_01",
+      "strategy": "assign",
+      "lineno": 347,
       "desc": "Mutated assignment at line 347: value set to None",
       "killed": true
     },
     {
       "id": "mutant_02",
+      "strategy": "condition",
+      "lineno": 348,
       "desc": "Inverted conditional at line 348: not getattr(item, 'raw', None)",
       "killed": true
     },
     {
       "id": "mutant_03",
+      "strategy": "assign",
+      "lineno": 349,
       "desc": "Mutated assignment at line 349: value set to None",
       "killed": true
     },
     {
       "id": "mutant_04",
+      "strategy": "return_val",
+      "lineno": 350,
       "desc": "Mutated return statement at line 350: 'return f'{item.type},{val}'' -> 'return None'",
       "killed": true
     }

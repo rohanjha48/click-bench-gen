@@ -73,11 +73,14 @@ def main() -> int:
         k_rate = float(mb["kill_rate"])
         if t_mut <= 0 or k_rate < 0.85:
             errors.append(f"{tid} mutant kill rate {k_rate:.3f} below 0.85 threshold")
+        for m_row in mb.get("mutants", []):
+            if not m_row.get("killed") and m_row.get("reason") not in ("equivalent_mutant", "test_gap"):
+                errors.append(f"{tid} survivor {m_row.get('id')} missing valid reason in mutant_breakdown.json")
         total_muts += t_mut
         killed_muts += k_mut
         per_task_stats[tid] = (k_mut, t_mut, round(100.0 * k_mut / t_mut, 1))
 
-        # Check validation_record.json gate_3 matches mutant_breakdown.json
+        # Check validation_record.json gate_3 matches mutant_breakdown.json & 3x oracle runs passed
         for vr_dir in (root / "artifacts" / "verified" / tid, root / "artifacts" / "candidates" / tid):
             vr_file = vr_dir / "validation_record.json"
             if not vr_file.is_file():
@@ -87,6 +90,9 @@ def main() -> int:
             g3d = (vr.get("gate_3") or {}).get("details") or {}
             if g3d.get("total_mutants") != t_mut or g3d.get("killed_mutants") != k_mut:
                 errors.append(f"{vr_file} gate_3 {g3d.get('killed_mutants')}/{g3d.get('total_mutants')} != {k_mut}/{t_mut}")
+            o_runs = vr.get("oracle_runs") or []
+            if len(o_runs) != 3 or not all(r.get("passed") and r.get("reward") == 1.0 for r in o_runs):
+                errors.append(f"{vr_file} expected 3x passing oracle_runs, got {o_runs}")
 
     agg_pct = round(100.0 * killed_muts / total_muts, 1) if total_muts else 0.0
 

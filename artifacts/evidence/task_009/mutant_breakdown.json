@@ -1,53 +1,148 @@
 {
   "task_id": "task_009",
-  "total_mutants": 9,
-  "killed_mutants": 9,
-  "kill_rate": 1.0,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 19,
+  "killed_mutants": 18,
+  "survived_mutants": 1,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 1,
+  "kill_rate": 0.9474,
+  "kill_rate_pct": 94.7,
   "mutants": [
     {
       "id": "mutant_01",
+      "strategy": "condition",
+      "lineno": 567,
       "desc": "Inverted conditional at line 567: '--' not in args",
       "killed": true
     },
     {
       "id": "mutant_02",
+      "strategy": "comparison",
+      "lineno": 567,
       "desc": "Mutated comparison at line 567: ''--' not in args' -> ''--' in args'",
       "killed": true
     },
     {
       "id": "mutant_03",
+      "strategy": "condition",
+      "lineno": 568,
       "desc": "Inverted conditional at line 568: incomplete == '='",
       "killed": true
     },
     {
       "id": "mutant_04",
+      "strategy": "comparison",
+      "lineno": 568,
       "desc": "Mutated comparison at line 568: 'incomplete == '='' -> 'incomplete != '=''",
       "killed": true
     },
     {
       "id": "mutant_05",
+      "strategy": "assign",
+      "lineno": 569,
       "desc": "Mutated assignment at line 569: value set to None",
       "killed": true
     },
     {
       "id": "mutant_06",
+      "strategy": "condition",
+      "lineno": 570,
       "desc": "Inverted conditional at line 570: '=' in incomplete and _start_of_option(ctx, incomplete)",
       "killed": true
     },
     {
       "id": "mutant_07",
+      "strategy": "binary_op",
+      "lineno": 570,
       "desc": "Mutated boolean op at line 570: ''=' in incomplete and _start_of_option(ctx, incomplete)' -> ''=' in incomplete or _start_of_option(ctx, incomplete)'",
       "killed": true
     },
     {
       "id": "mutant_08",
+      "strategy": "comparison",
+      "lineno": 570,
       "desc": "Mutated comparison at line 570: ''=' in incomplete' -> ''=' not in incomplete'",
       "killed": true
     },
     {
       "id": "mutant_09",
+      "strategy": "assign",
+      "lineno": 571,
       "desc": "Mutated assignment at line 571: value set to None",
       "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "strategy": "condition",
+      "lineno": 578,
+      "desc": "Inverted conditional at line 578: '--' not in args and _start_of_option(ctx, incomplete)",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "strategy": "binary_op",
+      "lineno": 578,
+      "desc": "Mutated boolean op at line 578: ''--' not in args and _start_of_option(ctx, incomplete)' -> ''--' not in args or _start_of_option(ctx, incomplete)'",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "strategy": "comparison",
+      "lineno": 578,
+      "desc": "Mutated comparison at line 578: ''--' not in args' -> ''--' in args'",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "strategy": "return_val",
+      "lineno": 579,
+      "desc": "Mutated return statement at line 579: 'return (ctx.command, incomplete)' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "strategy": "assign",
+      "lineno": 581,
+      "desc": "Mutated assignment at line 581: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_15",
+      "strategy": "condition",
+      "lineno": 586,
+      "desc": "Inverted conditional at line 586: _is_incomplete_option(ctx, args, param)",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "strategy": "return_val",
+      "lineno": 587,
+      "desc": "Mutated return statement at line 587: 'return (param, incomplete)' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_17",
+      "strategy": "condition",
+      "lineno": 592,
+      "desc": "Inverted conditional at line 592: _is_incomplete_argument(ctx, param)",
+      "killed": true
+    },
+    {
+      "id": "mutant_18",
+      "strategy": "return_val",
+      "lineno": 593,
+      "desc": "Mutated return statement at line 593: 'return (param, incomplete)' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_19",
+      "strategy": "return_val",
+      "lineno": 597,
+      "desc": "Mutated return statement at line 597: 'return (ctx.command, incomplete)' -> 'return None'",
+      "killed": false,
+      "reason": "test_gap",
+      "survival_note": "Non-equivalent return_val mutant survived; add assertions covering this branch."
     }
   ]
 }

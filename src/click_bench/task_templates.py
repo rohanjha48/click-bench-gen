@@ -117,9 +117,10 @@ Add `DurationParamType(ParamType)` to `src/click/types.py` (with `name = "durati
             test_file = "tests/test_duration_param_type.py"
             test_content = '''import pytest
 import click
+from click.testing import CliRunner
 
 
-def test_duration_param_type_units_and_errors():
+def test_duration_param_type_happy_path():
     from click.types import DurationParamType
 
     dt = DurationParamType()
@@ -129,12 +130,33 @@ def test_duration_param_type_units_and_errors():
     assert dt.convert("2m", None, None) == pytest.approx(120.0)
     assert dt.convert("1.5h", None, None) == pytest.approx(5400.0)
     assert dt.convert("1d", None, None) == pytest.approx(86400.0)
-    assert dt.convert("15", None, None) == pytest.approx(15.0)
+
+
+def test_duration_param_type_edge_cases():
+    from click.types import DurationParamType
+
+    dt = DurationParamType()
+    assert dt.convert("0", None, None) == pytest.approx(0.0)
+    assert dt.convert(" 15 ", None, None) == pytest.approx(15.0)
+    assert dt.convert(" 2.5 S ", None, None) == pytest.approx(2.5)
     assert dt.convert(0, None, None) == pytest.approx(0.0)
     assert dt.convert("0s", None, None) == pytest.approx(0.0)
     assert dt.convert(42, None, None) == pytest.approx(42.0)
 
-    for bad in ("", "   ", "-5s", -1, "10w", "abc", "ms", True):
+    @click.command()
+    @click.option("--timeout", type=DurationParamType())
+    def cli(timeout):
+        click.echo(f"{timeout:.1f}")
+
+    res = CliRunner().invoke(cli, ["--timeout", "1.5m"])
+    assert res.exit_code == 0 and res.output.strip() == "90.0"
+
+
+def test_duration_param_type_error_and_regression_cases():
+    from click.types import DurationParamType
+
+    dt = DurationParamType()
+    for bad in ("", "   ", "-5s", "-1", -1, -0.5, "10w", "abc", "abcs", "ms", True, False, None, [1]):
         with pytest.raises(click.BadParameter):
             dt.convert(bad, None, None)
 '''
@@ -193,7 +215,7 @@ Add `KeyValueParamType(ParamType)` to `src/click/types.py` (with `name = "key_va
 import click
 
 
-def test_key_value_param_type_parsing_and_validation():
+def test_key_value_param_type_happy_path():
     from click.types import KeyValueParamType
 
     kv = KeyValueParamType()
@@ -201,16 +223,31 @@ def test_key_value_param_type_parsing_and_validation():
     assert kv.convert("env=prod", None, None) == ("env", "prod")
     assert kv.convert(" url = https://x.test?a=1 ", None, None) == ("url", " https://x.test?a=1 ")
     assert kv.convert(("host", "localhost"), None, None) == ("host", "localhost")
-    assert kv.to_info_dict()["sep"] == "="
-    assert kv.to_info_dict()["allow_empty_value"] is False
+    info = kv.to_info_dict()
+    assert info["sep"] == "="
+    assert info["allow_empty_value"] is False
 
-    for bad in ("no_sep", "=val", "   =val", "key=", ("", "v"), ("k", "")):
-        with pytest.raises(click.BadParameter):
-            kv.convert(bad, None, None)
+
+def test_key_value_param_type_edge_cases():
+    from click.types import KeyValueParamType
 
     kv_colon = KeyValueParamType(sep=":", allow_empty_value=True)
     assert kv_colon.convert("flag:", None, None) == ("flag", "")
     assert kv_colon.convert("k:a:b", None, None) == ("k", "a:b")
+    assert kv_colon.convert((" key ", ""), None, None) == ("key", "")
+    assert kv_colon.to_info_dict()["allow_empty_value"] is True
+
+
+def test_key_value_param_type_error_and_regression_cases():
+    from click.types import KeyValueParamType
+
+    with pytest.raises(ValueError):
+        KeyValueParamType(sep="")
+
+    kv = KeyValueParamType()
+    for bad in ("no_sep", "=val", "   =val", "key=", ("", "v"), ("   ", "v"), ("k", ""), ("only_one",), 123, None):
+        with pytest.raises(click.BadParameter):
+            kv.convert(bad, None, None)
 '''
             return title, spec, ["src/click/types.py"], ["KeyValueParamType"], _diff(types_src, mod, "src/click/types.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -274,7 +311,7 @@ import click
 from click.testing import CliRunner
 
 
-def test_choice_prefix_collision():
+def test_choice_prefix_happy_path():
     runner = CliRunner()
 
     @click.command()
@@ -284,16 +321,37 @@ def test_choice_prefix_collision():
 
     assert runner.invoke(cli, ["--mode", "s"]).output.strip() == "mode=status"
     assert runner.invoke(cli, ["--mode", "ST"]).output.strip() == "mode=status"
-
-    amb = runner.invoke(cli, ["--mode", "de"])
-    assert amb.exit_code != 0 and "Ambiguous prefix" in amb.output
-
-    assert runner.invoke(cli, ["--mode", ""]).exit_code != 0
-    assert runner.invoke(cli, ["--mode", "xyz"]).exit_code != 0
-
     c_pre = click.Choice(["deploy", "describe", "status"], prefix_match=True)
     assert c_pre.convert("deploy", None, None) == "deploy"
     assert c_pre.convert("st", None, None) == "status"
+    assert c_pre.to_info_dict()["prefix_match"] is True
+
+
+def test_choice_prefix_edge_cases():
+    @click.command()
+    @click.option("--action", type=click.Choice(["Build-All", "Clean"], case_sensitive=True, prefix_match=True))
+    def cli(action):
+        return action
+
+    ctx = click.Context(cli, token_normalize_func=str.lower)
+    choice = click.Choice(["Build-All", "Clean"], case_sensitive=True, prefix_match=True)
+    assert choice.convert("bui", None, ctx) == "Build-All"
+    assert "Choice" in repr(choice)
+    assert choice.get_metavar(click.Option(["--action"])) is not None
+
+
+def test_choice_prefix_error_and_regression_cases():
+    runner = CliRunner()
+
+    @click.command()
+    @click.option("--mode", type=click.Choice(["deploy", "describe", "status"], case_sensitive=False, prefix_match=True))
+    def cli(mode):
+        click.echo(f"mode={mode}")
+
+    amb = runner.invoke(cli, ["--mode", "de"])
+    assert amb.exit_code != 0 and "Ambiguous prefix" in amb.output
+    assert runner.invoke(cli, ["--mode", ""]).exit_code != 0
+    assert runner.invoke(cli, ["--mode", "xyz"]).exit_code != 0
 
     c_def = click.Choice(["Alpha", "Beta"])
     assert c_def.to_info_dict()["prefix_match"] is False
@@ -358,22 +416,28 @@ import click
 from click.decorators import pass_meta_key
 
 
-def test_pass_meta_key_missing_and_default():
+def test_pass_meta_key_happy_path():
     @click.command()
     @pass_meta_key("trace_id")
-    def strict_cmd(trace_id):
-        return trace_id
+    def greet(trace_id, target, prefix="hi"):
+        return f"{prefix}:{target}:{trace_id}"
+
+    ctx = click.Context(greet)
+    ctx.meta["trace_id"] = "req-42"
+    with ctx:
+        assert greet.callback("world", prefix="yo") == "yo:world:req-42"
+
+
+def test_pass_meta_key_edge_cases():
+    dec_default = pass_meta_key("trace_id", required=False, default="none")
+    dec_custom = pass_meta_key("trace_id", doc_description="the custom trace")
+    assert "'trace_id'" in dec_default.__doc__
+    assert "the custom trace" in dec_custom.__doc__
 
     @click.command()
-    @pass_meta_key("trace_id", required=False, default="none")
+    @dec_default
     def optional_cmd(trace_id):
         return trace_id
-
-    ctx_empty = click.Context(strict_cmd)
-    with ctx_empty:
-        with pytest.raises(RuntimeError) as exc:
-            strict_cmd.callback()
-        assert "trace_id" in str(exc.value)
 
     ctx_opt = click.Context(optional_cmd)
     with ctx_opt:
@@ -383,6 +447,19 @@ def test_pass_meta_key_missing_and_default():
     ctx_false.meta["trace_id"] = False
     with ctx_false:
         assert optional_cmd.callback() is False
+
+
+def test_pass_meta_key_error_cases():
+    @click.command()
+    @pass_meta_key("trace_id")
+    def strict_cmd(trace_id):
+        return trace_id
+
+    ctx_empty = click.Context(strict_cmd)
+    with ctx_empty:
+        with pytest.raises(RuntimeError) as exc:
+            strict_cmd.callback()
+        assert "trace_id" in str(exc.value)
 '''
             return title, spec, ["src/click/decorators.py"], ["pass_meta_key"], _diff(dec_src, mod, "src/click/decorators.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -420,19 +497,28 @@ Enhance `Context.lookup_default(self, name: str, call: bool = True)` (`src/click
             test_content = '''import click
 
 
-def test_context_lookup_default_hierarchical():
-    root = click.Context(
-        click.Command("root"),
-        default_map={"retries": 3, "token": lambda: "dyn-tok", "timeout": 30},
-    )
-    mid = click.Context(click.Command("mid"), parent=root, default_map={"timeout": None})
-    leaf = click.Context(click.Command("leaf"), parent=mid, default_map={"retries": 5})
+def test_context_lookup_default_happy_path():
+    root = click.Context(click.Command("root"), default_map={"retries": 3, "mode": "fast"})
+    child = click.Context(click.Command("child"), parent=root, default_map={"retries": 7})
+    assert child.lookup_default("retries") == 7
+    assert child.lookup_default("mode") == "fast"
 
-    assert leaf.lookup_default("retries") == 5
+
+def test_context_lookup_default_edge_cases():
+    root = click.Context(click.Command("root"), default_map={"token": lambda: "dyn-tok", "timeout": 30})
+    mid = click.Context(click.Command("mid"), parent=root, default_map={"timeout": None})
+    leaf = click.Context(click.Command("leaf"), parent=mid, default_map=None)
+
     assert leaf.lookup_default("timeout") is None
     assert leaf.lookup_default("token") == "dyn-tok"
     assert callable(leaf.lookup_default("token", call=False))
+
+
+def test_context_lookup_default_missing_and_regression():
+    root = click.Context(click.Command("root"))
+    leaf = click.Context(click.Command("leaf"), parent=root, default_map={})
     assert leaf.lookup_default("missing") is None
+    assert root.lookup_default("missing") is None
 '''
             return title, spec, ["src/click/core.py"], ["Context"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -474,7 +560,7 @@ Enhance `Context.with_resource` (`src/click/core.py`).
 import click
 
 
-def test_context_with_resource_validation_and_lifo():
+def test_context_with_resource_happy_path():
     events = []
 
     class DummyRes:
@@ -493,19 +579,45 @@ def test_context_with_resource_validation_and_lifo():
 
     assert events == ["enter", "exit", "on_exit"]
 
+
+def test_context_with_resource_without_on_exit():
+    events = []
+
+    class SimpleRes:
+        def __enter__(self):
+            events.append("enter")
+            return 123
+
+        def __exit__(self, exc_type, exc, tb):
+            events.append("exit")
+
+    ctx = click.Context(click.Command("run"))
+    with ctx:
+        assert ctx.with_resource(SimpleRes()) == 123
+    assert events == ["enter", "exit"]
+
+
+def test_context_with_resource_error_cases():
+    class DummyRes:
+        def __enter__(self):
+            return "ok"
+
+        def __exit__(self, exc_type, exc, tb):
+            return None
+
     class EnterOnly:
         def __enter__(self):
             return "bad"
 
     leaked = []
-    ctx2 = click.Context(click.Command("run2"))
+    ctx = click.Context(click.Command("run"))
     with pytest.raises(TypeError):
-        ctx2.with_resource("not_a_cm")  # type: ignore[arg-type]
+        ctx.with_resource("not_a_cm")  # type: ignore[arg-type]
     with pytest.raises(TypeError):
-        ctx2.with_resource(EnterOnly(), on_exit=lambda: leaked.append(1))  # type: ignore[arg-type]
+        ctx.with_resource(EnterOnly(), on_exit=lambda: leaked.append(1))  # type: ignore[arg-type]
     with pytest.raises(TypeError):
-        ctx2.with_resource(DummyRes(), on_exit="not_callable")  # type: ignore[arg-type]
-    ctx2.close()
+        ctx.with_resource(DummyRes(), on_exit="not_callable")  # type: ignore[arg-type]
+    ctx.close()
     assert leaked == []
 '''
         return title, spec, ["src/click/core.py"], ["Context"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
@@ -552,7 +664,7 @@ Update `ShellComplete.get_completions` (`src/click/shell_completion.py`) so hidd
 from click.shell_completion import ShellComplete
 
 
-def test_shell_complete_excludes_hidden_unless_double_dash():
+def test_shell_complete_happy_path_filters_hidden():
     @click.command()
     @click.option("--visible", help="Normal opt")
     @click.option("--secret-flag", hidden=True, help="Hidden opt")
@@ -564,12 +676,38 @@ def test_shell_complete_excludes_hidden_unless_double_dash():
     assert "--visible" in no_prefix
     assert "--secret-flag" not in no_prefix
 
+
+def test_shell_complete_edge_case_double_dash_prefix():
+    @click.command()
+    @click.option("--visible", help="Normal opt")
+    @click.option("--secret-flag", hidden=True, help="Hidden opt")
+    def cli(visible, secret_flag):
+        pass
+
+    sc = ShellComplete(cli, {}, "cli", "_CLI_COMPLETE")
     with_prefix = [i.value for i in sc.get_completions([], "--")]
     assert "--visible" in with_prefix
     assert "--secret-flag" in with_prefix
 
-    filtered_prefix = [i.value for i in sc.get_completions([], "--v")]
-    assert filtered_prefix == ["--visible"]
+    filtered_prefix = [i.value for i in sc.get_completions([], "--s")]
+    assert filtered_prefix == ["--secret-flag"]
+    filtered_vis = [i.value for i in sc.get_completions([], "--v")]
+    assert filtered_vis == ["--visible"]
+
+
+def test_shell_complete_no_duplicate_hidden_on_subcommand():
+    @click.group()
+    def root():
+        pass
+
+    @root.command()
+    @click.option("--hidden-sub", hidden=True, help="Sub hidden")
+    def sub(hidden_sub):
+        pass
+
+    sc = ShellComplete(root, {}, "root", "_ROOT_COMPLETE")
+    vals = [i.value for i in sc.get_completions(["sub"], "--hidden")]
+    assert vals.count("--hidden-sub") == 1
 '''
             return title, spec, ["src/click/shell_completion.py"], ["ShellComplete"], _diff(sc_src, mod, "src/click/shell_completion.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -600,7 +738,7 @@ Update `BashComplete.format_completion(self, item)` (`src/click/shell_completion
 from click.shell_completion import BashComplete, CompletionItem
 
 
-def test_bash_format_completion_escaping():
+def test_bash_format_completion_happy_path():
     @click.command()
     def cli():
         pass
@@ -608,10 +746,27 @@ def test_bash_format_completion_escaping():
     bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
     assert bc.format_completion(CompletionItem("simple")) == "plain,simple"
     assert bc.format_completion(CompletionItem("hello world")) == r"plain,hello\ world"
+
+
+def test_bash_format_completion_edge_cases():
+    @click.command()
+    def cli():
+        pass
+
+    bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
     assert bc.format_completion(CompletionItem("arn:aws:s3")) == r"plain,arn\:aws\:s3"
     assert bc.format_completion(CompletionItem("a\\b c:d")) == r"plain,a\\b\ c\:d"
-    assert bc.format_completion(CompletionItem("keep raw:val", raw=True)) == "plain,keep raw:val"
     assert bc.format_completion(CompletionItem("")) == "plain,"
+
+
+def test_bash_format_completion_raw_and_types():
+    @click.command()
+    def cli():
+        pass
+
+    bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
+    assert bc.format_completion(CompletionItem("keep raw:val", raw=True)) == "plain,keep raw:val"
+    assert bc.format_completion(CompletionItem("my dir", type="dir")) == r"dir,my\ dir"
 '''
             return title, spec, ["src/click/shell_completion.py"], ["BashComplete"], _diff(sc_src, mod, "src/click/shell_completion.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -644,7 +799,7 @@ Update `_resolve_incomplete` (`src/click/shell_completion.py`).
 from click.shell_completion import _resolve_context, _resolve_incomplete
 
 
-def test_resolve_incomplete_after_double_dash():
+def test_resolve_incomplete_happy_path():
     @click.command()
     @click.option("--mode")
     @click.argument("items", nargs=-1)
@@ -652,11 +807,23 @@ def test_resolve_incomplete_after_double_dash():
         pass
 
     ctx = _resolve_context(cli, {}, "cli", [])
-    args_before = []
-    obj1, inc1 = _resolve_incomplete(ctx, args_before, "--mode=slow")
+    obj1, inc1 = _resolve_incomplete(ctx, [], "--mode=slow")
     assert getattr(obj1, "name", None) == "mode"
     assert inc1 == "slow"
 
+    obj_eq, inc_eq = _resolve_incomplete(ctx, [], "=")
+    assert getattr(obj_eq, "name", None) == "items"
+    assert inc_eq == ""
+
+
+def test_resolve_incomplete_edge_cases():
+    @click.command()
+    @click.option("--mode")
+    @click.argument("items", nargs=-1)
+    def cli(mode, items):
+        pass
+
+    ctx = _resolve_context(cli, {}, "cli", [])
     args_pos = []
     obj_pos, inc_pos = _resolve_incomplete(ctx, args_pos, "foo=bar")
     assert getattr(obj_pos, "name", None) == "items"
@@ -666,6 +833,23 @@ def test_resolve_incomplete_after_double_dash():
     _, inc_eq = _resolve_incomplete(ctx, [], "=")
     assert inc_eq == ""
 
+    obj_opt, inc_opt = _resolve_incomplete(ctx, ["--mode"], "fast")
+    assert getattr(obj_opt, "name", None) == "mode"
+    assert inc_opt == "fast"
+
+    obj_plain, inc_plain = _resolve_incomplete(ctx, [], "--mo")
+    assert obj_plain is cli
+    assert inc_plain == "--mo"
+
+
+def test_resolve_incomplete_after_double_dash():
+    @click.command()
+    @click.option("--mode")
+    @click.argument("items", nargs=-1)
+    def cli(mode, items):
+        pass
+
+    ctx = _resolve_context(cli, {}, "cli", [])
     args_after_dash = ["--"]
     obj2, inc2 = _resolve_incomplete(ctx, args_after_dash, "--foo=bar")
     assert getattr(obj2, "name", None) == "items"
@@ -715,17 +899,24 @@ import click
 from click.exceptions import ClickException
 
 
-def test_click_exception_show_respects_no_color(monkeypatch):
+def test_click_exception_show_happy_path(monkeypatch):
     monkeypatch.delenv("NO_COLOR", raising=False)
     styled = click.style("boom", fg="red")
     exc = ClickException(styled)
-    exc.ctx = click.Context(click.Command("c"), color=False)
+    assert exc.exit_code == 1
+    assert exc.args == (styled,)
+    assert str(exc) == styled
+    assert exc.format_message() == styled
 
+    exc.ctx = click.Context(click.Command("c"), color=False)
     buf = io.StringIO()
     exc.show(file=buf)
     assert "\\x1b[" not in buf.getvalue()
     assert "Error: boom" in buf.getvalue()
 
+
+def test_click_exception_show_env_no_color(monkeypatch):
+    styled = click.style("boom", fg="red")
     monkeypatch.setenv("NO_COLOR", "1")
     exc2 = ClickException(styled)
     exc2.ctx = click.Context(click.Command("c"), color=True)
@@ -740,12 +931,15 @@ def test_click_exception_show_respects_no_color(monkeypatch):
     exc3.show(file=buf3)
     assert "\\x1b[" in buf3.getvalue()
 
-    exc_no_ctx = ClickException(styled)
-    buf4 = io.StringIO()
+
+def test_click_exception_show_stderr_default_and_no_ctx(monkeypatch, capsys):
+    styled = click.style("boom", fg="red")
     monkeypatch.setenv("NO_COLOR", "1")
-    exc_no_ctx.show(file=buf4)
-    assert "\\x1b[" not in buf4.getvalue()
-    assert "Error: boom" in buf4.getvalue()
+    exc_no_ctx = ClickException(styled)
+    exc_no_ctx.show()
+    captured = capsys.readouterr()
+    assert "\\x1b[" not in captured.err
+    assert "Error: boom" in captured.err
 '''
             return title, spec, ["src/click/exceptions.py"], ["ClickException"], _diff(exc_src, mod, "src/click/exceptions.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -790,16 +984,25 @@ Update `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).
             test_content = '''from click.exceptions import NoSuchOption
 
 
-def test_no_such_option_case_insensitive_dedupe():
+def test_no_such_option_happy_path():
     plain = NoSuchOption("--foo")
+    assert plain.option_name == "--foo"
     assert plain.format_message() == "No such option: --foo"
 
+
+def test_no_such_option_edge_cases():
     dup = NoSuchOption("--foo", possibilities=["--for", "--for"])
     assert "Did you mean --for?" in dup.format_message()
 
     mixed = NoSuchOption("--v", possibilities=["--zeta", "--Beta", "--alpha"])
     msg = mixed.format_message()
     assert "(Possible options: --alpha, --Beta, --zeta)" in msg
+
+
+def test_no_such_option_custom_message_and_empty_possibilities():
+    custom = NoSuchOption("--bad", message="Custom missing opt", possibilities=[])
+    assert custom.option_name == "--bad"
+    assert custom.format_message() == "Custom missing opt"
 '''
             return title, spec, ["src/click/exceptions.py"], ["NoSuchOption"], _diff(exc_src, mod, "src/click/exceptions.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -830,15 +1033,45 @@ Update `MissingParameter.format_message(self)` (`src/click/exceptions.py`).
 from click.exceptions import MissingParameter
 
 
-def test_missing_parameter_envvar_hint():
+def test_missing_parameter_envvar_happy_path():
     opt_plain = click.Option(["--token"], required=True)
     assert MissingParameter(param=opt_plain).format_message() == "Missing option '--token'."
 
     opt_env = click.Option(["--token"], required=True, envvar="API_TOKEN")
     assert MissingParameter(param=opt_env).format_message() == "Missing option '--token'. (or set API_TOKEN)"
 
+
+def test_missing_parameter_edge_cases():
     opt_multi = click.Option(["--token"], required=True, envvar=["PRIMARY_TOKEN", "ALT_TOKEN"])
     assert "(or set PRIMARY_TOKEN, ALT_TOKEN)" in MissingParameter(param=opt_multi).format_message()
+
+    arg = click.Argument(["src_path"], required=True, envvar="SRC_PATH")
+    arg_msg = MissingParameter(param=arg).format_message()
+    assert "Missing argument 'SRC_PATH'" in arg_msg
+    assert "(or set SRC_PATH)" in arg_msg
+
+    opt_empty_env = click.Option(["--empty"], required=True, envvar=[])
+    assert "(or set" not in MissingParameter(param=opt_empty_env).format_message()
+
+
+def test_missing_parameter_hint_message_and_regression():
+    err = MissingParameter(message="Needed now.", param_hint="--key", param_type="option")
+    assert err.format_message() == "Missing option --key. Needed now."
+
+    choice_opt = click.Option(["--env"], type=click.Choice(["dev", "prod"]), required=True, envvar="APP_ENV")
+    choice_msg = MissingParameter(message="Pick one", param=choice_opt).format_message()
+    assert "Choose from" in choice_msg
+    assert "(or set APP_ENV)" in choice_msg
+
+    choice_no_msg = MissingParameter(param=choice_opt).format_message()
+    assert "Choose from" in choice_no_msg
+
+    custom_err = MissingParameter(param_hint="cfg", param_type="widget")
+    assert custom_err.format_message() == "Missing widget cfg."
+
+    bare = MissingParameter(param_type="parameter")
+    assert bare.format_message() == "Missing parameter."
+    assert str(bare) == "Missing parameter: None"
 '''
         return title, spec, ["src/click/exceptions.py"], ["MissingParameter"], _diff(exc_src, mod, "src/click/exceptions.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -871,26 +1104,22 @@ Update `Parameter.handle_parse_result` (`src/click/core.py`) to record callback 
             "        return value, args",
         )
         test_file = "tests/test_parameter_callback_trace.py"
-        test_content = '''import click
-from click.testing import CliRunner
+        test_content = '''import pytest
+import click
 
 
-def test_eager_and_non_eager_callback_trace_with_expose_false():
-    seen_params = {}
-
+def test_parameter_callback_trace_happy_path():
     def on_eager(ctx, param, value):
         return value
 
     def on_normal(ctx, param, value):
-        seen_params.update(ctx.params)
         return value
 
     @click.command(add_help_option=False)
     @click.option("--normal", callback=on_normal, expose_value=False)
     @click.option("--eager", is_eager=True, callback=on_eager, expose_value=False)
-    @click.pass_context
-    def cli(ctx):
-        click.echo(f"trace={ctx.meta.get('click.callback_trace')};params={list(ctx.params.keys())}")
+    def cli():
+        pass
 
     ctx = click.Context(cli)
     ctx.meta["click.track_callbacks"] = True
@@ -902,10 +1131,44 @@ def test_eager_and_non_eager_callback_trace_with_expose_false():
         ]
         assert "eager" not in ctx.params and "normal" not in ctx.params
 
+
+def test_parameter_callback_trace_edge_cases():
+    @click.command(add_help_option=False)
+    @click.option("--flag", default="def", expose_value=True, callback=lambda c, p, v: v.upper())
+    def cli(flag):
+        return flag
+
+    ctx = click.Context(cli)
+    ctx.meta["click.track_callbacks"] = True
+    with ctx:
+        cli.parse_args(ctx, ["--flag", "hi"])
+        assert ctx.params["flag"] == "HI"
+        assert ctx.meta["click.callback_trace"] == [("flag", False, True)]
+        assert ctx.get_parameter_source("flag") == click.core.ParameterSource.COMMANDLINE
+
     ctx_no_track = click.Context(cli)
     with ctx_no_track:
-        cli.parse_args(ctx_no_track, ["--normal", "a", "--eager", "b"])
+        cli.parse_args(ctx_no_track, [])
         assert "click.callback_trace" not in ctx_no_track.meta
+
+
+def test_parameter_callback_resilient_and_error_cases():
+    @click.command(add_help_option=False)
+    @click.option("--num", type=int, callback=lambda c, p, v: v)
+    def cli(num):
+        return num
+
+    ctx_err = click.Context(cli)
+    with ctx_err:
+        with pytest.raises(click.BadParameter):
+            cli.parse_args(ctx_err, ["--num", "not_int"])
+
+    ctx_res = click.Context(cli, resilient_parsing=True)
+    ctx_res.meta["click.track_callbacks"] = True
+    with ctx_res:
+        cli.parse_args(ctx_res, ["--num", "not_int"])
+        assert ctx_res.params["num"] is None
+        assert "click.callback_trace" not in ctx_res.meta
 '''
         return title, spec, ["src/click/core.py"], ["Parameter"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -940,7 +1203,7 @@ Enhance `Context.call_on_close` (`src/click/core.py`).
 import click
 
 
-def test_call_on_close_validation_and_args():
+def test_call_on_close_happy_path_and_args():
     closed = []
 
     def cleanup(name, *, force=False):
@@ -955,9 +1218,20 @@ def test_call_on_close_validation_and_args():
 
     assert closed == [("cache", False), ("db", True)]
 
+
+def test_call_on_close_edge_case_zero_extra_args():
+    hits = []
+    ctx = click.Context(click.Command("run"))
+    with ctx:
+        ret = ctx.call_on_close(lambda: hits.append("done"))
+        assert callable(ret)
+    assert hits == ["done"]
+
+
+def test_call_on_close_error_non_callable():
     ctx2 = click.Context(click.Command("run2"))
     with pytest.raises(TypeError):
-        ctx2.call_on_close("not_callable")  # type: ignore[arg-type]
+        ctx2.call_on_close("not_callable", 1, force=True)  # type: ignore[arg-type]
 '''
         return title, spec, ["src/click/core.py"], ["Context"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -991,20 +1265,21 @@ Enhance `_process_result` inside `Group.invoke` (`src/click/core.py`).
         "            return value",
     )
     test_file = "tests/test_group_invoke_result_callback.py"
-    test_content = '''import click
+    test_content = '''import pytest
+import click
 
 
-def test_group_invoke_chain_and_single_result_callback():
-    captured = []
+def test_group_invoke_chain_happy_path():
+    group_hits = []
 
     @click.group(chain=True)
-    def chained():
-        pass
+    @click.option("--tag", default="v1")
+    def chained(tag):
+        group_hits.append(f"group:{tag}")
 
     @chained.result_callback()
-    def process_chain(results):
-        captured.append(list(results))
-        return results
+    def process_chain(results, tag):
+        return [f"{tag}:{r}" for r in results]
 
     @chained.command()
     def step_a():
@@ -1017,14 +1292,30 @@ def test_group_invoke_chain_and_single_result_callback():
     ctx = click.Context(chained)
     ctx.meta["click.filter_none_results"] = True
     with ctx:
-        chained.parse_args(ctx, ["step-a", "step-none"])
+        chained.parse_args(ctx, ["--tag", "x", "step-a", "step-none"])
         rv = chained.invoke(ctx)
-        assert rv == ["A"]
+        assert rv == ["x:A"]
         assert ctx.meta["click.last_result_count"] == 1
+        assert group_hits == ["group:x"]
+        assert ctx.invoked_subcommand == "*"
+        assert ctx.args == []
 
-    @click.group()
+    ctx_keep = click.Context(chained)
+    with ctx_keep:
+        chained.parse_args(ctx_keep, ["step-a", "step-none"])
+        rv_keep = chained.invoke(ctx_keep)
+        assert len(rv_keep) == 2
+        assert ctx_keep.meta["click.last_result_count"] == 2
+        assert ctx_keep.protected_args == []
+
+
+def test_group_invoke_single_and_invoke_without_command():
+    single_hits = []
+
+    @click.group(invoke_without_command=True)
     def single():
-        pass
+        single_hits.append("body")
+        return "base"
 
     @single.result_callback()
     def process_single(res):
@@ -1038,16 +1329,40 @@ def test_group_invoke_chain_and_single_result_callback():
     def pong():
         return "ok"
 
+    ctx_empty = click.Context(single)
+    ctx_empty.meta["click.filter_none_results"] = True
+    with ctx_empty:
+        single.parse_args(ctx_empty, [])
+        assert single.invoke(ctx_empty) == "got:base"
+        assert ctx_empty.meta["click.last_result_count"] == 1
+
     ctx_s = click.Context(single)
+    ctx_s.meta["click.filter_none_results"] = True
     with ctx_s:
         single.parse_args(ctx_s, ["ping"])
         assert single.invoke(ctx_s) == "got:None"
         assert ctx_s.meta["click.last_result_count"] == 0
+        assert "body" in single_hits
 
     ctx_s2 = click.Context(single)
     with ctx_s2:
         single.parse_args(ctx_s2, ["pong"])
         assert single.invoke(ctx_s2) == "got:ok"
         assert ctx_s2.meta["click.last_result_count"] == 1
+
+
+def test_group_invoke_missing_subcommand_error():
+    @click.group()
+    def strict():
+        pass
+
+    @strict.command()
+    def ok():
+        return "ok"
+
+    ctx = click.Context(strict)
+    ctx.protected_args = []
+    with pytest.raises(click.UsageError):
+        strict.invoke(ctx)
 '''
     return title, spec, ["src/click/core.py"], ["Group"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file

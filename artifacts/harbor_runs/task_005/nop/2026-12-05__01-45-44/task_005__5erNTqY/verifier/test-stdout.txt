@@ -1,0 +1,35 @@
+patching file tests/test_context_lookup_default_hierarchy.py
+FF................................................................x..... [ 48%]
+........................................................................ [ 96%]
+.....                                                                    [100%]
+=================================== FAILURES ===================================
+____________________ test_context_lookup_default_happy_path ____________________
+
+    def test_context_lookup_default_happy_path():
+        root = click.Context(click.Command("root"), default_map={"retries": 3, "mode": "fast"})
+        child = click.Context(click.Command("child"), parent=root, default_map={"retries": 7})
+        assert child.lookup_default("retries") == 7
+>       assert child.lookup_default("mode") == "fast"
+E       AssertionError: assert None == 'fast'
+E        +  where None = lookup_default('mode')
+E        +    where lookup_default = <click.core.Context object at 0xffff7e676350>.lookup_default
+
+tests/test_context_lookup_default_hierarchy.py:8: AssertionError
+____________________ test_context_lookup_default_edge_cases ____________________
+
+    def test_context_lookup_default_edge_cases():
+        root = click.Context(click.Command("root"), default_map={"token": lambda: "dyn-tok", "timeout": 30})
+        mid = click.Context(click.Command("mid"), parent=root, default_map={"timeout": None})
+        leaf = click.Context(click.Command("leaf"), parent=mid, default_map=None)
+    
+        assert leaf.lookup_default("timeout") is None
+>       assert leaf.lookup_default("token") == "dyn-tok"
+E       AssertionError: assert None == 'dyn-tok'
+E        +  where None = lookup_default('token')
+E        +    where lookup_default = <click.core.Context object at 0xffff7e676450>.lookup_default
+
+tests/test_context_lookup_default_hierarchy.py:17: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_context_lookup_default_hierarchy.py::test_context_lookup_default_happy_path
+FAILED tests/test_context_lookup_default_hierarchy.py::test_context_lookup_default_edge_cases
+2 failed, 146 passed, 1 xfailed in 0.11s

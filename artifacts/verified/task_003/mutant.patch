@@ -1,0 +1,11 @@
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -282,7 +282,7 @@
+         normed_value = value
+         normed_choices = {choice: choice for choice in self.choices}
+ 
+-        if ctx is not None and ctx.token_normalize_func is not None:
++        if not (ctx is not None and ctx.token_normalize_func is not None):
+             normed_value = ctx.token_normalize_func(value)
+             normed_choices = {
+                 ctx.token_normalize_func(normed_choice): original

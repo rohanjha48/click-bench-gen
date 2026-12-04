@@ -1,22 +1,40 @@
-  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:08 0:00:00
-adhoc • nop
-┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
-┃ Trials ┃ Exceptions ┃  Mean ┃
-┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
-│      1 │          0 │ 0.000 │
-└────────┴────────────┴───────┘
+patching file tests/test_pass_meta_key_guard.py
+.FF...............................................................x..... [ 48%]
+........................................................................ [ 96%]
+.....                                                                    [100%]
+=================================== FAILURES ===================================
+________________________ test_pass_meta_key_edge_cases _________________________
 
-┏━━━━━━━━┳━━━━━━━┓
-┃ Reward ┃ Count ┃
-┡━━━━━━━━╇━━━━━━━┩
-│ 0.0    │     1 │
-└────────┴───────┘
+    def test_pass_meta_key_edge_cases():
+>       dec_default = pass_meta_key("trace_id", required=False, default="none")
+E       TypeError: pass_meta_key() got an unexpected keyword argument 'required'
 
-Job Info
-Total runtime: 8s
-Results written to 
-artifacts/harbor_runs/task_004/nop/2026-12-04__05-16-08/result.json
-Inspect results by running `harbor view artifacts/harbor_runs/task_004/nop`
-Share results by running `harbor upload 
-artifacts/harbor_runs/task_004/nop/2026-12-04__05-16-08`
+tests/test_pass_meta_key_guard.py:19: TypeError
+________________________ test_pass_meta_key_error_cases ________________________
 
+    def test_pass_meta_key_error_cases():
+        @click.command()
+        @pass_meta_key("trace_id")
+        def strict_cmd(trace_id):
+            return trace_id
+    
+        ctx_empty = click.Context(strict_cmd)
+        with ctx_empty:
+            with pytest.raises(RuntimeError) as exc:
+>               strict_cmd.callback()
+
+tests/test_pass_meta_key_guard.py:48: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+args = (), kwargs = {}, ctx = <click.core.Context object at 0xffffabf76cd0>
+
+    def new_func(*args: "P.args", **kwargs: "P.kwargs") -> R:
+        ctx = get_current_context()
+>       obj = ctx.meta[key]
+E       KeyError: 'trace_id'
+
+src/click/decorators.py:117: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_pass_meta_key_guard.py::test_pass_meta_key_edge_cases - Typ...
+FAILED tests/test_pass_meta_key_guard.py::test_pass_meta_key_error_cases - Ke...
+2 failed, 146 passed, 1 xfailed in 0.12s

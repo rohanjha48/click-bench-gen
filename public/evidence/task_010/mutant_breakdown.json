@@ -1,32 +1,126 @@
 {
   "task_id": "task_010",
-  "total_mutants": 5,
-  "killed_mutants": 5,
-  "kill_rate": 1.0,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 16,
+  "killed_mutants": 15,
+  "survived_mutants": 1,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 1,
+  "kill_rate": 0.9375,
+  "kill_rate_pct": 93.8,
   "mutants": [
     {
       "id": "mutant_01",
-      "desc": "Swapped ternary branches at line 47",
+      "strategy": "assign",
+      "lineno": 28,
+      "desc": "Mutated assignment at line 28: value set to None",
       "killed": true
     },
     {
       "id": "mutant_02",
-      "desc": "Mutated comparison at line 48: 'utils.os.environ.get('NO_COLOR', '') != ''' -> 'utils.os.environ.get('NO_COLOR', '') == '''",
+      "strategy": "constant",
+      "lineno": 28,
+      "desc": "Mutated integer constant at line 28: 1 -> 2",
       "killed": true
     },
     {
       "id": "mutant_03",
-      "desc": "Flipped boolean constant at line 47: False -> True",
+      "strategy": "constant",
+      "lineno": 28,
+      "desc": "Mutated integer constant at line 28: 1 -> 0",
       "killed": true
     },
     {
       "id": "mutant_04",
+      "strategy": "condition",
+      "lineno": 31,
+      "desc": "Skipped call statement at line 31: 'super().__init__(...)' -> 'pass'",
+      "killed": false,
+      "reason": "test_gap",
+      "survival_note": "Non-equivalent condition mutant survived; add assertions covering this branch."
+    },
+    {
+      "id": "mutant_05",
+      "strategy": "assign",
+      "lineno": 32,
+      "desc": "Mutated assignment at line 32: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "strategy": "return_val",
+      "lineno": 35,
+      "desc": "Mutated return statement at line 35: 'return self.message' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "strategy": "return_val",
+      "lineno": 38,
+      "desc": "Mutated return statement at line 38: 'return self.message' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "strategy": "condition",
+      "lineno": 43,
+      "desc": "Inverted conditional at line 43: file is None",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "strategy": "comparison",
+      "lineno": 43,
+      "desc": "Mutated comparison at line 43: 'file is None' -> 'file is not None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "strategy": "assign",
+      "lineno": 44,
+      "desc": "Mutated assignment at line 44: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "strategy": "condition",
+      "lineno": 47,
+      "desc": "Swapped ternary branches at line 47",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "strategy": "comparison",
+      "lineno": 48,
+      "desc": "Mutated comparison at line 48: 'utils.os.environ.get('NO_COLOR', '') != ''' -> 'utils.os.environ.get('NO_COLOR', '') == '''",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "strategy": "constant",
+      "lineno": 47,
+      "desc": "Flipped boolean constant at line 47: False -> True",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "strategy": "condition",
+      "lineno": 49,
       "desc": "Swapped ternary branches at line 49",
       "killed": true
     },
     {
-      "id": "mutant_05",
+      "id": "mutant_15",
+      "strategy": "comparison",
+      "lineno": 49,
       "desc": "Mutated comparison at line 49: 'getattr(self, 'ctx', None) is not None' -> 'getattr(self, 'ctx', None) is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "strategy": "condition",
+      "lineno": 52,
+      "desc": "Skipped call statement at line 52: 'echo(...)' -> 'pass'",
       "killed": true
     }
   ]

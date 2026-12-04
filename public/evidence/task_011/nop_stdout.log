@@ -1,23 +1,20 @@
 patching file tests/test_no_such_option_sorting.py
-F....................................................................... [ 21%]
+.F...................................................................... [ 21%]
 ........................................................................ [ 43%]
 ........................................................................ [ 65%]
-........................................................................ [ 87%]
-..........................................                               [100%]
+........................................................................ [ 86%]
+............................................                             [100%]
 =================================== FAILURES ===================================
-_________________ test_no_such_option_case_insensitive_dedupe __________________
+________________________ test_no_such_option_edge_cases ________________________
 
-    def test_no_such_option_case_insensitive_dedupe():
-        plain = NoSuchOption("--foo")
-        assert plain.format_message() == "No such option: --foo"
-    
+    def test_no_such_option_edge_cases():
         dup = NoSuchOption("--foo", possibilities=["--for", "--for"])
 >       assert "Did you mean --for?" in dup.format_message()
 E       AssertionError: assert 'Did you mean --for?' in 'No such option: --foo (Possible options: --for, --for)'
 E        +  where 'No such option: --foo (Possible options: --for, --for)' = format_message()
 E        +    where format_message = NoSuchOption('No such option: --foo').format_message
 
-tests/test_no_such_option_sorting.py:9: AssertionError
+tests/test_no_such_option_sorting.py:12: AssertionError
 =========================== short test summary info ============================
-FAILED tests/test_no_such_option_sorting.py::test_no_such_option_case_insensitive_dedupe
-1 failed, 329 passed in 0.19s
+FAILED tests/test_no_such_option_sorting.py::test_no_such_option_edge_cases
+1 failed, 331 passed in 0.28s

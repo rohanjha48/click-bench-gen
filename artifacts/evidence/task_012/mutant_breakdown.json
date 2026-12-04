@@ -1,57 +1,294 @@
 {
   "task_id": "task_012",
-  "total_mutants": 10,
-  "killed_mutants": 10,
-  "kill_rate": 1.0,
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 40,
+  "killed_mutants": 39,
+  "survived_mutants": 1,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 1,
+  "kill_rate": 0.975,
+  "kill_rate_pct": 97.5,
   "mutants": [
     {
       "id": "mutant_01",
-      "desc": "Mutated assignment at line 187: value set to None",
+      "strategy": "condition",
+      "lineno": 152,
+      "desc": "Inverted conditional at line 152: self.param_hint is not None",
       "killed": true
     },
     {
       "id": "mutant_02",
-      "desc": "Mutated assignment at line 188: value set to None",
+      "strategy": "comparison",
+      "lineno": 152,
+      "desc": "Mutated comparison at line 152: 'self.param_hint is not None' -> 'self.param_hint is None'",
       "killed": true
     },
     {
       "id": "mutant_03",
-      "desc": "Swapped ternary branches at line 188",
+      "strategy": "condition",
+      "lineno": 154,
+      "desc": "Inverted conditional at line 154: self.param is not None",
       "killed": true
     },
     {
       "id": "mutant_04",
-      "desc": "Mutated comparison at line 188: 'self.param is not None' -> 'self.param is None'",
+      "strategy": "comparison",
+      "lineno": 154,
+      "desc": "Mutated comparison at line 154: 'self.param is not None' -> 'self.param is None'",
       "killed": true
     },
     {
       "id": "mutant_05",
-      "desc": "Inverted conditional at line 189: envvar",
+      "strategy": "assign",
+      "lineno": 155,
+      "desc": "Mutated assignment at line 155: value set to None",
       "killed": true
     },
     {
       "id": "mutant_06",
-      "desc": "Mutated assignment at line 190: value set to None",
+      "strategy": "assign",
+      "lineno": 159,
+      "desc": "Mutated assignment at line 159: value set to None",
       "killed": true
     },
     {
       "id": "mutant_07",
-      "desc": "Swapped ternary branches at line 190",
+      "strategy": "assign",
+      "lineno": 160,
+      "desc": "Mutated assignment at line 160: value set to None",
       "killed": true
     },
     {
       "id": "mutant_08",
-      "desc": "Inverted conditional at line 191: env_str",
+      "strategy": "condition",
+      "lineno": 160,
+      "desc": "Swapped ternary branches at line 160",
       "killed": true
     },
     {
       "id": "mutant_09",
-      "desc": "Mutated assignment at line 192: value set to None",
+      "strategy": "assign",
+      "lineno": 162,
+      "desc": "Mutated assignment at line 162: value set to None",
       "killed": true
     },
     {
       "id": "mutant_10",
-      "desc": "Mutated return statement at line 193: 'return out' -> 'return None'",
+      "strategy": "condition",
+      "lineno": 163,
+      "desc": "Inverted conditional at line 163: param_type is None and self.param is not None",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "strategy": "binary_op",
+      "lineno": 163,
+      "desc": "Mutated boolean op at line 163: 'param_type is None and self.param is not None' -> 'param_type is None or self.param is not None'",
+      "killed": false,
+      "reason": "test_gap",
+      "survival_note": "Non-equivalent binary_op mutant survived; add assertions covering this branch."
+    },
+    {
+      "id": "mutant_12",
+      "strategy": "comparison",
+      "lineno": 163,
+      "desc": "Mutated comparison at line 163: 'param_type is None' -> 'param_type is not None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "strategy": "comparison",
+      "lineno": 163,
+      "desc": "Mutated comparison at line 163: 'self.param is not None' -> 'self.param is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "strategy": "assign",
+      "lineno": 164,
+      "desc": "Mutated assignment at line 164: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_15",
+      "strategy": "assign",
+      "lineno": 166,
+      "desc": "Mutated assignment at line 166: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "strategy": "condition",
+      "lineno": 167,
+      "desc": "Inverted conditional at line 167: self.param is not None",
+      "killed": true
+    },
+    {
+      "id": "mutant_17",
+      "strategy": "comparison",
+      "lineno": 167,
+      "desc": "Mutated comparison at line 167: 'self.param is not None' -> 'self.param is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_18",
+      "strategy": "assign",
+      "lineno": 168,
+      "desc": "Mutated assignment at line 168: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_19",
+      "strategy": "condition",
+      "lineno": 169,
+      "desc": "Inverted conditional at line 169: msg_extra",
+      "killed": true
+    },
+    {
+      "id": "mutant_20",
+      "strategy": "condition",
+      "lineno": 170,
+      "desc": "Inverted conditional at line 170: msg",
+      "killed": true
+    },
+    {
+      "id": "mutant_21",
+      "strategy": "assign",
+      "lineno": 173,
+      "desc": "Mutated assignment at line 173: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_22",
+      "strategy": "assign",
+      "lineno": 175,
+      "desc": "Mutated assignment at line 175: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_23",
+      "strategy": "condition",
+      "lineno": 175,
+      "desc": "Swapped ternary branches at line 175",
+      "killed": true
+    },
+    {
+      "id": "mutant_24",
+      "strategy": "condition",
+      "lineno": 178,
+      "desc": "Inverted conditional at line 178: param_type == 'argument'",
+      "killed": true
+    },
+    {
+      "id": "mutant_25",
+      "strategy": "comparison",
+      "lineno": 178,
+      "desc": "Mutated comparison at line 178: 'param_type == 'argument'' -> 'param_type != 'argument''",
+      "killed": true
+    },
+    {
+      "id": "mutant_26",
+      "strategy": "assign",
+      "lineno": 179,
+      "desc": "Mutated assignment at line 179: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_27",
+      "strategy": "condition",
+      "lineno": 180,
+      "desc": "Inverted conditional at line 180: param_type == 'option'",
+      "killed": true
+    },
+    {
+      "id": "mutant_28",
+      "strategy": "comparison",
+      "lineno": 180,
+      "desc": "Mutated comparison at line 180: 'param_type == 'option'' -> 'param_type != 'option''",
+      "killed": true
+    },
+    {
+      "id": "mutant_29",
+      "strategy": "assign",
+      "lineno": 181,
+      "desc": "Mutated assignment at line 181: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_30",
+      "strategy": "condition",
+      "lineno": 182,
+      "desc": "Inverted conditional at line 182: param_type == 'parameter'",
+      "killed": true
+    },
+    {
+      "id": "mutant_31",
+      "strategy": "comparison",
+      "lineno": 182,
+      "desc": "Mutated comparison at line 182: 'param_type == 'parameter'' -> 'param_type != 'parameter''",
+      "killed": true
+    },
+    {
+      "id": "mutant_32",
+      "strategy": "assign",
+      "lineno": 183,
+      "desc": "Mutated assignment at line 183: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_33",
+      "strategy": "assign",
+      "lineno": 185,
+      "desc": "Mutated assignment at line 185: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_34",
+      "strategy": "assign",
+      "lineno": 187,
+      "desc": "Mutated assignment at line 187: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_35",
+      "strategy": "assign",
+      "lineno": 188,
+      "desc": "Mutated assignment at line 188: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_36",
+      "strategy": "condition",
+      "lineno": 188,
+      "desc": "Swapped ternary branches at line 188",
+      "killed": true
+    },
+    {
+      "id": "mutant_37",
+      "strategy": "comparison",
+      "lineno": 188,
+      "desc": "Mutated comparison at line 188: 'self.param is not None' -> 'self.param is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_38",
+      "strategy": "condition",
+      "lineno": 189,
+      "desc": "Inverted conditional at line 189: envvar",
+      "killed": true
+    },
+    {
+      "id": "mutant_39",
+      "strategy": "assign",
+      "lineno": 190,
+      "desc": "Mutated assignment at line 190: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_40",
+      "strategy": "condition",
+      "lineno": 190,
+      "desc": "Swapped ternary branches at line 190",
       "killed": true
     }
   ]

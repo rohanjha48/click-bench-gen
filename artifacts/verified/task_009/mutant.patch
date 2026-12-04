@@ -1,0 +1,11 @@
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -565,7 +565,7 @@
+     # as a separate item, or return the split name and value. Always
+     # split and discard the "=" to make completion easier.
+     if "--" not in args:
+-        if incomplete == "=":
++        if incomplete != '=':
+             incomplete = ""
+         elif "=" in incomplete and _start_of_option(ctx, incomplete):
+             name, _, incomplete = incomplete.partition("=")

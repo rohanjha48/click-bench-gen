@@ -54,6 +54,6 @@ Archived raw Harbor execution logs (`reward.txt`, `test-stdout.txt`, `result.jso
 ## 5. Measured Verification Summary
 
 - **Verified Tasks:** 15 (`task_001` through `task_015`, 0 `harbor lint` findings)
-- **Harbor Baseline & Gold:** `nop = 0.0`, `oracle = 1.0` across all 15 tasks
-- **Line-Scoped AST Mutants:** `154 / 163` killed (`94.5%` aggregate, every task `>= 87.5%`)
+- **Harbor Baseline & Gold:** `nop = 0.0`, 3× repeatable `oracle = 1.0` across all 15 tasks
+- **Enclosing-Scope AST Mutants:** `311 / 322` killed (`96.6%` aggregate, every task `>= 86.7%`)
 

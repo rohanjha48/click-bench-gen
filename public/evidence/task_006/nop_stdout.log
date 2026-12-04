@@ -1,11 +1,11 @@
 patching file tests/test_context_with_resource_hook.py
-F...............................................................x....... [ 48%]
-........................................................................ [ 97%]
-...                                                                      [100%]
+F.................................................................x..... [ 48%]
+........................................................................ [ 96%]
+.....                                                                    [100%]
 =================================== FAILURES ===================================
-________________ test_context_with_resource_validation_and_lifo ________________
+____________________ test_context_with_resource_happy_path _____________________
 
-    def test_context_with_resource_validation_and_lifo():
+    def test_context_with_resource_happy_path():
         events = []
     
         class DummyRes:
@@ -23,5 +23,5 @@ E           TypeError: Context.with_resource() got an unexpected keyword argumen
 
 tests/test_context_with_resource_hook.py:18: TypeError
 =========================== short test summary info ============================
-FAILED tests/test_context_with_resource_hook.py::test_context_with_resource_validation_and_lifo
-1 failed, 145 passed, 1 xfailed in 0.11s
+FAILED tests/test_context_with_resource_hook.py::test_context_with_resource_happy_path
+1 failed, 147 passed, 1 xfailed in 0.14s

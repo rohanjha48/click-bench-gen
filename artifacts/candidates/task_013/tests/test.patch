@@ -1,26 +1,22 @@
 --- a/tests/test_parameter_callback_trace.py
 +++ b/tests/test_parameter_callback_trace.py
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,65 @@
++import pytest
 +import click
-+from click.testing import CliRunner
 +
 +
-+def test_eager_and_non_eager_callback_trace_with_expose_false():
-+    seen_params = {}
-+
++def test_parameter_callback_trace_happy_path():
 +    def on_eager(ctx, param, value):
 +        return value
 +
 +    def on_normal(ctx, param, value):
-+        seen_params.update(ctx.params)
 +        return value
 +
 +    @click.command(add_help_option=False)
 +    @click.option("--normal", callback=on_normal, expose_value=False)
 +    @click.option("--eager", is_eager=True, callback=on_eager, expose_value=False)
-+    @click.pass_context
-+    def cli(ctx):
-+        click.echo(f"trace={ctx.meta.get('click.callback_trace')};params={list(ctx.params.keys())}")
++    def cli():
++        pass
 +
 +    ctx = click.Context(cli)
 +    ctx.meta["click.track_callbacks"] = True
@@ -32,7 +28,41 @@
 +        ]
 +        assert "eager" not in ctx.params and "normal" not in ctx.params
 +
++
++def test_parameter_callback_trace_edge_cases():
++    @click.command(add_help_option=False)
++    @click.option("--flag", default="def", expose_value=True, callback=lambda c, p, v: v.upper())
++    def cli(flag):
++        return flag
++
++    ctx = click.Context(cli)
++    ctx.meta["click.track_callbacks"] = True
++    with ctx:
++        cli.parse_args(ctx, ["--flag", "hi"])
++        assert ctx.params["flag"] == "HI"
++        assert ctx.meta["click.callback_trace"] == [("flag", False, True)]
++        assert ctx.get_parameter_source("flag") == click.core.ParameterSource.COMMANDLINE
++
 +    ctx_no_track = click.Context(cli)
 +    with ctx_no_track:
-+        cli.parse_args(ctx_no_track, ["--normal", "a", "--eager", "b"])
++        cli.parse_args(ctx_no_track, [])
 +        assert "click.callback_trace" not in ctx_no_track.meta
++
++
++def test_parameter_callback_resilient_and_error_cases():
++    @click.command(add_help_option=False)
++    @click.option("--num", type=int, callback=lambda c, p, v: v)
++    def cli(num):
++        return num
++
++    ctx_err = click.Context(cli)
++    with ctx_err:
++        with pytest.raises(click.BadParameter):
++            cli.parse_args(ctx_err, ["--num", "not_int"])
++
++    ctx_res = click.Context(cli, resilient_parsing=True)
++    ctx_res.meta["click.track_callbacks"] = True
++    with ctx_res:
++        cli.parse_args(ctx_res, ["--num", "not_int"])
++        assert ctx_res.params["num"] is None
++        assert "click.callback_trace" not in ctx_res.meta

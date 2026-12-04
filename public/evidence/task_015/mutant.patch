@@ -1,11 +1,11 @@
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -1654,7 +1654,7 @@
-     def invoke(self, ctx: Context) -> t.Any:
-         def _process_result(value: t.Any) -> t.Any:
-             if self._result_callback is not None:
--                if self.chain and isinstance(value, list) and ctx.meta.get("click.filter_none_results"):
-+                if not (self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')):
-                     value = [v for v in value if v is not None]
-                 if isinstance(value, list):
-                     ctx.meta["click.last_result_count"] = len(value)
+@@ -1664,7 +1664,7 @@
+             return value
+ 
+         if not ctx.protected_args:
+-            if self.invoke_without_command:
++            if not (self.invoke_without_command):
+                 # No subcommand was invoked, so the result callback is
+                 # invoked with the group return value for regular
+                 # groups, or an empty list for chained groups.

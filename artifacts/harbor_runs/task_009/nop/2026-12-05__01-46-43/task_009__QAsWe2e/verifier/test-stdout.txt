@@ -1,0 +1,29 @@
+patching file tests/test_resolve_incomplete_double_dash.py
+..F..................................................................... [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+...............................................................          [100%]
+=================================== FAILURES ===================================
+__________________ test_resolve_incomplete_after_double_dash ___________________
+
+    def test_resolve_incomplete_after_double_dash():
+        @click.command()
+        @click.option("--mode")
+        @click.argument("items", nargs=-1)
+        def cli(mode, items):
+            pass
+    
+        ctx = _resolve_context(cli, {}, "cli", [])
+        args_after_dash = ["--"]
+        obj2, inc2 = _resolve_incomplete(ctx, args_after_dash, "--foo=bar")
+        assert getattr(obj2, "name", None) == "items"
+>       assert inc2 == "--foo=bar"
+E       AssertionError: assert 'bar' == '--foo=bar'
+E         
+E         - --foo=bar
+E         + bar
+
+tests/test_resolve_incomplete_double_dash.py:59: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_resolve_incomplete_double_dash.py::test_resolve_incomplete_after_double_dash
+1 failed, 278 passed in 0.22s

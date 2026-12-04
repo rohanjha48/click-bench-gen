@@ -12,8 +12,8 @@
   "test_file_path": "tests/test_key_value_param_type.py",
   "specification": "# Task: Implement `KeyValueParamType` in `click.types`\n\nAdd `KeyValueParamType(ParamType)` to `src/click/types.py` (with `name = \"key_value\"`).\n\n## Behavioral Contract\n- Accept `sep: str = \"=\"` and `allow_empty_value: bool = False` in `__init__`.\n- Pass through an existing 2-tuple `(str, str)` when the key is non-empty (and value is non-empty unless `allow_empty_value=True`).\n- Split string inputs on the first occurrence of `self.sep`, stripping whitespace from the key.\n- Fail with `BadParameter` if `self.sep` is missing, the key is empty, or the value is empty when `allow_empty_value=False`.\n- Expose `\"sep\"` and `\"allow_empty_value\"` in `to_info_dict()`.\n",
   "solution_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,39 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class KeyValueParamType(ParamType):\n+    \"\"\"Convert ``key=value`` strings into ``(key, value)`` tuples.\"\"\"\n+\n+    name = \"key_value\"\n+\n+    def __init__(self, sep: str = \"=\", allow_empty_value: bool = False) -> None:\n+        if not sep:\n+            raise ValueError(\"sep must be a non-empty string.\")\n+        self.sep = sep\n+        self.allow_empty_value = allow_empty_value\n+\n+    def to_info_dict(self) -> t.Dict[str, t.Any]:\n+        info_dict = super().to_info_dict()\n+        info_dict[\"sep\"] = self.sep\n+        info_dict[\"allow_empty_value\"] = self.allow_empty_value\n+        return info_dict\n+\n+    def convert(\n+        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n+    ) -> t.Tuple[str, str]:\n+        if isinstance(value, tuple) and len(value) == 2:\n+            k, v = str(value[0]).strip(), str(value[1])\n+            if not k or (not v and not self.allow_empty_value):\n+                self.fail(f\"{value!r} is not a valid key{self.sep}value pair.\", param, ctx)\n+            return (k, v)\n+        if not isinstance(value, str) or self.sep not in value:\n+            self.fail(f\"{value!r} must contain separator {self.sep!r}.\", param, ctx)\n+        key, _, val = value.partition(self.sep)\n+        key = key.strip()\n+        if not key:\n+            self.fail(f\"Key cannot be empty in {value!r}.\", param, ctx)\n+        if not val and not self.allow_empty_value:\n+            self.fail(f\"Value cannot be empty in {value!r}.\", param, ctx)\n+        return (key, val)\n",
-  "test_patch": "--- a/tests/test_key_value_param_type.py\n+++ b/tests/test_key_value_param_type.py\n@@ -0,0 +1,22 @@\n+import pytest\n+import click\n+\n+\n+def test_key_value_param_type_parsing_and_validation():\n+    from click.types import KeyValueParamType\n+\n+    kv = KeyValueParamType()\n+    assert kv.name == \"key_value\"\n+    assert kv.convert(\"env=prod\", None, None) == (\"env\", \"prod\")\n+    assert kv.convert(\" url = https://x.test?a=1 \", None, None) == (\"url\", \" https://x.test?a=1 \")\n+    assert kv.convert((\"host\", \"localhost\"), None, None) == (\"host\", \"localhost\")\n+    assert kv.to_info_dict()[\"sep\"] == \"=\"\n+    assert kv.to_info_dict()[\"allow_empty_value\"] is False\n+\n+    for bad in (\"no_sep\", \"=val\", \"   =val\", \"key=\", (\"\", \"v\"), (\"k\", \"\")):\n+        with pytest.raises(click.BadParameter):\n+            kv.convert(bad, None, None)\n+\n+    kv_colon = KeyValueParamType(sep=\":\", allow_empty_value=True)\n+    assert kv_colon.convert(\"flag:\", None, None) == (\"flag\", \"\")\n+    assert kv_colon.convert(\"k:a:b\", None, None) == (\"k\", \"a:b\")\n",
-  "mutant_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1095,7 +1095,7 @@\n     name = \"key_value\"\n \n     def __init__(self, sep: str = \"=\", allow_empty_value: bool = False) -> None:\n-        if not sep:\n+        if sep:\n             raise ValueError(\"sep must be a non-empty string.\")\n         self.sep = sep\n         self.allow_empty_value = allow_empty_value\n",
+  "test_patch": "--- a/tests/test_key_value_param_type.py\n+++ b/tests/test_key_value_param_type.py\n@@ -0,0 +1,37 @@\n+import pytest\n+import click\n+\n+\n+def test_key_value_param_type_happy_path():\n+    from click.types import KeyValueParamType\n+\n+    kv = KeyValueParamType()\n+    assert kv.name == \"key_value\"\n+    assert kv.convert(\"env=prod\", None, None) == (\"env\", \"prod\")\n+    assert kv.convert(\" url = https://x.test?a=1 \", None, None) == (\"url\", \" https://x.test?a=1 \")\n+    assert kv.convert((\"host\", \"localhost\"), None, None) == (\"host\", \"localhost\")\n+    info = kv.to_info_dict()\n+    assert info[\"sep\"] == \"=\"\n+    assert info[\"allow_empty_value\"] is False\n+\n+\n+def test_key_value_param_type_edge_cases():\n+    from click.types import KeyValueParamType\n+\n+    kv_colon = KeyValueParamType(sep=\":\", allow_empty_value=True)\n+    assert kv_colon.convert(\"flag:\", None, None) == (\"flag\", \"\")\n+    assert kv_colon.convert(\"k:a:b\", None, None) == (\"k\", \"a:b\")\n+    assert kv_colon.convert((\" key \", \"\"), None, None) == (\"key\", \"\")\n+    assert kv_colon.to_info_dict()[\"allow_empty_value\"] is True\n+\n+\n+def test_key_value_param_type_error_and_regression_cases():\n+    from click.types import KeyValueParamType\n+\n+    with pytest.raises(ValueError):\n+        KeyValueParamType(sep=\"\")\n+\n+    kv = KeyValueParamType()\n+    for bad in (\"no_sep\", \"=val\", \"   =val\", \"key=\", (\"\", \"v\"), (\"   \", \"v\"), (\"k\", \"\"), (\"only_one\",), 123, None):\n+        with pytest.raises(click.BadParameter):\n+            kv.convert(bad, None, None)\n",
+  "mutant_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1111,7 +1111,7 @@\n     ) -> t.Tuple[str, str]:\n         if isinstance(value, tuple) and len(value) == 2:\n             k, v = str(value[0]).strip(), str(value[1])\n-            if not k or (not v and not self.allow_empty_value):\n+            if not k or (v and not self.allow_empty_value):\n                 self.fail(f\"{value!r} is not a valid key{self.sep}value pair.\", param, ctx)\n             return (k, v)\n         if not isinstance(value, str) or self.sep not in value:\n",
   "validation_record": {
     "task_id": "task_002",
     "archetype": "custom_param_type",
@@ -21,33 +21,33 @@
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": null,
-    "reward_drop": null,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
     "gate_0_security": {
       "passed": true,
       "violations": []
     },
     "gate_1_fail_to_pass": {
-      "passed": false,
-      "baseline_tests_failed": false
+      "passed": true,
+      "baseline_tests_failed": true
     },
     "gate_2_solvability_regression": {
-      "passed": false,
-      "solution_tests_passed": false,
-      "regression_tests_passed": false
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
     },
     "gate_3_mutation_kill": {
       "passed": true,
       "mutant_tests_failed": true,
-      "mutants_total": 30,
-      "mutants_killed": 28,
-      "kill_rate": 0.9333
+      "mutants_total": 40,
+      "mutants_killed": 40,
+      "kill_rate": 1.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 13s\nResults written to \n/tmp/click",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -57,29 +57,71 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/fo",
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:17 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
       "details": {
         "harbor_reward": 1.0,
-        "agent": "oracle"
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6648.5
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6648.5
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6648.5
+          }
+        ],
+        "oracle_all_passed": true
       }
     },
     "gate_3": {
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
-      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 1098: not sep\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Removed negation at line 1114: 'not v' -> 'v'\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:14 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "mutant_desc": "Inverted conditional at line 1098: not sep",
+        "mutant_desc": "Removed negation at line 1114: 'not v' -> 'v'",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 30,
-        "killed_mutants": 28,
-        "kill_rate_pct": 93.3,
-        "survived_mutants": 2,
-        "kill_rate": 0.9333
+        "total_mutants": 40,
+        "killed_mutants": 40,
+        "survived_mutants": 0,
+        "kill_rate": 1.0,
+        "kill_rate_pct": 100.0
       }
     },
-    "mutant_diff": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1095,7 +1095,7 @@\n     name = \"key_value\"\n \n     def __init__(self, sep: str = \"=\", allow_empty_value: bool = False) -> None:\n-        if not sep:\n+        if sep:\n             raise ValueError(\"sep must be a non-empty string.\")\n         self.sep = sep\n         self.allow_empty_value = allow_empty_value\n",
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6648.5
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6648.5
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6648.5
+      }
+    ],
+    "mutant_diff": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1111,7 +1111,7 @@\n     ) -> t.Tuple[str, str]:\n         if isinstance(value, tuple) and len(value) == 2:\n             k, v = str(value[0]).strip(), str(value[1])\n-            if not k or (not v and not self.allow_empty_value):\n+            if not k or (v and not self.allow_empty_value):\n                 self.fail(f\"{value!r} is not a valid key{self.sep}value pair.\", param, ctx)\n             return (k, v)\n         if not isinstance(value, str) or self.sep not in value:\n",
     "failure_reason": null
   },
   "prompt_context": "# Task Specification: KeyValueParamType: Structured Key-Value Pair Parsing\n\n# Task: Implement `KeyValueParamType` in `click.types`\n\nAdd `KeyValueParamType(ParamType)` to `src/click/types.py` (with `name = \"key_value\"`).\n\n## Behavioral Contract\n- Accept `sep: str = \"=\"` and `allow_empty_value: bool = False` in `__init__`.\n- Pass through an existing 2-tuple `(str, str)` when the key is non-empty (and value is non-empty unless `allow_empty_value=True`).\n- Split string inputs on the first occurrence of `self.sep`, stripping whitespace from the key.\n- Fail with `BadParameter` if `self.sep` is missing, the key is empty, or the value is empty when `allow_empty_value=False`.\n- Expose `\"sep\"` and `\"allow_empty_value\"` in `to_info_dict()`.\n",

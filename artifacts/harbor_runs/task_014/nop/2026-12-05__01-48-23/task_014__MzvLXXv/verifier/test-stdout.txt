@@ -1,0 +1,23 @@
+patching file tests/test_context_call_on_close_args.py
+F....................................................................... [ 30%]
+........................................................................ [ 60%]
+........................................................................ [ 91%]
+.....................                                                    [100%]
+=================================== FAILURES ===================================
+____________________ test_call_on_close_happy_path_and_args ____________________
+
+    def test_call_on_close_happy_path_and_args():
+        closed = []
+    
+        def cleanup(name, *, force=False):
+            closed.append((name, force))
+    
+        ctx = click.Context(click.Command("run"))
+        with ctx:
+>           ret = ctx.call_on_close(cleanup, "db", force=True)
+E           TypeError: Context.call_on_close() got an unexpected keyword argument 'force'
+
+tests/test_context_call_on_close_args.py:13: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_context_call_on_close_args.py::test_call_on_close_happy_path_and_args
+1 failed, 236 passed in 0.18s

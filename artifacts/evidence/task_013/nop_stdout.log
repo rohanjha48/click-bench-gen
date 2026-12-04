@@ -1,27 +1,23 @@
 patching file tests/test_parameter_callback_trace.py
-F....................................................................... [ 30%]
-........................................................................ [ 61%]
+FF...................................................................... [ 30%]
+........................................................................ [ 60%]
 ........................................................................ [ 91%]
-...................                                                      [100%]
+.....................                                                    [100%]
 =================================== FAILURES ===================================
-__________ test_eager_and_non_eager_callback_trace_with_expose_false ___________
+___________________ test_parameter_callback_trace_happy_path ___________________
 
-    def test_eager_and_non_eager_callback_trace_with_expose_false():
-        seen_params = {}
-    
+    def test_parameter_callback_trace_happy_path():
         def on_eager(ctx, param, value):
             return value
     
         def on_normal(ctx, param, value):
-            seen_params.update(ctx.params)
             return value
     
         @click.command(add_help_option=False)
         @click.option("--normal", callback=on_normal, expose_value=False)
         @click.option("--eager", is_eager=True, callback=on_eager, expose_value=False)
-        @click.pass_context
-        def cli(ctx):
-            click.echo(f"trace={ctx.meta.get('click.callback_trace')};params={list(ctx.params.keys())}")
+        def cli():
+            pass
     
         ctx = click.Context(cli)
         ctx.meta["click.track_callbacks"] = True
@@ -33,7 +29,25 @@ __________ test_eager_and_non_eager_callback_trace_with_expose_false ___________
             ]
 E           KeyError: 'click.callback_trace'
 
-tests/test_parameter_callback_trace.py:26: KeyError
+tests/test_parameter_callback_trace.py:22: KeyError
+___________________ test_parameter_callback_trace_edge_cases ___________________
+
+    def test_parameter_callback_trace_edge_cases():
+        @click.command(add_help_option=False)
+        @click.option("--flag", default="def", expose_value=True, callback=lambda c, p, v: v.upper())
+        def cli(flag):
+            return flag
+    
+        ctx = click.Context(cli)
+        ctx.meta["click.track_callbacks"] = True
+        with ctx:
+            cli.parse_args(ctx, ["--flag", "hi"])
+            assert ctx.params["flag"] == "HI"
+>           assert ctx.meta["click.callback_trace"] == [("flag", False, True)]
+E           KeyError: 'click.callback_trace'
+
+tests/test_parameter_callback_trace.py:40: KeyError
 =========================== short test summary info ============================
-FAILED tests/test_parameter_callback_trace.py::test_eager_and_non_eager_callback_trace_with_expose_false
-1 failed, 234 passed in 0.14s
+FAILED tests/test_parameter_callback_trace.py::test_parameter_callback_trace_happy_path
+FAILED tests/test_parameter_callback_trace.py::test_parameter_callback_trace_edge_cases
+2 failed, 235 passed in 0.24s
