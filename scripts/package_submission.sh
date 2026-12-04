@@ -83,7 +83,20 @@ from pathlib import Path
 root = Path("${PROJECT_ROOT}").resolve()
 out_zip = Path("${OUTPUT_ZIP}").resolve()
 
-EXCLUDE_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache", ".git_worktrees", "__MACOSX"}
+EXCLUDE_DIRS = {
+    ".git",
+    ".venv",
+    ".wrangler",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".cache",
+    ".git_worktrees",
+    "node_modules",
+    "__MACOSX",
+    "htmlcov",
+}
 EXCLUDE_FILES = {".DS_Store", ".env", "click-bench-gen-clean.zip"}
 
 with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
@@ -93,13 +106,36 @@ with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslev
             continue
         if file_path.name in EXCLUDE_FILES or file_path.name.startswith("._"):
             continue
+        if (file_path.name.startswith(".env.") and file_path.name != ".env.example") or file_path.name.startswith(".dev.vars"):
+            continue
+        if file_path.suffix in {".pyc", ".pyo"}:
+            continue
         if file_path.is_file():
             arcname = os.path.join("click-bench-gen", *rel_parts)
             zf.write(file_path, arcname)
 
+import re
+secret_re = re.compile(r"(?:AIza[0-9A-Za-z_-]{20,}|AQ\.[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9_-]{16,})")
+allow_regex_files = {"click-bench-gen/src/click_bench/security.py", "click-bench-gen/tests/test_pipeline.py"}
+with zipfile.ZipFile(out_zip, "r") as zf_check:
+    assert zf_check.testzip() is None, "Corrupt member inside submission zip"
+    for member in zf_check.namelist():
+        base = os.path.basename(member)
+        if base == ".env" or (base.startswith(".env.") and base != ".env.example") or "/.wrangler/" in member or "/.venv/" in member or "/.git/" in member:
+            print(f"ERROR: Forbidden path packaged in submission zip: {member}", file=sys.stderr)
+            sys.exit(1)
+        if member not in allow_regex_files and not member.endswith(".zip"):
+            try:
+                txt = zf_check.read(member).decode("utf-8", errors="ignore")
+            except Exception:
+                txt = ""
+            if secret_re.search(txt):
+                print(f"ERROR: Potential secret literal detected inside {member}", file=sys.stderr)
+                sys.exit(1)
+
 size_mb = out_zip.stat().st_size / (1024 * 1024)
 print(f"Archive successfully created: {out_zip}")
-print(f"Archive size: {size_mb:.2f} MB")
+print(f"Archive size: {size_mb:.2f} MB (secret scan: CLEAN)")
 if size_mb > 5.0:
     print(f"ERROR: Archive size exceeds 5.0 MB limit ({size_mb:.2f} MB)", file=sys.stderr)
     sys.exit(1)
