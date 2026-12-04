@@ -54,10 +54,10 @@ def main() -> int:
             nop_log = base_dir / "nop_stdout.log"
             ora_log = base_dir / "oracle_stdout.log"
             mut_patch = base_dir / "mutant.patch"
-            if not nop_rf.is_file() or nop_rf.read_text().strip() not in ("0", "0.0"):
-                errors.append(f"{base_dir}/reward_nop.txt missing or != 0")
-            if not ora_rf.is_file() or ora_rf.read_text().strip() not in ("1", "1.0"):
-                errors.append(f"{base_dir}/reward_oracle.txt missing or != 1")
+            if not nop_rf.is_file() or nop_rf.read_text(encoding="utf-8") != "0\n":
+                errors.append(f"{base_dir}/reward_nop.txt missing or != '0\\n'")
+            if not ora_rf.is_file() or ora_rf.read_text(encoding="utf-8") != "1\n":
+                errors.append(f"{base_dir}/reward_oracle.txt missing or != '1\\n'")
             if not nop_log.is_file() or not ora_log.is_file():
                 errors.append(f"{base_dir} missing Harbor stdout log(s)")
             if not mut_patch.is_file() or len(mut_patch.read_text().splitlines()) > 40:
@@ -132,6 +132,32 @@ def main() -> int:
 
     if (root / "public" / "data" / "presets_audit.json").exists():
         errors.append("public/data/presets_audit.json must be deleted")
+
+    # 4b. Verify public/data/tasks_full.json matches disk files and evidence byte-for-byte
+    tasks_full_path = root / "public" / "data" / "tasks_full.json"
+    if not tasks_full_path.is_file():
+        errors.append("Missing public/data/tasks_full.json")
+    else:
+        tasks_full = json.loads(tasks_full_path.read_text(encoding="utf-8"))
+        if [t.get("task_id") for t in tasks_full] != [f"task_{i:03d}" for i in range(1, 16)]:
+            errors.append("public/data/tasks_full.json task_id ordering/count mismatch")
+        for entry in tasks_full:
+            tid = entry["task_id"]
+            tdir = root / "artifacts" / "verified" / tid
+            ev_dir = root / "artifacts" / "evidence" / tid
+            for fobj in entry.get("files", []):
+                disk_f = tdir / fobj["path"]
+                if not disk_f.is_file() or disk_f.read_text(encoding="utf-8") != fobj["content"]:
+                    errors.append(f"tasks_full.json file mismatch for {tid}/{fobj['path']}")
+            ev = entry.get("evidence", {})
+            if ev.get("reward_nop") != (ev_dir / "reward_nop.txt").read_text(encoding="utf-8"):
+                errors.append(f"tasks_full.json reward_nop mismatch for {tid}")
+            if ev.get("reward_oracle") != (ev_dir / "reward_oracle.txt").read_text(encoding="utf-8"):
+                errors.append(f"tasks_full.json reward_oracle mismatch for {tid}")
+            if ev.get("nop_stdout") != (ev_dir / "nop_stdout.log").read_text(encoding="utf-8"):
+                errors.append(f"tasks_full.json nop_stdout mismatch for {tid}")
+            if ev.get("oracle_stdout") != (ev_dir / "oracle_stdout.log").read_text(encoding="utf-8"):
+                errors.append(f"tasks_full.json oracle_stdout mismatch for {tid}")
 
     # 5. Verify clean Harbor ZIP & SHA256SUMS.txt
     zip_path = root / "public" / "harbor_click_benchmark.zip"

@@ -544,7 +544,8 @@ def test_build_static_and_deployment_configs(config):
     assert "./vendor/diff2html.min.js" in html_text
     assert (public_dir / "vendor" / "diff2html.min.js").exists()
     assert (public_dir / "vendor" / "diff2html.min.css").exists()
-    assert "diff-exploit-modal" in html_text
+    assert "panel-inspector" in html_text
+    assert (data_dir / "tasks_full.json").exists()
 
     # Verify strict 'self'-only Cloudflare security headers (_headers) and SHA256SUMS.txt
     import hashlib

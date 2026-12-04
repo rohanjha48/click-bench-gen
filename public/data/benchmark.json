@@ -16,7 +16,70 @@
       "passed_count": 0,
       "pass_at_1_rate": 0.0,
       "api_error_count": 1,
+      "real_patch_count": 14,
       "valid_patch_runs": 14,
+      "error_details": [
+        {
+          "task_id": "task_001",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_002",
+          "error_message": "Syntax error in modified file src/click/types.py: unexpected indent (<unknown>, line 1)"
+        },
+        {
+          "task_id": "task_003",
+          "error_message": "Syntax error in modified file src/click/types.py: unexpected indent (<unknown>, line 1)"
+        },
+        {
+          "task_id": "task_004",
+          "error_message": "Feature tests failed (exit code 4)."
+        },
+        {
+          "task_id": "task_005",
+          "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)"
+        },
+        {
+          "task_id": "task_006",
+          "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)"
+        },
+        {
+          "task_id": "task_007",
+          "error_message": "Syntax error in modified file src/click/shell_completion.py: unexpected indent (<unknown>, line 2)"
+        },
+        {
+          "task_id": "task_008",
+          "error_message": "Syntax error in modified file src/click/shell_completion.py: unexpected indent (<unknown>, line 1)"
+        },
+        {
+          "task_id": "task_009",
+          "error_message": "Syntax error in modified file src/click/shell_completion.py: unexpected indent (<unknown>, line 4)"
+        },
+        {
+          "task_id": "task_010",
+          "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 7)"
+        },
+        {
+          "task_id": "task_011",
+          "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 1)"
+        },
+        {
+          "task_id": "task_012",
+          "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 1)"
+        },
+        {
+          "task_id": "task_013",
+          "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)"
+        },
+        {
+          "task_id": "task_014",
+          "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)"
+        },
+        {
+          "task_id": "task_015",
+          "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)"
+        }
+      ],
       "regression_free": 0.0,
       "syntax_valid": 7.1,
       "total_tokens": 10369,
@@ -35,7 +98,70 @@
       "passed_count": 0,
       "pass_at_1_rate": 0.0,
       "api_error_count": 15,
+      "real_patch_count": 0,
       "valid_patch_runs": 0,
+      "error_details": [
+        {
+          "task_id": "task_001",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_002",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_003",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_004",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_005",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_006",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_007",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_008",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_009",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_010",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_011",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_012",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_013",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_014",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        },
+        {
+          "task_id": "task_015",
+          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+        }
+      ],
       "regression_free": null,
       "syntax_valid": null,
       "total_tokens": 0,

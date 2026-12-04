@@ -20,7 +20,7 @@ Expected: `0` lint findings, exit code `0`.
 
 ## 2. Verify Reproducible Build & Raw Evidence Integrity
 
-Run the truth gate to assert that every number in `artifacts/reports/metrics.json`, `public/data.json`, `public/harbor_click_benchmark.zip`, `README.md`, and `EVALUATE.md` matches raw `reward.txt` and model evaluation logs under `evidence/`:
+Run the truth gate to assert that every number in `artifacts/reports/metrics.json`, `public/data/*.json` (including `public/data/tasks_full.json`), `public/harbor_click_benchmark.zip`, `README.md`, and `EVALUATE.md` matches raw `reward.txt` and model evaluation logs under `evidence/`:
 
 ```bash
 .venv/bin/python scripts/verify_claims.py

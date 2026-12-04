@@ -144,6 +144,7 @@ class MetricsAggregator:
                     "regressions": 0,
                     "total_latency": 0.0,
                     "total_tokens": 0,
+                    "error_details": [],
                 }
             models_data[m]["total_evals"] += 1
             if b.pass_at_1:
@@ -158,6 +159,10 @@ class MetricsAggregator:
             )
             if is_api_err:
                 models_data[m]["api_errors"] += 1
+                models_data[m]["error_details"].append({
+                    "task_id": b.task_id,
+                    "error_message": b.error_message or gen_patch.splitlines()[0],
+                })
             else:
                 models_data[m]["valid_patch_runs"] += 1
                 if b.regression_free:
@@ -166,6 +171,11 @@ class MetricsAggregator:
                     models_data[m]["regressions"] += 1
                 if b.syntax_valid:
                     models_data[m]["valid_syntax_ok"] += 1
+                if not b.pass_at_1 and b.error_message:
+                    models_data[m]["error_details"].append({
+                        "task_id": b.task_id,
+                        "error_message": b.error_message,
+                    })
             models_data[m]["total_latency"] += b.execution_time_seconds
             models_data[m]["total_tokens"] += b.tokens_used
 
@@ -217,7 +227,9 @@ class MetricsAggregator:
                 "passed_count": stats["passed"],
                 "pass_at_1_rate": pass_rate,
                 "api_error_count": api_errs,
+                "real_patch_count": valid_runs,
                 "valid_patch_runs": valid_runs,
+                "error_details": stats["error_details"],
                 "regression_free": regr_free_pct,
                 "syntax_valid": syntax_valid_pct,
                 "total_tokens": stats["total_tokens"],

@@ -287,6 +287,59 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     (data_dir / "tasks.json").write_text(json.dumps(tasks_summary, indent=2), encoding="utf-8")
     logger.info("Exported public/data/tasks.json (%d tasks) and individual task details", len(tasks_summary))
 
+    # 6b. Export deterministic public/data/tasks_full.json (complete Harbor files + full un-truncated evidence)
+    import tomllib
+    harbor_file_specs = [
+        ("instruction.md", "markdown"),
+        ("task.toml", "toml"),
+        ("environment/Dockerfile", "dockerfile"),
+        ("solution/solve.sh", "bash"),
+        ("solution/solution.patch", "diff"),
+        ("tests/test.sh", "bash"),
+        ("tests/test.patch", "diff"),
+        ("tests/fail_to_pass.json", "json"),
+        ("tests/pass_to_pass.json", "json"),
+    ]
+    tasks_full_list = []
+    if cfg.verified_dir.exists():
+        for tdir in sorted(cfg.verified_dir.glob("task_*")):
+            if not (tdir.is_dir() and (tdir / "task.toml").is_file()):
+                continue
+            tid = tdir.name
+            meta_obj = tomllib.loads((tdir / "task.toml").read_text(encoding="utf-8"))
+            files_arr = []
+            for rel_p, lang in harbor_file_specs:
+                fp = tdir / rel_p
+                if fp.is_file():
+                    files_arr.append({
+                        "path": rel_p,
+                        "language": lang,
+                        "content": fp.read_text(encoding="utf-8"),
+                    })
+                else:
+                    logger.warning("Missing optional Harbor file %s/%s", tid, rel_p)
+            ev_dir = project_root / "artifacts" / "evidence" / tid
+            mb_file = ev_dir / "mutant_breakdown.json"
+            mb_dict = json.loads(mb_file.read_text(encoding="utf-8")) if mb_file.is_file() else {}
+            ev_obj = {
+                "reward_nop": (ev_dir / "reward_nop.txt").read_text(encoding="utf-8") if (ev_dir / "reward_nop.txt").is_file() else "",
+                "reward_oracle": (ev_dir / "reward_oracle.txt").read_text(encoding="utf-8") if (ev_dir / "reward_oracle.txt").is_file() else "",
+                "nop_stdout": (ev_dir / "nop_stdout.log").read_text(encoding="utf-8") if (ev_dir / "nop_stdout.log").is_file() else "",
+                "oracle_stdout": (ev_dir / "oracle_stdout.log").read_text(encoding="utf-8") if (ev_dir / "oracle_stdout.log").is_file() else "",
+                "mutant_patch": (ev_dir / "mutant.patch").read_text(encoding="utf-8") if (ev_dir / "mutant.patch").is_file() else "",
+                "mutant_breakdown": mb_dict,
+            }
+            tasks_full_list.append({
+                "task_id": tid,
+                "meta": meta_obj,
+                "files": files_arr,
+                "evidence": ev_obj,
+            })
+    (data_dir / "tasks_full.json").write_text(
+        json.dumps(tasks_full_list, indent=2, sort_keys=True), encoding="utf-8"
+    )
+    logger.info("Exported public/data/tasks_full.json (%d tasks)", len(tasks_full_list))
+
     # 7. Generate benchmark.json and metrics.json
     metrics_file = cfg.reports_dir / "metrics.json"
     metrics_data = {}
@@ -421,9 +474,11 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     (cfg.reports_dir / "harbor_click_benchmark.zip.sha256").write_text(sha_line, encoding="utf-8")
 
     jsonl_sha256 = hashlib.sha256((public_dir / "innodata_click_eval_v1.jsonl").read_bytes()).hexdigest()
+    tasks_full_sha256 = hashlib.sha256((data_dir / "tasks_full.json").read_bytes()).hexdigest()
     sha_manifest = (
         f"{zip_sha256}  harbor_click_benchmark.zip\n"
         f"{jsonl_sha256}  innodata_click_eval_v1.jsonl\n"
+        f"{tasks_full_sha256}  data/tasks_full.json\n"
     )
     (public_dir / "SHA256SUMS.txt").write_text(sha_manifest, encoding="utf-8")
     logger.info("Packaged deterministic Harbor benchmark ZIP (%d tasks, sha256=%s) -> %s", len(verified_task_dirs), zip_sha256[:12], zip_public)
