@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "artifacts/verified/task_006"
+    },
+    "trial_name": "task_006__bKUebWN",
+    "trials_dir": "artifacts/harbor_runs/task_006/oracle/2026-12-04__05-16-38",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "d44a0868-86b9-4920-815b-bd0728813b29"
+}

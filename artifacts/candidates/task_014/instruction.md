@@ -1,9 +1,11 @@
-# Feature Request: make_mutual_exclusion_callback() for Option Validation
+# Task: Ambiguous Long-Option Prefix & `--no-` Collision Detection in `_OptionParser._match_long_opt`
 
-## Problem Statement
-Commands need an eager or standard `callback=` factory to prevent conflicting options in `ctx.params` from reaching the command body.
+Enhance `_OptionParser._match_long_opt` (`src/click/parser.py`).
 
-## Requirements
-1. Add `make_mutual_exclusion_callback(conflicts: t.Sequence[str])` in `src/click/core.py`.
-2. Return `callback(ctx: Context, param: Parameter, value: t.Any) -> t.Any`.
-3. When `value` is truthy/non-`None`, inspect `ctx.params` for any name in `conflicts` whose value is not `None` and not `False`, and raise `BadParameter(f"Cannot be used together with {other!r}.", ctx=ctx, param=param)`.
+## Behavioral Contract
+- When `opt` is not an exact key in `self._long_opt`:
+  - Check if `self.ctx is not None` and `self.ctx.meta.get("click.allow_long_prefix")` is truthy:
+    - Find all keys in `self._long_opt` starting with `opt`.
+    - If **exactly one** key matches, resolve `opt` to that unique key and continue option processing.
+    - If **multiple** keys match (e.g., `--no-` matching both `--no-cache` and `--no-color`), raise `NoSuchOption(opt, possibilities=sorted(prefix_matches), ctx=self.ctx)`.
+  - Otherwise fall back to standard `get_close_matches` + `NoSuchOption`.

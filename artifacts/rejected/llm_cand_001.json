@@ -1,0 +1,11 @@
+{
+  "candidate_id": "llm_cand_001",
+  "model": "gemini-3.5-flash-lite",
+  "target_file": "src/click/exceptions.py",
+  "goal": "Add a helper method format_short() on ClickException returning first line of self.message.",
+  "gate0_passed": true,
+  "git_apply_passed": false,
+  "rejected_reason": "Gate 1/Apply failed (LLM line-number hallucination): error: patch failed: src/click/exceptions.py:16\nerror: src/click/exceptions.py: patch does not apply",
+  "patch_preview": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -16,6 +16,9 @@\n     def __init__(self, message: str) -> None:\n         super().__init__(message)\n         self.message = message\n+        \n+    def format_short(self) -> str:\n+        return self.message.splitlines()[0] if self.message else \"\"\n \n     def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n         if file is None",
+  "timestamp": "2026-12-03T23:29:39.143481+00:00"
+}

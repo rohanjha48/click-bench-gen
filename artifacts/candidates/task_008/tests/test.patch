@@ -1,29 +1,19 @@
---- a/tests/test_context_completer.py
-+++ b/tests/test_context_completer.py
-@@ -0,0 +1,26 @@
+--- a/tests/test_bash_complete_escaping.py
++++ b/tests/test_bash_complete_escaping.py
+@@ -0,0 +1,16 @@
 +import click
-+from click.shell_completion import make_context_completer
++from click.shell_completion import BashComplete, CompletionItem
 +
 +
-+def test_make_context_completer_uses_ctx_params():
++def test_bash_format_completion_escaping():
 +    @click.command()
-+    @click.option("--env")
-+    def deploy(env):
++    def cli():
 +        pass
 +
-+    completer = make_context_completer(
-+        {
-+            "prod": [("us-east-1", "Primary"), ("eu-west-1", "Europe")],
-+            "dev": [("local-1", "Local mock")],
-+        },
-+        param_name="env",
-+    )
-+
-+    ctx_prod = click.Context(deploy)
-+    ctx_prod.params["env"] = "prod"
-+    items = completer(ctx_prod, None, "us")
-+    assert [(i.value, i.help) for i in items] == [("us-east-1", "Primary")]
-+
-+    ctx_empty = click.Context(deploy)
-+    assert completer(ctx_empty, None, "") == []
-+    assert completer(None, None, "") == []
++    bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
++    assert bc.format_completion(CompletionItem("simple")) == "plain,simple"
++    assert bc.format_completion(CompletionItem("hello world")) == r"plain,hello\ world"
++    assert bc.format_completion(CompletionItem("arn:aws:s3")) == r"plain,arn\:aws\:s3"
++    assert bc.format_completion(CompletionItem("a\\b c:d")) == r"plain,a\\b\ c\:d"
++    assert bc.format_completion(CompletionItem("keep raw:val", raw=True)) == "plain,keep raw:val"
++    assert bc.format_completion(CompletionItem("")) == "plain,"

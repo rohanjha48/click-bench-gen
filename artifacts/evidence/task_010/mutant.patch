@@ -1,0 +1,13 @@
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -44,9 +44,7 @@
+             file = get_text_stderr()
+ 
+         color: t.Optional[bool] = (
+-            False
+-            if os.environ.get("NO_COLOR", "") != ""
+-            else (self.ctx.color if getattr(self, "ctx", None) is not None else None)  # type: ignore[attr-defined]
++            ((self.ctx.color if getattr(self, 'ctx', None) is not None else None) if os.environ.get('NO_COLOR', '') != '' else False)  # type: ignore[attr-defined]
+         )
+ 
+         echo(_("Error: {message}").format(message=self.format_message()), file=file, color=color)

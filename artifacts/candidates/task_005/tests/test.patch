@@ -1,38 +1,19 @@
---- a/tests/test_context_db_transaction.py
-+++ b/tests/test_context_db_transaction.py
-@@ -0,0 +1,35 @@
+--- a/tests/test_context_lookup_default_hierarchy.py
++++ b/tests/test_context_lookup_default_hierarchy.py
+@@ -0,0 +1,16 @@
 +import click
-+from click.testing import CliRunner
 +
 +
-+def test_context_db_transaction_commits_and_closes():
-+    db_state = {"dsn": "mock://db", "connected": True}
++def test_context_lookup_default_hierarchical():
++    root = click.Context(
++        click.Command("root"),
++        default_map={"retries": 3, "token": lambda: "dyn-tok", "timeout": 30},
++    )
++    mid = click.Context(click.Command("mid"), parent=root, default_map={"timeout": None})
++    leaf = click.Context(click.Command("leaf"), parent=mid, default_map={"retries": 5})
 +
-+    @click.group()
-+    @click.pass_context
-+    def cli(ctx):
-+        ctx.obj = {"db": db_state}
-+        ctx.begin_db_transaction()
-+
-+    @cli.command()
-+    @click.pass_context
-+    def seed(ctx):
-+        ctx.obj["db"]["pending"].append("INSERT INTO items VALUES (1)")
-+        assert ctx.obj["db"]["connected"] is True
-+
-+    res = CliRunner().invoke(cli, ["seed"])
-+    assert res.exit_code == 0
-+    assert db_state["committed"] == ["INSERT INTO items VALUES (1)"]
-+    assert db_state["pending"] == []
-+    assert db_state["connected"] is False
-+
-+
-+def test_context_db_transaction_requires_session():
-+    @click.command()
-+    @click.pass_context
-+    def bad(ctx):
-+        ctx.begin_db_transaction()
-+
-+    res = CliRunner().invoke(bad, [])
-+    assert res.exit_code != 0
-+    assert "Database session not initialized" in res.output
++    assert leaf.lookup_default("retries") == 5
++    assert leaf.lookup_default("timeout") is None
++    assert leaf.lookup_default("token") == "dyn-tok"
++    assert callable(leaf.lookup_default("token", call=False))
++    assert leaf.lookup_default("missing") is None

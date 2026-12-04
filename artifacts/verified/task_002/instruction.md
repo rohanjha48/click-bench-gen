@@ -1,10 +1,12 @@
-# Feature Request: StrictARNPartsParamType Returning Parsed Components
+# Task: Unambiguous Prefix Matching in `click.Choice.convert`
 
-## Problem Statement
-Commands inspecting account IDs and resource identifiers from ARN options need `convert()` to return a validated component dictionary rather than re-splitting strings.
+Extend `click.Choice` (`src/click/types.py`) with an optional `prefix_match: bool = False` parameter.
 
-## Requirements
-1. Add `StrictARNPartsParamType(ParamType)` in `src/click/types.py` with `name = "arn_parts"`.
-2. Support `allow_empty_account: bool = False`.
-3. Validate `account_id` is 12 ASCII digits (unless `allow_empty_account=True` and empty), `partition in {"aws", "aws-cn", "aws-us-gov"}`, and `resource` is non-empty.
-4. Return `{"partition": ..., "service": ..., "region": ..., "account_id": ..., "resource": ...}` or raise `click.BadParameter`.
+## Behavioral Contract
+- When `prefix_match=False` (default), exact choice matching behavior is unchanged.
+- When `prefix_match=True` and input does not match a choice exactly:
+  - Apply `ctx.token_normalize_func` (if set) and `case_sensitive` folding before prefix comparison.
+  - Non-empty inputs matching **exactly one** choice prefix resolve to the original canonical choice string.
+  - Inputs matching **multiple** choices fail with `BadParameter` reporting an ambiguous prefix and listing the matching candidates.
+  - Empty inputs or inputs matching zero choices fail with `BadParameter`.
+- Expose `prefix_match` in `Choice.to_info_dict()`.

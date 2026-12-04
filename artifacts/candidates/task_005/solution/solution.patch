@@ -1,26 +1,24 @@
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -634,6 +634,23 @@
+@@ -665,13 +665,14 @@
+         .. versionchanged:: 8.0
+             Added the ``call`` parameter.
+         """
+-        if self.default_map is not None:
+-            value = self.default_map.get(name)
+-
+-            if call and callable(value):
+-                return value()
+-
+-            return value
++        node: t.Optional["Context"] = self
++        while node is not None:
++            if node.default_map is not None and name in node.default_map:
++                value = node.default_map[name]
++                if call and callable(value):
++                    return value()
++                return value
++            node = node.parent
  
          return None
  
-+    def begin_db_transaction(self) -> t.Dict[str, t.Any]:
-+        """Begin a mock DB transaction and flush pending ops on context close."""
-+        if not isinstance(self.obj, dict) or "db" not in self.obj:
-+            raise UsageError("Database session not initialized on context.", self)
-+        db = self.obj["db"]
-+        db.setdefault("pending", [])
-+        db.setdefault("committed", [])
-+
-+        def _teardown() -> None:
-+            if db.get("pending"):
-+                db["committed"].extend(db["pending"])
-+                db["pending"].clear()
-+            db["connected"] = False
-+
-+        self.call_on_close(_teardown)
-+        return db
-+
-     def ensure_object(self, object_type: t.Type[V]) -> V:
-         """Like :meth:`find_object` but sets the innermost object to a
-         new instance of `object_type` if it does not exist.

@@ -1,24 +1,22 @@
 --- a/src/click/shell_completion.py
 +++ b/src/click/shell_completion.py
-@@ -594,3 +594,21 @@
-     # There were no unparsed arguments, the command may be a group that
-     # will provide command name completions.
-     return ctx.command, incomplete
-+
-+
-+def make_prefix_completer(
-+    choices: t.Mapping[str, str],
-+) -> t.Callable[["Context", "Parameter", str], t.List[CompletionItem]]:
-+    """Build a shell_complete callback filtering CompletionItems by prefix."""
-+
-+    def shell_complete(
-+        ctx: "Context", param: "Parameter", incomplete: str
-+    ) -> t.List[CompletionItem]:
-+        needle = (incomplete or "").lower()
-+        return [
-+            CompletionItem(key, help=help_text)
-+            for key, help_text in choices.items()
-+            if key.lower().startswith(needle)
-+        ]
-+
-+    return shell_complete
+@@ -272,7 +272,18 @@
+         """
+         ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+         obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-        return obj.shell_complete(ctx, incomplete)
++        items = obj.shell_complete(ctx, incomplete)
++        if not incomplete.startswith("--"):
++            return [item for item in items if item.type != "hidden"]
++        if hasattr(ctx.command, "get_params"):
++            seen = {i.value for i in items}
++            for p in ctx.command.get_params(ctx):
++                if getattr(p, "hidden", False):
++                    for opt in getattr(p, "opts", []):
++                        if opt.startswith(incomplete) and opt not in seen:
++                            items.append(CompletionItem(opt, help=getattr(p, "help", None)))
++                            seen.add(opt)
++        return items
+ 
+     def format_completion(self, item: CompletionItem) -> str:
+         """Format a completion item into the form recognized by the

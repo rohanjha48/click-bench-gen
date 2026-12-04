@@ -1,25 +1,15 @@
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -3040,3 +3040,22 @@
+@@ -1654,6 +1654,12 @@
+     def invoke(self, ctx: Context) -> t.Any:
+         def _process_result(value: t.Any) -> t.Any:
+             if self._result_callback is not None:
++                if self.chain and isinstance(value, list) and ctx.meta.get("click.filter_none_results"):
++                    value = [v for v in value if v is not None]
++                if isinstance(value, list):
++                    ctx.meta["click.last_result_count"] = len(value)
++                else:
++                    ctx.meta["click.last_result_count"] = 0 if value is None else 1
+                 value = ctx.invoke(self._result_callback, value, **ctx.params)
+             return value
  
-     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:
-         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)
-+
-+
-+def make_preflight_abort_callback(
-+    predicate: t.Callable[[Context, t.Any], bool],
-+    abort_on_fail: bool = False,
-+    message: str = "Pre-execution check failed.",
-+) -> t.Callable[[Context, "Parameter", t.Any], t.Any]:
-+    """Build a pre-execution callback supporting resilient_parsing and ctx.abort()."""
-+
-+    def callback(ctx: Context, param: "Parameter", value: t.Any) -> t.Any:
-+        if ctx.resilient_parsing or value is None:
-+            return value
-+        if not predicate(ctx, value):
-+            if abort_on_fail:
-+                ctx.abort()
-+            raise BadParameter(message, ctx=ctx, param=param)
-+        return value
-+
-+    return callback

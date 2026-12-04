@@ -2,7 +2,7 @@ schema_version = "1.4"
 
 [metadata]
 task_id = "task_004"
-title = "Context Passing: Shared Mock DB Session Initialization (Context.init_db_session)"
+title = "Context.find_object: Nested Parent-Scope Lookup & Resilient Parsing Isolation"
 archetype = "context_passing"
 difficulty = "tier_1_easy"
 seed = 342
@@ -11,11 +11,11 @@ base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
 license = "BSD-3-Clause"
 target_files = ["src/click/core.py"]
 target_symbols = ["Context"]
-test_file_path = "tests/test_context_db_session.py"
-created_at = "2026-12-03T22:44:39.060836+00:00"
+test_file_path = "tests/test_context_find_object_bounds.py"
 
 [verifier]
 timeout_sec = 900.0
+environment_mode = "separate"
 
 [agent]
 timeout_sec = 900.0

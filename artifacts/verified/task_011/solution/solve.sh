@@ -1,4 +1,4 @@
 #!/bin/bash
 set -euo pipefail
 cd /app
-git apply --whitespace=nowarn /solution/solution.patch
+patch -p1 --batch --no-backup-if-mismatch -i /solution/solution.patch

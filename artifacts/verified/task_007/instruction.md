@@ -1,8 +1,9 @@
-# Feature Request: make_prefix_completer() for CompletionItem Filtering
+# Task: Suppress Hidden Options in `ShellComplete.get_completions`
 
-## Problem Statement
-Options needing dynamic `shell_complete` callbacks with help metadata currently re-implement prefix matching on `CompletionItem`.
+Update `ShellComplete.get_completions` (`src/click/shell_completion.py`) so hidden options are excluded unless the user explicitly types a `--` prefix.
 
-## Requirements
-1. Add `make_prefix_completer(choices: t.Mapping[str, str]) -> t.Callable[[Context, Parameter, str], t.List[CompletionItem]]` in `src/click/shell_completion.py`.
-2. Return `CompletionItem(key, help=help_text)` for every key whose lowercase form starts with `incomplete.lower()`.
+## Behavioral Contract
+- When `incomplete` does not start with `"--"`:
+  - Filter out any `CompletionItem` whose `type == "hidden"` or whose `value` corresponds to an option on the resolved command with `hidden=True`.
+- When `incomplete` starts with `"--"` (length >= 2):
+  - Include hidden options matching the `--` prefix normally so explicit long-option discovery still works.

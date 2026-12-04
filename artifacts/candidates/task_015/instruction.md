@@ -1,11 +1,9 @@
-# Feature Request: make_preflight_abort_callback() with Resilient Parsing Guard
+# Task: Result Callback Aggregation & Filter Guard in `Group.invoke`
 
-## Problem Statement
-Pre-execution validation callbacks that abort or reject dangerous parameter combinations must skip checks during `ctx.resilient_parsing` (shell completion) and abort cleanly before command execution.
+Enhance `_process_result` inside `Group.invoke` (`src/click/core.py`).
 
-## Requirements
-1. Add `make_preflight_abort_callback(predicate: t.Callable[[Context, t.Any], bool], abort_on_fail: bool = False, message: str = "Pre-execution check failed.")` in `src/click/core.py`.
-2. Return `value` immediately if `ctx.resilient_parsing` is `True` or `value is None`.
-3. Evaluate `predicate(ctx, value)`. If `False`:
-   - Call `ctx.abort()` when `abort_on_fail=True`.
-   - Raise `BadParameter(message, ctx=ctx, param=param)` when `abort_on_fail=False`.
+## Behavioral Contract
+- When `self.chain` is `True` and `self._result_callback is not None`:
+  - If `ctx.meta.get("click.filter_none_results")` is truthy and `value` is a `list`, filter out `None` elements before passing `value` to `self._result_callback`.
+  - Record `ctx.meta["click.last_result_count"] = len(value)` when `isinstance(value, list)`, or `1` for single non-`None` subcommand returns (`0` for `None`).
+- Preserve standard `result_callback` invocation and return value.

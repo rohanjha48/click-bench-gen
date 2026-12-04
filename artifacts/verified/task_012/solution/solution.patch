@@ -1,45 +1,17 @@
 --- a/src/click/exceptions.py
 +++ b/src/click/exceptions.py
-@@ -286,3 +286,42 @@
+@@ -219,11 +219,12 @@
+         if not self.possibilities:
+             return self.message
  
-     def __init__(self, code: int = 0) -> None:
-         self.exit_code: int = code
-+
-+
-+class DiagnosticClickException(ClickException):
-+    """Structured ClickException with code, field, hint, and severity color."""
-+
-+    def __init__(
-+        self,
-+        message: str,
-+        code: str = "DIAG01",
-+        field: t.Optional[str] = None,
-+        hint: t.Optional[str] = None,
-+        severity: str = "error",
-+        ctx: t.Optional["Context"] = None,
-+    ) -> None:
-+        if severity not in ("error", "warning"):
-+            raise ValueError(f"Unsupported severity: {severity!r}")
-+        super().__init__(message)
-+        self.code = code
-+        self.field = field
-+        self.hint = hint
-+        self.severity = severity
-+        self.ctx = ctx
-+        self.exit_code = 1 if severity == "error" else 2
-+
-+    def format_message(self) -> str:
-+        field_part = f" (field={self.field})" if self.field else ""
-+        return f"[{self.code}]{field_part} {self.message}"
-+
-+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
-+        from .termui import style
-+
-+        if file is None:
-+            file = get_text_stderr()
-+        color = self.ctx.color if self.ctx is not None else None
-+        fg = "red" if self.severity == "error" else "yellow"
-+        label = style(f"{self.severity.upper()}:", fg=fg, bold=True)
-+        echo(f"{label} {self.format_message()}", file=file, color=color)
-+        if self.hint:
-+            echo(f"  {style('Hint:', fg='cyan')} {self.hint}", file=file, color=color)
+-        possibility_str = ", ".join(sorted(self.possibilities))
++        unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))
++        possibility_str = ", ".join(unique_sorted)
+         suggest = ngettext(
+             "Did you mean {possibility}?",
+             "(Possible options: {possibilities})",
+-            len(self.possibilities),
++            len(unique_sorted),
+         ).format(possibility=possibility_str, possibilities=possibility_str)
+         return f"{self.message} {suggest}"
+ 

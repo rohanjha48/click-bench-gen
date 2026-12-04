@@ -1,9 +1,8 @@
-# Feature Request: Context.begin_db_transaction() with Teardown Commit
+# Task: Hierarchical `default_map` Precedence in `Context.lookup_default`
 
-## Problem Statement
-Subcommands sharing a mock DB session on `ctx.obj` need automatic commit/rollback and connection teardown when the Click context closes.
+Enhance `Context.lookup_default(self, name: str, call: bool = True)` (`src/click/core.py`) to support parent `default_map` fallback when a child context does not define `name`.
 
-## Requirements
-1. Add `Context.begin_db_transaction(self) -> t.Dict[str, t.Any]` in `src/click/core.py`.
-2. Raise `UsageError` if `ctx.obj["db"]` is missing.
-3. Initialize `"pending": []` and `"committed": []` on `db`, and register a `call_on_close` teardown handler that flushes `"pending"` into `"committed"` and marks `"connected": False`.
+## Behavioral Contract
+- If `self.default_map` contains `name`, return it (calling it if `call=True` and `callable(value)`), preserving exact local precedence even if the mapped value is `None` or falsy.
+- If `name` is not in `self.default_map` (or `self.default_map is None`), walk `self.parent` up the context chain and check each ancestor's `default_map` for `name` (applying `call` if callable).
+- Return `None` if no context in the chain defines `name` in `default_map`.

@@ -1,0 +1,11 @@
+{
+  "candidate_id": "llm_cand_003",
+  "model": "gemini-3.5-flash-lite",
+  "target_file": "src/click/core.py",
+  "goal": "Add Context.has_meta(key) returning bool(key in self.meta).",
+  "gate0_passed": true,
+  "git_apply_passed": false,
+  "rejected_reason": "Gate 1/Apply failed (LLM line-number hallucination): error: patch failed: src/click/core.py:214\nerror: src/click/core.py: patch does not apply",
+  "patch_preview": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -214,6 +214,9 @@\n     def ensure_object(self, object_type: t.Type[T]) -> T:\n         \"\"\"Like :meth:`find_object` but sets the object if it doesn't exist.\"\"\"\n \n+    def has_meta(self, key: str) -> bool:\n+        return key in self.meta\n+\n     def lookup_default(\n         self, name: str, call: bool = True\n     inh: t.Any = None) -> t.Any:",
+  "timestamp": "2026-12-03T23:29:50.339881+00:00"
+}

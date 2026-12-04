@@ -1,10 +1,8 @@
-# Feature Request: make_normalize_callback() for Option Pre-Execution Normalization
+# Task: Eager/Non-Eager Callback Order Tracking in `Parameter.handle_parse_result`
 
-## Problem Statement
-Option callbacks frequently strip whitespace, lowercase identifiers, and reject blank strings before the command callback executes.
+Update `Parameter.handle_parse_result` (`src/click/core.py`) to record callback execution order on `ctx.meta` when `ctx.meta.get("click.track_callbacks")` is enabled, even when `expose_value=False`.
 
-## Requirements
-1. Add `make_normalize_callback(strip: bool = True, lower: bool = True, allow_empty: bool = False)` in `src/click/core.py`.
-2. Return a `callback(ctx: Context, param: Parameter, value: t.Any) -> t.Any`.
-3. Pass `None` through unchanged; for `str`, apply `strip()` and `lower()` as configured, raising `BadParameter` if empty and `not allow_empty`.
-4. For `tuple`/`list`, normalize each string element and return a `tuple`.
+## Behavioral Contract
+- When `ctx.meta.get("click.track_callbacks")` is truthy and `self.callback is not None` (and `not ctx.resilient_parsing`):
+  - Append `(self.name, bool(self.is_eager), bool(self.expose_value))` to `ctx.meta.setdefault("click.callback_trace", [])`.
+- Ensure `ctx.params` is still **not** populated when `expose_value=False`, while `callback` still executes and receives the processed value.

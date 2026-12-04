@@ -9,14 +9,16 @@ description = "Deterministic Feature-Task Synthesis & 3-Gate Verification Pipeli
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "typer>=0.12.0",
-    "rich>=13.7.0",
-    "pytest>=8.0.0",
-    "pydantic>=2.0.0",
-    "python-dotenv>=1.0.0",
-    "fastapi>=0.110.0",
-    "uvicorn>=0.28.0",
-    "harbor>=0.25.0,<0.26.0",
+    "typer==0.29.3",
+    "rich==15.0.0",
+    "pytest==9.2.0",
+    "pydantic==2.14.4",
+    "python-dotenv==1.2.4",
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+    "harbor==0.25.0",
+    "google-genai==3.7.0",
+    "httpx==0.28.1",
 ]
 
 [project.scripts]

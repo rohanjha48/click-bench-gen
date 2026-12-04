@@ -1,31 +1,12 @@
---- a/src/click/exceptions.py
-+++ b/src/click/exceptions.py
-@@ -286,3 +286,28 @@
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -239,7 +239,8 @@
+                 self.write("\n")
+                 self.write(" " * (first_col + self.current_indent))
  
-     def __init__(self, code: int = 0) -> None:
-         self.exit_code: int = code
-+
-+
-+class HintedUsageError(UsageError):
-+    """UsageError subclass displaying a styled remediation hint."""
-+
-+    def __init__(
-+        self,
-+        message: str,
-+        hint: t.Optional[str] = None,
-+        ctx: t.Optional["Context"] = None,
-+    ) -> None:
-+        super().__init__(message, ctx=ctx)
-+        self.hint = hint
-+
-+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
-+        from .termui import style
-+
-+        if file is None:
-+            file = get_text_stderr()
-+        color = self.ctx.color if self.ctx is not None else None
-+        if self.ctx is not None:
-+            echo(f"{self.ctx.get_usage()}\n", file=file, color=color)
-+        echo(f"{style('Error:', fg='red')} {self.format_message()}", file=file, color=color)
-+        if self.hint:
-+            echo(f"{style('Hint:', fg='yellow')} {self.hint}", file=file, color=color)
+-            text_width = max(self.width - first_col - 2, 10)
++            indent_adj = self.current_indent if self.width < 60 else 0
++            text_width = max(self.width - first_col - indent_adj - 2, 10)
+             wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)
+             lines = wrapped_text.splitlines()
+ 

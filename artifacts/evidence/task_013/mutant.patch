@@ -1,0 +1,11 @@
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2404,7 +2404,7 @@
+ 
+                 value = None
+ 
+-        if ctx.meta.get("click.track_callbacks") and self.callback is not None and not ctx.resilient_parsing:
++        if not (ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)):
+             trace = ctx.meta.setdefault("click.callback_trace", [])
+             if isinstance(trace, list) and self.name is not None:
+                 trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))

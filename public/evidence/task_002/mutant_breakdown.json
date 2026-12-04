@@ -1,0 +1,11 @@
+{
+  "task_id": "task_002",
+  "total_mutants": 16,
+  "killed_mutants": 15,
+  "survived_mutants": 1,
+  "kill_rate": 0.9375,
+  "kill_rate_pct": 93.8,
+  "survived_descriptions": [
+    "Mutated assignment at line 311: value set to None"
+  ]
+}

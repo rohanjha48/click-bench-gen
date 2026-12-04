@@ -1,55 +1,44 @@
 --- a/src/click/types.py
 +++ b/src/click/types.py
-@@ -1087,3 +1087,52 @@
+@@ -242,14 +242,21 @@
  
- #: A UUID parameter.
- UUID = UUIDParameterType()
-+
-+
-+class StrictARNPartsParamType(ParamType):
-+    """Parse fake AWS ARN strings into validated component dictionaries."""
-+
-+    name = "arn_parts"
-+    VALID_PARTITIONS = frozenset({"aws", "aws-cn", "aws-us-gov"})
-+
-+    def __init__(self, allow_empty_account: bool = False) -> None:
-+        self.allow_empty_account = allow_empty_account
-+
-+    def convert(
+     name = "choice"
+ 
+-    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:
++    def __init__(
 +        self,
-+        value: t.Any,
-+        param: t.Optional["Parameter"],
-+        ctx: t.Optional["Context"],
-+    ) -> t.Dict[str, str]:
-+        if isinstance(value, dict):
-+            return value
-+        if not isinstance(value, str):
-+            self.fail(f"{value!r} is not a valid ARN string.", param, ctx)
++        choices: t.Sequence[str],
++        case_sensitive: bool = True,
++        prefix_match: bool = False,
++    ) -> None:
+         self.choices = choices
+         self.case_sensitive = case_sensitive
++        self.prefix_match = prefix_match
+ 
+     def to_info_dict(self) -> t.Dict[str, t.Any]:
+         info_dict = super().to_info_dict()
+         info_dict["choices"] = self.choices
+         info_dict["case_sensitive"] = self.case_sensitive
++        info_dict["prefix_match"] = self.prefix_match
+         return info_dict
+ 
+     def get_metavar(self, param: "Parameter") -> str:
+@@ -291,6 +298,18 @@
+ 
+         if normed_value in normed_choices:
+             return normed_choices[normed_value]
 +
-+        parts = value.strip().split(":", 5)
-+        if len(parts) != 6 or parts[0].lower() != "arn":
-+            self.fail(f"Malformed ARN {value!r}.", param, ctx)
-+
-+        partition = parts[1].lower()
-+        service = parts[2].lower()
-+        region = parts[3].lower()
-+        account_id = parts[4].strip()
-+        resource = parts[5].strip()
-+
-+        if partition not in self.VALID_PARTITIONS:
-+            self.fail(f"Unsupported partition {parts[1]!r}.", param, ctx)
-+        if not service or not resource:
-+            self.fail("ARN service and resource segments are required.", param, ctx)
-+        if account_id:
-+            if len(account_id) != 12 or not account_id.isdigit():
-+                self.fail(f"Invalid 12-digit account ID {account_id!r}.", param, ctx)
-+        elif not self.allow_empty_account:
-+            self.fail("ARN account ID is required.", param, ctx)
-+
-+        return {
-+            "partition": partition,
-+            "service": service,
-+            "region": region,
-+            "account_id": account_id,
-+            "resource": resource,
-+        }
++        if self.prefix_match and isinstance(normed_value, str) and normed_value:
++            matches = [
++                original
++                for key, original in normed_choices.items()
++                if isinstance(key, str) and key.startswith(normed_value)
++            ]
++            if len(matches) == 1:
++                return matches[0]
++            if matches:
++                ambiguous = ', '.join(map(repr, matches))
++                self.fail(f"Ambiguous prefix {value!r}; matches {ambiguous}.", param, ctx)
+ 
+         choices_str = ", ".join(map(repr, self.choices))
+         self.fail(

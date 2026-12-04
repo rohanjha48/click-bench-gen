@@ -1,10 +1,9 @@
-# Feature Request: DiagnosticClickException for Structured Colored Diagnostics
+# Task: Deterministic Case-Insensitive Sorting & Deduplication in `NoSuchOption.format_message`
 
-## Problem Statement
-Validation pipelines need a `ClickException` subclass supporting `code`, `field`, `hint`, and `severity` (`"error"` or `"warning"`).
+Update `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).
 
-## Requirements
-1. Add `DiagnosticClickException(ClickException)` in `src/click/exceptions.py`.
-2. Validate `severity in {"error", "warning"}` (default `"error"`), setting `exit_code = 1` for `"error"` and `2` for `"warning"`.
-3. Override `format_message()` to include `[<code>]` and optional `(field=<field>)`.
-4. Override `show(file=...)` using `click.style` (`fg="red"` for error, `fg="yellow"` for warning) and `echo(..., color=...)` respecting `ctx.color`.
+## Behavioral Contract
+- When `self.possibilities` is non-empty:
+  - Deduplicate possibilities while preserving deterministic ordering.
+  - Sort possibilities using `(p.lower(), p)` so mixed-case options (e.g., `--Alpha` and `--beta`) are ordered case-insensitively and deterministically.
+  - Format singular (`"Did you mean ...?"`) vs plural (`"(Possible options: ...)"`) using the deduplicated count.

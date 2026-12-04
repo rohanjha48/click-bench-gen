@@ -1,0 +1,11 @@
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -344,7 +344,7 @@
+         return args, incomplete
+ 
+     def format_completion(self, item: CompletionItem) -> str:
+-        val = str(item.value)
++        val = None
+         if not getattr(item, "raw", False):
+             val = val.replace("\\", "\\\\").replace(" ", "\\ ").replace(":", "\\:")
+         return f"{item.type},{val}"

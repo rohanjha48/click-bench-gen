@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "artifacts/verified/task_004"
+    },
+    "trial_name": "task_004__HMVHA5N",
+    "trials_dir": "artifacts/harbor_runs/task_004/oracle/2026-12-04__05-16-20",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "dd28a715-b189-4ed6-b0f4-5d5a79555e47"
+}

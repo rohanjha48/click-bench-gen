@@ -1,22 +1,38 @@
---- a/tests/test_normalize_callback.py
-+++ b/tests/test_normalize_callback.py
-@@ -0,0 +1,19 @@
+--- a/tests/test_parameter_callback_trace.py
++++ b/tests/test_parameter_callback_trace.py
+@@ -0,0 +1,35 @@
 +import click
-+from click.core import make_normalize_callback
 +from click.testing import CliRunner
 +
 +
-+def test_make_normalize_callback_strips_and_rejects_blank():
-+    @click.command()
-+    @click.option("--env", callback=make_normalize_callback(strip=True, lower=True, allow_empty=False))
-+    def cmd(env):
-+        click.echo(f"env={env}")
++def test_eager_and_non_eager_callback_trace_with_expose_false():
++    seen_params = {}
 +
-+    runner = CliRunner()
-+    res = runner.invoke(cmd, ["--env", "  PROD  "])
-+    assert res.exit_code == 0
-+    assert "env=prod" in res.output
++    def on_eager(ctx, param, value):
++        return value
 +
-+    bad = runner.invoke(cmd, ["--env", "   "])
-+    assert bad.exit_code != 0
-+    assert "cannot be blank" in bad.output
++    def on_normal(ctx, param, value):
++        seen_params.update(ctx.params)
++        return value
++
++    @click.command(add_help_option=False)
++    @click.option("--normal", callback=on_normal, expose_value=False)
++    @click.option("--eager", is_eager=True, callback=on_eager, expose_value=False)
++    @click.pass_context
++    def cli(ctx):
++        click.echo(f"trace={ctx.meta.get('click.callback_trace')};params={list(ctx.params.keys())}")
++
++    ctx = click.Context(cli)
++    ctx.meta["click.track_callbacks"] = True
++    with ctx:
++        cli.parse_args(ctx, ["--normal", "a", "--eager", "b"])
++        assert ctx.meta["click.callback_trace"] == [
++            ("eager", True, False),
++            ("normal", False, False),
++        ]
++        assert "eager" not in ctx.params and "normal" not in ctx.params
++
++    ctx_no_track = click.Context(cli)
++    with ctx_no_track:
++        cli.parse_args(ctx_no_track, ["--normal", "a", "--eager", "b"])
++        assert "click.callback_trace" not in ctx_no_track.meta

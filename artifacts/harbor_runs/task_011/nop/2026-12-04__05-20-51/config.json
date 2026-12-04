@@ -1,0 +1,18 @@
+{
+    "job_name": "2026-12-04__05-20-51",
+    "jobs_dir": "artifacts/harbor_runs/task_011/nop",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/verified/task_011"
+        }
+    ]
+}

@@ -1,0 +1,12 @@
+{
+  "task_id": "task_011",
+  "total_mutants": 15,
+  "killed_mutants": 13,
+  "survived_mutants": 2,
+  "kill_rate": 0.8667,
+  "kill_rate_pct": 86.7,
+  "survived_descriptions": [
+    "Mutated integer constant at line 242: 0 -> 1",
+    "Mutated integer constant at line 243: 10 -> 9"
+  ]
+}

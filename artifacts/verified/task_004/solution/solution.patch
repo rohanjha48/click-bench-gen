@@ -1,32 +1,34 @@
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -634,6 +634,29 @@
+@@ -622,15 +622,26 @@
+             node = node.parent
+         return node
+ 
+-    def find_object(self, object_type: t.Type[V]) -> t.Optional[V]:
+-        """Finds the closest object of a given type."""
++    def find_object(
++        self,
++        object_type: t.Type[V],
++        max_depth: t.Optional[int] = None,
++        respect_resilient: bool = False,
++    ) -> t.Optional[V]:
++        """Finds the closest object of a given type within optional depth/resilient bounds."""
++        if max_depth is not None and max_depth < 0:
++            raise ValueError("max_depth must be non-negative.")
+         node: t.Optional["Context"] = self
++        depth = 0
+ 
+         while node is not None:
+-            if isinstance(node.obj, object_type):
+-                return node.obj
+-
++            if max_depth is not None and depth > max_depth:
++                break
++            if not (respect_resilient and node.resilient_parsing):
++                if isinstance(node.obj, object_type):
++                    return node.obj
+             node = node.parent
++            depth += 1
  
          return None
  
-+    def init_db_session(self, dsn: str) -> t.Dict[str, t.Any]:
-+        """Initialize a shared mock database session on ctx.obj['db']."""
-+        if not dsn or not dsn.strip():
-+            raise UsageError("Database DSN cannot be empty.", self)
-+        root_obj = self.ensure_object(dict)
-+        session: t.Dict[str, t.Any] = {
-+            "dsn": dsn.strip(),
-+            "connected": True,
-+            "queries": [],
-+        }
-+        root_obj["db"] = session
-+        return session
-+
-+    def record_db_query(self, sql: str) -> int:
-+        """Append a query to the shared mock DB session on ctx.obj['db']."""
-+        if not isinstance(self.obj, dict) or "db" not in self.obj:
-+            raise UsageError("No mock DB session initialized on context.", self)
-+        db = self.obj["db"]
-+        if not db.get("connected", False):
-+            raise UsageError("Mock DB session is closed.", self)
-+        db["queries"].append(sql)
-+        return len(db["queries"])
-+
-     def ensure_object(self, object_type: t.Type[V]) -> V:
-         """Like :meth:`find_object` but sets the innermost object to a
-         new instance of `object_type` if it does not exist.

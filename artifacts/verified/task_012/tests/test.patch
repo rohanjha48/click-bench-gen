@@ -1,33 +1,16 @@
---- a/tests/test_diagnostic_click_exception.py
-+++ b/tests/test_diagnostic_click_exception.py
-@@ -0,0 +1,30 @@
-+import io
-+import pytest
-+import click
-+from click.exceptions import DiagnosticClickException
+--- a/tests/test_no_such_option_sorting.py
++++ b/tests/test_no_such_option_sorting.py
+@@ -0,0 +1,13 @@
++from click.exceptions import NoSuchOption
 +
 +
-+def test_diagnostic_click_exception_formatting_and_color():
-+    @click.command()
-+    def cmd():
-+        pass
++def test_no_such_option_case_insensitive_dedupe():
++    plain = NoSuchOption("--foo")
++    assert plain.format_message() == "No such option: --foo"
 +
-+    ctx_plain = click.Context(cmd, color=False)
-+    err = DiagnosticClickException(
-+        "Invalid ARN", code="ARN02", field="role_arn", hint="Check partition", severity="warning", ctx=ctx_plain
-+    )
-+    assert err.exit_code == 2
-+    assert err.format_message() == "[ARN02] (field=role_arn) Invalid ARN"
-+    buf = io.StringIO()
-+    err.show(file=buf)
-+    assert "WARNING: [ARN02] (field=role_arn) Invalid ARN" in buf.getvalue()
-+    assert "Hint: Check partition" in buf.getvalue()
-+    assert "\x1b[" not in buf.getvalue()
++    dup = NoSuchOption("--foo", possibilities=["--for", "--for"])
++    assert "Did you mean --for?" in dup.format_message()
 +
-+    ctx_color = click.Context(cmd, color=True)
-+    buf_c = io.StringIO()
-+    DiagnosticClickException("Boom", ctx=ctx_color).show(file=buf_c)
-+    assert "\x1b[" in buf_c.getvalue()
-+
-+    with pytest.raises(ValueError):
-+        DiagnosticClickException("Invalid", severity="fatal")
++    mixed = NoSuchOption("--v", possibilities=["--zeta", "--Beta", "--alpha"])
++    msg = mixed.format_message()
++    assert "(Possible options: --alpha, --Beta, --zeta)" in msg

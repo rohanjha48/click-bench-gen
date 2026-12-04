@@ -1,0 +1,15 @@
+{
+    "task": {
+        "path": "artifacts/verified/task_002"
+    },
+    "trial_name": "task_002__fBHovXH",
+    "trials_dir": "artifacts/harbor_runs/task_002/nop/2026-12-04__05-16-08",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "04999941-b531-4404-a5e9-5e46fa7e34e9"
+}

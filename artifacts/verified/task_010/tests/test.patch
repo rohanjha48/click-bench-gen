@@ -1,26 +1,39 @@
---- a/tests/test_coded_click_exception.py
-+++ b/tests/test_coded_click_exception.py
-@@ -0,0 +1,23 @@
+--- a/tests/test_click_exception_no_color.py
++++ b/tests/test_click_exception_no_color.py
+@@ -0,0 +1,36 @@
 +import io
 +import click
-+from click.exceptions import CodedClickException
++from click.exceptions import ClickException
 +
 +
-+def test_coded_click_exception_respects_ctx_color():
-+    @click.command()
-+    def cmd():
-+        pass
++def test_click_exception_show_respects_no_color(monkeypatch):
++    monkeypatch.delenv("NO_COLOR", raising=False)
++    styled = click.style("boom", fg="red")
++    exc = ClickException(styled)
++    exc.ctx = click.Context(click.Command("c"), color=False)
 +
-+    ctx_plain = click.Context(cmd, color=False)
-+    buf_plain = io.StringIO()
-+    err_plain = CodedClickException("Bad config", code="E404", ctx=ctx_plain)
-+    assert err_plain.format_message() == "[E404] Bad config"
-+    err_plain.show(file=buf_plain)
-+    out_plain = buf_plain.getvalue()
-+    assert "[E404] Bad config" in out_plain
-+    assert "\x1b[" not in out_plain
++    buf = io.StringIO()
++    exc.show(file=buf)
++    assert "\x1b[" not in buf.getvalue()
++    assert "Error: boom" in buf.getvalue()
 +
-+    ctx_color = click.Context(cmd, color=True)
-+    buf_color = io.StringIO()
-+    CodedClickException("Bad config", code="E404", ctx=ctx_color).show(file=buf_color)
-+    assert "\x1b[" in buf_color.getvalue()
++    monkeypatch.setenv("NO_COLOR", "1")
++    exc2 = ClickException(styled)
++    exc2.ctx = click.Context(click.Command("c"), color=True)
++    buf2 = io.StringIO()
++    exc2.show(file=buf2)
++    assert "\x1b[" not in buf2.getvalue()
++
++    monkeypatch.setenv("NO_COLOR", "")
++    exc3 = ClickException(styled)
++    exc3.ctx = click.Context(click.Command("c"), color=True)
++    buf3 = io.StringIO()
++    exc3.show(file=buf3)
++    assert "\x1b[" in buf3.getvalue()
++
++    exc_no_ctx = ClickException(styled)
++    buf4 = io.StringIO()
++    monkeypatch.setenv("NO_COLOR", "1")
++    exc_no_ctx.show(file=buf4)
++    assert "\x1b[" not in buf4.getvalue()
++    assert "Error: boom" in buf4.getvalue()

@@ -1,9 +1,8 @@
-# Feature Request: ScopedARNListParamType for Comma-Separated ARNs
+# Task: Per-Element `BadParameter` Context Propagation in `click.Tuple.convert`
 
-## Problem Statement
-Batch deployment commands accept comma-separated ARN lists that require per-item service allowlisting, region enforcement, and order-preserving deduplication.
+Enhance `click.Tuple.convert` (`src/click/types.py`) to validate iterable inputs safely and attach 1-based element position context on element conversion failures.
 
-## Requirements
-1. Add `ScopedARNListParamType(ParamType)` in `src/click/types.py` with `name = "arn_list"`.
-2. Accept `allowed_services: t.Optional[t.Sequence[str]] = None` and `require_region: bool = True`.
-3. Parse comma-separated ARN strings (or lists), validate each item, enforce `allowed_services` and `require_region`, deduplicate normalized ARNs in order, and raise `click.BadParameter` on empty lists or invalid items.
+## Behavioral Contract
+- If `value` is not an iterable (or is a bare `str`/`bytes` when `len(self.types) != 1`), fail with `BadParameter`.
+- When `len(value) != len(self.types)`, preserve the standard arity mismatch `BadParameter`.
+- Convert each `(ty, item)` element in order. If an element raises `BadParameter`, re-raise a `BadParameter` whose message includes the 1-based element index (e.g., `"Element 2: ..."`) and preserves `param` and `ctx`.

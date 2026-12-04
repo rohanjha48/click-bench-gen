@@ -1,0 +1,16 @@
+{
+  "task_id": "task_001",
+  "total_mutants": 35,
+  "killed_mutants": 29,
+  "survived_mutants": 6,
+  "kill_rate": 0.8286,
+  "kill_rate_pct": 82.9,
+  "survived_descriptions": [
+    "Mutated integer constant at line 540: 1 -> 2",
+    "Mutated integer constant at line 540: 1 -> 0",
+    "Mutated boolean op at line 558: 'self.step > 1 and self.min is not None' -> 'self.step > 1 or self.min is not None'",
+    "Mutated comparison at line 558: 'self.step > 1' -> 'self.step >= 1'",
+    "Mutated comparison at line 558: 'self.step > 1' -> 'self.step <= 1'",
+    "Mutated binary op at line 559: 'rv - self.min' -> 'rv + self.min'"
+  ]
+}

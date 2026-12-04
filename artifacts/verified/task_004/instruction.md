@@ -1,10 +1,9 @@
-# Feature Request: Shared Mock Database Session on Context
+# Task: Parent-Scope Depth & `resilient_parsing` Isolation in `Context.find_object`
 
-## Problem Statement
-Nested `click.Group` / `click.Command` trees sharing a database connection in `ctx.obj` need a standardized helper to initialize and record queries on `ctx.ensure_object(dict)["db"]`.
+Extend `Context.find_object` (`src/click/core.py`) with optional `max_depth: t.Optional[int] = None` and `respect_resilient: bool = False` parameters.
 
-## Requirements
-1. Add `Context.init_db_session(self, dsn: str) -> t.Dict[str, t.Any]` in `src/click/core.py`.
-2. Require non-empty `dsn` (raise `UsageError` if blank).
-3. Store `{"dsn": dsn, "connected": True, "queries": []}` into `self.ensure_object(dict)["db"]` and return it.
-4. Add `Context.record_db_query(self, sql: str) -> int` that appends `sql` to `self.obj["db"]["queries"]` and returns the query count (raising `UsageError` if session is not initialized).
+## Behavioral Contract
+- If `max_depth is not None` and `max_depth < 0`, raise `ValueError`.
+- Walk from `self` upward through `parent`, stopping if `depth > max_depth`.
+- When `respect_resilient=True` and `node.resilient_parsing` is `True`, skip `node` and continue to its parent (isolating completion/resilient contexts from mutating parent state).
+- Return the closest matching `node.obj` of `object_type`, or `None` if not found.

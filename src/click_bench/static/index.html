@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>click-bench-gen: pallets/click Benchmark</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/diff2html@3.4.56/bundles/css/diff2html.min.css" integrity="sha384-PdRCG/+r1waybtXfuDB9Kmv2h7AGoN6WaTZ5OF+ctPeR9BGne0FaKRQnUeGV4nDL" crossorigin="anonymous">
+  <link rel="stylesheet" href="./vendor/diff2html.min.css">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -12,9 +12,9 @@
   <!-- Top Navigation Bar (#1D4ED8 Royal Blue) -->
   <header class="top-navbar">
     <div class="top-navbar-inner">
-      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <div class="brand-group">
         <div class="brand-title">click-bench-gen: pallets/click Benchmark</div>
-        <span style="background: #1E3A8A; color: #FFFFFF; border-radius: 9999px; padding: 3px 10px; font-size: 12px; font-weight: 600;">Harbor v0.25.x Compliant</span>
+        <span class="harbor-pill">Harbor v0.25.x Compliant</span>
       </div>
       <a id="btn-download-harbor-zip" class="btn-download-cta" href="./harbor_click_benchmark.zip" download="harbor_click_benchmark.zip">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -27,7 +27,7 @@
   </header>
 
   <!-- Permanent Yellow Architecture Disclaimer Banner (#FEF3C7) -->
-  <div class="disclaimer-banner" role="note" aria-label="Architecture Disclaimer" style="background: #FEF3C7; border-bottom: 1px solid #F59E0B; color: #1E293B;">
+  <div class="disclaimer-banner" role="note" aria-label="Architecture Disclaimer">
     <div class="disclaimer-banner-inner">
       Architecture Note: The 3-Gate validation engine executes locally via Harbor v0.25.x CLI on a dedicated CI runner to handle AST parsing. This dashboard is the static viewer for the verified benchmark.
     </div>
@@ -45,14 +45,14 @@
 
       <div class="kpi-card">
         <div class="kpi-label">Validity</div>
-        <div id="kpi-validity-headline" class="kpi-headline">100% Mutation Kill Rate</div>
-        <div class="kpi-subtext">All AST-injected logic flaws were caught by generated tests.</div>
+        <div id="kpi-validity-headline" class="kpi-headline">Loading Mutant Kill Ratio...</div>
+        <div class="kpi-subtext">Line-scoped AST mutants tested against task pytest suites.</div>
       </div>
 
       <div class="kpi-card">
-        <div class="kpi-label">Safety</div>
-        <div id="kpi-safety-headline" class="kpi-headline">100% Regression Pass</div>
-        <div class="kpi-subtext">Zero existing pallets/click features broken.</div>
+        <div class="kpi-label">Harbor Docker</div>
+        <div id="kpi-safety-headline" class="kpi-headline">Harbor NOP 0.0 / Oracle 1.0</div>
+        <div class="kpi-subtext">Verified in isolated Docker containers with pinned click regression suites.</div>
       </div>
     </section>
 
@@ -66,7 +66,7 @@
         <button type="button" class="filter-pill" data-arch="error_formatting">Error Formatting</button>
         <button type="button" class="filter-pill" data-arch="lifecycle_hooks">Lifecycle Hooks</button>
       </div>
-      <div id="table-row-count" class="kpi-subtext" style="font-family: var(--font-mono);">Showing 15 tasks</div>
+      <div id="table-row-count" class="kpi-subtext mono-count">Showing 15 tasks</div>
     </div>
 
     <!-- Data-Dense Verification Grid -->
@@ -78,14 +78,65 @@
               <th>Task ID</th>
               <th>Architectural Archetype</th>
               <th>Validation Status</th>
-              <th style="text-align: right;">Action</th>
+              <th class="col-action">Action</th>
             </tr>
           </thead>
           <tbody id="verification-tbody">
             <tr>
-              <td colspan="4" style="text-align: center; color: var(--ink-secondary); padding: 20px;">
+              <td colspan="4" class="table-empty-cell">
                 Loading verified benchmark tasks...
               </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Task Variation Matrix -->
+    <section class="table-card section-spaced" aria-label="Task Variation Matrix">
+      <div class="section-header-bar">
+        <span class="kpi-label">Task Variation Matrix (15 Distinct pallets/click Targets)</span>
+      </div>
+      <div class="table-scroll">
+        <table class="verify-table">
+          <thead>
+            <tr>
+              <th>Task ID</th>
+              <th>Archetype</th>
+              <th>Target File</th>
+              <th>Target Symbol</th>
+              <th>Failure Mode</th>
+            </tr>
+          </thead>
+          <tbody id="variation-tbody">
+            <tr>
+              <td colspan="5" class="table-empty-cell">Loading variation matrix...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Real Model Benchmark Evaluation -->
+    <section class="table-card section-spaced" aria-label="Model Benchmark Evaluation">
+      <div class="section-header-bar">
+        <span class="kpi-label">Real Model Benchmark Evaluation</span>
+      </div>
+      <div class="table-scroll">
+        <table class="verify-table">
+          <thead>
+            <tr>
+              <th>Model ID</th>
+              <th>Evaluation Date (UTC)</th>
+              <th>Runs</th>
+              <th>pass@1</th>
+              <th>Avg Latency</th>
+              <th>Total Tokens</th>
+            </tr>
+          </thead>
+          <tbody id="model-bench-tbody">
+            <tr>
+              <td colspan="6" class="table-empty-cell">Loading model benchmark results...</td>
             </tr>
           </tbody>
         </table>
@@ -99,17 +150,18 @@
     <div id="diff-exploit-modal" class="exploit-modal">
       <div class="exploit-modal-header">
         <div class="exploit-modal-title-group">
-          <span id="modal-task-id" class="mono-id" style="font-size: 14px;">task_001</span>
+          <span id="modal-task-id" class="mono-id modal-task-id">task_001</span>
           <span id="modal-archetype-pill" class="arch-pill">Custom ParamTypes</span>
-          <span id="modal-kill-badge" class="gate-badge-pass">100% Mutation Kill</span>
+          <span id="modal-kill-badge" class="gate-badge-pass">Loading Kill Ratio...</span>
           <span id="modal-gate3-badge" class="gate-badge-fail">Gate 3 Caught Injected Flaw</span>
         </div>
         <button id="modal-close-btn" type="button" class="modal-close-btn" aria-label="Close modal">&times;</button>
       </div>
 
       <div class="exploit-modal-body">
+        <div id="modal-evidence-bar" class="evidence-bar"></div>
         <div>
-          <div class="kpi-label" style="margin-bottom: 6px;">Task Specification (<code>specification.md</code>)</div>
+          <div class="kpi-label modal-section-label">Task Specification (<code>instruction.md</code>)</div>
           <div id="modal-spec-body" class="spec-box"></div>
         </div>
 
@@ -134,7 +186,7 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/diff2html@3.4.56/bundles/js/diff2html.min.js" integrity="sha384-X6/ZXflvpFfCMcPkCC2/ydjb6KJqTsoQq2eGjzB5LfWgXs3VsjbfaEKKVWsfQIAy" crossorigin="anonymous"></script>
+  <script src="./vendor/diff2html.min.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

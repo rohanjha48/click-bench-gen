@@ -1,5 +1,5 @@
 /**
- * Zero-Trust Task Factory: Read-Only DevTool Benchmark Viewer
+ * click-bench-gen: Read-Only DevTool Benchmark Viewer
  * Loads pre-verified static snapshots from ./data/tasks.json & ./data/benchmark.json
  * and renders the Diff Exploit modal with diff2html + mutated-line highlighting.
  */
@@ -95,24 +95,30 @@ function updateExecutiveScorecard() {
   const total = tasks.length || 15;
   const verifiedCount = tasks.filter((t) => t.verified !== false).length || total;
 
-  const killRates = tasks
-    .map((t) => Number(t.kill_rate_pct))
-    .filter((n) => !Number.isNaN(n));
-  const meanKill =
-    killRates.length > 0
-      ? Math.round(killRates.reduce((a, b) => a + b, 0) / killRates.length)
-      : 100;
+  const totalMutants = tasks.reduce((acc, t) => acc + Number(t.total_mutants || 0), 0);
+  const killedMutants = tasks.reduce((acc, t) => acc + Number(t.killed_mutants || 0), 0);
+  const aggPct = totalMutants > 0 ? ((killedMutants / totalMutants) * 100).toFixed(1) : "0.0";
 
-  const regPassed = tasks.filter((t) => t.gate_2 !== false).length;
-  const regPct = total > 0 ? Math.round((regPassed / total) * 100) : 100;
+  const nopCount = tasks.filter((t) => Number(t.harbor_nop_reward) === 0).length;
+  const oraCount = tasks.filter((t) => Number(t.harbor_oracle_reward) === 1).length;
 
   const yieldEl = document.getElementById("kpi-yield-headline");
   const validityEl = document.getElementById("kpi-validity-headline");
   const safetyEl = document.getElementById("kpi-safety-headline");
 
-  if (yieldEl) yieldEl.textContent = `${verifiedCount} Verified Tasks Generated`;
-  if (validityEl) validityEl.textContent = `${meanKill}% Mutation Kill Rate`;
-  if (safetyEl) safetyEl.textContent = `${regPct}% Regression Pass`;
+  if (yieldEl) yieldEl.textContent = `${verifiedCount} Verified Tasks`;
+  if (validityEl) {
+    validityEl.textContent =
+      totalMutants > 0
+        ? `${killedMutants} / ${totalMutants} Mutants Killed (${aggPct}%)`
+        : `${verifiedCount} Tasks Verified`;
+  }
+  if (safetyEl) {
+    safetyEl.textContent =
+      nopCount === total && oraCount === total
+        ? "Harbor NOP 0.0 / Oracle 1.0"
+        : `Harbor NOP ${nopCount}/${total} | Oracle ${oraCount}/${total}`;
+  }
 }
 
 function renderVerificationTable() {
@@ -131,7 +137,7 @@ function renderVerificationTable() {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="4" style="text-align: center; color: var(--ink-secondary); padding: 20px;">
+        <td colspan="4" class="table-empty-cell">
           No tasks match the selected archetype filter.
         </td>
       </tr>
@@ -146,7 +152,8 @@ function renderVerificationTable() {
       const g1 = t.gate_1 !== false;
       const g2 = t.gate_2 !== false;
       const g3 = t.gate_3 !== false;
-      const killPct = Math.round(Number(t.kill_rate_pct ?? 100));
+      const totalMut = Number(t.total_mutants || 0);
+      const killPct = Number(t.kill_rate_pct ?? 0).toFixed(1);
 
       return `
         <tr>
@@ -164,10 +171,10 @@ function renderVerificationTable() {
             <div class="gates-badge-group">
               <span class="${g1 ? "gate-badge-pass" : "gate-badge-fail"}">&#10003; Gate 1 (NOP 0.0)</span>
               <span class="${g2 ? "gate-badge-pass" : "gate-badge-fail"}">&#10003; Gate 2 (Oracle 1.0)</span>
-              <span class="${g3 ? "gate-badge-pass" : "gate-badge-fail"}">&#10003; Gate 3 (Mutant Caught &middot; ${killPct}%)</span>
+              <span class="${g3 ? "gate-badge-pass" : "gate-badge-fail"}">&#10003; Gate 3 (${totalMut} mutants, ${killPct}% killed)</span>
             </div>
           </td>
-          <td style="text-align: right;">
+          <td class="col-action">
             <button type="button" class="btn-view-proof" data-task-id="${escapeHtml(t.task_id)}">View Proof</button>
           </td>
         </tr>
@@ -336,10 +343,12 @@ async function openProofModal(taskId) {
   const solEl = document.getElementById("modal-solution-diff");
   const mutEl = document.getElementById("modal-mutant-diff");
 
+  const evBarEl = document.getElementById("modal-evidence-bar");
   if (!backdrop) return;
   backdrop.classList.add("open");
 
   if (modalIdEl) modalIdEl.textContent = taskId;
+  if (evBarEl) evBarEl.innerHTML = "<span>Loading Harbor execution evidence...</span>";
   if (specEl) specEl.innerHTML = "<p>Loading task proof...</p>";
   if (solEl) solEl.innerHTML = "";
   if (mutEl) mutEl.innerHTML = "";
@@ -348,14 +357,26 @@ async function openProofModal(taskId) {
     const detail = await loadTaskDetail(taskId);
     const archLabel = ARCHETYPE_LABELS[detail.archetype] || detail.archetype || "";
     const vr = detail.validation_record || {};
-    const g3Kill = vr.gate_3_mutation_kill || {};
-    const killPct =
-      g3Kill.kill_rate !== undefined
-        ? Math.round(Number(g3Kill.kill_rate) * 100)
-        : Math.round(Number((vr.gate_3 && vr.gate_3.details && vr.gate_3.details.kill_rate_pct) ?? 100));
+    const g3Details = (vr.gate_3 && vr.gate_3.details) || {};
+    const totalMut = Number(g3Details.total_mutants || 0);
+    const killedMut = Number(g3Details.killed_mutants || 0);
+    const killPct = Number(g3Details.kill_rate_pct ?? (totalMut > 0 ? (100 * killedMut) / totalMut : 0)).toFixed(1);
 
     if (modalArchEl) modalArchEl.textContent = archLabel;
-    if (modalKillEl) modalKillEl.textContent = `${killPct}% Mutation Kill`;
+    if (modalKillEl) modalKillEl.textContent = `${totalMut} mutants, ${killPct}% killed`;
+    if (evBarEl) {
+      const safeTid = encodeURIComponent(taskId);
+      const nopR = vr.harbor_nop_reward ?? 0.0;
+      const oraR = vr.harbor_oracle_reward ?? 1.0;
+      evBarEl.innerHTML = `
+        <span class="gate-badge-pass">Harbor NOP: ${escapeHtml(String(nopR))}</span>
+        <span class="gate-badge-pass">Harbor Oracle: ${escapeHtml(String(oraR))}</span>
+        <a class="evidence-link" href="./evidence/${safeTid}/nop_stdout.log" target="_blank" rel="noopener">nop_stdout.log</a>
+        <a class="evidence-link" href="./evidence/${safeTid}/oracle_stdout.log" target="_blank" rel="noopener">oracle_stdout.log</a>
+        <a class="evidence-link" href="./evidence/${safeTid}/reward_nop.txt" target="_blank" rel="noopener">reward_nop.txt</a>
+        <a class="evidence-link" href="./evidence/${safeTid}/reward_oracle.txt" target="_blank" rel="noopener">reward_oracle.txt</a>
+      `;
+    }
     if (specEl) specEl.innerHTML = formatSpecificationHtml(detail.specification || "");
 
     const solAdded = extractAddedNormalizedLines(detail.solution_patch || "");
@@ -369,7 +390,7 @@ async function openProofModal(taskId) {
     });
   } catch (err) {
     if (specEl) {
-      specEl.innerHTML = `<p style="color: var(--rose);">Failed to load proof for ${escapeHtml(taskId)}: ${escapeHtml(err.message || err)}</p>`;
+      specEl.innerHTML = `<p class="error-text">Failed to load proof for ${escapeHtml(taskId)}: ${escapeHtml(err.message || err)}</p>`;
     }
   }
 }
@@ -414,12 +435,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     viewerState.benchmark = benchmark;
     updateExecutiveScorecard();
     renderVerificationTable();
+    renderVariationMatrix();
+    renderModelBenchmark();
   } catch (err) {
     const tbody = document.getElementById("verification-tbody");
     if (tbody) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="4" style="text-align: center; color: var(--rose); padding: 20px;">
+          <td colspan="4" class="table-error-cell">
             Could not load ./data/tasks.json: ${escapeHtml(err.message || err)}
           </td>
         </tr>
@@ -427,3 +450,50 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 });
+
+function renderVariationMatrix() {
+  const tbody = document.getElementById("variation-tbody");
+  if (!tbody) return;
+  tbody.innerHTML = viewerState.tasks
+    .map((t) => {
+      const file = Array.isArray(t.target_files) ? t.target_files[0] || "" : "";
+      const sym = Array.isArray(t.target_symbols) ? t.target_symbols.join(", ") : "";
+      const archLabel = ARCHETYPE_LABELS[t.archetype] || t.archetype || "";
+      return `
+        <tr>
+          <td><span class="mono-id">${escapeHtml(t.task_id)}</span></td>
+          <td><span class="arch-pill">${escapeHtml(archLabel)}</span></td>
+          <td><code>${escapeHtml(file)}</code></td>
+          <td><code>${escapeHtml(sym)}</code></td>
+          <td>${escapeHtml(t.failure_mode || t.title || "")}</td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+function renderModelBenchmark() {
+  const tbody = document.getElementById("model-bench-tbody");
+  if (!tbody) return;
+  const mb = (viewerState.benchmark && viewerState.benchmark.models_benchmark) || {};
+  const entries = Object.values(mb);
+  if (entries.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="table-empty-cell">No real model benchmark runs recorded.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = entries
+    .map((m) => {
+      const simTag = m.simulated ? ' <span class="gate-badge-fail">SIMULATED</span>' : "";
+      return `
+        <tr>
+          <td><span class="mono-id">${escapeHtml(m.model_id || "")}</span>${simTag}</td>
+          <td>${escapeHtml(String(m.run_date || "").slice(0, 19).replace("T", " "))}</td>
+          <td>${escapeHtml(String(m.num_runs ?? 15))}</td>
+          <td>${escapeHtml(String(m.pass_at_1_rate ?? 0))}% (${escapeHtml(String(m.passed_count ?? 0))}/${escapeHtml(String(m.num_runs ?? 15))})</td>
+          <td>${escapeHtml(String(m.avg_latency_seconds ?? 0))}s</td>
+          <td>${escapeHtml(String(m.total_tokens ?? 0))}</td>
+        </tr>
+      `;
+    })
+    .join("");
+}

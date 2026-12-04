@@ -1,31 +1,26 @@
---- a/tests/test_scoped_arn_list_type.py
-+++ b/tests/test_scoped_arn_list_type.py
-@@ -0,0 +1,28 @@
+--- a/tests/test_tuple_element_context.py
++++ b/tests/test_tuple_element_context.py
+@@ -0,0 +1,23 @@
 +import pytest
 +import click
-+from click.types import ScopedARNListParamType
 +
 +
-+def test_scoped_arn_list_dedup_and_service_filter():
-+    t = ScopedARNListParamType(allowed_services=["lambda", "sqs"], require_region=True)
-+    out = t.convert(
-+        "ARN:AWS:LAMBDA:US-EAST-1:123456789012:function:fn1, "
-+        "arn:aws:lambda:us-east-1:123456789012:function:fn1, "
-+        "arn:aws:sqs:us-west-2:123456789012:queue/q1",
-+        None,
-+        None,
-+    )
-+    assert out == [
-+        "arn:aws:lambda:us-east-1:123456789012:function:fn1",
-+        "arn:aws:sqs:us-west-2:123456789012:queue/q1",
-+    ]
++def test_tuple_arity_and_element_context():
++    tup = click.Tuple([click.STRING, click.INT, click.FLOAT])
++    assert tup.convert(["ok", "42", "3.5"], None, None) == ("ok", 42, 3.5)
 +
++    with pytest.raises(click.BadParameter) as exc_str:
++        tup.convert("abc", None, None)
++    assert "sized sequence" in exc_str.value.format_message()
 +
-+def test_scoped_arn_list_rejects_disallowed_service_or_missing_region():
-+    t = ScopedARNListParamType(allowed_services=["lambda"], require_region=True)
-+    with pytest.raises(click.BadParameter):
-+        t.convert("arn:aws:s3:us-east-1:123456789012:bucket/b", None, None)
-+    with pytest.raises(click.BadParameter):
-+        t.convert("arn:aws:lambda::123456789012:function:fn1", None, None)
-+    with pytest.raises(click.BadParameter):
-+        t.convert("   ", None, None)
++    with pytest.raises(click.BadParameter) as exc_arity:
++        tup.convert(["only_one"], None, None)
++    assert "3 values are required" in exc_arity.value.format_message()
++
++    ctx = click.Context(click.Command("run"), info_name="run")
++    param = click.Option(["--pair"], type=tup)
++    with pytest.raises(click.BadParameter) as exc_elem:
++        tup.convert(["ok", "not_int", "1.0"], param, ctx)
++    assert "Element 2:" in exc_elem.value.format_message()
++    assert exc_elem.value.param is param
++    assert exc_elem.value.ctx is ctx

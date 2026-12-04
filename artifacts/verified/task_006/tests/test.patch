@@ -1,38 +1,33 @@
---- a/tests/test_pass_db_session_decorator.py
-+++ b/tests/test_pass_db_session_decorator.py
-@@ -0,0 +1,35 @@
+--- a/tests/test_pass_meta_key_guard.py
++++ b/tests/test_pass_meta_key_guard.py
+@@ -0,0 +1,30 @@
++import pytest
 +import click
-+from click.decorators import pass_db_session
-+from click.testing import CliRunner
++from click.decorators import pass_meta_key
 +
 +
-+def test_pass_db_session_read_and_write_guards():
-+    @click.group()
-+    @click.option("--read-only", is_flag=True)
-+    @click.pass_context
-+    def cli(ctx, read_only):
-+        ctx.obj = {"db": {"dsn": "mock://db", "read_only": read_only, "writes": 0}}
++def test_pass_meta_key_missing_and_default():
++    @click.command()
++    @pass_meta_key("trace_id")
++    def strict_cmd(trace_id):
++        return trace_id
 +
-+    @cli.command()
-+    @pass_db_session(write=False)
-+    def status(db):
-+        click.echo(f"dsn={db['dsn']}")
++    @click.command()
++    @pass_meta_key("trace_id", required=False, default="none")
++    def optional_cmd(trace_id):
++        return trace_id
 +
-+    @cli.command()
-+    @pass_db_session(write=True)
-+    def insert(db):
-+        db["writes"] += 1
-+        click.echo(f"writes={db['writes']}")
++    ctx_empty = click.Context(strict_cmd)
++    with ctx_empty:
++        with pytest.raises(RuntimeError) as exc:
++            strict_cmd.callback()
++        assert "trace_id" in str(exc.value)
 +
-+    runner = CliRunner()
-+    r1 = runner.invoke(cli, ["--read-only", "status"])
-+    assert r1.exit_code == 0
-+    assert "dsn=mock://db" in r1.output
++    ctx_opt = click.Context(optional_cmd)
++    with ctx_opt:
++        assert optional_cmd.callback() == "none"
 +
-+    r2 = runner.invoke(cli, ["--read-only", "insert"])
-+    assert r2.exit_code != 0
-+    assert "Write operation denied" in r2.output
-+
-+    r3 = runner.invoke(cli, ["insert"])
-+    assert r3.exit_code == 0
-+    assert "writes=1" in r3.output
++    ctx_false = click.Context(optional_cmd)
++    ctx_false.meta["trace_id"] = False
++    with ctx_false:
++        assert optional_cmd.callback() is False

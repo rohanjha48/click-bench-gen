@@ -1,64 +1,26 @@
 --- a/src/click/types.py
 +++ b/src/click/types.py
-@@ -1087,3 +1087,61 @@
+@@ -979,6 +979,8 @@
+     def convert(
+         self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+     ) -> t.Any:
++        if isinstance(value, (str, bytes)) or not hasattr(value, "__len__"):
++            self.fail("Value must be a sized sequence for Tuple.", param=param, ctx=ctx)
+         len_type = len(self.types)
+         len_value = len(value)
  
- #: A UUID parameter.
- UUID = UUIDParameterType()
-+
-+
-+class ScopedARNListParamType(ParamType):
-+    """Parse and deduplicate comma-separated fake AWS ARN strings."""
-+
-+    name = "arn_list"
-+    VALID_PARTITIONS = frozenset({"aws", "aws-cn", "aws-us-gov"})
-+
-+    def __init__(
-+        self,
-+        allowed_services: t.Optional[t.Sequence[str]] = None,
-+        require_region: bool = True,
-+    ) -> None:
-+        self.allowed_services = (
-+            frozenset(s.lower() for s in allowed_services)
-+            if allowed_services is not None
-+            else None
-+        )
-+        self.require_region = require_region
-+
-+    def convert(
-+        self,
-+        value: t.Any,
-+        param: t.Optional["Parameter"],
-+        ctx: t.Optional["Context"],
-+    ) -> t.List[str]:
-+        raw_items = value if isinstance(value, (list, tuple)) else str(value).split(",")
-+        cleaned = [str(item).strip() for item in raw_items if str(item).strip()]
-+        if not cleaned:
-+            self.fail("At least one ARN is required.", param, ctx)
-+
-+        results: t.List[str] = []
-+        seen: t.Set[str] = set()
-+        for idx, raw_arn in enumerate(cleaned):
-+            parts = raw_arn.split(":", 5)
-+            if len(parts) != 6 or parts[0].lower() != "arn":
-+                self.fail(f"ARN at index {idx} is malformed: {raw_arn!r}.", param, ctx)
-+            partition = parts[1].lower()
-+            service = parts[2].lower()
-+            region = parts[3].lower()
-+            account_id = parts[4].strip()
-+            resource = parts[5].strip()
-+
-+            if partition not in self.VALID_PARTITIONS:
-+                self.fail(f"Invalid partition at index {idx}: {parts[1]!r}.", param, ctx)
-+            if self.allowed_services is not None and service not in self.allowed_services:
-+                self.fail(f"Service {service!r} at index {idx} is not allowed.", param, ctx)
-+            if self.require_region and not region:
-+                self.fail(f"Region is required at index {idx}.", param, ctx)
-+            if not resource:
-+                self.fail(f"Resource is required at index {idx}.", param, ctx)
-+
-+            norm = f"arn:{partition}:{service}:{region}:{account_id}:{resource}"
-+            if norm not in seen:
-+                seen.add(norm)
-+                results.append(norm)
-+
-+        return results
+@@ -993,7 +995,13 @@
+                 ctx=ctx,
+             )
+ 
+-        return tuple(ty(x, param, ctx) for ty, x in zip(self.types, value))
++        out = []
++        for idx, (ty, x) in enumerate(zip(self.types, value), 1):
++            try:
++                out.append(ty(x, param, ctx))
++            except BadParameter as exc:
++                raise BadParameter(f"Element {idx}: {exc.format_message()}", ctx=ctx, param=param) from exc
++        return tuple(out)
+ 
+ 
+ def convert_type(ty: t.Optional[t.Any], default: t.Optional[t.Any] = None) -> ParamType:

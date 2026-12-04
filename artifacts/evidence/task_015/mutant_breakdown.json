@@ -1,0 +1,12 @@
+{
+  "task_id": "task_015",
+  "total_mutants": 12,
+  "killed_mutants": 10,
+  "survived_mutants": 2,
+  "kill_rate": 0.8333,
+  "kill_rate_pct": 83.3,
+  "survived_descriptions": [
+    "Mutated boolean op at line 1657: 'self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')' -> 'self.chain or isinstance(value, list) or ctx.meta.get('click.filter_none_results')'",
+    "Mutated integer constant at line 1662: 1 -> 0"
+  ]
+}

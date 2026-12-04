@@ -1,9 +1,8 @@
-# Feature Request: Key=Value Shell Completion Helper
+# Task: Sibling `ctx.params` Forwarding in `Parameter.shell_complete`
 
-## Problem Statement
-CLI options accepting `key=value` tags need dynamic completion for both keys (excluding already-provided keys in `ctx.params`) and allowed values after `=`.
+Update `Parameter.shell_complete(self, ctx, incomplete)` (`src/click/core.py`) so custom `shell_complete` callbacks receive sibling parameter values already parsed on the command line.
 
-## Requirements
-1. Add `complete_key_value_pairs(schema: t.Mapping[str, t.Sequence[str]], param_name: str = "tag")` in `src/click/shell_completion.py`.
-2. When `"="` is not in `incomplete`: suggest `f"{k}="` `CompletionItem` entries for keys starting with `incomplete`, excluding keys already present in `ctx.params.get(param_name, ())`.
-3. When `"="` is in `incomplete`: split `key, _, val_prefix = incomplete.partition("=")` and return `CompletionItem(f"{key}={v}", help=f"{key} value")` for matching values.
+## Behavioral Contract
+- Before invoking `self._custom_shell_complete(ctx, self, incomplete)`:
+  - For each sibling parameter in `ctx.command.get_params(ctx)` whose `name` is not already in `ctx.params` and has a non-`None` default (when `ctx.command` is available), populate `ctx.params.setdefault(p.name, default_val)` (calling callable defaults if needed).
+- Preserve string-to-`CompletionItem` coercion for custom callback results.

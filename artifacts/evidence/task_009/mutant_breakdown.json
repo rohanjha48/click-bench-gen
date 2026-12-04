@@ -1,0 +1,11 @@
+{
+  "task_id": "task_009",
+  "total_mutants": 13,
+  "killed_mutants": 12,
+  "survived_mutants": 1,
+  "kill_rate": 0.9231,
+  "kill_rate_pct": 92.3,
+  "survived_descriptions": [
+    "Mutated boolean op at line 2437: 'ctx.command is not None and hasattr(ctx.command, 'get_params')' -> 'ctx.command is not None or hasattr(ctx.command, 'get_params')'"
+  ]
+}

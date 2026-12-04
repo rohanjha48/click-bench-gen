@@ -1,0 +1,9 @@
+{
+  "task_id": "task_010",
+  "total_mutants": 5,
+  "killed_mutants": 5,
+  "survived_mutants": 0,
+  "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
+  "survived_descriptions": []
+}

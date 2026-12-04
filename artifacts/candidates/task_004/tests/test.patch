@@ -1,42 +1,25 @@
---- a/tests/test_context_db_session.py
-+++ b/tests/test_context_db_session.py
-@@ -0,0 +1,39 @@
+--- a/tests/test_context_find_object_bounds.py
++++ b/tests/test_context_find_object_bounds.py
+@@ -0,0 +1,22 @@
++import pytest
 +import click
-+from click.testing import CliRunner
 +
 +
-+def test_nested_group_shared_mock_db_session():
-+    observed = {}
-+
-+    @click.group()
-+    @click.option("--dsn", default="sqlite://memory")
-+    @click.pass_context
-+    def cli(ctx, dsn):
-+        ctx.init_db_session(dsn)
-+
-+    @cli.command()
-+    @click.pass_context
-+    def migrate(ctx):
-+        count = ctx.record_db_query("CREATE TABLE users (id INT)")
-+        observed["count"] = count
-+        observed["dsn"] = ctx.obj["db"]["dsn"]
-+        observed["queries"] = list(ctx.obj["db"]["queries"])
-+
-+    res = CliRunner().invoke(cli, ["--dsn", "sqlite://app.db", "migrate"])
-+    assert res.exit_code == 0
-+    assert observed == {
-+        "count": 1,
-+        "dsn": "sqlite://app.db",
-+        "queries": ["CREATE TABLE users (id INT)"],
-+    }
++class ConfigBox:
++    def __init__(self, tag):
++        self.tag = tag
 +
 +
-+def test_record_db_query_without_init_fails():
-+    @click.command()
-+    @click.pass_context
-+    def orphan(ctx):
-+        ctx.record_db_query("SELECT 1")
++def test_context_find_object_depth_and_resilient():
++    root = click.Context(click.Command("root"), obj=ConfigBox("root"))
++    mid = click.Context(click.Command("mid"), parent=root, obj="ignored")
++    leaf = click.Context(click.Command("leaf"), parent=mid, obj=ConfigBox("leaf"), resilient_parsing=True)
 +
-+    res = CliRunner().invoke(orphan, [])
-+    assert res.exit_code != 0
-+    assert "No mock DB session" in res.output
++    assert leaf.find_object(ConfigBox).tag == "leaf"
++    assert leaf.find_object(ConfigBox, respect_resilient=True).tag == "root"
++    assert leaf.find_object(ConfigBox, max_depth=0).tag == "leaf"
++    assert leaf.find_object(ConfigBox, max_depth=1, respect_resilient=True) is None
++    assert leaf.find_object(ConfigBox, max_depth=2, respect_resilient=True).tag == "root"
++
++    with pytest.raises(ValueError):
++        leaf.find_object(ConfigBox, max_depth=-1)

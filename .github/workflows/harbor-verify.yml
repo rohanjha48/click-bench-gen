@@ -1,0 +1,33 @@
+name: Harbor v0.25.x & Truth Gate Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: Run Harbor lint across all 15 tasks
+        run: harbor lint artifacts/verified/task_*
+      - name: Run unit, security & Harbor schema tests
+        run: pytest -v
+      - name: Rebuild static bundle & verify deterministic SHA256SUMS
+        run: |
+          python scripts/build_static.py
+          cp public/SHA256SUMS.txt /tmp/sha1.txt
+          python scripts/build_static.py
+          diff -u /tmp/sha1.txt public/SHA256SUMS.txt
+      - name: Run fail-closed truth gate (verify_claims.py)
+        run: python scripts/verify_claims.py

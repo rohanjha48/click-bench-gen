@@ -1,0 +1,15 @@
+{
+    "task": {
+        "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/verified/task_011"
+    },
+    "trial_name": "task_011__7rAukGC",
+    "trials_dir": "artifacts/harbor_runs/task_011/nop/2026-12-04__05-20-51",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "31050822-61c5-4842-8808-746a59cd9a39"
+}

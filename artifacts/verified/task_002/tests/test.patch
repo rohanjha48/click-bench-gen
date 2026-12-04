@@ -1,31 +1,36 @@
---- a/tests/test_strict_arn_parts_type.py
-+++ b/tests/test_strict_arn_parts_type.py
-@@ -0,0 +1,28 @@
+--- a/tests/test_choice_prefix_match.py
++++ b/tests/test_choice_prefix_match.py
+@@ -0,0 +1,33 @@
 +import pytest
 +import click
-+from click.types import StrictARNPartsParamType
++from click.testing import CliRunner
 +
 +
-+def test_strict_arn_parts_valid_and_empty_account():
-+    p_strict = StrictARNPartsParamType(allow_empty_account=False)
-+    parsed = p_strict.convert("arn:aws:iam:us-east-1:123456789012:user/alice", None, None)
-+    assert parsed == {
-+        "partition": "aws",
-+        "service": "iam",
-+        "region": "us-east-1",
-+        "account_id": "123456789012",
-+        "resource": "user/alice",
-+    }
++def test_choice_prefix_collision():
++    runner = CliRunner()
 +
-+    p_global = StrictARNPartsParamType(allow_empty_account=True)
-+    s3_parsed = p_global.convert("arn:aws:s3:::my-bucket/key", None, None)
-+    assert s3_parsed["account_id"] == ""
-+    assert s3_parsed["resource"] == "my-bucket/key"
++    @click.command()
++    @click.option("--mode", type=click.Choice(["deploy", "describe", "status"], case_sensitive=False, prefix_match=True))
++    def cli(mode):
++        click.echo(f"mode={mode}")
 +
++    assert runner.invoke(cli, ["--mode", "s"]).output.strip() == "mode=status"
++    assert runner.invoke(cli, ["--mode", "ST"]).output.strip() == "mode=status"
 +
-+def test_strict_arn_parts_invalid_account_and_missing():
-+    p_strict = StrictARNPartsParamType(allow_empty_account=False)
++    amb = runner.invoke(cli, ["--mode", "de"])
++    assert amb.exit_code != 0 and "Ambiguous prefix" in amb.output
++
++    assert runner.invoke(cli, ["--mode", ""]).exit_code != 0
++    assert runner.invoke(cli, ["--mode", "xyz"]).exit_code != 0
++
++    c_pre = click.Choice(["deploy", "describe", "status"], prefix_match=True)
++    assert c_pre.convert("deploy", None, None) == "deploy"
++    assert c_pre.convert("st", None, None) == "status"
++
++    c_def = click.Choice(["Alpha", "Beta"])
++    assert c_def.to_info_dict()["prefix_match"] is False
++    assert c_def.to_info_dict()["case_sensitive"] is True
 +    with pytest.raises(click.BadParameter):
-+        p_strict.convert("arn:aws:s3:::my-bucket", None, None)
++        c_def.convert("Al", None, None)
 +    with pytest.raises(click.BadParameter):
-+        p_strict.convert("arn:aws:iam:us-east-1:12345:user/bob", None, None)
++        c_def.convert("alpha", None, None)

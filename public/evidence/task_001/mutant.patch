@@ -1,0 +1,11 @@
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -534,7 +534,7 @@
+         self,
+         min: t.Optional[int] = None,
+         max: t.Optional[int] = None,
+-        min_open: bool = False,
++        min_open: bool = True,
+         max_open: bool = False,
+         clamp: bool = False,
+         step: int = 1,

@@ -1,0 +1,39 @@
+F....................................................................... [ 30%]
+........................................................................ [ 61%]
+........................................................................ [ 91%]
+...................                                                      [100%]
+=================================== FAILURES ===================================
+__________ test_eager_and_non_eager_callback_trace_with_expose_false ___________
+
+    def test_eager_and_non_eager_callback_trace_with_expose_false():
+        seen_params = {}
+    
+        def on_eager(ctx, param, value):
+            return value
+    
+        def on_normal(ctx, param, value):
+            seen_params.update(ctx.params)
+            return value
+    
+        @click.command(add_help_option=False)
+        @click.option("--normal", callback=on_normal, expose_value=False)
+        @click.option("--eager", is_eager=True, callback=on_eager, expose_value=False)
+        @click.pass_context
+        def cli(ctx):
+            click.echo(f"trace={ctx.meta.get('click.callback_trace')};params={list(ctx.params.keys())}")
+    
+        ctx = click.Context(cli)
+        ctx.meta["click.track_callbacks"] = True
+        with ctx:
+            cli.parse_args(ctx, ["--normal", "a", "--eager", "b"])
+>           assert ctx.meta["click.callback_trace"] == [
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                ("eager", True, False),
+                ("normal", False, False),
+            ]
+E           KeyError: 'click.callback_trace'
+
+tests/test_parameter_callback_trace.py:26: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_parameter_callback_trace.py::test_eager_and_non_eager_callback_trace_with_expose_false
+1 failed, 234 passed in 0.17s

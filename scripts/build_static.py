@@ -28,220 +28,6 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("build_static")
 
 
-PRECOMPUTED_PRESET_AUDITS = {
-  "strong": {
-    "success": True,
-    "overall_passed": True,
-    "gate_1": {
-      "passed": True,
-      "exit_code": 1,
-      "summary": "Tests fail on baseline code as required.",
-      "output": "FAILED test_target_module.py::test_option_validator_min_length - AssertionError: assert False is True\nFAILED test_target_module.py::test_option_validator_disallow_spaces_and_trailing - AssertionError: assert False is True\n2 failed, 3 passed in 0.04s"
-    },
-    "gate_2": {
-      "passed": True,
-      "exit_code": 0,
-      "summary": "Tests pass on modified code.",
-      "output": "5 passed in 0.03s"
-    },
-    "gate_3": {
-      "passed": True,
-      "mutation_kill_rate_pct": 100.0,
-      "total_mutants": 10,
-      "killed_mutants": 10,
-      "survived_mutants": 0,
-      "summary": "10/10 mutants killed (100.0%).",
-      "weak_spots": [],
-      "mutants": [
-        {
-          "id": "mutant_001",
-          "strategy": "comparison_inversion",
-          "lineno": 9,
-          "description": "Inverted comparison operator: len(name) < self.min_length -> len(name) >= self.min_length",
-          "status": "KILLED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -9,3 +9,3 @@\n-        if not name or len(name) < self.min_length:\n+        if not name or len(name) >= self.min_length:\n             return False"
-        },
-        {
-          "id": "mutant_002",
-          "strategy": "boolean_negation",
-          "lineno": 11,
-          "description": "Negated boolean condition: if not name.startswith(self.prefix) -> if name.startswith(self.prefix)",
-          "status": "KILLED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -11,3 +11,3 @@\n-        if not name.startswith(self.prefix):\n+        if name.startswith(self.prefix):\n             return False"
-        },
-        {
-          "id": "mutant_003",
-          "strategy": "literal_replacement",
-          "lineno": 14,
-          "description": "Swapped return boolean literal True with False",
-          "status": "KILLED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -14,3 +14,3 @@\n-        return True\n+        return False"
-        },
-        {
-          "id": "mutant_004",
-          "strategy": "boundary_mutator",
-          "lineno": 13,
-          "description": "Removed trailing dash check: name.endswith('-')",
-          "status": "KILLED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -13,3 +13,3 @@\n-        if ' ' in name or name.endswith('-'):\n+        if ' ' in name:\n             return False"
-        }
-      ]
-    }
-  },
-  "weak": {
-    "success": True,
-    "overall_passed": False,
-    "gate_1": {
-      "passed": False,
-      "exit_code": 0,
-      "summary": "Tests passed on unmodified baseline code; add edge-case assertions for new validation rules.",
-      "output": "1 passed in 0.02s"
-    },
-    "gate_2": {
-      "passed": True,
-      "exit_code": 0,
-      "summary": "Tests pass on modified code.",
-      "output": "1 passed in 0.02s"
-    },
-    "gate_3": {
-      "passed": False,
-      "mutation_kill_rate_pct": 20.0,
-      "total_mutants": 5,
-      "killed_mutants": 1,
-      "survived_mutants": 4,
-      "summary": "1/5 mutants killed (20.0%, < 80% threshold); 4 survived.",
-      "weak_spots": [
-        {
-          "lineno": 8,
-          "description": "Inverted comparison: len(name) < self.min_length -> len(name) >= self.min_length",
-          "strategy": "comparison_inversion"
-        },
-        {
-          "lineno": 10,
-          "description": "Removed prefix check: not name.startswith(self.prefix)",
-          "strategy": "boolean_negation"
-        },
-        {
-          "lineno": 12,
-          "description": "Removed trailing dash check: name.endswith('-')",
-          "strategy": "boundary_mutator"
-        }
-      ],
-      "mutants": [
-        {
-          "id": "mutant_001",
-          "strategy": "comparison_inversion",
-          "lineno": 8,
-          "description": "Inverted comparison: len(name) < self.min_length -> len(name) >= self.min_length",
-          "status": "SURVIVED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -8,3 +8,3 @@\n-        if not name or len(name) < self.min_length:\n+        if not name or len(name) >= self.min_length:\n             return False"
-        },
-        {
-          "id": "mutant_002",
-          "strategy": "boolean_negation",
-          "lineno": 10,
-          "description": "Negated prefix check: if not name.startswith(self.prefix)",
-          "status": "SURVIVED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -10,3 +10,3 @@\n-        if not name.startswith(self.prefix):\n+        if name.startswith(self.prefix):\n             return False"
-        },
-        {
-          "id": "mutant_003",
-          "strategy": "boundary_mutator",
-          "lineno": 12,
-          "description": "Removed trailing dash check: name.endswith('-')",
-          "status": "SURVIVED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -12,3 +12,3 @@\n-        if \" \" in name or name.endswith(\"-\"):\n+        if \" \" in name:\n             return False"
-        }
-      ]
-    }
-  },
-  "envvar": {
-    "success": True,
-    "overall_passed": True,
-    "gate_1": {
-      "passed": True,
-      "exit_code": 1,
-      "summary": "Tests fail on baseline code as required.",
-      "output": "FAILED test_target_module.py::test_envvar_fallback_and_empty_string - AssertionError: assert 80 == '8080'\n2 failed, 1 passed in 0.03s"
-    },
-    "gate_2": {
-      "passed": True,
-      "exit_code": 0,
-      "summary": "Tests pass on modified code.",
-      "output": "3 passed in 0.02s"
-    },
-    "gate_3": {
-      "passed": True,
-      "mutation_kill_rate_pct": 100.0,
-      "total_mutants": 6,
-      "killed_mutants": 6,
-      "survived_mutants": 0,
-      "summary": "6/6 mutants killed (100.0%).",
-      "weak_spots": [],
-      "mutants": [
-        {
-          "id": "mutant_001",
-          "strategy": "comparison_inversion",
-          "lineno": 10,
-          "description": "Inverted empty envvar check: env[env_key] != '' -> env[env_key] == ''",
-          "status": "KILLED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -10,3 +10,3 @@\n-        if env_key in env and env[env_key] != \"\":\n+        if env_key in env and env[env_key] == \"\":\n             return env[env_key]"
-        }
-      ]
-    }
-  },
-  "context_hook": {
-    "success": True,
-    "overall_passed": True,
-    "gate_1": {
-      "passed": True,
-      "exit_code": 1,
-      "summary": "Tests fail on baseline code as required.",
-      "output": "FAILED test_target_module.py::test_context_hooks_and_double_invocation - AttributeError: 'InvocationContext' object has no attribute 'register_hook'\n1 failed in 0.03s"
-    },
-    "gate_2": {
-      "passed": True,
-      "exit_code": 0,
-      "summary": "Tests pass on modified code.",
-      "output": "1 passed in 0.03s"
-    },
-    "gate_3": {
-      "passed": True,
-      "mutation_kill_rate_pct": 90.0,
-      "total_mutants": 10,
-      "killed_mutants": 9,
-      "survived_mutants": 1,
-      "summary": "9/10 mutants killed (90.0%).",
-      "weak_spots": [
-        {
-          "lineno": 14,
-          "description": "Replaced string join separator with space",
-          "strategy": "string_mutator"
-        }
-      ],
-      "mutants": [
-        {
-          "id": "mutant_001",
-          "strategy": "membership_inversion",
-          "lineno": 8,
-          "description": "Inverted hook deduplication: hook_name not in self.hooks -> hook_name in self.hooks",
-          "status": "KILLED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -8,3 +8,3 @@\n-        if hook_name not in self.hooks:\n+        if hook_name in self.hooks:\n             self.hooks.append(hook_name)"
-        },
-        {
-          "id": "mutant_002",
-          "strategy": "exception_drop",
-          "lineno": 12,
-          "description": "Suppressed RuntimeError on double invocation",
-          "status": "KILLED",
-          "diff": "--- a/target_module.py\n+++ b/target_module.py\n@@ -12,3 +12,2 @@\n-        if self.invoked:\n-            raise RuntimeError('Context already invoked')\n+        pass"
-        }
-      ]
-    }
-  }
-}
-
-
 def build_static_bundle(project_root: Path | None = None) -> Path:
     """Build the static assets and data snapshots into public/."""
     if project_root is None:
@@ -263,7 +49,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     sources_dir.mkdir(parents=True, exist_ok=True)
     public_static_dir.mkdir(parents=True, exist_ok=True)
 
-    # 2. Copy HTML, CSS, and JS assets
+    # 2. Copy HTML, CSS, JS, and self-hosted vendor assets
     shutil.copy2(static_src_dir / "index.html", public_dir / "index.html")
 
     # Copy CSS and JS to both public/ and public/static/ for direct and subpath routing
@@ -273,7 +59,15 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
             shutil.copy2(src_asset, public_dir / asset_name)
             shutil.copy2(src_asset, public_static_dir / asset_name)
 
-    logger.info("Copied static frontend assets (index.html, style.css, app.js).")
+    vendor_src = static_src_dir / "vendor"
+    vendor_dst = public_dir / "vendor"
+    if vendor_src.exists():
+        vendor_dst.mkdir(parents=True, exist_ok=True)
+        for vf in vendor_src.iterdir():
+            if vf.is_file():
+                shutil.copy2(vf, vendor_dst / vf.name)
+
+    logger.info("Copied static frontend assets (index.html, style.css, app.js, vendor/).")
 
     # Copy target_repo click source files into public/data/sources/
     click_src_dir = project_root / "target_repo" / "src" / "click"
@@ -407,17 +201,27 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
         except Exception:
             bench_records = []
 
+    from click_bench.task_templates import VARIATION_MATRIX
+    variation_by_id = {row["task_id"]: row for row in VARIATION_MATRIX}
+
     if source_dir.exists():
         for tdir in sorted(source_dir.glob("task_*")):
             if not tdir.is_dir() or (not (tdir / "task.toml").exists() and not (tdir / "task.json").exists()):
                 continue
             try:
                 cand = load_task_candidate_from_harbor_dir(tdir)
-                val_file = tdir / "validation_record.json"
+                task_id = cand.task_id or tdir.name
+                ev_dir = cfg.verified_dir.parent / "evidence" / task_id
+                val_file = (ev_dir / "validation_record.json") if (ev_dir / "validation_record.json").exists() else (tdir / "validation_record.json")
                 val_record = json.loads(val_file.read_text(encoding="utf-8")) if val_file.exists() else {}
+                mb_file = ev_dir / "mutant_breakdown.json"
+                mb = json.loads(mb_file.read_text(encoding="utf-8")) if mb_file.exists() else (val_record.get("gate_3", {}).get("details") or {})
                 is_verified = (cfg.verified_dir / tdir.name).exists() or val_record.get("passed_all_gates", False)
 
-                task_id = cand.task_id or tdir.name
+                total_muts = int(mb.get("total_mutants", 0) or 0)
+                killed_muts = int(mb.get("killed_mutants", 0) or 0)
+                kill_pct = float(mb.get("kill_rate_pct", round(100.0 * killed_muts / total_muts, 1) if total_muts else 0.0))
+
                 tasks_summary.append({
                     "task_id": task_id,
                     "title": cand.title,
@@ -425,20 +229,26 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
                     "difficulty": cand.difficulty.value,
                     "target_files": cand.target_files,
                     "target_symbols": cand.target_symbols,
+                    "failure_mode": variation_by_id.get(task_id, {}).get("failure_mode", cand.title),
                     "verified": is_verified,
                     "gate_1": val_record.get("gate_1", {}).get("passed", False),
                     "gate_2": val_record.get("gate_2", {}).get("passed", False),
                     "gate_3": val_record.get("gate_3", {}).get("passed", False),
-                    "kill_rate_pct": (val_record.get("gate_3", {}).get("details") or {}).get("kill_rate_pct", 100.0 if is_verified else 0.0),
+                    "harbor_nop_reward": val_record.get("harbor_nop_reward"),
+                    "harbor_oracle_reward": val_record.get("harbor_oracle_reward"),
+                    "total_mutants": total_muts,
+                    "killed_mutants": killed_muts,
+                    "kill_rate_pct": kill_pct,
                 })
 
-                spec_file = (tdir / "instruction.md") if (tdir / "instruction.md").exists() else (tdir / "specification.md")
-                sol_file = (tdir / "solution" / "solution.patch") if (tdir / "solution" / "solution.patch").exists() else (tdir / "solution.patch")
-                test_file = (tdir / "tests" / "test.patch") if (tdir / "tests" / "test.patch").exists() else (tdir / "test.patch")
+                spec_file = tdir / "instruction.md"
+                sol_file = tdir / "solution" / "solution.patch"
+                test_file = tdir / "tests" / "test.patch"
                 spec = spec_file.read_text(encoding="utf-8") if spec_file.exists() else cand.specification
                 sol_patch = sol_file.read_text(encoding="utf-8") if sol_file.exists() else cand.solution_patch
                 test_patch = test_file.read_text(encoding="utf-8") if test_file.exists() else cand.test_patch
-                mutant_patch = (tdir / "mutant.patch").read_text(encoding="utf-8") if (tdir / "mutant.patch").exists() else ""
+                mut_ev = ev_dir / "mutant.patch"
+                mutant_patch = mut_ev.read_text(encoding="utf-8") if mut_ev.exists() else ((tdir / "mutant.patch").read_text(encoding="utf-8") if (tdir / "mutant.patch").exists() else "")
 
                 model_evals = {}
                 for r in bench_records:
@@ -502,11 +312,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     (data_dir / "benchmark.json").write_text(json.dumps(benchmark_payload, indent=2), encoding="utf-8")
     logger.info("Exported public/data/benchmark.json")
 
-    # 8. Export precomputed preset audits
-    (data_dir / "presets_audit.json").write_text(json.dumps(PRECOMPUTED_PRESET_AUDITS, indent=2), encoding="utf-8")
-    logger.info("Exported precomputed preset audits to public/data/presets_audit.json")
-
-    # 8b. Export SWE-bench JSONL dataset to artifacts/reports/ and public/
+    # 8. Export SWE-bench JSONL dataset to artifacts/reports/ and public/
     scripts_dir = project_root / "scripts"
     if str(scripts_dir) not in sys.path:
         sys.path.insert(0, str(scripts_dir))
@@ -516,7 +322,30 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     jsonl_paths = export_swe_bench_jsonl(project_root)
     logger.info("Exported SWE-bench JSONL dataset (%s)", ", ".join(str(p.name) for p in jsonl_paths))
 
-    # 8c. Package all 15 verified Harbor v0.25.x tasks into harbor_click_benchmark.zip
+    # 8b. Copy raw execution evidence (Harbor logs, reward.txt, mutant.patch, mutant_breakdown.json) to public/evidence/
+    evidence_src_dir = cfg.verified_dir.parent / "evidence"
+    evidence_pub_dir = public_dir / "evidence"
+    if evidence_src_dir.exists():
+        for tdir in sorted(evidence_src_dir.glob("task_*")):
+            if not tdir.is_dir():
+                continue
+            dst_tdir = evidence_pub_dir / tdir.name
+            dst_tdir.mkdir(parents=True, exist_ok=True)
+            for fname in (
+                "validation_record.json",
+                "mutant.patch",
+                "mutant_breakdown.json",
+                "nop_stdout.log",
+                "oracle_stdout.log",
+                "reward_nop.txt",
+                "reward_oracle.txt",
+            ):
+                src_f = tdir / fname
+                if src_f.is_file():
+                    shutil.copy2(src_f, dst_tdir / fname)
+        logger.info("Exported public/evidence/ proof files")
+
+    # 8c. Package all 15 verified Harbor v0.25.x tasks deterministically into harbor_click_benchmark.zip
     required_harbor_relpaths = [
         "instruction.md",
         "task.toml",
@@ -528,6 +357,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
         "tests/fail_to_pass.json",
         "tests/pass_to_pass.json",
     ]
+    allowed_top_entries = {"instruction.md", "task.toml", "environment", "solution", "tests"}
     verified_task_dirs = sorted(
         [d for d in cfg.verified_dir.iterdir() if d.is_dir() and d.name.startswith("task_")],
         key=lambda p: p.name,
@@ -539,15 +369,24 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
 
     zip_public = public_dir / "harbor_click_benchmark.zip"
     zip_reports = cfg.reports_dir / "harbor_click_benchmark.zip"
+    fixed_dt = (2026, 1, 1, 0, 0, 0)
     with zipfile.ZipFile(zip_public, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for tdir in verified_task_dirs:
-            for file_path in sorted(tdir.rglob("*")):
-                if file_path.is_file() and not file_path.is_symlink() and "__pycache__" not in file_path.parts:
-                    rel_posix = file_path.relative_to(tdir).as_posix()
-                    arcname = f"{tdir.name}/{rel_posix}"
-                    if arcname.startswith("/") or ".." in Path(arcname).parts or "\\" in arcname:
-                        raise ValueError(f"Unsafe archive path detected (Zip-Slip guard): {arcname}")
-                    zf.write(file_path, arcname=arcname)
+            for file_path in sorted(tdir.rglob("*"), key=lambda p: p.as_posix()):
+                if not file_path.is_file() or file_path.is_symlink() or "__pycache__" in file_path.parts:
+                    continue
+                rel_parts = file_path.relative_to(tdir).parts
+                if not rel_parts or rel_parts[0] not in allowed_top_entries:
+                    continue
+                rel_posix = file_path.relative_to(tdir).as_posix()
+                arcname = f"{tdir.name}/{rel_posix}"
+                if arcname.startswith("/") or ".." in Path(arcname).parts or "\\" in arcname:
+                    raise ValueError(f"Unsafe archive path detected (Zip-Slip guard): {arcname}")
+                zinfo = zipfile.ZipInfo(arcname, date_time=fixed_dt)
+                zinfo.compress_type = zipfile.ZIP_DEFLATED
+                mode = 0o755 if file_path.suffix == ".sh" else 0o644
+                zinfo.external_attr = mode << 16
+                zf.writestr(zinfo, file_path.read_bytes())
 
     with zipfile.ZipFile(zip_public, "r") as zf_check:
         bad_member = zf_check.testzip()
@@ -566,16 +405,23 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     sha_line = f"{zip_sha256}  harbor_click_benchmark.zip\n"
     (public_dir / "harbor_click_benchmark.zip.sha256").write_text(sha_line, encoding="utf-8")
     (cfg.reports_dir / "harbor_click_benchmark.zip.sha256").write_text(sha_line, encoding="utf-8")
-    logger.info("Packaged Harbor benchmark ZIP (%d tasks, sha256=%s) -> %s", len(verified_task_dirs), zip_sha256[:12], zip_public)
 
-    # 9. Emit Cloudflare static security headers (_headers)
+    jsonl_sha256 = hashlib.sha256((public_dir / "innodata_click_eval_v1.jsonl").read_bytes()).hexdigest()
+    sha_manifest = (
+        f"{zip_sha256}  harbor_click_benchmark.zip\n"
+        f"{jsonl_sha256}  innodata_click_eval_v1.jsonl\n"
+    )
+    (public_dir / "SHA256SUMS.txt").write_text(sha_manifest, encoding="utf-8")
+    logger.info("Packaged deterministic Harbor benchmark ZIP (%d tasks, sha256=%s) -> %s", len(verified_task_dirs), zip_sha256[:12], zip_public)
+
+    # 9. Emit strict 'self'-only Cloudflare static security headers (_headers)
     cf_headers = "\n".join([
         "/*",
-        "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
+        "  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
         "  X-Frame-Options: DENY",
         "  X-Content-Type-Options: nosniff",
         "  Referrer-Policy: strict-origin-when-cross-origin",
-        "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+        "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()",
         "  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload",
         "  Cross-Origin-Opener-Policy: same-origin",
         "  Cross-Origin-Resource-Policy: same-origin",

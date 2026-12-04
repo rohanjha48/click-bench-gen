@@ -1,41 +1,16 @@
---- a/src/click/shell_completion.py
-+++ b/src/click/shell_completion.py
-@@ -594,3 +594,38 @@
-     # There were no unparsed arguments, the command may be a group that
-     # will provide command name completions.
-     return ctx.command, incomplete
-+
-+
-+def complete_key_value_pairs(
-+    schema: t.Mapping[str, t.Sequence[str]],
-+    param_name: str = "tag",
-+) -> t.Callable[["Context", "Parameter", str], t.List[CompletionItem]]:
-+    """Build a shell_complete callback for key=value tag options."""
-+
-+    def shell_complete(
-+        ctx: "Context", param: "Parameter", incomplete: str
-+    ) -> t.List[CompletionItem]:
-+        inc = incomplete or ""
-+        existing_keys: t.Set[str] = set()
-+        if ctx is not None:
-+            for item in ctx.params.get(param_name) or ():
-+                if isinstance(item, str) and "=" in item:
-+                    existing_keys.add(item.split("=", 1)[0])
-+
-+        if "=" not in inc:
-+            return [
-+                CompletionItem(f"{k}=", help=f"Set {k}")
-+                for k in schema
-+                if k not in existing_keys and k.startswith(inc)
-+            ]
-+
-+        key, _, val_prefix = inc.partition("=")
-+        if key not in schema:
-+            return []
-+        return [
-+            CompletionItem(f"{key}={val}", help=f"{key} value")
-+            for val in schema[key]
-+            if val.startswith(val_prefix)
-+        ]
-+
-+    return shell_complete
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2434,6 +2434,13 @@
+         .. versionadded:: 8.0
+         """
+         if self._custom_shell_complete is not None:
++            if ctx.command is not None and hasattr(ctx.command, "get_params"):
++                for sibling in ctx.command.get_params(ctx):
++                    if sibling is self or sibling.name is None or sibling.name in ctx.params:
++                        continue
++                    s_def = sibling.get_default(ctx)
++                    if s_def is not None:
++                        ctx.params[sibling.name] = s_def
+             results = self._custom_shell_complete(ctx, self, incomplete)
+ 
+             if results and isinstance(results[0], str):

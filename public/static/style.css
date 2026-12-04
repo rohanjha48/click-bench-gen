@@ -1,5 +1,5 @@
 /* ============================================================================
-   Zero-Trust Task Factory: Read-Only DevTool Benchmark Viewer
+   click-bench-gen: Read-Only DevTool Benchmark Viewer
    Strict Light DevTool Palette (Zero Gradients, Zero Dark Mode, Zero #000000)
    ============================================================================ */
 
@@ -606,3 +606,20 @@ tr.mutated-operator-line td {
 .d2h-del {
   background-color: var(--rose-bg) !important;
 }
+
+/* Utility classes for strict CSP (no inline style attributes) */
+.brand-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.harbor-pill { background: #1E3A8A; color: #FFFFFF; border-radius: 9999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+.mono-count { font-family: var(--font-mono); }
+.col-action { text-align: right; }
+.table-empty-cell { text-align: center; color: var(--ink-secondary); padding: 20px; }
+.table-error-cell { text-align: center; color: var(--rose); padding: 20px; }
+.section-spaced { margin-top: 20px; }
+.section-header-bar { padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface-subtle); }
+.modal-task-id { font-size: 14px; }
+.modal-section-label { margin-bottom: 6px; }
+.evidence-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; }
+.evidence-link { color: var(--accent); text-decoration: none; font-family: var(--font-mono); font-weight: 600; }
+.evidence-link:hover { text-decoration: underline; }
+.error-text { color: var(--rose); }
+.disclaimer-banner { background: #FEF3C7; border-bottom: 1px solid #F59E0B; color: #1E293B; }

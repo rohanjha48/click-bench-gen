@@ -1,0 +1,15 @@
+{
+    "task": {
+        "path": "artifacts/verified/task_014"
+    },
+    "trial_name": "task_014__SuVoxtm",
+    "trials_dir": "artifacts/harbor_runs/task_014/nop/2026-12-04__05-17-05",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "4315c594-d27a-4d3f-abbc-232eae6a3828"
+}

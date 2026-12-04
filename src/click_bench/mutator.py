@@ -319,8 +319,268 @@ class AssignMutator(ScopeTrackingTransformer):
         return self.generic_visit(node)
 
 
+def _splice_ast_span(
+    source_code: str,
+    lineno: int,
+    col_offset: int,
+    end_lineno: int,
+    end_col_offset: int,
+    replacement: str,
+) -> Optional[str]:
+    """Splice replacement text into source_code at exact 1-based AST UTF-8 span."""
+    lines = source_code.splitlines(keepends=True)
+    if lineno < 1 or end_lineno > len(lines) or lineno > end_lineno:
+        return None
+
+    start_line_bytes = lines[lineno - 1].encode("utf-8")
+    end_line_bytes = lines[end_lineno - 1].encode("utf-8")
+    prefix = "".join(lines[: lineno - 1]) + start_line_bytes[:col_offset].decode("utf-8")
+    suffix = end_line_bytes[end_col_offset:].decode("utf-8") + "".join(lines[end_lineno:])
+    candidate = prefix + replacement + suffix
+    if candidate == source_code:
+        return None
+    try:
+        ast.parse(candidate)
+    except SyntaxError:
+        return None
+    return candidate
+
+
+def _node_overlaps_lines(node: ast.AST, target_lines: Optional[Set[int]]) -> bool:
+    """Return True if node's line span overlaps target_lines (or target_lines is None)."""
+    if target_lines is None:
+        return True
+    start = getattr(node, "lineno", None)
+    end = getattr(node, "end_lineno", start)
+    if start is None:
+        return False
+    return any(ln in target_lines for ln in range(start, (end or start) + 1))
+
+
+def _collect_line_scoped_mutations(
+    source_code: str,
+    filename: str = "source.py",
+    target_lines: Optional[Set[int]] = None,
+    target_symbols: Optional[List[str]] = None,
+    strategy: Optional[str] = None,
+    max_mutants: int = 30,
+) -> List[Dict[str, Any]]:
+    """Enumerate minimal, line-scoped AST mutations without whole-file ast.unparse."""
+    tree = ast.parse(source_code, filename=filename)
+    target_sym_set = set(target_symbols or [])
+
+    # Identify docstring Constant nodes and annotation nodes to skip (equivalent/no-op)
+    skip_const_ids: Set[int] = set()
+    for parent in ast.walk(tree):
+        if isinstance(parent, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            if parent.body and isinstance(parent.body[0], ast.Expr) and isinstance(parent.body[0].value, ast.Constant):
+                skip_const_ids.add(id(parent.body[0].value))
+        if isinstance(parent, ast.AnnAssign) and parent.annotation is not None:
+            for n in ast.walk(parent.annotation):
+                skip_const_ids.add(id(n))
+        if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if parent.returns is not None:
+                for n in ast.walk(parent.returns):
+                    skip_const_ids.add(id(n))
+            for arg in parent.args.args + parent.args.kwonlyargs:
+                if arg.annotation is not None:
+                    for n in ast.walk(arg.annotation):
+                        skip_const_ids.add(id(n))
+
+    mutants: List[Dict[str, Any]] = []
+    seen_codes: Set[str] = {source_code}
+
+    def add_mutant(strat: str, desc: str, lineno: int, mutated_code: Optional[str]) -> None:
+        if len(mutants) >= max_mutants:
+            return
+        if not mutated_code or mutated_code in seen_codes:
+            return
+        seen_codes.add(mutated_code)
+        diff = "".join(
+            difflib.unified_diff(
+                source_code.splitlines(keepends=True),
+                mutated_code.splitlines(keepends=True),
+                fromfile=f"a/{filename}",
+                tofile=f"b/{filename}",
+                n=3,
+            )
+        )
+        if not diff.strip():
+            return
+        mutants.append({
+            "id": f"mutant_{len(mutants) + 1:02d}",
+            "strategy": strat,
+            "description": desc,
+            "lineno": lineno,
+            "mutated_code": mutated_code,
+            "diff": diff,
+        })
+
+    def want(strat: str) -> bool:
+        return strategy is None or strategy == strat
+
+    def walk_scoped(node: ast.AST, active_symbol: bool) -> None:
+        if len(mutants) >= max_mutants:
+            return
+        cur_active = active_symbol
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            if target_sym_set and node.name in target_sym_set:
+                cur_active = True
+
+        in_scope = _node_overlaps_lines(node, target_lines) and (not target_sym_set or cur_active or target_lines is not None)
+
+        if in_scope and hasattr(node, "lineno") and hasattr(node, "end_lineno") and hasattr(node, "col_offset") and hasattr(node, "end_col_offset"):
+            # 1. Decorator strip
+            if want("decorator_strip") and isinstance(node, ast.FunctionDef) and node.decorator_list:
+                for dec in node.decorator_list:
+                    target = dec.func if isinstance(dec, ast.Call) else dec
+                    dec_name = target.id if isinstance(target, ast.Name) else (target.attr if isinstance(target, ast.Attribute) else "")
+                    if dec_name in DecoratorStripper.TARGET_DECORATORS and _node_overlaps_lines(dec, target_lines):
+                        lines = source_code.splitlines(keepends=True)
+                        d_start = dec.lineno - 1
+                        d_end = (dec.end_lineno or dec.lineno)
+                        mutated = "".join(lines[:d_start] + lines[d_end:])
+                        try:
+                            ast.parse(mutated)
+                            add_mutant(
+                                "decorator_strip",
+                                f"Stripped decorator '@{ast.unparse(dec)}' from {node.name} at line {dec.lineno}",
+                                dec.lineno,
+                                mutated,
+                            )
+                        except SyntaxError:
+                            pass
+
+            # 2. Comparison operator mutations
+            if want("comparison") and isinstance(node, ast.Compare) and node.ops:
+                op_type = type(node.ops[0])
+                alt_ops: List[type] = []
+                if op_type in ComparisonOperatorMutator.OP_MAP:
+                    alt_ops.append(ComparisonOperatorMutator.OP_MAP[op_type])
+                if op_type is ast.Lt:
+                    alt_ops.append(ast.GtE)
+                elif op_type is ast.Gt:
+                    alt_ops.append(ast.LtE)
+                elif op_type is ast.LtE:
+                    alt_ops.append(ast.Gt)
+                elif op_type is ast.GtE:
+                    alt_ops.append(ast.Lt)
+                for new_op_cls in alt_ops:
+                    clone = ast.Compare(left=node.left, ops=[new_op_cls()] + node.ops[1:], comparators=node.comparators)
+                    rep = ast.unparse(clone)
+                    mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, rep)
+                    add_mutant(
+                        "comparison",
+                        f"Mutated comparison at line {node.lineno}: '{ast.unparse(node)}' -> '{rep}'",
+                        node.lineno,
+                        mutated,
+                    )
+
+            # 3. Boolean operator mutations (and <-> or)
+            if want("binary_op") and isinstance(node, ast.BoolOp):
+                new_op = ast.Or() if isinstance(node.op, ast.And) else ast.And()
+                clone = ast.BoolOp(op=new_op, values=node.values)
+                rep = f"({ast.unparse(clone)})"
+                mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, rep)
+                add_mutant(
+                    "binary_op",
+                    f"Mutated boolean op at line {node.lineno}: '{ast.unparse(node)}' -> '{ast.unparse(clone)}'",
+                    node.lineno,
+                    mutated,
+                )
+
+            # 4. Binary arithmetic operator mutations
+            if want("binary_op") and isinstance(node, ast.BinOp) and type(node.op) in BinaryOperatorMutator.BIN_MAP:
+                new_op_cls = BinaryOperatorMutator.BIN_MAP[type(node.op)]
+                clone = ast.BinOp(left=node.left, op=new_op_cls(), right=node.right)
+                rep = f"({ast.unparse(clone)})"
+                mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, rep)
+                add_mutant(
+                    "binary_op",
+                    f"Mutated binary op at line {node.lineno}: '{ast.unparse(node)}' -> '{ast.unparse(clone)}'",
+                    node.lineno,
+                    mutated,
+                )
+
+            # 5. Unary Not removal
+            if want("condition") and isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+                rep = ast.unparse(node.operand)
+                mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, rep)
+                add_mutant(
+                    "condition",
+                    f"Removed negation at line {node.lineno}: '{ast.unparse(node)}' -> '{rep}'",
+                    node.lineno,
+                    mutated,
+                )
+
+            # 6. If condition inversion
+            if want("condition") and isinstance(node, ast.If) and _node_overlaps_lines(node.test, target_lines):
+                t = node.test
+                if isinstance(t, ast.UnaryOp) and isinstance(t.op, ast.Not):
+                    rep = ast.unparse(t.operand)
+                else:
+                    rep = f"not ({ast.unparse(t)})"
+                mutated = _splice_ast_span(source_code, t.lineno, t.col_offset, t.end_lineno, t.end_col_offset, rep)
+                add_mutant(
+                    "condition",
+                    f"Inverted conditional at line {node.lineno}: {ast.unparse(t)}",
+                    node.lineno,
+                    mutated,
+                )
+
+            # 7. Return value mutations
+            if want("return_val") and isinstance(node, ast.Return) and node.value is not None:
+                v = node.value
+                mutated_none = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, "return None")
+                add_mutant("return_val", f"Mutated return statement at line {node.lineno}: '{ast.unparse(node)}' -> 'return None'", node.lineno, mutated_none)
+                if isinstance(v, ast.Constant) and isinstance(v.value, bool):
+                    rep = "return False" if v.value else "return True"
+                    mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, rep)
+                    add_mutant("return_val", f"Mutated return statement at line {node.lineno}: '{ast.unparse(node)}' -> '{rep}'", node.lineno, mutated)
+
+            # 8. Assign RHS -> None
+            if want("assign") and isinstance(node, ast.Assign):
+                v = node.value
+                if not (isinstance(v, ast.Constant) and v.value is None):
+                    mutated = _splice_ast_span(source_code, v.lineno, v.col_offset, v.end_lineno, v.end_col_offset, "None")
+                    add_mutant("assign", f"Mutated assignment at line {node.lineno}: value set to None", node.lineno, mutated)
+
+            # 9. IfExp (ternary) branch swap & keyword bool flip
+            if want("condition") and isinstance(node, ast.IfExp):
+                clone = ast.IfExp(test=node.test, body=node.orelse, orelse=node.body)
+                rep = f"({ast.unparse(clone)})"
+                mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, rep)
+                add_mutant("condition", f"Swapped ternary branches at line {node.lineno}", node.lineno, mutated)
+
+            # 10. Continue/Break -> pass
+            if want("condition") and isinstance(node, (ast.Continue, ast.Break)):
+                mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, "pass")
+                add_mutant("condition", f"Replaced {type(node).__name__.lower()} with pass at line {node.lineno}", node.lineno, mutated)
+
+            # 11. Constant boundary perturbations (int +/- 1, bool flip)
+            if want("constant") and isinstance(node, ast.Constant) and id(node) not in skip_const_ids:
+                if isinstance(node.value, bool):
+                    rep = "False" if node.value else "True"
+                    mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, rep)
+                    add_mutant("constant", f"Flipped boolean constant at line {node.lineno}: {node.value} -> {rep}", node.lineno, mutated)
+                elif isinstance(node.value, int):
+                    for delta in (1, -1):
+                        new_val = node.value + delta
+                        if new_val < 0 and node.value >= 0:
+                            continue
+                        rep = str(new_val)
+                        mutated = _splice_ast_span(source_code, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, rep)
+                        add_mutant("constant", f"Mutated integer constant at line {node.lineno}: {node.value} -> {rep}", node.lineno, mutated)
+
+        for child in ast.iter_child_nodes(node):
+            walk_scoped(child, cur_active)
+
+    walk_scoped(tree, not target_sym_set)
+    return mutants
+
+
 class ASTCodeMutator:
-    """Orchestrates scoped AST mutation passes for a Python source file or patch."""
+    """Orchestrates line-scoped AST mutation passes for a Python source file or patch."""
 
     def __init__(self, seed: int = 42):
         self.seed = seed
@@ -334,103 +594,34 @@ class ASTCodeMutator:
         target_lines: Optional[Set[int]] = None,
         strategy: Optional[str] = None,
     ) -> Tuple[str, str, str]:
-        """Apply a scoped mutation to source_code.
+        """Apply a minimal line-scoped AST mutation to source_code."""
+        mutants = _collect_line_scoped_mutations(
+            source_code=source_code,
+            filename=filename,
+            target_lines=target_lines,
+            target_symbols=target_symbols,
+            strategy=strategy,
+            max_mutants=25,
+        )
+        if not mutants and target_lines is not None:
+            mutants = _collect_line_scoped_mutations(
+                source_code=source_code,
+                filename=filename,
+                target_lines=None,
+                target_symbols=target_symbols,
+                strategy=strategy,
+                max_mutants=25,
+            )
 
-        Returns:
-            (mutated_source, mutation_description, unified_diff)
-        """
-        strategies = [
-            ("decorator_strip", DecoratorStripper),
-            ("comparison", ComparisonOperatorMutator),
-            ("return_val", ReturnValueMutator),
-            ("condition", ConditionInverter),
-            ("binary_op", BinaryOperatorMutator),
-            ("assign", AssignMutator),
-        ]
-
-        if strategy:
-            selected_strategies = [s for s in strategies if s[0] == strategy]
-            if not selected_strategies:
-                selected_strategies = strategies
-        else:
-            selected_strategies = list(strategies)
-            self.rng.shuffle(selected_strategies)
-
-        if target_lines:
-            for strat_name, strat_cls in selected_strategies:
-                for target_idx in range(5):
-                    try:
-                        tree = ast.parse(source_code, filename=filename)
-                        mutator = strat_cls(
-                            target_idx=target_idx,
-                            target_symbols=None,
-                            target_lines=target_lines,
-                        )
-                        mutated_tree = mutator.visit(tree)
-                        if mutator.applied:
-                            mutated_code = ast.unparse(mutated_tree)
-                            ast.parse(mutated_code)
-
-                            diff = "".join(
-                                difflib.unified_diff(
-                                    source_code.splitlines(keepends=True),
-                                    mutated_code.splitlines(keepends=True),
-                                    fromfile=f"a/{filename}",
-                                    tofile=f"b/{filename}",
-                                )
-                            )
-                            return mutated_code, mutator.mutation_desc, diff
-                    except Exception:
-                        continue
-
-        if target_symbols:
-            for strat_name, strat_cls in selected_strategies:
-                for target_idx in range(5):
-                    try:
-                        tree = ast.parse(source_code, filename=filename)
-                        mutator = strat_cls(
-                            target_idx=target_idx,
-                            target_symbols=target_symbols,
-                            target_lines=None,
-                        )
-                        mutated_tree = mutator.visit(tree)
-                        if mutator.applied:
-                            mutated_code = ast.unparse(mutated_tree)
-                            ast.parse(mutated_code)
-
-                            diff = "".join(
-                                difflib.unified_diff(
-                                    source_code.splitlines(keepends=True),
-                                    mutated_code.splitlines(keepends=True),
-                                    fromfile=f"a/{filename}",
-                                    tofile=f"b/{filename}",
-                                )
-                            )
-                            return mutated_code, mutator.mutation_desc, diff
-                    except Exception:
-                        continue
-
-        for strat_name, strat_cls in selected_strategies:
-            for target_idx in range(5):
-                try:
-                    tree = ast.parse(source_code, filename=filename)
-                    mutator = strat_cls(target_idx=target_idx)
-                    mutated_tree = mutator.visit(tree)
-                    if mutator.applied:
-                        mutated_code = ast.unparse(mutated_tree)
-                        ast.parse(mutated_code)
-
-                        diff = "".join(
-                            difflib.unified_diff(
-                                source_code.splitlines(keepends=True),
-                                mutated_code.splitlines(keepends=True),
-                                fromfile=f"a/{filename}",
-                                tofile=f"b/{filename}",
-                            )
-                        )
-                        return mutated_code, mutator.mutation_desc, diff
-                except Exception:
-                    continue
+        if mutants:
+            if strategy:
+                chosen = mutants[0]
+            else:
+                # Prefer logical operator / condition / decorator mutations over trivial constants
+                preferred = [m for m in mutants if m["strategy"] in ("decorator_strip", "comparison", "condition", "binary_op", "return_val")]
+                pool = preferred if preferred else mutants
+                chosen = self.rng.choice(pool)
+            return chosen["mutated_code"], chosen["description"], chosen["diff"]
 
         fallback_mutated = self._fallback_mutation(source_code, target_symbols)
         diff = "".join(
@@ -439,6 +630,7 @@ class ASTCodeMutator:
                 fallback_mutated.splitlines(keepends=True),
                 fromfile=f"a/{filename}",
                 tofile=f"b/{filename}",
+                n=3,
             )
         )
         return fallback_mutated, "Fallback mutant: injected assertion bypass", diff
@@ -448,22 +640,18 @@ class ASTCodeMutator:
         source_code: str,
         target_symbols: Optional[List[str]] = None,
     ) -> str:
-        """Inject a minimal AST mutation into a target class or function."""
+        """Inject a minimal line-scoped early return into a target class or function."""
         tree = ast.parse(source_code)
         target_set = set(target_symbols or [])
+        lines = source_code.splitlines(keepends=True)
 
         for node in ast.walk(tree):
-            if isinstance(node, ast.ClassDef) and (not target_set or node.name in target_set):
-                for item in node.body:
-                    if isinstance(item, ast.FunctionDef) and item.body:
-                        item.body.insert(0, ast.Return(value=ast.Constant(value=None)))
-                        ast.fix_missing_locations(tree)
-                        return ast.unparse(tree)
-
             if isinstance(node, ast.FunctionDef) and (not target_set or node.name in target_set) and node.body:
-                node.body.insert(0, ast.Return(value=ast.Constant(value=None)))
-                ast.fix_missing_locations(tree)
-                return ast.unparse(tree)
+                first_stmt = node.body[0]
+                indent = " " * first_stmt.col_offset
+                insert_idx = first_stmt.lineno - 1
+                mutated = "".join(lines[:insert_idx] + [f"{indent}return None\n"] + lines[insert_idx:])
+                return mutated
 
         return source_code + "\n# Mutated: syntax valid fallback\n"
 
@@ -471,65 +659,19 @@ class ASTCodeMutator:
         self,
         source_code: str,
         filename: str = "source.py",
-        max_mutants: int = 10,
+        max_mutants: int = 30,
         target_lines: Optional[Set[int]] = None,
+        target_symbols: Optional[List[str]] = None,
     ) -> List[Dict[str, Any]]:
-        """Generate up to max_mutants distinct valid AST mutants."""
-        strategies = [
-            ("decorator_strip", DecoratorStripper),
-            ("comparison", ComparisonOperatorMutator),
-            ("return_val", ReturnValueMutator),
-            ("condition", ConditionInverter),
-            ("binary_op", BinaryOperatorMutator),
-            ("assign", AssignMutator),
-        ]
-        mutants = []
-        seen_codes = {source_code}
-
-        for strat_name, strat_cls in strategies:
-            for target_idx in range(15):
-                if len(mutants) >= max_mutants:
-                    break
-                try:
-                    tree = ast.parse(source_code, filename=filename)
-                    mutator = strat_cls(
-                        target_idx=target_idx,
-                        target_symbols=None,
-                        target_lines=target_lines,
-                    )
-                    mutated_tree = mutator.visit(tree)
-                    if mutator.applied:
-                        mutated_code = ast.unparse(mutated_tree)
-                        ast.parse(mutated_code)  # Verify valid python syntax
-                        if mutated_code not in seen_codes:
-                            seen_codes.add(mutated_code)
-                            diff = "".join(
-                                difflib.unified_diff(
-                                    source_code.splitlines(keepends=True),
-                                    mutated_code.splitlines(keepends=True),
-                                    fromfile=f"a/{filename}",
-                                    tofile=f"b/{filename}",
-                                )
-                            )
-                            lineno = None
-                            if "line " in mutator.mutation_desc:
-                                try:
-                                    lineno = int(mutator.mutation_desc.split("line ")[1].split(":")[0])
-                                except Exception:
-                                    pass
-
-                            mutants.append({
-                                "id": f"mutant_{len(mutants)+1:02d}",
-                                "strategy": strat_name,
-                                "description": mutator.mutation_desc,
-                                "lineno": lineno,
-                                "mutated_code": mutated_code,
-                                "diff": diff,
-                            })
-                except Exception:
-                    continue
-
-        return mutants
+        """Generate up to max_mutants distinct line-scoped non-equivalent AST mutants."""
+        return _collect_line_scoped_mutations(
+            source_code=source_code,
+            filename=filename,
+            target_lines=target_lines,
+            target_symbols=target_symbols,
+            strategy=None,
+            max_mutants=max_mutants,
+        )
 
 
 ASTMutator = ASTCodeMutator

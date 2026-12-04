@@ -1,22 +1,28 @@
---- a/tests/test_kv_completer.py
-+++ b/tests/test_kv_completer.py
-@@ -0,0 +1,19 @@
+--- a/tests/test_parameter_shell_complete_siblings.py
++++ b/tests/test_parameter_shell_complete_siblings.py
+@@ -0,0 +1,25 @@
 +import click
-+from click.shell_completion import complete_key_value_pairs
++from click.shell_completion import CompletionItem, ShellComplete
 +
 +
-+def test_complete_key_value_pairs_keys_and_values():
++def test_parameter_shell_complete_receives_sibling_params():
++    def complete_env(ctx, param, incomplete):
++        region = ctx.params.get("region")
++        return [CompletionItem(f"{region}-{s}") for s in ("dev", "prod") if s.startswith(incomplete)]
++
 +    @click.command()
-+    def cmd():
++    @click.option("--region", default="us-east")
++    @click.option("--no-def")
++    @click.option("--env", shell_complete=complete_env)
++    def cli(region, no_def, env):
 +        pass
 +
-+    ctx = click.Context(cmd)
-+    ctx.params["tag"] = ("env=prod",)
-+    completer = complete_key_value_pairs({"env": ["prod", "dev"], "tier": ["web", "db"]})
++    env_param = [p for p in cli.params if p.name == "env"][0]
++    ctx = click.Context(cli)
++    items = [i.value for i in env_param.shell_complete(ctx, "")]
++    assert items == ["us-east-dev", "us-east-prod"]
++    assert "no_def" not in ctx.params
 +
-+    key_items = completer(ctx, None, "")
-+    assert [i.value for i in key_items] == ["tier="]
-+
-+    val_items = completer(ctx, None, "tier=w")
-+    assert [(i.value, i.help) for i in val_items] == [("tier=web", "tier value")]
-+    assert completer(ctx, None, "unknown=x") == []
++    ctx_over = click.Context(cli)
++    ctx_over.params["region"] = "eu-west"
++    assert [i.value for i in env_param.shell_complete(ctx_over, "p")] == ["eu-west-prod"]

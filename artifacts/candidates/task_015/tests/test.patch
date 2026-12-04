@@ -1,53 +1,51 @@
---- a/tests/test_preflight_abort_callback.py
-+++ b/tests/test_preflight_abort_callback.py
-@@ -0,0 +1,50 @@
+--- a/tests/test_group_invoke_result_callback.py
++++ b/tests/test_group_invoke_result_callback.py
+@@ -0,0 +1,48 @@
 +import click
-+from click.core import make_preflight_abort_callback
-+from click.testing import CliRunner
 +
 +
-+def test_preflight_callback_aborts_and_respects_resilient_parsing():
-+    executed = []
++def test_group_invoke_chain_and_single_result_callback():
++    captured = []
 +
-+    def positive_only(ctx, val):
-+        return int(val) > 0
++    @click.group(chain=True)
++    def chained():
++        pass
 +
-+    @click.command()
-+    @click.option(
-+        "--workers",
-+        type=int,
-+        callback=make_preflight_abort_callback(positive_only, abort_on_fail=False, message="Must be > 0"),
-+    )
-+    def run(workers):
-+        executed.append(workers)
-+        click.echo(f"workers={workers}")
++    @chained.result_callback()
++    def process_chain(results):
++        captured.append(list(results))
++        return results
 +
-+    runner = CliRunner()
-+    ok = runner.invoke(run, ["--workers", "4"])
-+    assert ok.exit_code == 0
-+    assert executed == [4]
++    @chained.command()
++    def step_a():
++        return "A"
 +
-+    bad = runner.invoke(run, ["--workers", "0"])
-+    assert bad.exit_code != 0
-+    assert "Must be > 0" in bad.output
-+    assert executed == [4]
++    @chained.command()
++    def step_none():
++        return None
 +
-+    @click.command()
-+    @click.option(
-+        "--force",
-+        type=int,
-+        callback=make_preflight_abort_callback(positive_only, abort_on_fail=True),
-+    )
-+    def run_abort(force):
-+        executed.append(force)
++    ctx = click.Context(chained)
++    ctx.meta["click.filter_none_results"] = True
++    with ctx:
++        chained.parse_args(ctx, ["step-a", "step-none"])
++        rv = chained.invoke(ctx)
++        assert rv == ["A"]
++        assert ctx.meta["click.last_result_count"] == 1
 +
-+    aborted = runner.invoke(run_abort, ["--force", "-1"])
-+    assert aborted.exit_code != 0
-+    assert "Aborted!" in aborted.output
++    @click.group()
++    def single():
++        pass
 +
-+    # Both resilient_parsing=True (even with failing value) and value=None must pass through
-+    cb = make_preflight_abort_callback(positive_only, abort_on_fail=False)
-+    ctx_resilient = click.Context(run, resilient_parsing=True)
-+    assert cb(ctx_resilient, None, -5) == -5
-+    ctx_normal = click.Context(run, resilient_parsing=False)
-+    assert cb(ctx_normal, None, None) is None
++    @single.result_callback()
++    def process_single(res):
++        return f"got:{res}"
++
++    @single.command()
++    def ping():
++        return None
++
++    ctx_s = click.Context(single)
++    with ctx_s:
++        single.parse_args(ctx_s, ["ping"])
++        assert single.invoke(ctx_s) == "got:None"
++        assert ctx_s.meta["click.last_result_count"] == 0

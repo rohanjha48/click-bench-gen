@@ -1,26 +1,39 @@
---- a/tests/test_hinted_usage_error.py
-+++ b/tests/test_hinted_usage_error.py
-@@ -0,0 +1,23 @@
-+import io
-+import click
-+from click.exceptions import HintedUsageError
+--- a/tests/test_formatting_write_dl_narrow.py
++++ b/tests/test_formatting_write_dl_narrow.py
+@@ -0,0 +1,36 @@
++from click.formatting import HelpFormatter
 +
 +
-+def test_hinted_usage_error_output_and_color():
-+    @click.command("serve")
-+    def serve():
-+        pass
++def test_write_dl_narrow_multi_paragraph():
++    fmt2 = HelpFormatter(indent_increment=4, width=20)
++    fmt2.indent()
++    fmt2.write_dl([("--opt", "12345 12345 12345")])
++    assert len(fmt2.getvalue().splitlines()) == 3
 +
-+    ctx_no_color = click.Context(serve, info_name="serve", color=False)
-+    buf = io.StringIO()
-+    HintedUsageError("Port busy", hint="Try --port 8080", ctx=ctx_no_color).show(file=buf)
-+    text = buf.getvalue()
-+    assert "Usage: serve" in text
-+    assert "Error: Port busy" in text
-+    assert "Hint: Try --port 8080" in text
-+    assert "\x1b[" not in text
++    fmt3 = HelpFormatter(indent_increment=4, width=28)
++    fmt3.indent()
++    fmt3.write_dl([("--a", "12345678 12345678")])
++    assert len(fmt3.getvalue().splitlines()) == 1
 +
-+    ctx_color = click.Context(serve, info_name="serve", color=True)
-+    buf_c = io.StringIO()
-+    HintedUsageError("Port busy", hint="Try --port 8080", ctx=ctx_color).show(file=buf_c)
-+    assert "\x1b[" in buf_c.getvalue()
++    fmt4 = HelpFormatter(indent_increment=4, width=60)
++    fmt4.indent()
++    fmt4.write_dl([("--a", "a" * 25 + " " + "b" * 25)])
++    assert len(fmt4.getvalue().splitlines()) == 1
++
++    fmt5 = HelpFormatter(indent_increment=4, width=59)
++    fmt5.indent()
++    fmt5.write_dl([("--a", "a" * 25 + " " + "b" * 25)])
++    assert len(fmt5.getvalue().splitlines()) == 2
++
++    fmt = HelpFormatter(indent_increment=4, width=44)
++    fmt.indent()
++    fmt.write_dl([
++        ("--empty", ""),
++        ("--opt", "First paragraph with enough words to wrap cleanly.\n\nSecond paragraph also wraps cleanly."),
++    ])
++    out = fmt.getvalue()
++    lines = out.splitlines()
++    assert len(lines) >= 4
++    assert lines[-1].startswith(" " * 13)
++    for ln in lines:
++        assert len(ln) <= 44

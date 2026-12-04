@@ -1,0 +1,11 @@
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -100,7 +100,7 @@
+     key: str,
+     *,
+     doc_description: t.Optional[str] = None,
+-    required: bool = True,
++    required: bool = False,
+     default: t.Any = None,
+ ) -> "t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]":
+     """Create a decorator that passes a key from

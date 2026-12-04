@@ -111,7 +111,13 @@ class ThreeGateVerificationEngine:
             "--no-delete",
             "-y",
         ]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        import os
+        env = os.environ.copy()
+        docker_bin = "/Applications/Docker.app/Contents/Resources/bin"
+        if Path(docker_bin).is_dir() and docker_bin not in env.get("PATH", ""):
+            env["PATH"] = f"{docker_bin}:{env.get('PATH', '')}"
+
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=env)
         reward_files = sorted(out_dir.rglob("reward.txt"))
         reward_val: Optional[float] = None
         if reward_files:
@@ -120,6 +126,8 @@ class ThreeGateVerificationEngine:
             except ValueError:
                 reward_val = None
         combined_output = f"{res.stdout}\n{res.stderr}".strip()
+        log_file = out_dir.parent / f"{agent}_stdout.log"
+        log_file.write_text(combined_output + "\n", encoding="utf-8")
         return reward_val, combined_output
 
     def _ensure_candidate_dir(self, candidate: TaskCandidate) -> Path:

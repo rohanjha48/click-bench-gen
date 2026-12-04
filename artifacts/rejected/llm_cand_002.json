@@ -1,0 +1,11 @@
+{
+  "candidate_id": "llm_cand_002",
+  "model": "gemini-3.5-flash-lite",
+  "target_file": "src/click/types.py",
+  "goal": "Add a normalize_whitespace bool option to StringParamType.convert().",
+  "gate0_passed": false,
+  "git_apply_passed": false,
+  "rejected_reason": "Gate 0 ASTSecurityScanner blocked: ['src/click/types.py: SyntaxError during Gate 0 AST scan: unexpected indent (types.py, line 3)']",
+  "patch_preview": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -262,6 +262,7 @@\n class StringParamType(ParamType):\n     name = \"text\"\n     case_sensitive = True\n+    normalize_whitespace = False\n\n     def __init__(self, case_sensitive: bool = None) -> None:\n         if case_sensitive is not None:\n@@ -275,6 +276,8 @@\n     def convert(\n         self, value: t.Any, param: Optional[Parameter], ctx: Optional[Con",
+  "timestamp": "2026-12-03T23:29:46.425604+00:00"
+}

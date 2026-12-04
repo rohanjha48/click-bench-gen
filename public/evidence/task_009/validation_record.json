@@ -1,0 +1,68 @@
+{
+  "task_id": "task_009",
+  "archetype": "shell_completion",
+  "difficulty": "tier_3_hard",
+  "passed_all_gates": true,
+  "harbor_nop_reward": 0.0,
+  "harbor_oracle_reward": 1.0,
+  "gate1_nop_reward": 0.0,
+  "gate2_oracle_reward": 1.0,
+  "gate3_mutated_oracle_reward": 0.0,
+  "reward_drop": 1.0,
+  "nop_job_dir": "artifacts/harbor_runs/task_009/nop/2026-12-04__05-16-47/task_009__e5G62SP",
+  "oracle_job_dir": "artifacts/harbor_runs/task_009/oracle/2026-12-04__05-16-56/task_009__677nSwL",
+  "nop_log_path": "artifacts/harbor_runs/task_009/nop_stdout.log",
+  "oracle_log_path": "artifacts/harbor_runs/task_009/oracle_stdout.log",
+  "executed_at": "2026-12-03T23:47:05.150248+00:00",
+  "gate_0_security": {
+    "passed": true,
+    "violations": []
+  },
+  "gate_1": {
+    "gate_name": "Gate 1: Harbor NOP Baseline",
+    "passed": true,
+    "exit_code": 0,
+    "details": {
+      "harbor_reward": 0.0,
+      "agent": "nop"
+    }
+  },
+  "gate_2": {
+    "gate_name": "Gate 2: Harbor Oracle Solution",
+    "passed": true,
+    "exit_code": 0,
+    "details": {
+      "harbor_reward": 1.0,
+      "agent": "oracle"
+    }
+  },
+  "gate_3": {
+    "gate_name": "Gate 3: AST Mutation Kill",
+    "passed": true,
+    "exit_code": 0,
+    "details": {
+      "task_id": "task_009",
+      "total_mutants": 13,
+      "killed_mutants": 12,
+      "survived_mutants": 1,
+      "kill_rate": 0.9231,
+      "kill_rate_pct": 92.3,
+      "survived_descriptions": [
+        "Mutated boolean op at line 2437: 'ctx.command is not None and hasattr(ctx.command, 'get_params')' -> 'ctx.command is not None or hasattr(ctx.command, 'get_params')'"
+      ]
+    }
+  },
+  "gate_1_fail_to_pass": {
+    "passed": true,
+    "baseline_tests_failed": true
+  },
+  "gate_2_solvability_regression": {
+    "passed": true
+  },
+  "gate_3_mutation_kill": {
+    "passed": true,
+    "kill_rate": 0.9231,
+    "total_mutants": 13,
+    "killed_mutants": 12
+  }
+}

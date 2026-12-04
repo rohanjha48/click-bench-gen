@@ -2,7 +2,7 @@ schema_version = "1.4"
 
 [metadata]
 task_id = "task_015"
-title = "Lifecycle Hooks: Pre-Flight Abort Callback (make_preflight_abort_callback)"
+title = "Group.invoke: result_callback Chain Aggregation & Empty List Guard"
 archetype = "lifecycle_hooks"
 difficulty = "tier_3_hard"
 seed = 1442
@@ -10,12 +10,12 @@ repo_url = "https://github.com/pallets/click.git"
 base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
 license = "BSD-3-Clause"
 target_files = ["src/click/core.py"]
-target_symbols = ["make_preflight_abort_callback"]
-test_file_path = "tests/test_preflight_abort_callback.py"
-created_at = "2026-12-03T22:44:39.071852+00:00"
+target_symbols = ["Group"]
+test_file_path = "tests/test_group_invoke_result_callback.py"
 
 [verifier]
 timeout_sec = 900.0
+environment_mode = "separate"
 
 [agent]
 timeout_sec = 900.0

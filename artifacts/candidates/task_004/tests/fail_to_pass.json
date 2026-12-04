@@ -1,3 +1,3 @@
 [
-  "tests/test_context_db_session.py"
+  "tests/test_context_find_object_bounds.py"
 ]

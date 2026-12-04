@@ -91,17 +91,10 @@ class TaskSynthesizer:
         rng = get_rng(seed)
         anchor_info = self.analyzer.sample_anchor(archetype, difficulty, rng)
 
-        generator_methods = {
-            BehavioralArchetype.CUSTOM_PARAM_TYPE: self._synth_custom_param_type,
-            BehavioralArchetype.CONTEXT_PASSING: self._synth_context_passing,
-            BehavioralArchetype.SHELL_COMPLETION: self._synth_shell_completion,
-            BehavioralArchetype.ERROR_FORMATTING: self._synth_error_formatting,
-            BehavioralArchetype.LIFECYCLE_HOOKS: self._synth_lifecycle_hooks,
-        }
+        from click_bench.task_templates import synthesize_upgraded_task
 
-        synth_fn = generator_methods[archetype]
-        title, spec, target_files, target_symbols, solution_patch, test_patch, test_file = synth_fn(
-            difficulty, anchor_info, rng, seed
+        title, spec, target_files, target_symbols, solution_patch, test_patch, test_file = synthesize_upgraded_task(
+            self.config.target_repo, archetype, difficulty
         )
 
         created_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -647,6 +640,10 @@ Subcommands that consume the shared mock DB session on `ctx.obj["db"]` need a de
             dec_path = self.config.target_repo / "src" / "click" / "decorators.py"
             dec_src = dec_path.read_text(encoding="utf-8")
             addition = '''
+
+
+F = t.TypeVar("F", bound=t.Callable[..., t.Any])
+
 
 def pass_db_session(write: bool = False) -> t.Callable[[F], F]:
     """Inject ctx.obj['db'] into a command and enforce read-only session rules."""
@@ -1432,6 +1429,83 @@ def resolve_target_commit(target_repo: Path, fallback_commit: str) -> str:
     return fallback_commit
 
 
+ARCHETYPE_REGRESSION_TESTS: Dict[BehavioralArchetype, List[str]] = {
+    BehavioralArchetype.CUSTOM_PARAM_TYPE: [
+        "tests/test_types.py",
+        "tests/test_options.py",
+        "tests/test_arguments.py",
+        "tests/test_basic.py",
+        "tests/test_defaults.py",
+        "tests/test_normalization.py",
+    ],
+    BehavioralArchetype.CONTEXT_PASSING: [
+        "tests/test_context.py",
+        "tests/test_commands.py",
+        "tests/test_chain.py",
+        "tests/test_command_decorators.py",
+        "tests/test_basic.py",
+        "tests/test_info_dict.py",
+    ],
+    BehavioralArchetype.SHELL_COMPLETION: [
+        "tests/test_shell_completion.py",
+        "tests/test_options.py",
+        "tests/test_commands.py",
+        "tests/test_basic.py",
+        "tests/test_parser.py",
+        "tests/test_arguments.py",
+    ],
+    BehavioralArchetype.ERROR_FORMATTING: [
+        "tests/test_formatting.py",
+        "tests/test_basic.py",
+        "tests/test_commands.py",
+        "tests/test_options.py",
+        "tests/test_utils.py",
+        "tests/test_testing.py",
+    ],
+    BehavioralArchetype.LIFECYCLE_HOOKS: [
+        "tests/test_options.py",
+        "tests/test_arguments.py",
+        "tests/test_normalization.py",
+        "tests/test_context.py",
+        "tests/test_basic.py",
+        "tests/test_defaults.py",
+    ],
+}
+
+
+class LLMTaskGenerator:
+    """Optional LLM-backed candidate generator (Gemini or local Ollama) with AST fallback."""
+
+    def __init__(self) -> None:
+        import os
+        self.gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        self.ollama_url = os.environ.get("OLLAMA_URL", "http://localhost:11434").strip()
+
+    def is_available(self) -> Tuple[bool, str]:
+        if self.gemini_api_key:
+            return True, "gemini-2.5-flash"
+        try:
+            import urllib.request
+            with urllib.request.urlopen(f"{self.ollama_url}/api/tags", timeout=1.5) as resp:
+                if resp.status == 200:
+                    return True, "ollama"
+        except Exception:
+            pass
+        return False, "curated_ast"
+
+    def generate_spec_refinement(self, prompt: str) -> Optional[str]:
+        """Attempt live LLM spec generation if credentials/Ollama are configured."""
+        if self.gemini_api_key:
+            try:
+                from google import genai
+                client = genai.Client(api_key=self.gemini_api_key)
+                resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+                return getattr(resp, "text", None)
+            except Exception:
+                return None
+        return None
+
+
 def write_harbor_task_package(
     task_dir: Path,
     candidate: TaskCandidate,
@@ -1467,10 +1541,10 @@ license = "BSD-3-Clause"
 target_files = {json.dumps(candidate.target_files)}
 target_symbols = {json.dumps(candidate.target_symbols)}
 test_file_path = {json.dumps(candidate.test_file_path)}
-created_at = {json.dumps(candidate.created_at)}
 
 [verifier]
 timeout_sec = 900.0
+environment_mode = "separate"
 
 [agent]
 timeout_sec = 900.0
@@ -1486,16 +1560,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends git patch \\
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-RUN git clone https://github.com/pallets/click.git /app \\
-    && git checkout {base_commit} \\
-    && pip install --no-cache-dir -e . pytest
+RUN mkdir -p /app && cd /app \\
+    && git init \\
+    && git remote add origin https://github.com/pallets/click.git \\
+    && git fetch --depth 1 origin {base_commit} \\
+    && git checkout FETCH_HEAD \\
+    && rm -rf .git \\
+    && pip install --no-cache-dir --no-build-isolation --no-deps -e . \\
+    && pip install --no-cache-dir pytest==8.3.5
 '''
     (env_dir / "Dockerfile").write_text(dockerfile, encoding="utf-8")
 
     solve_sh = '''#!/bin/bash
 set -euo pipefail
 cd /app
-git apply --whitespace=nowarn /solution/solution.patch
+patch -p1 --batch --no-backup-if-mismatch -i /solution/solution.patch
 '''
     solve_sh_path = sol_dir / "solve.sh"
     solve_sh_path.write_text(solve_sh, encoding="utf-8")
@@ -1506,7 +1585,7 @@ git apply --whitespace=nowarn /solution/solution.patch
 set -u
 mkdir -p /logs/verifier
 cd /app
-if ! git apply --whitespace=nowarn /tests/test.patch; then
+if ! patch -p1 --batch --no-backup-if-mismatch -i /tests/test.patch; then
     echo 0 > /logs/verifier/reward.txt
     exit 1
 fi
@@ -1526,12 +1605,16 @@ fi
     (tests_dir / "test.patch").write_text(candidate.test_patch, encoding="utf-8")
 
     fail_to_pass = [candidate.test_file_path]
-    pass_to_pass = [
-        "tests/test_basic.py",
-        "tests/test_arguments.py",
-        "tests/test_options.py",
-        "tests/test_context.py",
-    ]
+    pass_to_pass = ARCHETYPE_REGRESSION_TESTS.get(
+        candidate.archetype,
+        [
+            "tests/test_basic.py",
+            "tests/test_arguments.py",
+            "tests/test_options.py",
+            "tests/test_context.py",
+            "tests/test_commands.py",
+        ],
+    )
     (tests_dir / "fail_to_pass.json").write_text(json.dumps(fail_to_pass, indent=2), encoding="utf-8")
     (tests_dir / "pass_to_pass.json").write_text(json.dumps(pass_to_pass, indent=2), encoding="utf-8")
 

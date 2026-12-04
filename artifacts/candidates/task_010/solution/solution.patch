@@ -1,32 +1,22 @@
 --- a/src/click/exceptions.py
 +++ b/src/click/exceptions.py
-@@ -286,3 +286,29 @@
+@@ -38,10 +38,18 @@
+         return self.message
  
-     def __init__(self, code: int = 0) -> None:
-         self.exit_code: int = code
+     def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
++        import os
 +
+         if file is None:
+             file = get_text_stderr()
+ 
+-        echo(_("Error: {message}").format(message=self.format_message()), file=file)
++        color: t.Optional[bool] = (
++            False
++            if os.environ.get("NO_COLOR", "") != ""
++            else (self.ctx.color if getattr(self, "ctx", None) is not None else None)  # type: ignore[attr-defined]
++        )
 +
-+class CodedClickException(ClickException):
-+    """ClickException subclass rendering an error code with optional ANSI styling."""
-+
-+    def __init__(
-+        self,
-+        message: str,
-+        code: str = "E001",
-+        ctx: t.Optional["Context"] = None,
-+    ) -> None:
-+        super().__init__(message)
-+        self.code = code
-+        self.ctx = ctx
-+
-+    def format_message(self) -> str:
-+        return f"[{self.code}] {self.message}"
-+
-+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
-+        from .termui import style
-+
-+        if file is None:
-+            file = get_text_stderr()
-+        color = self.ctx.color if self.ctx is not None else None
-+        prefix = style("Error:", fg="red", bold=True)
-+        echo(f"{prefix} {self.format_message()}", file=file, color=color)
++        echo(_("Error: {message}").format(message=self.format_message()), file=file, color=color)
+ 
+ 
+ class UsageError(ClickException):

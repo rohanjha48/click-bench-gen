@@ -2,7 +2,7 @@
 set -u
 mkdir -p /logs/verifier
 cd /app
-if ! git apply --whitespace=nowarn /tests/test.patch; then
+if ! patch -p1 --batch --no-backup-if-mismatch -i /tests/test.patch; then
     echo 0 > /logs/verifier/reward.txt
     exit 1
 fi

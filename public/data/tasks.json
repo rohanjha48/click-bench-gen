@@ -1,58 +1,73 @@
 [
   {
     "task_id": "task_001",
-    "title": "Custom ParamType: Fake AWS ARN Parser (ARNParamType)",
+    "title": "IntRange._clamp: Open-Ended Boundary Clamping & Step Alignment",
     "archetype": "custom_param_type",
     "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/types.py"
     ],
     "target_symbols": [
-      "ARNParamType"
+      "IntRange"
     ],
+    "failure_mode": "Open-ended range clamping & step-aligned boundary rejection",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
-    "kill_rate_pct": 100.0
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 35,
+    "killed_mutants": 29,
+    "kill_rate_pct": 82.9
   },
   {
     "task_id": "task_002",
-    "title": "Custom ParamType: Structured AWS ARN Dict Parser (StrictARNPartsParamType)",
+    "title": "Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision",
     "archetype": "custom_param_type",
     "difficulty": "tier_2_medium",
     "target_files": [
       "src/click/types.py"
     ],
     "target_symbols": [
-      "StrictARNPartsParamType"
+      "Choice"
     ],
+    "failure_mode": "Case-insensitive normalization & ambiguous prefix collision",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
-    "kill_rate_pct": 100.0
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 16,
+    "killed_mutants": 15,
+    "kill_rate_pct": 93.8
   },
   {
     "task_id": "task_003",
-    "title": "Custom ParamType: Scoped Multi-ARN List Parser (ScopedARNListParamType)",
+    "title": "Tuple.convert: Composite Arity Mismatch & Per-Element BadParameter Context",
     "archetype": "custom_param_type",
     "difficulty": "tier_3_hard",
     "target_files": [
       "src/click/types.py"
     ],
     "target_symbols": [
-      "ScopedARNListParamType"
+      "Tuple"
     ],
+    "failure_mode": "Composite arity mismatch & per-element BadParameter index",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 7,
+    "killed_mutants": 7,
     "kill_rate_pct": 100.0
   },
   {
     "task_id": "task_004",
-    "title": "Context Passing: Shared Mock DB Session Initialization (Context.init_db_session)",
+    "title": "Context.find_object: Nested Parent-Scope Lookup & Resilient Parsing Isolation",
     "archetype": "context_passing",
     "difficulty": "tier_1_easy",
     "target_files": [
@@ -61,15 +76,20 @@
     "target_symbols": [
       "Context"
     ],
+    "failure_mode": "Nested subcommand parent-scope lookup & resilient_parsing isolation",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 21,
+    "killed_mutants": 21,
     "kill_rate_pct": 100.0
   },
   {
     "task_id": "task_005",
-    "title": "Context Passing: Transaction Commit & Teardown Hook (Context.begin_db_transaction)",
+    "title": "Context.lookup_default: Hierarchical default_map Precedence",
     "archetype": "context_passing",
     "difficulty": "tier_2_medium",
     "target_files": [
@@ -78,180 +98,235 @@
     "target_symbols": [
       "Context"
     ],
+    "failure_mode": "default_map hierarchical precedence across nested Group levels",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 11,
+    "killed_mutants": 11,
     "kill_rate_pct": 100.0
   },
   {
     "task_id": "task_006",
-    "title": "Context Passing: Custom pass_db_session Decorator & Read-Only Guard",
+    "title": "pass_meta_key: FC-Typed Decorator & Missing-Key RuntimeError Guard",
     "archetype": "context_passing",
     "difficulty": "tier_3_hard",
     "target_files": [
       "src/click/decorators.py"
     ],
     "target_symbols": [
-      "pass_db_session"
+      "pass_meta_key"
     ],
+    "failure_mode": "FC-typed ctx.meta injection & missing-key RuntimeError guard",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 6,
+    "killed_mutants": 6,
     "kill_rate_pct": 100.0
   },
   {
     "task_id": "task_007",
-    "title": "Shell Completion: Case-Insensitive Prefix Completer (make_prefix_completer)",
+    "title": "ShellComplete.get_completions: Hidden Option Suppression",
     "archetype": "shell_completion",
     "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/shell_completion.py"
     ],
     "target_symbols": [
-      "make_prefix_completer"
+      "ShellComplete"
     ],
+    "failure_mode": "Excluding hidden=True options unless -- prefix is explicitly typed",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
-    "kill_rate_pct": 100.0
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 12,
+    "killed_mutants": 10,
+    "kill_rate_pct": 83.3
   },
   {
     "task_id": "task_008",
-    "title": "Shell Completion: Context-Dependent Target Completer (make_context_completer)",
+    "title": "BashComplete.format_completion: Safe Escaping for Spaces & Colons",
     "archetype": "shell_completion",
     "difficulty": "tier_2_medium",
     "target_files": [
       "src/click/shell_completion.py"
     ],
     "target_symbols": [
-      "make_context_completer"
+      "BashComplete"
     ],
+    "failure_mode": "Quoting/escaping whitespace and colons in CompletionItem.value",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
-    "kill_rate_pct": 100.0
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 5,
+    "killed_mutants": 4,
+    "kill_rate_pct": 80.0
   },
   {
     "task_id": "task_009",
-    "title": "Shell Completion: Key-Value Pair Completer (complete_key_value_pairs)",
+    "title": "Parameter.shell_complete: Forward Parsed Sibling ctx.params",
     "archetype": "shell_completion",
     "difficulty": "tier_3_hard",
     "target_files": [
-      "src/click/shell_completion.py"
+      "src/click/core.py"
     ],
     "target_symbols": [
-      "complete_key_value_pairs"
+      "Parameter"
     ],
+    "failure_mode": "Forwarding parsed sibling ctx.params into completion callbacks",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
-    "kill_rate_pct": 100.0
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 13,
+    "killed_mutants": 12,
+    "kill_rate_pct": 92.3
   },
   {
     "task_id": "task_010",
-    "title": "Error Formatting: CodedClickException with ANSI Style & ctx.color",
+    "title": "ClickException.show: Respect ctx.color=False & NO_COLOR",
     "archetype": "error_formatting",
     "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/exceptions.py"
     ],
     "target_symbols": [
-      "CodedClickException"
+      "ClickException"
     ],
+    "failure_mode": "Suppressing ANSI styling when ctx.color is False or NO_COLOR set",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 5,
+    "killed_mutants": 5,
     "kill_rate_pct": 100.0
   },
   {
     "task_id": "task_011",
-    "title": "Error Formatting: HintedUsageError with Styled Hint Line",
+    "title": "HelpFormatter.write_dl: Narrow Width Multi-Paragraph Wrapping",
     "archetype": "error_formatting",
     "difficulty": "tier_2_medium",
     "target_files": [
-      "src/click/exceptions.py"
+      "src/click/formatting.py"
     ],
     "target_symbols": [
-      "HintedUsageError"
+      "HelpFormatter"
     ],
+    "failure_mode": "Multi-paragraph definition wrapping under narrow max_width",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
-    "kill_rate_pct": 100.0
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 15,
+    "killed_mutants": 13,
+    "kill_rate_pct": 86.7
   },
   {
     "task_id": "task_012",
-    "title": "Error Formatting: DiagnosticClickException with Severity & Field Metadata",
+    "title": "NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting",
     "archetype": "error_formatting",
     "difficulty": "tier_3_hard",
     "target_files": [
       "src/click/exceptions.py"
     ],
     "target_symbols": [
-      "DiagnosticClickException"
+      "NoSuchOption"
     ],
+    "failure_mode": "Deterministic case-insensitive sorting & dedupe of possibilities",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 3,
+    "killed_mutants": 3,
     "kill_rate_pct": 100.0
   },
   {
     "task_id": "task_013",
-    "title": "Lifecycle Hooks: String Normalization Option Callback (make_normalize_callback)",
+    "title": "Parameter.handle_parse_result: Eager vs Non-Eager Callback Metadata Tracking",
     "archetype": "lifecycle_hooks",
     "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/core.py"
     ],
     "target_symbols": [
-      "make_normalize_callback"
+      "Parameter"
     ],
+    "failure_mode": "Eager vs non-eager callback order when expose_value=False",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
-    "kill_rate_pct": 100.0
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 8,
+    "killed_mutants": 7,
+    "kill_rate_pct": 87.5
   },
   {
     "task_id": "task_014",
-    "title": "Lifecycle Hooks: Cross-Parameter Conflict Callback (make_mutual_exclusion_callback)",
+    "title": "_OptionParser._match_long_opt: Secondary --no-<flag> Ambiguous Prefix Guard",
     "archetype": "lifecycle_hooks",
     "difficulty": "tier_2_medium",
     "target_files": [
-      "src/click/core.py"
+      "src/click/parser.py"
     ],
     "target_symbols": [
-      "make_mutual_exclusion_callback"
+      "_OptionParser"
     ],
+    "failure_mode": "Secondary --no-<flag> prefix collision & ambiguous match error",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 13,
+    "killed_mutants": 13,
     "kill_rate_pct": 100.0
   },
   {
     "task_id": "task_015",
-    "title": "Lifecycle Hooks: Pre-Flight Abort Callback (make_preflight_abort_callback)",
+    "title": "Group.invoke: result_callback Chain Aggregation & Empty List Guard",
     "archetype": "lifecycle_hooks",
     "difficulty": "tier_3_hard",
     "target_files": [
       "src/click/core.py"
     ],
     "target_symbols": [
-      "make_preflight_abort_callback"
+      "Group"
     ],
+    "failure_mode": "result_callback invocation with chain=True vs single subcommand",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
-    "kill_rate_pct": 100.0
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 12,
+    "killed_mutants": 10,
+    "kill_rate_pct": 83.3
   }
 ]

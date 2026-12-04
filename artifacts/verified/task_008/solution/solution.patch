@@ -1,30 +1,14 @@
 --- a/src/click/shell_completion.py
 +++ b/src/click/shell_completion.py
-@@ -594,3 +594,27 @@
-     # There were no unparsed arguments, the command may be a group that
-     # will provide command name completions.
-     return ctx.command, incomplete
-+
-+
-+def make_context_completer(
-+    mapping: t.Mapping[str, t.Sequence[t.Tuple[str, str]]],
-+    param_name: str = "env",
-+) -> t.Callable[["Context", "Parameter", str], t.List[CompletionItem]]:
-+    """Build a context-aware shell_complete callback keyed by ctx.params[param_name]."""
-+
-+    def shell_complete(
-+        ctx: "Context", param: "Parameter", incomplete: str
-+    ) -> t.List[CompletionItem]:
-+        if ctx is None:
-+            return []
-+        key = ctx.params.get(param_name)
-+        if key not in mapping:
-+            return []
-+        needle = (incomplete or "").lower()
-+        return [
-+            CompletionItem(val, help=desc)
-+            for val, desc in mapping[key]
-+            if val.lower().startswith(needle)
-+        ]
-+
-+    return shell_complete
+@@ -344,7 +344,10 @@
+         return args, incomplete
+ 
+     def format_completion(self, item: CompletionItem) -> str:
+-        return f"{item.type},{item.value}"
++        val = str(item.value)
++        if not getattr(item, "raw", False):
++            val = val.replace("\\", "\\\\").replace(" ", "\\ ").replace(":", "\\:")
++        return f"{item.type},{val}"
+ 
+ 
+ class ZshComplete(ShellComplete):

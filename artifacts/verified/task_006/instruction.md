@@ -1,10 +1,10 @@
-# Feature Request: Custom pass_db_session Decorator in decorators.py
+# Task: Missing-Key Guard & Default Fallback in `click.pass_meta_key`
 
-## Problem Statement
-Subcommands that consume the shared mock DB session on `ctx.obj["db"]` need a dedicated `@click.pass_db_session(write=False)` decorator that injects the session and enforces read-only guards across nested groups.
+Enhance `click.decorators.pass_meta_key` (`src/click/decorators.py`) using Click's `FC` / callable typing conventions (without undefined `F` TypeVars).
 
-## Requirements
-1. Add `pass_db_session(write: bool = False)` in `src/click/decorators.py` using `@pass_context` / `update_wrapper`.
-2. Look up `ctx.obj.get("db")` (raising `UsageError` if missing).
-3. If `write=True` and `db.get("read_only", False)` is `True`, raise `UsageError("Write operation denied on read-only DB session.", ctx)`.
-4. Pass `db` as the first positional argument to the wrapped command callback.
+## Behavioral Contract
+- Add optional `required: bool = True` and `default: t.Any = None` keyword arguments to `pass_meta_key(key, *, doc_description=None, required=True, default=None)`.
+- When `key` is missing from `ctx.meta`:
+  - If `required=True` (default), raise `RuntimeError` with a clear message naming `key` (instead of a raw `KeyError`).
+  - If `required=False`, pass `default` as the first argument to the wrapped function.
+- When `key` is present in `ctx.meta`, pass `ctx.meta[key]` even if its value is `None` or `False`.

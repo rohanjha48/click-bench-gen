@@ -1,0 +1,11 @@
+{
+  "task_id": "task_013",
+  "total_mutants": 8,
+  "killed_mutants": 7,
+  "survived_mutants": 1,
+  "kill_rate": 0.875,
+  "kill_rate_pct": 87.5,
+  "survived_descriptions": [
+    "Mutated boolean op at line 2409: 'isinstance(trace, list) and self.name is not None' -> 'isinstance(trace, list) or self.name is not None'"
+  ]
+}

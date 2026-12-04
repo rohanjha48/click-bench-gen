@@ -1,23 +1,38 @@
---- a/tests/test_mutual_exclusion_callback.py
-+++ b/tests/test_mutual_exclusion_callback.py
-@@ -0,0 +1,20 @@
+--- a/tests/test_parser_long_prefix_collision.py
++++ b/tests/test_parser_long_prefix_collision.py
+@@ -0,0 +1,35 @@
++import pytest
 +import click
-+from click.core import make_mutual_exclusion_callback
-+from click.testing import CliRunner
++from click.exceptions import NoSuchOption
 +
 +
-+def test_mutual_exclusion_callback_blocks_conflict():
++def test_long_opt_prefix_and_no_flag_collision():
 +    @click.command()
-+    @click.option("--json", "as_json", is_flag=True)
-+    @click.option("--yaml", "as_yaml", is_flag=True, callback=make_mutual_exclusion_callback(["as_json"]))
-+    def export(as_json, as_yaml):
-+        click.echo(f"json={as_json},yaml={as_yaml}")
++    @click.option("--cache/--no-cache", default=True)
++    @click.option("--color/--no-color", default=True)
++    @click.option("--verbose", is_flag=True)
++    def cli(cache, color, verbose):
++        return cache, color, verbose
 +
-+    runner = CliRunner()
-+    ok = runner.invoke(export, ["--yaml"])
-+    assert ok.exit_code == 0
-+    assert "yaml=True" in ok.output
++    ctx = click.Context(cli)
++    ctx.meta["click.allow_long_prefix"] = True
++    parser = cli.make_parser(ctx)
++    opts, args, order = parser.parse_args(["--verb", "--no-ca"])
++    assert opts["verbose"] is True
++    assert opts["cache"] is False
 +
-+    bad = runner.invoke(export, ["--json", "--yaml"])
-+    assert bad.exit_code != 0
-+    assert "Cannot be used together" in bad.output
++    with pytest.raises(NoSuchOption) as exc:
++        parser.parse_args(["--no-c"])
++    assert exc.value.possibilities == ["--no-cache", "--no-color"]
++
++    with pytest.raises(NoSuchOption) as exc_miss:
++        parser.parse_args(["--zzz"])
++    assert exc_miss.value.option_name == "--zzz"
++    assert exc_miss.value.possibilities == []
++
++    ctx_strict = click.Context(cli)
++    parser_strict = cli.make_parser(ctx_strict)
++    with pytest.raises(NoSuchOption) as exc_strict:
++        parser_strict.parse_args(["--verb"])
++    assert exc_strict.value.option_name == "--verb"
++    assert "--verbose" in exc_strict.value.possibilities

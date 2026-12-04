@@ -276,22 +276,21 @@ def test_web_server_endpoints(config):
     assert "test.patch" not in t_detail["prompt_context"]
     assert "mutant.patch" not in t_detail["prompt_context"]
     assert "model_evaluations" in t_detail
-    assert "gpt-4o" in t_detail["model_evaluations"]
+    assert "gemini-3.5-flash-lite" in t_detail["model_evaluations"]
 
     res_bench = client.get("/api/benchmark")
     assert res_bench.status_code == 200
     bench_data = res_bench.json()
     assert "models_benchmark" in bench_data
-    assert "gpt-4o" in bench_data["models_benchmark"]
-    assert "claude-3-5-sonnet" in bench_data["models_benchmark"]
+    assert "gemini-3.5-flash-lite" in bench_data["models_benchmark"]
     assert "records" in bench_data
-    assert len(bench_data["records"]) == 60
+    assert len(bench_data["records"]) >= 15
 
     res_metrics = client.get("/api/metrics")
     assert res_metrics.status_code == 200
     metrics_data = res_metrics.json()
     assert "gate_verification" in metrics_data
-    assert metrics_data["gate_verification"]["total_verified"] == 15
+    assert metrics_data["gate_verification"].get("total_tasks", metrics_data["gate_verification"].get("total_verified")) == 15
 
     # Admin routes require authentication by default
     res_unauth_run = client.post("/api/run/invalid_step_xyz")
@@ -471,7 +470,7 @@ def test_build_static_and_deployment_configs(config):
     assert (data_dir / "tasks.json").exists()
     assert (data_dir / "benchmark.json").exists()
     assert (data_dir / "metrics.json").exists()
-    assert (data_dir / "presets_audit.json").exists()
+    assert not (data_dir / "presets_audit.json").exists()
 
     status_data = json.loads((data_dir / "status.json").read_text(encoding="utf-8"))
     assert status_data["ast_analyzed"] is True
@@ -491,11 +490,7 @@ def test_build_static_and_deployment_configs(config):
     assert bench_data["has_benchmark"] is True
     assert "models_benchmark" in bench_data
 
-    presets_data = json.loads((data_dir / "presets_audit.json").read_text(encoding="utf-8"))
-    assert "strong" in presets_data
-    assert "weak" in presets_data
-    assert "context_hook" in presets_data
-    assert presets_data["strong"]["overall_passed"] is True
+    assert not (data_dir / "presets_audit.json").exists(), "Fake presets_audit.json must not exist"
 
     wrangler_file = project_root / "wrangler.jsonc"
     assert wrangler_file.exists()
@@ -529,14 +524,18 @@ def test_build_static_and_deployment_configs(config):
     assert "harbor_click_benchmark.zip" in html_text
     assert (public_dir / "harbor_click_benchmark.zip").exists()
     assert (project_root / "artifacts" / "reports" / "harbor_click_benchmark.zip").exists()
-    assert "diff2html" in html_text
-    assert 'integrity="sha384-' in html_text
-    assert 'crossorigin="anonymous"' in html_text
+    assert "./vendor/diff2html.min.css" in html_text
+    assert "./vendor/diff2html.min.js" in html_text
+    assert (public_dir / "vendor" / "diff2html.min.js").exists()
+    assert (public_dir / "vendor" / "diff2html.min.css").exists()
     assert "diff-exploit-modal" in html_text
 
-    # Verify Cloudflare security headers (_headers) and ZIP SHA-256
+    # Verify strict 'self'-only Cloudflare security headers (_headers) and SHA256SUMS.txt
     import hashlib
     headers_text = (public_dir / "_headers").read_text(encoding="utf-8")
+    assert "'unsafe-inline'" not in headers_text
+    assert "'unsafe-eval'" not in headers_text
+    assert "cdn.jsdelivr.net" not in headers_text
     assert "frame-ancestors 'none'" in headers_text
     assert "form-action 'none'" in headers_text
     assert "upgrade-insecure-requests" in headers_text
@@ -549,6 +548,10 @@ def test_build_static_and_deployment_configs(config):
     assert zip_sha_file.exists()
     actual_sha = hashlib.sha256((public_dir / "harbor_click_benchmark.zip").read_bytes()).hexdigest()
     assert zip_sha_file.read_text(encoding="utf-8").startswith(actual_sha)
+    assert (public_dir / "SHA256SUMS.txt").exists()
+    assert actual_sha in (public_dir / "SHA256SUMS.txt").read_text(encoding="utf-8")
+    assert (public_dir / "evidence" / "task_001" / "reward_nop.txt").exists()
+    assert (public_dir / "evidence" / "task_001" / "reward_oracle.txt").exists()
 
     # Verify SWE-bench JSONL dataset exported identically to reports and public
     jsonl_reports = project_root / "artifacts" / "reports" / "innodata_click_eval_v1.jsonl"
@@ -882,7 +885,7 @@ def test_harbor_task_package_and_cli_rewards(config, tmp_path, monkeypatch):
     engine = ThreeGateVerificationEngine(iso_cfg)
     monkeypatch.setattr(engine, "_harbor_binary", lambda: "harbor")
 
-    def fake_run(cmd, capture_output=True, text=True, timeout=300):
+    def fake_run(cmd, capture_output=True, text=True, timeout=300, **kwargs):
         out_idx = cmd.index("-o") + 1
         agent_idx = cmd.index("-a") + 1
         out_dir_str = cmd[out_idx]

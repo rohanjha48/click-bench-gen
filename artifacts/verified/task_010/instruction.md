@@ -1,10 +1,10 @@
-# Feature Request: CodedClickException in exceptions.py
+# Task: Respect `ctx.color=False` and `NO_COLOR` in `ClickException.show`
 
-## Problem Statement
-Structured CLI tools need a `ClickException` subclass that prefixes error codes in `format_message()` and styles output with `click.style(..., fg="red")` while respecting `ctx.color`.
+Update `ClickException.show(self, file=None)` (`src/click/exceptions.py`) to suppress ANSI escape codes when color output is disabled.
 
-## Requirements
-1. Add `CodedClickException(ClickException)` in `src/click/exceptions.py`.
-2. Accept `(self, message: str, code: str = "E001", ctx: t.Optional["Context"] = None)`.
-3. Override `format_message(self) -> str` to return `f"[{self.code}] {self.message}"`.
-4. Override `show(self, file: t.Optional[t.IO[t.Any]] = None) -> None` to emit `Error: ` + `format_message()` styled with `fg="red"` when `color` is enabled on `self.ctx`.
+## Behavioral Contract
+- Determine `color`:
+  - If `os.environ.get("NO_COLOR", "") != ""` (non-empty), force `color = False`.
+  - Otherwise, if `getattr(self, "ctx", None)` is not `None`, use `self.ctx.color`.
+  - Otherwise `color = None`.
+- Pass `color=color` to `echo(..., file=file, color=color)` so ANSI codes are stripped when disabled.

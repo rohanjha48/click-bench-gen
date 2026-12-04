@@ -1,9 +1,8 @@
-# Feature Request: HintedUsageError Subclassing UsageError
+# Task: Multi-Paragraph Definition Wrapping in `HelpFormatter.write_dl`
 
-## Problem Statement
-`UsageError` lacks a first-class `hint` field for actionable remediation guidance styled separately from the error banner.
+Update `HelpFormatter.write_dl` (`src/click/formatting.py`) so narrow terminal widths (`self.width` / `col_max`) wrap multi-paragraph definitions cleanly without overflowing or collapsing blank paragraph separators.
 
-## Requirements
-1. Add `HintedUsageError(UsageError)` in `src/click/exceptions.py`.
-2. Accept `(self, message: str, hint: t.Optional[str] = None, ctx: t.Optional["Context"] = None)`.
-3. Override `show(self, file: t.Optional[t.IO[t.Any]] = None) -> None` to print usage (`ctx.get_usage()`), red `Error: <message>`, and yellow `Hint: <hint>` when `hint` is provided, respecting `ctx.color`.
+## Behavioral Contract
+- Compute `text_width = max(self.width - first_col - self.current_indent - 2, 10)` so nested indentation is accounted for.
+- When `wrap_text` produces multi-line or multi-paragraph text, preserve paragraph separators and indent wrapped lines consistently.
+- Preserve existing behavior for single-line and empty-second-column rows.
