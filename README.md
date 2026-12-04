@@ -1,6 +1,6 @@
 # click-bench-gen
 
-`click-bench-gen` is an AST-grounded feature-task benchmark and 4-gate verification pipeline for `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`). It produces **15 Harbor `v0.25.0`-compliant** task packages across 5 behavioral archetypes, validates every task inside isolated Docker containers (`nop` `0.0` → `oracle` `1.0`), evaluates line-scoped AST mutants (`152 / 164` mutants killed, `92.7%`), and publishes a strictly static DevTool viewer in `./public`.
+`click-bench-gen` is an AST-grounded feature-task benchmark and 4-gate verification pipeline for `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`). It produces **15 Harbor `v0.25.0`-compliant** task packages across 5 behavioral archetypes, validates every task inside isolated Docker containers (`nop` `0.0` → `oracle` `1.0`), evaluates line-scoped AST mutants (`154 / 163` mutants killed, `94.5%`), and publishes a strictly static DevTool viewer in `./public`.
 
 ---
 
@@ -12,7 +12,7 @@
    - Executes real Docker runs (`harbor run -a nop` and `harbor run -a oracle`) and archives raw `reward.txt` and stdout logs under `artifacts/harbor_runs/` and `public/evidence/`.
 2. **Cloudflare Workers Static DevTool Viewer (`./public`):**
    - Configured via `wrangler.jsonc` (`"assets": { "directory": "./public" }`) with strict `'self'`-only CSP (no `'unsafe-inline'`, no `'unsafe-eval'`, self-hosted `diff2html` in `public/vendor/`).
-   - Displays exact computed metrics (`15 Verified Tasks`, `152 / 164` mutants killed `92.7%`, `Harbor NOP 0.0 / Oracle 1.0`), the 15-task Variation Matrix, real `gemini-3.5-flash-lite` and `gemini-3.8-flash` evaluation results (`N=15`), side-by-side `solution.patch` vs. minimal 3-line-context `mutant.patch` diffs, and clickable links to raw Harbor stdout logs and `reward.txt` proofs.
+   - Displays exact computed metrics (`15 Verified Tasks`, `154 / 163` mutants killed `94.5%`, `Harbor NOP 0.0 / Oracle 1.0`), the 15-task Variation Matrix, real `gemini-3.5-flash-lite` and `gemini-3.8-flash` evaluation results (`N=15`), side-by-side `solution.patch` vs. minimal 3-line-context `mutant.patch` diffs, and clickable links to raw Harbor stdout logs and `reward.txt` proofs.
 
 ---
 
@@ -61,7 +61,7 @@ Evaluated all 15 tasks against `gemini-3.5-flash-lite` via `GEMINI_API_KEY` (zer
 
 - **Curated Scope (`N=15`):** The verified suite consists of 15 AST-targeted behavioral tasks on `pallets/click` `8.1.7`, rather than bulk uncurated multi-repo synthesis.
 - **Line-Scoped Single-File Mutation:** `ASTMutator` mutates AST nodes overlapping lines changed in `solution.patch` within the primary target file; cross-file semantic interactions are not mutated simultaneously.
-- **$\ge 80\%$ Kill Threshold:** Tasks require $\ge 80\%$ mutant kill rate (`152 / 164` = `92.7%` aggregate); surviving mutants (e.g., equivalent or defensive fallback branches) are logged in `mutant_breakdown.json`.
+- **$\ge 85\%$ Kill Threshold:** Tasks require $\ge 85\%$ mutant kill rate (`154 / 163` = `94.5%` aggregate); surviving mutants (e.g., equivalent or defensive fallback branches) are logged in `mutant_breakdown.json`.
 - **Execution Boundary:** Live Harbor Docker runs execute locally via `./run_factory.sh`; the Cloudflare Workers deployment (`./public`) is a strictly static read-only viewer.
 
 ---

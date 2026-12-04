@@ -72,9 +72,9 @@
     "total_verified": 15,
     "verification_yield_pct": 100.0,
     "mutation_testing": {
-      "mean_mutation_kill_rate_pct": 92.7,
-      "total_mutants": 164,
-      "killed_mutants": 152,
+      "mean_mutation_kill_rate_pct": 94.5,
+      "total_mutants": 163,
+      "killed_mutants": 154,
       "by_archetype": {
         "custom_param_type": {
           "total_mutants": 3,
@@ -227,9 +227,9 @@
         }
       }
     },
-    "total_mutants": 164,
-    "killed_mutants": 152,
-    "mean_mutation_kill_rate_pct": 92.7
+    "total_mutants": 163,
+    "killed_mutants": 154,
+    "mean_mutation_kill_rate_pct": 94.5
   },
   "records": [
     {

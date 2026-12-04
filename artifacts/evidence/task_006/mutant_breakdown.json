@@ -1,8 +1,8 @@
 {
   "task_id": "task_006",
   "total_mutants": 5,
-  "killed_mutants": 4,
-  "kill_rate": 0.8,
+  "killed_mutants": 5,
+  "kill_rate": 1.0,
   "mutants": [
     {
       "id": "mutant_01",
@@ -12,7 +12,7 @@
     {
       "id": "mutant_02",
       "desc": "Mutated boolean op at line 581: 'hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__')' -> 'hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__')'",
-      "killed": false
+      "killed": true
     },
     {
       "id": "mutant_03",

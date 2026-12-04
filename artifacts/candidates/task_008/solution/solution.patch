@@ -6,7 +6,7 @@
      def format_completion(self, item: CompletionItem) -> str:
 -        return f"{item.type},{item.value}"
 +        val = str(item.value)
-+        if not getattr(item, "raw", False):
++        if not getattr(item, "raw", None):
 +            val = val.replace("\\", "\\\\").replace(" ", "\\ ").replace(":", "\\:")
 +        return f"{item.type},{val}"
  

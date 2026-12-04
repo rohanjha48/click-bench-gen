@@ -64,8 +64,8 @@ def main() -> int:
         t_mut = int(mb["total_mutants"])
         k_mut = int(mb["killed_mutants"])
         k_rate = float(mb["kill_rate"])
-        if t_mut <= 0 or k_rate < 0.80:
-            errors.append(f"{tid} mutant kill rate {k_rate:.3f} below 0.80 threshold")
+        if t_mut <= 0 or k_rate < 0.85:
+            errors.append(f"{tid} mutant kill rate {k_rate:.3f} below 0.85 threshold")
         total_muts += t_mut
         killed_muts += k_mut
         per_task_stats[tid] = (k_mut, t_mut, round(100.0 * k_mut / t_mut, 1))

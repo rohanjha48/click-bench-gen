@@ -23,8 +23,8 @@ ________________ test_context_with_resource_validation_and_lifo ________________
 tests/test_context_with_resource_hook.py:18: 
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
 
-self = <click.core.Context object at 0xffff7dd646d0>
-context_manager = <test_context_with_resource_hook.test_context_with_resource_validation_and_lifo.<locals>.DummyRes object at 0xffff7dd64490>
+self = <click.core.Context object at 0xffffb7558210>
+context_manager = <test_context_with_resource_hook.test_context_with_resource_validation_and_lifo.<locals>.DummyRes object at 0xffffb755bc90>
 
     def with_resource(
         self,
@@ -80,8 +80,8 @@ ______________________________ test_with_resource ______________________________
 tests/test_context.py:250: 
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
 
-self = <click.core.Context object at 0xffff7dec66d0>
-context_manager = <contextlib._GeneratorContextManager object at 0xffff7dec7490>
+self = <click.core.Context object at 0xffffb76f1dd0>
+context_manager = <contextlib._GeneratorContextManager object at 0xffffb76f3910>
 
     def with_resource(
         self,

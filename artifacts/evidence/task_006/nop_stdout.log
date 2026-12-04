@@ -24,4 +24,4 @@ E           TypeError: Context.with_resource() got an unexpected keyword argumen
 tests/test_context_with_resource_hook.py:18: TypeError
 =========================== short test summary info ============================
 FAILED tests/test_context_with_resource_hook.py::test_context_with_resource_validation_and_lifo
-1 failed, 145 passed, 1 xfailed in 0.10s
+1 failed, 145 passed, 1 xfailed in 0.11s

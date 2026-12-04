@@ -1,6 +1,6 @@
 --- a/tests/test_shell_completion_hidden_filter.py
 +++ b/tests/test_shell_completion_hidden_filter.py
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,22 @@
 +import click
 +from click.shell_completion import ShellComplete
 +
@@ -20,3 +20,6 @@
 +    with_prefix = [i.value for i in sc.get_completions([], "--")]
 +    assert "--visible" in with_prefix
 +    assert "--secret-flag" in with_prefix
++
++    filtered_prefix = [i.value for i in sc.get_completions([], "--v")]
++    assert filtered_prefix == ["--visible"]

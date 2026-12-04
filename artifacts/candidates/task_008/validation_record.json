@@ -31,7 +31,7 @@
     "gate_name": "Gate 1: Harbor NOP Baseline",
     "passed": true,
     "exit_code": 0,
-    "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:11 0:00:00\nadhoc • nop\n┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓\n┃ Trials ┃ Exceptions ┃  Mean ┃\n┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩\n│      1 │          0 │ 0.000 │\n└────────┴────────────┴───────┘\n\n┏━━━━━━━━┳━━━━━━━┓\n┃ Reward ┃ Count ┃\n┡━━━━━━━━╇━━━━━━━┩\n│ 0.0    │     1 │\n└────────┴───────┘\n\nJob Info\nTotal runtime: 19s\nResults written to \n/var/folde",
+    "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:11 0:00:00\nadhoc • nop\n┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓\n┃ Trials ┃ Exceptions ┃  Mean ┃\n┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩\n│      1 │          0 │ 0.000 │\n└────────┴────────────┴───────┘\n\n┏━━━━━━━━┳━━━━━━━┓\n┃ Reward ┃ Count ┃\n┡━━━━━━━━╇━━━━━━━┩\n│ 0.0    │     1 │\n└────────┴───────┘\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
     "details": {
       "harbor_reward": 0.0,
       "agent": "nop"
@@ -51,9 +51,9 @@
     "gate_name": "Gate 3: AST Mutation Kill",
     "passed": true,
     "exit_code": 0,
-    "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 348: not getattr(item, 'raw', False)\n1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:11 0:00:00\nadhoc • oracle\n┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓\n┃ Trials ┃ Exceptions ┃  Mean ┃\n┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩\n│      1 │          0 │ 0.000 │\n└────────┴────────────┴───────┘\n\n┏━━━━━━━━┳━━━━━━━┓\n┃ Reward ┃ Count ┃\n┡━━━━━━━━╇━━━",
+    "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 348: not getattr(item, 'raw', None)\n1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:11 0:00:00\nadhoc • oracle\n┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓\n┃ Trials ┃ Exceptions ┃  Mean ┃\n┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩\n│      1 │          0 │ 0.000 │\n└────────┴────────────┴───────┘\n\n┏━━━━━━━━┳━━━━━━━┓\n┃ Reward ┃ Count ┃\n┡━━━━━━━━╇━━━",
     "details": {
-      "mutant_desc": "Inverted conditional at line 348: not getattr(item, 'raw', False)",
+      "mutant_desc": "Inverted conditional at line 348: not getattr(item, 'raw', None)",
       "harbor_reward": 0.0,
       "reward_drop": 1.0,
       "total_mutants": 1,
@@ -61,6 +61,6 @@
       "kill_rate_pct": 100.0
     }
   },
-  "mutant_diff": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -345,7 +345,7 @@\n \n     def format_completion(self, item: CompletionItem) -> str:\n         val = str(item.value)\n-        if not getattr(item, \"raw\", False):\n+        if getattr(item, 'raw', False):\n             val = val.replace(\"\\\\\", \"\\\\\\\\\").replace(\" \", \"\\\\ \").replace(\":\", \"\\\\:\")\n         return f\"{item.type},{val}\"\n \n",
+  "mutant_diff": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -345,7 +345,7 @@\n \n     def format_completion(self, item: CompletionItem) -> str:\n         val = str(item.value)\n-        if not getattr(item, \"raw\", None):\n+        if getattr(item, 'raw', None):\n             val = val.replace(\"\\\\\", \"\\\\\\\\\").replace(\" \", \"\\\\ \").replace(\":\", \"\\\\:\")\n         return f\"{item.type},{val}\"\n \n",
   "failure_reason": null
 }

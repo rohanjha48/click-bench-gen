@@ -497,14 +497,16 @@ def test_context_with_resource_validation_and_lifo():
         def __enter__(self):
             return "bad"
 
+    leaked = []
     ctx2 = click.Context(click.Command("run2"))
     with pytest.raises(TypeError):
         ctx2.with_resource("not_a_cm")  # type: ignore[arg-type]
     with pytest.raises(TypeError):
-        ctx2.with_resource(EnterOnly())  # type: ignore[arg-type]
+        ctx2.with_resource(EnterOnly(), on_exit=lambda: leaked.append(1))  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         ctx2.with_resource(DummyRes(), on_exit="not_callable")  # type: ignore[arg-type]
     ctx2.close()
+    assert leaked == []
 '''
         return title, spec, ["src/click/core.py"], ["Context"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -565,6 +567,9 @@ def test_shell_complete_excludes_hidden_unless_double_dash():
     with_prefix = [i.value for i in sc.get_completions([], "--")]
     assert "--visible" in with_prefix
     assert "--secret-flag" in with_prefix
+
+    filtered_prefix = [i.value for i in sc.get_completions([], "--v")]
+    assert filtered_prefix == ["--visible"]
 '''
             return title, spec, ["src/click/shell_completion.py"], ["ShellComplete"], _diff(sc_src, mod, "src/click/shell_completion.py"), _new_file_diff(test_file, test_content), test_file
 
@@ -586,7 +591,7 @@ Update `BashComplete.format_completion(self, item)` (`src/click/shell_completion
                 '        return f"{item.type},{item.value}"',
                 "    def format_completion(self, item: CompletionItem) -> str:\n"
                 "        val = str(item.value)\n"
-                '        if not getattr(item, "raw", False):\n'
+                '        if not getattr(item, "raw", None):\n'
                 '            val = val.replace("\\\\", "\\\\\\\\").replace(" ", "\\\\ ").replace(":", "\\\\:")\n'
                 '        return f"{item.type},{val}"',
             )

@@ -14,34 +14,42 @@ ____________ test_shell_complete_excludes_hidden_unless_double_dash ____________
             pass
     
         sc = ShellComplete(cli, {}, "cli", "_CLI_COMPLETE")
-        no_prefix = [i.value for i in sc.get_completions([], "-")]
->       assert "--visible" in no_prefix
-E       AssertionError: assert '--visible' in []
+>       no_prefix = [i.value for i in sc.get_completions([], "-")]
+E       TypeError: 'NoneType' object is not iterable
 
-tests/test_shell_completion_hidden_filter.py:14: AssertionError
+tests/test_shell_completion_hidden_filter.py:13: TypeError
 _________________________________ test_command _________________________________
 
     def test_command():
         cli = Command("cli", params=[Option(["-t", "--test"])])
-        assert _get_words(cli, [], "") == []
->       assert _get_words(cli, [], "-") == ["-t", "--test", "--help"]
-E       AssertionError: assert [] == ['-t', '--test', '--help']
-E         
-E         Right contains 3 more items, first extra item: '-t'
-E         Use -v to get more diff
+>       assert _get_words(cli, [], "") == []
 
-tests/test_shell_completion.py:28: AssertionError
+tests/test_shell_completion.py:27: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = [], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 __________________________________ test_group __________________________________
 
     def test_group():
         cli = Group("cli", params=[Option(["-a"])], commands=[Command("x"), Command("y")])
 >       assert _get_words(cli, [], "") == ["x", "y"]
-E       AssertionError: assert [] == ['x', 'y']
-E         
-E         Right contains 2 more items, first extra item: 'x'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:37: AssertionError
+tests/test_shell_completion.py:37: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Group cli>, args = [], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 ________________________ test_group_command_same_option ________________________
 
     def test_group_command_same_option():
@@ -49,12 +57,17 @@ ________________________ test_group_command_same_option ________________________
             "cli", params=[Option(["-a"])], commands=[Command("x", params=[Option(["-a"])])]
         )
 >       assert _get_words(cli, [], "-") == ["-a", "--help"]
-E       AssertionError: assert [] == ['-a', '--help']
-E         
-E         Right contains 2 more items, first extra item: '-a'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:45: AssertionError
+tests/test_shell_completion.py:45: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Group cli>, args = [], incomplete = '-'
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 _________________________________ test_chained _________________________________
 
     def test_chained():
@@ -68,12 +81,17 @@ _________________________________ test_chained _________________________________
             ],
         )
 >       assert _get_words(cli, [], "") == ["get", "set", "start"]
-E       AssertionError: assert [] == ['get', 'set', 'start']
-E         
-E         Right contains 3 more items, first extra item: 'get'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:61: AssertionError
+tests/test_shell_completion.py:61: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Group cli>, args = [], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 _____________________________ test_argument_order ______________________________
 
     def test_argument_order():
@@ -86,16 +104,18 @@ _____________________________ test_argument_order ______________________________
             ],
         )
         # first argument has no completions
-        assert _get_words(cli, [], "") == []
-        assert _get_words(cli, [], "a") == []
-        # first argument filled, now completion can happen
->       assert _get_words(cli, ["x"], "a") == ["a1", "a2"]
-E       AssertionError: assert [] == ['a1', 'a2']
-E         
-E         Right contains 2 more items, first extra item: 'a1'
-E         Use -v to get more diff
+>       assert _get_words(cli, [], "") == []
 
-tests/test_shell_completion.py:89: AssertionError
+tests/test_shell_completion.py:86: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = [], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 ____________________________ test_argument_default _____________________________
 
     def test_argument_default():
@@ -108,34 +128,49 @@ ____________________________ test_argument_default _____________________________
             ],
         )
 >       assert _get_words(cli, [], "") == ["a"]
-E       AssertionError: assert [] == ['a']
-E         
-E         Right contains one more item: 'a'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:102: AssertionError
+tests/test_shell_completion.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = [], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 _______________________________ test_type_choice _______________________________
 
     def test_type_choice():
         cli = Command("cli", params=[Option(["-c"], type=Choice(["a1", "a2", "b"]))])
 >       assert _get_words(cli, ["-c"], "") == ["a1", "a2", "b"]
-E       AssertionError: assert [] == ['a1', 'a2', 'b']
-E         
-E         Right contains 3 more items, first extra item: 'a1'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:110: AssertionError
+tests/test_shell_completion.py:110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = ['-c'], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 ________________________ test_choice_special_characters ________________________
 
     def test_choice_special_characters():
         cli = Command("cli", params=[Option(["-c"], type=Choice(["!1", "!2", "+3"]))])
 >       assert _get_words(cli, ["-c"], "") == ["!1", "!2", "+3"]
-E       AssertionError: assert [] == ['!1', '!2', '+3']
-E         
-E         Right contains 3 more items, first extra item: '!1'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:117: AssertionError
+tests/test_shell_completion.py:117: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = ['-c'], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 ________________________ test_choice_conflicting_prefix ________________________
 
     def test_choice_conflicting_prefix():
@@ -147,24 +182,33 @@ ________________________ test_choice_conflicting_prefix ________________________
             ],
         )
 >       assert _get_words(cli, ["-c"], "") == ["!1", "!2", "+3"]
-E       AssertionError: assert [] == ['!1', '!2', '+3']
-E         
-E         Right contains 3 more items, first extra item: '!1'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:130: AssertionError
+tests/test_shell_completion.py:130: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = ['-c'], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 ______________________________ test_option_count _______________________________
 
     def test_option_count():
         cli = Command("cli", params=[Option(["-c"], count=True)])
-        assert _get_words(cli, ["-c"], "") == []
->       assert _get_words(cli, ["-c"], "-") == ["--help"]
-E       AssertionError: assert [] == ['--help']
-E         
-E         Right contains one more item: '--help'
-E         Use -v to get more diff
+>       assert _get_words(cli, ["-c"], "") == []
 
-tests/test_shell_completion.py:137: AssertionError
+tests/test_shell_completion.py:136: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = ['-c'], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 _____________________________ test_option_optional _____________________________
 
     def test_option_optional():
@@ -176,17 +220,21 @@ _____________________________ test_option_optional _____________________________
                 Option(["--flag"], is_flag=True),
             ],
         )
-        assert _get_words(cli, ["--name"], "") == []
->       assert _get_words(cli, ["--name"], "-") == ["--flag"]
-E       AssertionError: assert [] == ['--flag']
-E         
-E         Right contains one more item: '--flag'
-E         Use -v to get more diff
+>       assert _get_words(cli, ["--name"], "") == []
 
-tests/test_shell_completion.py:150: AssertionError
+tests/test_shell_completion.py:149: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = ['--name'], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 _________________________ test_path_types[type0-file] __________________________
 
-type = <click.types.File object at 0xffff9cb5fb50>, expect = 'file'
+type = <click.types.File object at 0xffff89f3cad0>, expect = 'file'
 
     @pytest.mark.parametrize(
         ("type", "expect"),
@@ -196,13 +244,12 @@ type = <click.types.File object at 0xffff9cb5fb50>, expect = 'file'
         cli = Command("cli", params=[Option(["-f"], type=type)])
         out = _get_completions(cli, ["-f"], "ab")
 >       assert len(out) == 1
-E       assert 0 == 1
-E        +  where 0 = len([])
+E       TypeError: object of type 'NoneType' has no len()
 
-tests/test_shell_completion.py:161: AssertionError
+tests/test_shell_completion.py:161: TypeError
 _________________________ test_path_types[type1-file] __________________________
 
-type = <click.types.Path object at 0xffff9c534450>, expect = 'file'
+type = <click.types.Path object at 0xffff88874550>, expect = 'file'
 
     @pytest.mark.parametrize(
         ("type", "expect"),
@@ -212,13 +259,12 @@ type = <click.types.Path object at 0xffff9c534450>, expect = 'file'
         cli = Command("cli", params=[Option(["-f"], type=type)])
         out = _get_completions(cli, ["-f"], "ab")
 >       assert len(out) == 1
-E       assert 0 == 1
-E        +  where 0 = len([])
+E       TypeError: object of type 'NoneType' has no len()
 
-tests/test_shell_completion.py:161: AssertionError
+tests/test_shell_completion.py:161: TypeError
 __________________________ test_path_types[type2-dir] __________________________
 
-type = <click.types.Path object at 0xffff9c534110>, expect = 'dir'
+type = <click.types.Path object at 0xffff88874210>, expect = 'dir'
 
     @pytest.mark.parametrize(
         ("type", "expect"),
@@ -228,20 +274,18 @@ type = <click.types.Path object at 0xffff9c534110>, expect = 'dir'
         cli = Command("cli", params=[Option(["-f"], type=type)])
         out = _get_completions(cli, ["-f"], "ab")
 >       assert len(out) == 1
-E       assert 0 == 1
-E        +  where 0 = len([])
+E       TypeError: object of type 'NoneType' has no len()
 
-tests/test_shell_completion.py:161: AssertionError
+tests/test_shell_completion.py:161: TypeError
 ______________________________ test_absolute_path ______________________________
 
     def test_absolute_path():
         cli = Command("cli", params=[Option(["-f"], type=Path())])
         out = _get_completions(cli, ["-f"], "/ab")
 >       assert len(out) == 1
-E       assert 0 == 1
-E        +  where 0 = len([])
+E       TypeError: object of type 'NoneType' has no len()
 
-tests/test_shell_completion.py:170: AssertionError
+tests/test_shell_completion.py:170: TypeError
 _______________________________ test_option_flag _______________________________
 
     def test_option_flag():
@@ -256,12 +300,17 @@ _______________________________ test_option_flag _______________________________
         assert _get_words(cli, [], "--") == ["--on", "--off"]
         # flag option doesn't take value, use choice argument
 >       assert _get_words(cli, ["--on"], "a") == ["a1", "a2"]
-E       AssertionError: assert [] == ['a1', 'a2']
-E         
-E         Right contains 2 more items, first extra item: 'a1'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:186: AssertionError
+tests/test_shell_completion.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = ['--on'], incomplete = 'a'
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 ______________________________ test_option_custom ______________________________
 
     def test_option_custom():
@@ -277,12 +326,17 @@ ______________________________ test_option_custom ______________________________
             ],
         )
 >       assert _get_words(cli, ["a", "b"], "") == [""]
-E       AssertionError: assert [] == ['']
-E         
-E         Right contains one more item: ''
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:201: AssertionError
+tests/test_shell_completion.py:201: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = ['a', 'b'], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 _____________________________ test_option_multiple _____________________________
 
     def test_option_multiple():
@@ -291,23 +345,33 @@ _____________________________ test_option_multiple _____________________________
             params=[Option(["-m"], type=Choice(["a", "b"]), multiple=True), Option(["-f"])],
         )
 >       assert _get_words(cli, ["-m"], "") == ["a", "b"]
-E       AssertionError: assert [] == ['a', 'b']
-E         
-E         Right contains 2 more items, first extra item: 'a'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:210: AssertionError
+tests/test_shell_completion.py:210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command type>, args = ['-m'], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 ______________________________ test_option_nargs _______________________________
 
     def test_option_nargs():
         cli = Command("cli", params=[Option(["-c"], type=Choice(["a", "b"]), nargs=2)])
 >       assert _get_words(cli, ["-c"], "") == ["a", "b"]
-E       AssertionError: assert [] == ['a', 'b']
-E         
-E         Right contains 2 more items, first extra item: 'a'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:219: AssertionError
+tests/test_shell_completion.py:219: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = ['-c'], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 _____________________________ test_argument_nargs ______________________________
 
     def test_argument_nargs():
@@ -320,12 +384,17 @@ _____________________________ test_argument_nargs ______________________________
             ],
         )
 >       assert _get_words(cli, [], "") == ["a", "b"]
-E       AssertionError: assert [] == ['a', 'b']
-E         
-E         Right contains 2 more items, first extra item: 'a'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:233: AssertionError
+tests/test_shell_completion.py:233: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = [], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 _______________________________ test_double_dash _______________________________
 
     def test_double_dash():
@@ -338,12 +407,17 @@ _______________________________ test_double_dash _______________________________
             ],
         )
 >       assert _get_words(cli, [], "-") == ["--opt"]
-E       AssertionError: assert [] == ['--opt']
-E         
-E         Right contains one more item: '--opt'
-E         Use -v to get more diff
 
-tests/test_shell_completion.py:251: AssertionError
+tests/test_shell_completion.py:251: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = [], incomplete = '-'
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 _________________________________ test_hidden __________________________________
 
     def test_hidden():
@@ -361,27 +435,37 @@ _________________________________ test_hidden __________________________________
                 )
             ],
         )
-        assert "hidden" not in _get_words(cli, [], "")
-        assert "hidden" not in _get_words(cli, [], "hidden")
->       assert _get_words(cli, ["hidden"], "-") == ["-a"]
-E       AssertionError: assert [] == ['-a']
-E         
-E         Right contains one more item: '-a'
-E         Use -v to get more diff
+>       assert "hidden" not in _get_words(cli, [], "")
 
-tests/test_shell_completion.py:274: AssertionError
+tests/test_shell_completion.py:272: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Group cli>, args = [], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 ___________________________ test_add_different_name ____________________________
 
     def test_add_different_name():
         cli = Group("cli", commands={"renamed": Command("original")})
-        words = _get_words(cli, [], "")
->       assert "renamed" in words
-E       AssertionError: assert 'renamed' in []
+>       words = _get_words(cli, [], "")
 
-tests/test_shell_completion.py:281: AssertionError
+tests/test_shell_completion.py:280: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Group cli>, args = [], incomplete = ''
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 _______________ test_full_complete[bash-env0-plain,a\nplain,b\n] _______________
 
-runner = <click.testing.CliRunner object at 0xffff9c783c50>, shell = 'bash'
+runner = <click.testing.CliRunner object at 0xffff88bb56d0>, shell = 'bash'
 env = {'COMP_CWORD': '0', 'COMP_WORDS': '', '_CLI_COMPLETE': 'bash_complete'}
 expect = 'plain,a\nplain,b\n'
 
@@ -402,16 +486,15 @@ expect = 'plain,a\nplain,b\n'
         env["_CLI_COMPLETE"] = f"{shell}_complete"
         result = runner.invoke(cli, env=env)
 >       assert result.output == expect
-E       AssertionError: assert '\n' == 'plain,a\nplain,b\n'
+E       AssertionError: assert '' == 'plain,a\nplain,b\n'
 E         
-E         Strings contain only whitespace, escaping them using repr()
-E         - 'plain,a\nplain,b\n'
-E         + '\n'
+E         - plain,a
+E         - plain,b
 
 tests/test_shell_completion.py:322: AssertionError
 ___________________ test_full_complete[bash-env1-plain,b\n] ____________________
 
-runner = <click.testing.CliRunner object at 0xffff9c85af90>, shell = 'bash'
+runner = <click.testing.CliRunner object at 0xffff88a2af50>, shell = 'bash'
 env = {'COMP_CWORD': '1', 'COMP_WORDS': 'a b', '_CLI_COMPLETE': 'bash_complete'}
 expect = 'plain,b\n'
 
@@ -432,16 +515,14 @@ expect = 'plain,b\n'
         env["_CLI_COMPLETE"] = f"{shell}_complete"
         result = runner.invoke(cli, env=env)
 >       assert result.output == expect
-E       AssertionError: assert '\n' == 'plain,b\n'
+E       AssertionError: assert '' == 'plain,b\n'
 E         
-E         Strings contain only whitespace, escaping them using repr()
-E         - 'plain,b\n'
-E         + '\n'
+E         - plain,b
 
 tests/test_shell_completion.py:322: AssertionError
 __________ test_full_complete[zsh-env2-plain\na\n_\nplain\nb\nbee\n] ___________
 
-runner = <click.testing.CliRunner object at 0xffff9c73b450>, shell = 'zsh'
+runner = <click.testing.CliRunner object at 0xffff88bed190>, shell = 'zsh'
 env = {'COMP_CWORD': '0', 'COMP_WORDS': '', '_CLI_COMPLETE': 'zsh_complete'}
 expect = 'plain\na\n_\nplain\nb\nbee\n'
 
@@ -462,16 +543,19 @@ expect = 'plain\na\n_\nplain\nb\nbee\n'
         env["_CLI_COMPLETE"] = f"{shell}_complete"
         result = runner.invoke(cli, env=env)
 >       assert result.output == expect
-E       AssertionError: assert '\n' == 'plain\na\n_\nplain\nb\nbee\n'
+E       AssertionError: assert '' == 'plain\na\n_\nplain\nb\nbee\n'
 E         
-E         Strings contain only whitespace, escaping them using repr()
-E         - 'plain\na\n_\nplain\nb\nbee\n'
-E         + '\n'
+E         - plain
+E         - a
+E         - _
+E         - plain
+E         - b
+E         - bee
 
 tests/test_shell_completion.py:322: AssertionError
 _________________ test_full_complete[zsh-env3-plain\nb\nbee\n] _________________
 
-runner = <click.testing.CliRunner object at 0xffff9c6246d0>, shell = 'zsh'
+runner = <click.testing.CliRunner object at 0xffff88a94c50>, shell = 'zsh'
 env = {'COMP_CWORD': '1', 'COMP_WORDS': 'a b', '_CLI_COMPLETE': 'zsh_complete'}
 expect = 'plain\nb\nbee\n'
 
@@ -492,16 +576,16 @@ expect = 'plain\nb\nbee\n'
         env["_CLI_COMPLETE"] = f"{shell}_complete"
         result = runner.invoke(cli, env=env)
 >       assert result.output == expect
-E       AssertionError: assert '\n' == 'plain\nb\nbee\n'
+E       AssertionError: assert '' == 'plain\nb\nbee\n'
 E         
-E         Strings contain only whitespace, escaping them using repr()
-E         - 'plain\nb\nbee\n'
-E         + '\n'
+E         - plain
+E         - b
+E         - bee
 
 tests/test_shell_completion.py:322: AssertionError
 ____________ test_full_complete[fish-env4-plain,a\nplain,b\tbee\n] _____________
 
-runner = <click.testing.CliRunner object at 0xffff9c7adb10>, shell = 'fish'
+runner = <click.testing.CliRunner object at 0xffff888abd50>, shell = 'fish'
 env = {'COMP_CWORD': '', 'COMP_WORDS': '', '_CLI_COMPLETE': 'fish_complete'}
 expect = 'plain,a\nplain,b\tbee\n'
 
@@ -522,16 +606,15 @@ expect = 'plain,a\nplain,b\tbee\n'
         env["_CLI_COMPLETE"] = f"{shell}_complete"
         result = runner.invoke(cli, env=env)
 >       assert result.output == expect
-E       AssertionError: assert '\n' == 'plain,a\nplain,b\tbee\n'
+E       AssertionError: assert '' == 'plain,a\nplain,b\tbee\n'
 E         
-E         Strings contain only whitespace, escaping them using repr()
-E         - 'plain,a\nplain,b\tbee\n'
-E         + '\n'
+E         - plain,a
+E         - plain,b	bee
 
 tests/test_shell_completion.py:322: AssertionError
 _________________ test_full_complete[fish-env5-plain,b\tbee\n] _________________
 
-runner = <click.testing.CliRunner object at 0xffff9c8ad0d0>, shell = 'fish'
+runner = <click.testing.CliRunner object at 0xffff88b5a150>, shell = 'fish'
 env = {'COMP_CWORD': 'b', 'COMP_WORDS': 'a b', '_CLI_COMPLETE': 'fish_complete'}
 expect = 'plain,b\tbee\n'
 
@@ -552,16 +635,14 @@ expect = 'plain,b\tbee\n'
         env["_CLI_COMPLETE"] = f"{shell}_complete"
         result = runner.invoke(cli, env=env)
 >       assert result.output == expect
-E       AssertionError: assert '\n' == 'plain,b\tbee\n'
+E       AssertionError: assert '' == 'plain,b\tbee\n'
 E         
-E         Strings contain only whitespace, escaping them using repr()
-E         - 'plain,b\tbee\n'
-E         + '\n'
+E         - plain,b	bee
 
 tests/test_shell_completion.py:322: AssertionError
 ____________________________ test_context_settings _____________________________
 
-runner = <click.testing.CliRunner object at 0xffff9c657d90>
+runner = <click.testing.CliRunner object at 0xffff889b2b50>
 
     @pytest.mark.usefixtures("_patch_for_completion")
     def test_context_settings(runner):
@@ -575,11 +656,10 @@ runner = <click.testing.CliRunner object at 0xffff9c657d90>
             env={"COMP_WORDS": "", "COMP_CWORD": "0", "_CLI_COMPLETE": "bash_complete"},
         )
 >       assert result.output == "plain,a\nplain,b\n"
-E       AssertionError: assert '\n' == 'plain,a\nplain,b\n'
+E       AssertionError: assert '' == 'plain,a\nplain,b\n'
 E         
-E         Strings contain only whitespace, escaping them using repr()
-E         - 'plain,a\nplain,b\n'
-E         + '\n'
+E         - plain,a
+E         - plain,b
 
 tests/test_shell_completion.py:336: AssertionError
 __________________ test_choice_case_sensitive[False-expect0] ___________________
@@ -592,14 +672,18 @@ value = False, expect = ['Au', 'al']
             "cli",
             params=[Option(["-a"], type=Choice(["Au", "al", "Bc"], case_sensitive=value))],
         )
-        completions = _get_words(cli, ["-a"], "a")
->       assert completions == expect
-E       AssertionError: assert [] == ['Au', 'al']
-E         
-E         Right contains 2 more items, first extra item: 'Au'
-E         Use -v to get more diff
+>       completions = _get_words(cli, ["-a"], "a")
 
-tests/test_shell_completion.py:346: AssertionError
+tests/test_shell_completion.py:345: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = ['-a'], incomplete = 'a'
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 ___________________ test_choice_case_sensitive[True-expect1] ___________________
 
 value = True, expect = ['al']
@@ -610,39 +694,43 @@ value = True, expect = ['al']
             "cli",
             params=[Option(["-a"], type=Choice(["Au", "al", "Bc"], case_sensitive=value))],
         )
-        completions = _get_words(cli, ["-a"], "a")
->       assert completions == expect
-E       AssertionError: assert [] == ['al']
-E         
-E         Right contains one more item: 'al'
-E         Use -v to get more diff
+>       completions = _get_words(cli, ["-a"], "a")
 
-tests/test_shell_completion.py:346: AssertionError
+tests/test_shell_completion.py:345: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cli = <Command cli>, args = ['-a'], incomplete = 'a'
+
+    def _get_words(cli, args, incomplete):
+>       return [c.value for c in _get_completions(cli, args, incomplete)]
+E       TypeError: 'NoneType' object is not iterable
+
+tests/test_shell_completion.py:22: TypeError
 =========================== short test summary info ============================
 FAILED tests/test_shell_completion_hidden_filter.py::test_shell_complete_excludes_hidden_unless_double_dash
-FAILED tests/test_shell_completion.py::test_command - AssertionError: assert ...
-FAILED tests/test_shell_completion.py::test_group - AssertionError: assert []...
-FAILED tests/test_shell_completion.py::test_group_command_same_option - Asser...
-FAILED tests/test_shell_completion.py::test_chained - AssertionError: assert ...
-FAILED tests/test_shell_completion.py::test_argument_order - AssertionError: ...
-FAILED tests/test_shell_completion.py::test_argument_default - AssertionError...
-FAILED tests/test_shell_completion.py::test_type_choice - AssertionError: ass...
-FAILED tests/test_shell_completion.py::test_choice_special_characters - Asser...
-FAILED tests/test_shell_completion.py::test_choice_conflicting_prefix - Asser...
-FAILED tests/test_shell_completion.py::test_option_count - AssertionError: as...
-FAILED tests/test_shell_completion.py::test_option_optional - AssertionError:...
-FAILED tests/test_shell_completion.py::test_path_types[type0-file] - assert 0...
-FAILED tests/test_shell_completion.py::test_path_types[type1-file] - assert 0...
-FAILED tests/test_shell_completion.py::test_path_types[type2-dir] - assert 0 ...
-FAILED tests/test_shell_completion.py::test_absolute_path - assert 0 == 1
-FAILED tests/test_shell_completion.py::test_option_flag - AssertionError: ass...
-FAILED tests/test_shell_completion.py::test_option_custom - AssertionError: a...
-FAILED tests/test_shell_completion.py::test_option_multiple - AssertionError:...
-FAILED tests/test_shell_completion.py::test_option_nargs - AssertionError: as...
-FAILED tests/test_shell_completion.py::test_argument_nargs - AssertionError: ...
-FAILED tests/test_shell_completion.py::test_double_dash - AssertionError: ass...
-FAILED tests/test_shell_completion.py::test_hidden - AssertionError: assert [...
-FAILED tests/test_shell_completion.py::test_add_different_name - AssertionErr...
+FAILED tests/test_shell_completion.py::test_command - TypeError: 'NoneType' o...
+FAILED tests/test_shell_completion.py::test_group - TypeError: 'NoneType' obj...
+FAILED tests/test_shell_completion.py::test_group_command_same_option - TypeE...
+FAILED tests/test_shell_completion.py::test_chained - TypeError: 'NoneType' o...
+FAILED tests/test_shell_completion.py::test_argument_order - TypeError: 'None...
+FAILED tests/test_shell_completion.py::test_argument_default - TypeError: 'No...
+FAILED tests/test_shell_completion.py::test_type_choice - TypeError: 'NoneTyp...
+FAILED tests/test_shell_completion.py::test_choice_special_characters - TypeE...
+FAILED tests/test_shell_completion.py::test_choice_conflicting_prefix - TypeE...
+FAILED tests/test_shell_completion.py::test_option_count - TypeError: 'NoneTy...
+FAILED tests/test_shell_completion.py::test_option_optional - TypeError: 'Non...
+FAILED tests/test_shell_completion.py::test_path_types[type0-file] - TypeErro...
+FAILED tests/test_shell_completion.py::test_path_types[type1-file] - TypeErro...
+FAILED tests/test_shell_completion.py::test_path_types[type2-dir] - TypeError...
+FAILED tests/test_shell_completion.py::test_absolute_path - TypeError: object...
+FAILED tests/test_shell_completion.py::test_option_flag - TypeError: 'NoneTyp...
+FAILED tests/test_shell_completion.py::test_option_custom - TypeError: 'NoneT...
+FAILED tests/test_shell_completion.py::test_option_multiple - TypeError: 'Non...
+FAILED tests/test_shell_completion.py::test_option_nargs - TypeError: 'NoneTy...
+FAILED tests/test_shell_completion.py::test_argument_nargs - TypeError: 'None...
+FAILED tests/test_shell_completion.py::test_double_dash - TypeError: 'NoneTyp...
+FAILED tests/test_shell_completion.py::test_hidden - TypeError: 'NoneType' ob...
+FAILED tests/test_shell_completion.py::test_add_different_name - TypeError: '...
 FAILED tests/test_shell_completion.py::test_full_complete[bash-env0-plain,a\nplain,b\n]
 FAILED tests/test_shell_completion.py::test_full_complete[bash-env1-plain,b\n]
 FAILED tests/test_shell_completion.py::test_full_complete[zsh-env2-plain\na\n_\nplain\nb\nbee\n]
@@ -652,4 +740,4 @@ FAILED tests/test_shell_completion.py::test_full_complete[fish-env5-plain,b\tbee
 FAILED tests/test_shell_completion.py::test_context_settings - AssertionError...
 FAILED tests/test_shell_completion.py::test_choice_case_sensitive[False-expect0]
 FAILED tests/test_shell_completion.py::test_choice_case_sensitive[True-expect1]
-33 failed, 244 passed in 0.24s
+33 failed, 244 passed in 0.25s

@@ -1,8 +1,8 @@
 {
   "task_id": "task_007",
   "total_mutants": 12,
-  "killed_mutants": 10,
-  "kill_rate": 0.8333,
+  "killed_mutants": 11,
+  "kill_rate": 0.9167,
   "mutants": [
     {
       "id": "mutant_01",
@@ -52,7 +52,7 @@
     {
       "id": "mutant_10",
       "desc": "Mutated boolean op at line 283: 'opt.startswith(incomplete) and opt not in seen' -> 'opt.startswith(incomplete) or opt not in seen'",
-      "killed": false
+      "killed": true
     },
     {
       "id": "mutant_11",
