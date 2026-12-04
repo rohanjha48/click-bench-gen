@@ -216,7 +216,8 @@ code {
 
 .table-scroll {
   width: 100%;
-  overflow-x: auto;
+  max-height: 500px;
+  overflow: auto;
 }
 
 table.verify-table {
@@ -227,6 +228,9 @@ table.verify-table {
 }
 
 table.verify-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   background: var(--canvas);
   color: var(--ink-secondary);
   font-size: 11px;
@@ -498,6 +502,9 @@ table.verify-table tbody tr:last-child td {
 }
 
 .diff-pane-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   padding: 8px 12px;
   background: var(--canvas);
   border-bottom: 1px solid var(--border);
@@ -510,11 +517,36 @@ table.verify-table tbody tr:last-child td {
 }
 
 .diff-pane-content {
-  max-height: 42vh;
+  max-height: 500px;
   overflow: auto;
+  overflow-x: auto;
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.diff-pane-content .d2h-wrapper,
+.diff-pane-content .d2h-file-wrapper,
+.diff-pane-content .d2h-file-diff {
+  overflow: visible !important;
+}
+
+.diff-pane-content .d2h-diff-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.diff-pane-content .d2h-diff-tbody > tr > td {
+  position: relative;
+}
+
+.diff-pane-content .d2h-code-line {
+  width: auto;
+  padding: 0 12px 0 8.2em;
+}
+
+.diff-pane-content .d2h-code-line-ctn {
+  width: auto;
 }
 
 /* Built-in Side-by-Side Diff Fallback + diff2html Overrides */
@@ -845,6 +877,11 @@ tr.mutated-operator-line td {
   overflow: hidden;
 }
 
+.file-tree-card {
+  max-height: 548px;
+  overflow-y: auto;
+}
+
 .file-tree-list {
   list-style: none;
   padding: 8px;
@@ -881,11 +918,11 @@ tr.mutated-operator-line td {
   font-size: 12px;
   line-height: 1.55;
   overflow: auto;
-  max-height: 420px;
+  overflow-x: auto;
+  max-height: 500px;
   background: var(--canvas);
   color: var(--ink-primary);
-  white-space: pre-wrap;
-  word-break: break-word;
+  white-space: pre;
 }
 
 .terminal-window {
@@ -894,8 +931,9 @@ tr.mutated-operator-line td {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
   line-height: 1.55;
-  overflow-y: auto;
-  max-height: 400px;
+  overflow: auto;
+  overflow-x: auto;
+  max-height: 500px;
   background: #0F172A;
   color: #10B981;
   border-radius: 8px;

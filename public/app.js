@@ -223,15 +223,24 @@ function renderTokenizedCode(container, content, language) {
 function renderKPIs() {
   const yieldEl = document.getElementById("kpi-yield-headline");
   const valEl = document.getElementById("kpi-validity-headline");
+  const safetyEl = document.getElementById("kpi-safety-headline");
   const totalTasks = state.tasks.length;
+  const verifiedCount = state.tasks.filter((t) => t.verified).length;
   if (yieldEl) {
-    yieldEl.textContent = `${totalTasks} / ${totalTasks} Verified Tasks`;
+    yieldEl.textContent = `${verifiedCount} / ${totalTasks} Verified Tasks`;
   }
   const totalMut = state.tasks.reduce((acc, t) => acc + Number(t.total_mutants || 0), 0);
   const killedMut = state.tasks.reduce((acc, t) => acc + Number(t.killed_mutants || 0), 0);
   const pct = totalMut > 0 ? ((100 * killedMut) / totalMut).toFixed(1) : "0.0";
   if (valEl) {
     valEl.textContent = `${killedMut} / ${totalMut} Mutants Killed (${pct}%)`;
+  }
+  if (safetyEl && totalTasks > 0) {
+    const dockerVerified = state.tasks.filter(
+      (t) => Number(t.harbor_nop_reward) === 0 && Number(t.harbor_oracle_reward) === 1
+    ).length;
+    const dockerPct = ((100 * dockerVerified) / totalTasks).toFixed(0);
+    safetyEl.textContent = `${dockerPct}% Deterministic Harbor NOP 0.0 -> Oracle 1.0`;
   }
 }
 
