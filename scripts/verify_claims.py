@@ -276,6 +276,50 @@ def main() -> int:
     if not m_commit or m_commit.group(1) not in root_dockerfile:
         errors.append("Root Dockerfile missing pinned base_commit from artifacts/verified/task_001/task.toml")
 
+    # 7. Verify 8+ distinct archetypes, funnel telemetry parity, DEMO_SCRIPT.md, and strict CSP/DOM hygiene
+    tasks_summary_path = root / "public" / "data" / "tasks.json"
+    if not tasks_summary_path.exists():
+        errors.append("Missing public/data/tasks.json")
+    else:
+        tasks_summary = json.loads(tasks_summary_path.read_text(encoding="utf-8"))
+        distinct_archetypes = {t.get("archetype") for t in tasks_summary if t.get("archetype")}
+        if len(distinct_archetypes) < 8:
+            errors.append(f"Expected >= 8 distinct archetypes in tasks.json, found {len(distinct_archetypes)}")
+
+    art_funnel_path = root / "artifacts" / "reports" / "funnel.json"
+    pub_funnel_path = root / "public" / "data" / "funnel.json"
+    if not art_funnel_path.exists() or not pub_funnel_path.exists():
+        errors.append("Missing artifacts/reports/funnel.json or public/data/funnel.json")
+    else:
+        art_funnel = json.loads(art_funnel_path.read_text(encoding="utf-8"))
+        pub_funnel = json.loads(pub_funnel_path.read_text(encoding="utf-8"))
+        if art_funnel.get("grounded_llm_stages") != pub_funnel.get("grounded_llm_stages"):
+            errors.append("public/data/funnel.json grounded_llm_stages diverges from artifacts/reports/funnel.json")
+        if int(pub_funnel.get("ast_curated_verified", 0)) != 24:
+            errors.append(f"funnel.json ast_curated_verified={pub_funnel.get('ast_curated_verified')} != 24")
+
+    demo_script = root / "DEMO_SCRIPT.md"
+    if not demo_script.exists() or not demo_script.read_text(encoding="utf-8").strip():
+        errors.append("DEMO_SCRIPT.md is missing or empty")
+
+    for js_rel in ("src/click_bench/static/app.js", "public/app.js"):
+        js_path = root / js_rel
+        if not js_path.exists():
+            errors.append(f"Missing JS asset: {js_rel}")
+        else:
+            js_text = js_path.read_text(encoding="utf-8")
+            if re.search(r"\.(innerHTML|outerHTML)\s*[+=]=", js_text) or re.search(r"\.(innerHTML|outerHTML)\s*=", js_text):
+                errors.append(f"Forbidden innerHTML/outerHTML assignment detected in {js_rel}")
+
+    for html_rel in ("src/click_bench/static/index.html", "public/index.html"):
+        html_path = root / html_rel
+        if not html_path.exists():
+            errors.append(f"Missing HTML asset: {html_rel}")
+        else:
+            html_text = html_path.read_text(encoding="utf-8")
+            if re.search(r"<style\b|\bstyle=", html_text, re.IGNORECASE):
+                errors.append(f"Inline style detected in {html_rel} (violates strict CSP)")
+
     if errors:
         print("VERIFY_CLAIMS FAILED:")
         for e in errors:

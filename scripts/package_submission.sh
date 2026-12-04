@@ -104,6 +104,11 @@ with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslev
         rel_parts = file_path.relative_to(root).parts
         if any(part in EXCLUDE_DIRS for part in rel_parts):
             continue
+        # Skip raw Docker container /app workspace snapshots cached inside Harbor trial directories
+        if len(rel_parts) >= 3 and rel_parts[:2] == ("artifacts", "harbor_runs") and "artifacts" in rel_parts[2:]:
+            continue
+        if len(rel_parts) >= 3 and rel_parts[:2] == ("artifacts", "benchmark_runs") and rel_parts[2] == "gemini_gemini-2.5-flash":
+            continue
         if file_path.name in EXCLUDE_FILES or file_path.name.startswith("._"):
             continue
         if (file_path.name.startswith(".env.") and file_path.name != ".env.example") or file_path.name.startswith(".dev.vars"):

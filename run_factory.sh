@@ -36,7 +36,7 @@ if [ ! -d "$ROOT_DIR/target_repo/src/click" ]; then
   git -C "$ROOT_DIR/target_repo" checkout 874ca2bc1c30d93a4ac6e36a15ed685eafe89097
 fi
 
-echo "[2/6] Running harbor lint across all 15 tasks..."
+echo "[2/6] Running harbor lint across all 24 tasks..."
 "$HARBOR_BIN" lint artifacts/verified/task_*
 
 echo "[3/6] Verifying Harbor Docker rewards & mutant evidence..."
@@ -51,7 +51,7 @@ for tdir in sorted(cfg.verified_dir.glob("task_*")):
     c = load_task_candidate_from_harbor_dir(tdir)
     rec = engine.verify_candidate(c, promote=False)
     assert rec.gate1_nop_reward == 0.0 and rec.gate2_oracle_reward == 1.0, f"Harbor check failed for {c.task_id}"
-print("Live Harbor Docker checks passed for all 15 tasks")
+print("Live Harbor Docker checks passed for all 24 tasks")
 '
 fi
 

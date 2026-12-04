@@ -8,14 +8,27 @@ import random
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 
-def extract_modified_lines_from_patch(patch_str: str) -> Set[int]:
+def extract_modified_lines_from_patch(
+    patch_str: str, target_file: Optional[str] = None
+) -> Set[int]:
     """Parse a unified diff string and return line numbers added/modified in target file."""
     modified_lines: Set[int] = set()
     current_line = 0
     in_hunk = False
+    cur_file: Optional[str] = None
+    norm_target = target_file.removeprefix("./").removeprefix("b/") if target_file else None
 
     for line in patch_str.splitlines():
-        if line.startswith("@@"):
+        if line.startswith("+++ "):
+            raw_path = line[4:].strip()
+            cur_file = raw_path[2:] if raw_path.startswith("b/") else raw_path
+            in_hunk = False
+        elif line.startswith("--- "):
+            in_hunk = False
+        elif line.startswith("@@"):
+            if norm_target is not None and cur_file is not None and cur_file != norm_target:
+                in_hunk = False
+                continue
             # format: @@ -orig_start,orig_len +mod_start,mod_len @@
             parts = line.split(" ")
             for p in parts:
