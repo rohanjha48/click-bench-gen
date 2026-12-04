@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -211,27 +212,52 @@ class ModelSolver:
         return f"# Gemini API call error: {redact_secrets(str(last_exc))}", 0
 
     def _extract_diff(self, text: str) -> str:
-        """Extract diff block from LLM markdown response."""
+        """Extract fenced diff/patch blocks or raw unified diffs from LLM markdown responses."""
+        fenced_blocks = re.findall(r"```(?:diff|patch)?\s*\n(.*?)```", text, flags=re.DOTALL | re.IGNORECASE)
+        for block in fenced_blocks:
+            stripped = block.strip()
+            if "--- a/" in stripped and "+++ b/" in stripped:
+                start = stripped.find("diff --git")
+                if start == -1:
+                    start = stripped.find("--- a/")
+                return stripped[start:].strip()
         if "```diff" in text:
             start = text.find("```diff") + 7
             end = text.find("```", start)
             return text[start:end].strip() if end != -1 else text[start:].strip()
-        elif "```patch" in text:
+        if "```patch" in text:
             start = text.find("```patch") + 8
             end = text.find("```", start)
             return text[start:end].strip() if end != -1 else text[start:].strip()
-        elif "```" in text:
-            parts = text.split("```")
-            for part in parts[1::2]:
-                if "--- " in part or "diff --git" in part:
-                    return part.strip()
+        if fenced_blocks:
+            for block in fenced_blocks:
+                if "--- " in block or "diff --git" in block:
+                    return block.strip()
+            return fenced_blocks[0].strip()
         if "diff --git" in text:
             start = text.find("diff --git")
             return text[start:].strip()
-        elif "--- a/" in text and "+++ b/" in text:
+        if "--- a/" in text and "+++ b/" in text:
             start = text.find("--- a/")
             return text[start:].strip()
         return text.strip()
+
+
+def validate_unified_diff(patch: str) -> Tuple[bool, str]:
+    """Validate that a patch contains canonical unified diff headers and at least one hunk."""
+    if not patch or not patch.strip():
+        return False, "Empty diff generated."
+    has_old = bool(re.search(r"^---\s+a/.+", patch, flags=re.MULTILINE))
+    has_new = bool(re.search(r"^\+\+\+\s+b/.+", patch, flags=re.MULTILINE))
+    if not (has_old and has_new):
+        return (
+            False,
+            "Malformed diff format: missing valid unified diff headers ('--- a/' and '+++ b/').",
+        )
+    has_hunk = bool(re.search(r"^@@\s+-\d+(?:,\d+)?\s+\+\d+(?:,\d+)?\s+@@", patch, flags=re.MULTILINE))
+    if not has_hunk:
+        return False, "Malformed diff format: missing unified diff '@@' hunk header."
+    return True, ""
 
 
 class BenchmarkRunner:
@@ -300,6 +326,22 @@ class BenchmarkRunner:
                 execution_time_seconds=elapsed,
                 tokens_used=tokens,
                 error_message="Empty diff generated.",
+                generated_patch=patch,
+            )
+
+        diff_ok, diff_err = validate_unified_diff(patch)
+        if not diff_ok:
+            return BenchmarkRecord(
+                task_id=candidate.task_id,
+                model_name=model_name,
+                archetype=candidate.archetype,
+                difficulty=candidate.difficulty,
+                pass_at_1=False,
+                regression_free=True,
+                syntax_valid=False,
+                execution_time_seconds=elapsed,
+                tokens_used=tokens,
+                error_message=diff_err,
                 generated_patch=patch,
             )
 

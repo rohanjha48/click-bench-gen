@@ -210,14 +210,24 @@ code {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
 .table-scroll {
   width: 100%;
+  max-width: 100%;
   max-height: 500px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.leaderboard-table {
+  width: 100%;
+  min-width: max-content;
 }
 
 table.verify-table {
@@ -703,6 +713,11 @@ tr.mutated-operator-line td {
 .workbench-tab.active {
   color: var(--royal-blue);
   border-bottom-color: var(--royal-blue);
+}
+
+.workbench-panel {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .workbench-panel[hidden] {

@@ -926,6 +926,41 @@ def test_harbor_task_package_and_cli_rewards(config, tmp_path, monkeypatch):
     assert record.reward_drop == 1.0
 
 
+def test_benchmark_rejects_malformed_non_unified_diff(config, monkeypatch):
+    """Verify raw indented snippets are rejected before entering GitWorktreeSandbox."""
+    from click_bench.benchmark import BenchmarkRunner, ModelSolver, validate_unified_diff
+
+    synth = TaskSynthesizer(config)
+    cand = synth.generate_task("task_001", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
+    solver = ModelSolver("gemini:gemini-3.5-flash-lite", config)
+
+    fenced_resp = (
+        "Here is the fix:\n"
+        "```diff\n"
+        "--- a/src/click/types.py\n"
+        "+++ b/src/click/types.py\n"
+        "@@ -10,1 +10,1 @@\n"
+        "-pass\n"
+        "+return value\n"
+        "```\n"
+    )
+    extracted = solver._extract_diff(fenced_resp)
+    ok_valid, err_valid = validate_unified_diff(extracted)
+    assert ok_valid is True and err_valid == ""
+
+    raw_indented = "    def convert(self, value, param, ctx):\n        return value"
+    ok_bad, err_bad = validate_unified_diff(raw_indented)
+    assert ok_bad is False
+    assert "Malformed diff format" in err_bad
+
+    monkeypatch.setattr(ModelSolver, "solve", lambda self, c, s: (raw_indented, 120, 0.5))
+    runner = BenchmarkRunner(config)
+    rec = runner.evaluate_model_on_task("gemini:gemini-3.5-flash-lite", cand, seed=42)
+    assert rec.pass_at_1 is False
+    assert rec.syntax_valid is False
+    assert "Malformed diff format" in (rec.error_message or "")
+
+
 
 
 
