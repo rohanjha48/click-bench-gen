@@ -1,0 +1,184 @@
+An implementation of `DurationParamType` in `src/click/types.py` matching the specification and Click's patterns is provided below.
+
+```python
+import re
+```
+
+*(Note: `re` is likely already imported or can be imported within `src/click/types.py`. Let's check or include it cleanly where appropriate, or use string/regex parsing. Let's add `DurationParamType` before `convert_type` or alongside other parameter types).*
+
+Let's implement `DurationParamType` and register a `DURATION` instance:
+
+```python
+<<<<<<< SEARCH
+class Tuple(CompositeParamType):
+=======
+class DurationParamType(ParamType):
+    """A parameter type that parses duration strings into seconds as a float.
+
+    Accepts numeric ``int`` or ``float`` values, or strings with optional
+    whitespace and suffix units:
+    - ``ms``: milliseconds (0.001s)
+    - ``s``: seconds (1s)
+    - ``m``: minutes (60s)
+    - ``h``: hours (3600s)
+    - ``d``: days (86400s)
+    - Bare numeric strings are interpreted as seconds.
+
+    .. versionadded:: 8.2
+    """
+
+    name = "duration"
+
+    def convert(
+        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+    ) -> float:
+        if isinstance(value, (int, float)):
+            if value < 0:
+                self.fail(f"{value} is a negative duration.", param, ctx)
+            return float(value)
+
+        if not isinstance(value, str):
+            return super().convert(value, param, ctx)
+
+        value = value.strip()
+
+        if not value:
+            self.fail("Duration cannot be empty.", param, ctx)
+
+        # Match optional sign, digits/float, and optional unit suffix
+        match = re.match(r"^([+-]?[0-9]*\.?[0-9]+)\s*([a-zA-Z]*)$", value)
+        if not match:
+            self.fail(f"{value!r} is not a valid duration.", param, ctx)
+
+        number_str, unit = match.groups()
+
+        try:
+            number = float(number_str)
+        except ValueError:
+            self.fail(f"{number_str!r} is not a valid number.", param, ctx)
+
+        if number < 0:
+            self.fail(f"{value!r} is a negative duration.", param, ctx)
+
+        multipliers = {
+            "ms": 0.001,
+            "s": 1.0,
+            "m": 60.0,
+            "h": 3600.0,
+            "d": 86400.0,
+            "": 1.0,
+        }
+
+        if unit not in multipliers:
+            self.fail(f"{unit!r} is not a valid duration unit.", param, ctx)
+
+        return number * multipliers[unit]
+
+
+class Tuple(CompositeParamType):
+>>>>>>> REPLACE
+```
+
+And add `DURATION` to the bottom exports:
+
+```python
+<<<<<<< SEARCH
+#: A UUID parameter.
+UUID = UUIDParameterType()
+=======
+#: A UUID parameter.
+UUID = UUIDParameterType()
+
+#: A duration parameter.
+DURATION = DurationParamType()
+>>>>>>> REPLACE
+```
+
+Here are the exact SEARCH/REPLACE blocks for `src/click/types.py`:
+
+### File: src/click/types.py
+
+```python
+<<<<<<< SEARCH
+class Tuple(CompositeParamType):
+=======
+class DurationParamType(ParamType):
+    """A parameter type that parses duration strings into seconds as a float.
+
+    Accepts numeric ``int`` or ``float`` values, or strings with optional
+    whitespace and suffix units:
+    - ``ms``: milliseconds (0.001s)
+    - ``s``: seconds (1s)
+    - ``m``: minutes (60s)
+    - ``h``: hours (3600s)
+    - ``d``: days (86400s)
+    - Bare numeric strings are interpreted as seconds.
+
+    .. versionadded:: 8.2
+    """
+
+    name = "duration"
+
+    def convert(
+        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+    ) -> float:
+        if isinstance(value, (int, float)):
+            if value < 0:
+                self.fail(f"{value} is a negative duration.", param, ctx)
+            return float(value)
+
+        if not isinstance(value, str):
+            return super().convert(value, param, ctx)
+
+        value = value.strip()
+
+        if not value:
+            self.fail("Duration cannot be empty.", param, ctx)
+
+        match = re.match(r"^([+-]?[0-9]*\.?[0-9]+)\s*([a-zA-Z]*)$", value)
+        if not match:
+            self.fail(f"{value!r} is not a valid duration.", param, ctx)
+
+        number_str, unit = match.groups()
+
+        try:
+            number = float(number_str)
+        except ValueError:
+            self.fail(f"{number_str!r} is not a valid number.", param, ctx)
+
+        if number < 0:
+            self.fail(f"{value!r} is a negative duration.", param, ctx)
+
+        multipliers = {
+            "ms": 0.001,
+            "s": 1.0,
+            "m": 60.0,
+            "h": 3600.0,
+            "d": 86400.0,
+            "": 1.0,
+        }
+
+        if unit not in multipliers:
+            self.fail(f"{unit!r} is not a valid duration unit.", param, ctx)
+
+        return number * multipliers[unit]
+
+
+class Tuple(CompositeParamType):
+>>>>>>> REPLACE
+```
+
+```python
+<<<<<<< SEARCH
+#: A UUID parameter.
+UUID = UUIDParameterType()
+=======
+#: A UUID parameter.
+UUID = UUIDParameterType()
+
+#: A duration parameter.
+DURATION = DurationParamType()
+>>>>>>> REPLACE
+```
+
+*(Note: ensure `import re` is present at the top of `src/click/types.py` if not already imported).*

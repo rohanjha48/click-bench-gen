@@ -1,0 +1,17 @@
+{
+  "task_id": "task_013",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "lifecycle_hooks",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 14.614990250000119,
+  "tokens_used": 11990,
+  "attempt_seed": 43,
+  "api_error": false,
+  "error_message": null,
+  "generated_patch": "<<<<<<< SEARCH\n        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore\n\n        return value, args\n=======\n        if ctx.meta.get(\"click.track_callbacks\") and self.callback is not None and not ctx.resilient_parsing:\n            ctx.meta.setdefault(\"click.callback_trace\", []).append(\n                (self.name, bool(self.is_eager), bool(self.expose_value))\n            )\n\n        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore\n\n        return value, args\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

@@ -1,0 +1,17 @@
+{
+  "task_id": "task_010",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "error_formatting",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 18.39645812500021,
+  "tokens_used": 4419,
+  "attempt_seed": 43,
+  "api_error": false,
+  "error_message": null,
+  "generated_patch": "An implementation update for `ClickException.show` in `src/click/exceptions.py` to respect `NO_COLOR` and `ctx.color`:\n\n### File: src/click/exceptions.py\n```python\n<<<<<<< SEARCH\nimport typing as t\nfrom gettext import gettext as _\nfrom gettext import ngettext\n\nfrom ._compat import get_text_stderr\nfrom .utils import echo\nfrom .utils import format_filename\n=======\nimport os\nimport typing as t\nfrom gettext import gettext as _\nfrom gettext import ngettext\n\nfrom ._compat import get_text_stderr\nfrom .utils import echo\nfrom .utils import format_filename\n>>>>>>> REPLACE\n```\n\n```python\n<<<<<<< SEARCH\n    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n        if file is None:\n            file = get_text_stderr()\n\n        echo(_(\"Error: {message}\").format(message=self.format_message()), file=file)\n=======\n    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n        if file is None:\n            file = get_text_stderr()\n\n        color = None\n        if os.environ.get(\"NO_COLOR\", \"\") != \"\":\n            color = False\n        elif getattr(self, \"ctx\", None) is not None:\n            color = self.ctx.color\n\n        echo(\n            _(\"Error: {message}\").format(message=self.format_message()),\n            file=file,\n            color=color,\n        )\n>>>>>>> REPLACE\n```",
+  "prompt_path": null,
+  "output_path": null
+}

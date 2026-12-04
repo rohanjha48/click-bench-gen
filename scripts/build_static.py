@@ -433,6 +433,8 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
         "models_benchmark": models_bench,
         "archetype_pass_matrix": metrics_data.get("archetype_pass_matrix", {}),
         "difficulty_pass_matrix": metrics_data.get("difficulty_pass_matrix", {}),
+        "archetype_pass3_matrix": metrics_data.get("archetype_pass3_matrix", {}),
+        "difficulty_pass3_matrix": metrics_data.get("difficulty_pass3_matrix", {}),
         "gate_verification": metrics_data.get("gate_verification", {}),
         "records": bench_records,
     }

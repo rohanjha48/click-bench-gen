@@ -1,0 +1,31 @@
+An implementation of the requirements for `NoSuchOption.format_message`:
+
+```python
+### File: src/click/exceptions.py
+<<<<<<< SEARCH
+    def format_message(self) -> str:
+        if not self.possibilities:
+            return self.message
+
+        possibility_str = ", ".join(sorted(self.possibilities))
+        suggest = ngettext(
+            "Did you mean {possibility}?",
+            "(Possible options: {possibilities})",
+            len(self.possibilities),
+        ).format(possibility=possibility_str, possibilities=possibility_str)
+        return f"{self.message} {suggest}"
+=======
+    def format_message(self) -> str:
+        if not self.possibilities:
+            return self.message
+
+        possibilities = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))
+        possibility_str = ", ".join(possibilities)
+        suggest = ngettext(
+            "Did you mean {possibility}?",
+            "(Possible options: {possibilities})",
+            len(possibilities),
+        ).format(possibility=possibility_str, possibilities=possibility_str)
+        return f"{self.message} {suggest}"
+>>>>>>> REPLACE
+```

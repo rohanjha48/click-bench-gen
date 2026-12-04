@@ -1,0 +1,17 @@
+{
+  "task_id": "task_007",
+  "model_name": "gemini:gemini-3.5-flash",
+  "archetype": "shell_completion",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 51.974956791000295,
+  "tokens_used": 8286,
+  "attempt_seed": 42,
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "generated_patch": "### File: src/click/shell_completion.py\n<<<<<<< SEARCH\n    def get_completions(\n        self, args: t.List[str], incomplete: str\n    ) -> t.List[CompletionItem]:\n        \"\"\"Determine the context and last complete command or parameter\n        from the complete args. Call that object's ``shell_complete``\n        method to get the completions for the incomplete value.\n\n        :param args: List of complete args before the incomplete value.\n        :param incomplete: Value being completed. May be empty.\n        \"\"\"\n        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)\n        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)\n        return obj.shell_complete(ctx, incomplete)\n=======\n    def get_completions(\n        self, args: t.List[str], incomplete: str\n    ) -> t.List[CompletionItem]:\n        \"\"\"Determine the context and last complete command or parameter\n        from the complete args. Call that object's ``shell_complete``\n        method to get the completions for the incomplete value.\n\n        :param args: List of complete args before the incomplete value.\n        :param incomplete: Value being completed. May be empty.\n        \"\"\"\n        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)\n        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)\n        completions = obj.shell_complete(ctx, incomplete)\n\n        if not incomplete.startswith(\"--\"):\n            hidden_opts = {\n                opt_name\n                for param in ctx.command.get_params(ctx)\n                if isinstance(param, Option) and param.hidden\n                for opt_name in param.opts + param.secondary_opts\n            }\n            completions = [\n                item\n                for item in completions\n                if item.type != \"hidden\" and item.value not in hidden_opts\n            ]\n\n        return completions\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

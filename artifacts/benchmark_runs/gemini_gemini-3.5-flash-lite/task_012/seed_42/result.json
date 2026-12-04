@@ -1,0 +1,17 @@
+{
+  "task_id": "task_012",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "error_formatting",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 5.770447082999453,
+  "tokens_used": 4381,
+  "attempt_seed": 42,
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "generated_patch": "<<<<<<< SEARCH\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        return f\"{missing}{param_hint}.{msg}\"\n=======\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        envvar_hint = \"\"\n\n        if self.param is not None and self.param.envvar is not None:\n            envvar = self.param.envvar\n\n            if isinstance(envvar, str):\n                envvars = [envvar]\n            else:\n                envvars = list(envvar)\n\n            if envvars:\n                envvar_hint = _(\" (or set {envvar})\").format(\n                    envvar=\", \".join(envvars)\n                )\n\n        return f\"{missing}{param_hint}{envvar_hint}.{msg}\"\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

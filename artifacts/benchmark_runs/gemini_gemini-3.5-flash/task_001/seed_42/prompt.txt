@@ -1,0 +1,224 @@
+You are a principal Python engineer working on the pallets/click repository.
+Implement the specification cleanly against the exact target source provided below.
+
+# Task: Implement `DurationParamType` in `click.types`
+
+Add `DurationParamType(ParamType)` to `src/click/types.py` (with `name = "duration"`).
+
+## Behavioral Contract
+- Accept numeric `int`/`float` inputs directly (must be `>= 0`, returned as `float`).
+- Parse string durations with optional whitespace and suffix units: `ms` (0.001s), `s` (1s), `m` (60s), `h` (3600s), `d` (86400s), or bare numeric strings (interpreted as seconds), returning `float` seconds.
+- Reject empty strings, negative durations, and unknown units via `self.fail(..., param, ctx)` (`BadParameter`).
+
+
+## Target Source Code (line numbers on left are for reading only; do NOT include line numbers in SEARCH/REPLACE)
+### Source Context: `src/click/types.py` (1089 lines total)
+```python
+# Lines 1-45
+1: import os
+2: import stat
+3: import sys
+4: import typing as t
+5: from datetime import datetime
+6: from gettext import gettext as _
+7: from gettext import ngettext
+8: 
+9: from ._compat import _get_argv_encoding
+10: from ._compat import open_stream
+11: from .exceptions import BadParameter
+12: from .utils import format_filename
+13: from .utils import LazyFile
+14: from .utils import safecall
+15: 
+16: if t.TYPE_CHECKING:
+17:     import typing_extensions as te
+18:     from .core import Context
+19:     from .core import Parameter
+20:     from .shell_completion import CompletionItem
+21: 
+22: 
+23: class ParamType:
+24:     """Represents the type of a parameter. Validates and converts values
+25:     from the command line or Python into the correct type.
+26: 
+27:     To implement a custom type, subclass and implement at least the
+28:     following:
+29: 
+30:     -   The :attr:`name` class attribute must be set.
+31:     -   Calling an instance of the type with ``None`` must return
+32:         ``None``. This is already implemented by default.
+33:     -   :meth:`convert` must convert string values to the correct type.
+34:     -   :meth:`convert` must accept values that are already the correct
+35:         type.
+36:     -   It must be able to convert a value if the ``ctx`` and ``param``
+37:         arguments are ``None``. This can occur when converting prompt
+38:         input.
+39:     """
+40: 
+41:     is_composite: t.ClassVar[bool] = False
+42:     arity: t.ClassVar[int] = 1
+43: 
+44:     #: the descriptive name of this type
+45:     name: str
+
+...
+
+# Lines 949-1089
+949: class Tuple(CompositeParamType):
+950:     """The default behavior of Click is to apply a type on a value directly.
+951:     This works well in most cases, except for when `nargs` is set to a fixed
+952:     count and different types should be used for different items.  In this
+953:     case the :class:`Tuple` type can be used.  This type can only be used
+954:     if `nargs` is set to a fixed number.
+955: 
+956:     For more information see :ref:`tuple-type`.
+957: 
+958:     This can be selected by using a Python tuple literal as a type.
+959: 
+960:     :param types: a list of types that should be used for the tuple items.
+961:     """
+962: 
+963:     def __init__(self, types: t.Sequence[t.Union[t.Type[t.Any], ParamType]]) -> None:
+964:         self.types: t.Sequence[ParamType] = [convert_type(ty) for ty in types]
+965: 
+966:     def to_info_dict(self) -> t.Dict[str, t.Any]:
+967:         info_dict = super().to_info_dict()
+968:         info_dict["types"] = [t.to_info_dict() for t in self.types]
+969:         return info_dict
+970: 
+971:     @property
+972:     def name(self) -> str:  # type: ignore
+973:         return f"<{' '.join(ty.name for ty in self.types)}>"
+974: 
+975:     @property
+976:     def arity(self) -> int:  # type: ignore
+977:         return len(self.types)
+978: 
+979:     def convert(
+980:         self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+981:     ) -> t.Any:
+982:         len_type = len(self.types)
+983:         len_value = len(value)
+984: 
+985:         if len_value != len_type:
+986:             self.fail(
+987:                 ngettext(
+988:                     "{len_type} values are required, but {len_value} was given.",
+989:                     "{len_type} values are required, but {len_value} were given.",
+990:                     len_value,
+991:                 ).format(len_type=len_type, len_value=len_value),
+992:                 param=param,
+993:                 ctx=ctx,
+994:             )
+995: 
+996:         return tuple(ty(x, param, ctx) for ty, x in zip(self.types, value))
+997: 
+998: 
+999: def convert_type(ty: t.Optional[t.Any], default: t.Optional[t.Any] = None) -> ParamType:
+1000:     """Find the most appropriate :class:`ParamType` for the given Python
+1001:     type. If the type isn't provided, it can be inferred from a default
+1002:     value.
+1003:     """
+1004:     guessed_type = False
+1005: 
+1006:     if ty is None and default is not None:
+1007:         if isinstance(default, (tuple, list)):
+1008:             # If the default is empty, ty will remain None and will
+1009:             # return STRING.
+1010:             if default:
+1011:                 item = default[0]
+1012: 
+1013:                 # A tuple of tuples needs to detect the inner types.
+1014:                 # Can't call convert recursively because that would
+1015:                 # incorrectly unwind the tuple to a single type.
+1016:                 if isinstance(item, (tuple, list)):
+1017:                     ty = tuple(map(type, item))
+1018:                 else:
+1019:                     ty = type(item)
+1020:         else:
+1021:             ty = type(default)
+1022: 
+1023:         guessed_type = True
+1024: 
+1025:     if isinstance(ty, tuple):
+1026:         return Tuple(ty)
+1027: 
+1028:     if isinstance(ty, ParamType):
+1029:         return ty
+1030: 
+1031:     if ty is str or ty is None:
+1032:         return STRING
+1033: 
+1034:     if ty is int:
+1035:         return INT
+1036: 
+1037:     if ty is float:
+1038:         return FLOAT
+1039: 
+1040:     if ty is bool:
+1041:         return BOOL
+1042: 
+1043:     if guessed_type:
+1044:         return STRING
+1045: 
+1046:     if __debug__:
+1047:         try:
+1048:             if issubclass(ty, ParamType):
+1049:                 raise AssertionError(
+1050:                     f"Attempted to use an uninstantiated parameter type ({ty})."
+1051:                 )
+1052:         except TypeError:
+1053:             # ty is an instance (correct), so issubclass fails.
+1054:             pass
+1055: 
+1056:     return FuncParamType(ty)
+1057: 
+1058: 
+1059: #: A dummy parameter type that just does nothing.  From a user's
+1060: #: perspective this appears to just be the same as `STRING` but
+1061: #: internally no string conversion takes place if the input was bytes.
+1062: #: This is usually useful when working with file paths as they can
+1063: #: appear in bytes and unicode.
+1064: #:
+1065: #: For path related uses the :class:`Path` type is a better choice but
+1066: #: there are situations where an unprocessed type is useful which is why
+1067: #: it is is provided.
+1068: #:
+1069: #: .. versionadded:: 4.0
+1070: UNPROCESSED = UnprocessedParamType()
+1071: 
+1072: #: A unicode string parameter type which is the implicit default.  This
+1073: #: can also be selected by using ``str`` as type.
+1074: STRING = StringParamType()
+1075: 
+1076: #: An integer parameter.  This can also be selected by using ``int`` as
+1077: #: type.
+1078: INT = IntParamType()
+1079: 
+1080: #: A floating point value parameter.  This can also be selected by using
+1081: #: ``float`` as type.
+1082: FLOAT = FloatParamType()
+1083: 
+1084: #: A boolean parameter.  This is the default for boolean flags.  This can
+1085: #: also be selected by using ``bool`` as a type.
+1086: BOOL = BoolParamType()
+1087: 
+1088: #: A UUID parameter.
+1089: UUID = UUIDParameterType()
+```
+
+## Required Output Format
+Return ONLY one or more `SEARCH/REPLACE` blocks modifying the target file(s) under `src/click/`.
+Each `SEARCH` block MUST match exact existing verbatim lines (including exact indentation) from the target file above:
+
+### File: src/click/types.py
+<<<<<<< SEARCH
+exact existing lines from target file
+=======
+updated replacement lines
+>>>>>>> REPLACE
+
+Constraints:
+- Do NOT return line numbers inside SEARCH or REPLACE blocks.
+- Maintain existing backward compatibility and indentation.
+- Never omit required edge cases or type signatures from the specification.

@@ -36,26 +36,26 @@
 
 | Model Family | Pass@1 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |
 |---|---|---|---|---|---|---|
-| **gemini:gemini-3.5-flash-lite** | **0.0%** | 0.0% | 100.0% | 7.1% | 5.29s | 691 |
-| **gemini:gemini-3.8-flash** | **0.0%** | None% | None% | None% | 15.88s | 0 |
+| **gemini:gemini-3.5-flash-lite** | **66.7%** | 97.6% | 2.4% | 95.1% | 8.55s | 10348 |
+| **gemini:gemini-3.5-flash** | **57.1%** | 100.0% | 0.0% | 100.0% | 23.9s | 11116 |
 
 ## 4. Breakdown by Behavioral Archetype (Pass@1 %)
 
-| Behavioral Archetype | gemini:gemini-3.5-flash-lite | gemini:gemini-3.8-flash |
+| Behavioral Archetype | gemini:gemini-3.5-flash | gemini:gemini-3.5-flash-lite |
 |---|---|---|
-| **custom_param_type** | 0.0% | 0.0% |
-| **context_passing** | 0.0% | 0.0% |
-| **shell_completion** | 0.0% | 0.0% |
-| **error_formatting** | 0.0% | 0.0% |
-| **lifecycle_hooks** | 0.0% | 0.0% |
+| **custom_param_type** | 33.3% | 33.3% |
+| **context_passing** | 100.0% | 100.0% |
+| **shell_completion** | 0.0% | 66.7% |
+| **error_formatting** | None% | 66.7% |
+| **lifecycle_hooks** | None% | 66.7% |
 
 ## 5. Breakdown by Difficulty Tier (Pass@1 %)
 
-| Difficulty Tier | gemini:gemini-3.5-flash-lite | gemini:gemini-3.8-flash |
+| Difficulty Tier | gemini:gemini-3.5-flash | gemini:gemini-3.5-flash-lite |
 |---|---|---|
-| **tier_1_easy** | 0.0% | 0.0% |
-| **tier_2_medium** | 0.0% | 0.0% |
-| **tier_3_hard** | 0.0% | 0.0% |
+| **tier_1_easy** | 33.3% | 60.0% |
+| **tier_2_medium** | 100.0% | 100.0% |
+| **tier_3_hard** | 50.0% | 40.0% |
 
 ## 6. System Limitations
 

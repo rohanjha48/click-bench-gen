@@ -1,0 +1,62 @@
+### File: src/click/types.py
+<<<<<<< SEARCH
+class Tuple(CompositeParamType):
+=======
+class DurationParamType(ParamType):
+    """Parse string or numeric durations into float seconds.
+
+    Supports suffix units: ``ms`` (0.001s), ``s`` (1s), ``m`` (60s),
+    ``h`` (3600s), ``d`` (86400s), or bare numeric strings/values.
+    """
+
+    name = "duration"
+
+    _units: t.ClassVar[t.Dict[str, float]] = {
+        "ms": 0.001,
+        "s": 1.0,
+        "m": 60.0,
+        "h": 3600.0,
+        "d": 86400.0,
+    }
+
+    def convert(
+        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+    ) -> t.Any:
+        if value is None:
+            return None
+
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if value < 0:
+                self.fail(_("{value!r} is a negative duration.").format(value=value), param, ctx)
+            return float(value)
+
+        if isinstance(value, str):
+            val = value.strip()
+            if not val:
+                self.fail(_("Empty string is not a valid duration."), param, ctx)
+
+            # Check if value ends with a known suffix
+            suffix = ""
+            for u in sorted(self._units.keys(), key=len, reverse=True):
+                if val.endswith(u):
+                    suffix = u
+                    break
+
+            number_part = val[: len(val) - len(suffix)].strip() if suffix else val
+
+            try:
+                num = float(number_part)
+            except ValueError:
+                self.fail(_("{value!r} is not a valid duration.").format(value=value), param, ctx)
+
+            if num < 0:
+                self.fail(_("{value!r} is a negative duration.").format(value=value), param, ctx)
+
+            multiplier = self._units.get(suffix, 1.0)
+            return num * multiplier
+
+        self.fail(_("{value!r} is not a valid duration.").format(value=value), param, ctx)
+
+
+class Tuple(CompositeParamType):
+>>>>>>> REPLACE

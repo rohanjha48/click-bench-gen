@@ -1,0 +1,30 @@
+An implementation enhancing `_process_result` inside `MultiCommand.invoke` (which `Group.invoke` inherits/uses) within `src/click/core.py` to support result callback aggregation, filtering out `None` elements when `click.filter_none_results` is truthy, and tracking `click.last_result_count` on `ctx.meta`.
+
+### File: src/click/core.py
+
+```python
+<<<<<<< SEARCH
+    def invoke(self, ctx: Context) -> t.Any:
+        def _process_result(value: t.Any) -> t.Any:
+            if self._result_callback is not None:
+                value = ctx.invoke(self._result_callback, value, **ctx.params)
+            return value
+=======
+    def invoke(self, ctx: Context) -> t.Any:
+        def _process_result(value: t.Any) -> t.Any:
+            if self.chain and self._result_callback is not None:
+                if ctx.meta.get("click.filter_none_results") and isinstance(value, list):
+                    value = [x for x in value if x is not None]
+
+            if isinstance(value, list):
+                ctx.meta["click.last_result_count"] = len(value)
+            elif value is not None:
+                ctx.meta["click.last_result_count"] = 1
+            else:
+                ctx.meta["click.last_result_count"] = 0
+
+            if self._result_callback is not None:
+                value = ctx.invoke(self._result_callback, value, **ctx.params)
+            return value
+>>>>>>> REPLACE
+```

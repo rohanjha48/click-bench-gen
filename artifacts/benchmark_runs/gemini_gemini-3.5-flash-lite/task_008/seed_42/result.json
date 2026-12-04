@@ -1,0 +1,17 @@
+{
+  "task_id": "task_008",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "shell_completion",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 5.874772667000798,
+  "tokens_used": 8005,
+  "attempt_seed": 42,
+  "api_error": false,
+  "error_message": null,
+  "generated_patch": "<<<<<<< SEARCH\n    def format_completion(self, item: CompletionItem) -> str:\n        return f\"{item.type},{item.value}\"\n=======\n    def format_completion(self, item: CompletionItem) -> str:\n        value = str(item.value)\n\n        if not getattr(item, \"raw\", False):\n            value = (\n                value.replace(\"\\\\\", \"\\\\\\\\\")\n                .replace(\" \", \"\\\\ \")\n                .replace(\":\", \"\\\\:\")\n            )\n\n        return f\"{item.type},{value}\"\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

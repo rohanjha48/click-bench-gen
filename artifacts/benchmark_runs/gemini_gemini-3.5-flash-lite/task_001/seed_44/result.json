@@ -1,0 +1,17 @@
+{
+  "task_id": "task_001",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "custom_param_type",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 6.389953417001379,
+  "tokens_used": 3325,
+  "attempt_seed": 44,
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "generated_patch": "<<<<<<< SEARCH\n#: A UUID parameter.\nUUID = UUIDParameterType()\n=======\n#: A UUID parameter.\nUUID = UUIDParameterType()\n\n\nclass DurationParamType(ParamType):\n    \"\"\"A duration parameter that parses numeric values or strings with optional\n    units (ms, s, m, h, d) into seconds as a float.\n    \"\"\"\n\n    name = \"duration\"\n\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> float:\n        if isinstance(value, (int, float)):\n            if value < 0:\n                self.fail(f\"{value} is not a valid negative duration.\", param, ctx)\n            return float(value)\n\n        if not isinstance(value, str):\n            return super().convert(value, param, ctx)  # type: ignore[return-value]\n\n        value = value.strip()\n\n        if not value:\n            self.fail(\"Duration cannot be an empty string.\", param, ctx)\n\n        # Parse units\n        units = {\n            \"ms\": 0.001,\n            \"s\": 1.0,\n            \"m\": 60.0,\n            \"h\": 3600.0,\n            \"d\": 86400.0,\n        }\n\n        unit_multiplier = 1.0\n        for suffix, multiplier in units.items():\n            if value.endswith(suffix):\n                value = value[:-len(suffix)].strip()\n                unit_multiplier = multiplier\n                break\n\n        try:\n            val = float(value)\n        except ValueError:\n            self.fail(f\"{value!r} is not a valid duration.\", param, ctx)\n\n        duration = val * unit_multiplier\n\n        if duration < 0:\n            self.fail(f\"{duration} is not a valid negative duration.\", param, ctx)\n\n        return float(duration)\n\n\n#: A duration parameter.\nDURATION = DurationParamType()\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

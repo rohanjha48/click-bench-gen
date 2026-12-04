@@ -984,6 +984,139 @@ def test_fastapi_native_telemetry_disabled_compat(config, monkeypatch):
     assert res.status_code == 200
 
 
+def test_search_replace_extractor_applier_and_prompt_source(config, tmp_path):
+    """Verify real source context prompts, whitespace-preserving extractor, programmatic applier, and pass@3 exclusions."""
+    from click_bench.benchmark import (
+        ModelPromptBuilder,
+        ModelSolver,
+        apply_edit_blocks,
+        extract_edit_blocks,
+    )
+    from click_bench.config import BenchmarkRecord, GateResult, TaskValidationRecord
+    from click_bench.reporter import MetricsAggregator
+
+    synth = TaskSynthesizer(config)
+    cand = synth.generate_task("task_001", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
+    prompt = ModelPromptBuilder.build_prompt(cand, config.target_repo)
+    assert "Source Context: `src/click/types.py`" in prompt or "Source File: `src/click/types.py`" in prompt
+    assert "class ParamType:" in prompt
+    assert "SEARCH/REPLACE" in prompt
+    # Never leak gold or test patches into prompt
+    assert cand.solution_patch.strip() not in prompt
+    assert cand.test_patch.strip() not in prompt
+
+    # Preserve leading indentation on first code line inside _extract_diff and extract_edit_blocks
+    solver = ModelSolver("gemini:gemini-2.5-flash", config)
+    fenced = "```diff\n    def helper(x):\n        return x + 1\n```"
+    extracted_raw = solver._extract_diff(fenced)
+    assert extracted_raw.startswith("    def helper(x):")
+
+    sr_response = (
+        "Here is the update:\n"
+        "### File: sample.py\n"
+        "<<<<<<< SEARCH\n"
+        "    def value(self):\n"
+        "        return 1\n"
+        "=======\n"
+        "    def value(self):\n"
+        "        return 2\n"
+        ">>>>>>> REPLACE\n"
+    )
+    blocks = extract_edit_blocks(sr_response, default_files=["sample.py"])
+    assert len(blocks) == 1
+    assert blocks[0].search.startswith("    def value(self):")
+
+    sample_file = tmp_path / "sample.py"
+    sample_file.write_text("class Box:\n    def value(self):\n        return 1\n", encoding="utf-8")
+    ok, msg = apply_edit_blocks(tmp_path, blocks)
+    assert ok is True, msg
+    assert "return 2" in sample_file.read_text(encoding="utf-8")
+
+    # Whitespace-tolerant indent match
+    sample_file.write_text("class Box:\n        def value(self):\n            return 1\n", encoding="utf-8")
+    ok_tol, msg_tol = apply_edit_blocks(tmp_path, blocks)
+    assert ok_tol is True, msg_tol
+    assert "return 2" in sample_file.read_text(encoding="utf-8")
+
+    # Reject path escape
+    bad_blocks = extract_edit_blocks("### File: ../escape.py\n<<<<<<< SEARCH\nx\n=======\ny\n>>>>>>> REPLACE\n")
+    ok_esc, err_esc = apply_edit_blocks(tmp_path, bad_blocks)
+    assert ok_esc is False and "escapes" in err_esc.lower()
+
+    # Verify reporter excludes API errors from pass@1 and pass@3 denominators and drops dead models
+    val_record = TaskValidationRecord(
+        task_id="task_001",
+        passed_all_gates=True,
+        gate_1=GateResult(gate_name="Gate 1", passed=True, exit_code=0, output="OK"),
+        gate_2=GateResult(gate_name="Gate 2", passed=True, exit_code=0, output="OK"),
+        gate_3=GateResult(gate_name="Gate 3", passed=True, exit_code=0, output="OK"),
+    )
+    recs = [
+        BenchmarkRecord(
+            task_id="task_001",
+            model_name="gemini:gemini-2.5-flash",
+            archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+            difficulty=DifficultyTier.TIER_1_EASY,
+            pass_at_1=False,
+            regression_free=True,
+            syntax_valid=True,
+            execution_time_seconds=1.0,
+            tokens_used=100,
+            attempt_seed=42,
+        ),
+        BenchmarkRecord(
+            task_id="task_001",
+            model_name="gemini:gemini-2.5-flash",
+            archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+            difficulty=DifficultyTier.TIER_1_EASY,
+            pass_at_1=True,
+            regression_free=True,
+            syntax_valid=True,
+            execution_time_seconds=1.1,
+            tokens_used=120,
+            attempt_seed=43,
+        ),
+        BenchmarkRecord(
+            task_id="task_001",
+            model_name="gemini:gemini-2.5-flash",
+            archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+            difficulty=DifficultyTier.TIER_1_EASY,
+            pass_at_1=False,
+            regression_free=False,
+            syntax_valid=False,
+            execution_time_seconds=0.5,
+            tokens_used=0,
+            attempt_seed=44,
+            api_error=True,
+            error_message="# Gemini API call error: 503 UNAVAILABLE",
+        ),
+        BenchmarkRecord(
+            task_id="task_001",
+            model_name="gemini:dead-model",
+            archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+            difficulty=DifficultyTier.TIER_1_EASY,
+            pass_at_1=False,
+            regression_free=False,
+            syntax_valid=False,
+            execution_time_seconds=5.0,
+            tokens_used=0,
+            attempt_seed=42,
+            api_error=True,
+            error_message="# Gemini API call error: 504 DEADLINE_EXCEEDED",
+        ),
+    ]
+    iso_cfg = config.model_copy(update={"project_root": tmp_path})
+    metrics = MetricsAggregator(iso_cfg).compute_all_metrics([cand], [val_record], recs)
+    mb = metrics["models_benchmark"]
+    assert "gemini:dead-model" not in mb
+    assert "gemini:dead-model" in metrics["metadata"]["dropped_dead_models"]
+    m_live = mb["gemini:gemini-2.5-flash"]
+    assert m_live["pass_at_1_rate"] == 0.0
+    assert m_live["pass_at_3_rate"] == 100.0
+    assert m_live["syntax_valid"] == 100.0
+    assert m_live["api_error_count"] == 1
+
+
 
 
 

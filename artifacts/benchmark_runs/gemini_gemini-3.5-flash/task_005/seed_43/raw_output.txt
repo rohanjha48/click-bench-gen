@@ -1,0 +1,56 @@
+An execution plan to implement hierarchical `default_map` fallback in `Context.lookup_default`:
+
+1. Walk up the context chain (`self`, `self.parent`, etc.) in `Context.lookup_default`.
+2. For each context, check if `ctx.default_map` is not `None` and contains `name` (`name in ctx.default_map`).
+3. If `name` is found in a context's `default_map`, retrieve the mapped `value`. If `call` is `True` and `callable(value)`, call and return `value()`. Otherwise, return `value`.
+4. If `name` is not found in any ancestor context's `default_map`, return `None`.
+
+Here is the exact SEARCH/REPLACE block modifying `src/click/core.py`.
+
+### File: src/click/core.py
+<<<<<<< SEARCH
+    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+        """Get the default for a parameter from :attr:`default_map`.
+
+        :param name: Name of the parameter.
+        :param call: If the default is a callable, call it. Disable to
+            return the callable instead.
+
+        .. versionchanged:: 8.0
+            Added the ``call`` parameter.
+        """
+        if self.default_map is not None:
+            value = self.default_map.get(name)
+
+            if call and callable(value):
+                return value()
+
+            return value
+
+        return None
+=======
+    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+        """Get the default for a parameter from :attr:`default_map`.
+
+        :param name: Name of the parameter.
+        :param call: If the default is a callable, call it. Disable to
+            return the callable instead.
+
+        .. versionchanged:: 8.0
+            Added the ``call`` parameter.
+        """
+        ctx: t.Optional[Context] = self
+
+        while ctx is not None:
+            if ctx.default_map is not None and name in ctx.default_map:
+                value = ctx.default_map[name]
+
+                if call and callable(value):
+                    return value()
+
+                return value
+
+            ctx = ctx.parent
+
+        return None
+>>>>>>> REPLACE

@@ -715,7 +715,7 @@ function renderModelBenchmark() {
   if (entries.length === 0) {
     const tr = el("tr");
     const td = el("td", "table-empty-cell", "No real model benchmark runs recorded.");
-    td.colSpan = 10;
+    td.colSpan = 11;
     tr.appendChild(td);
     tbody.replaceChildren(tr);
     return;
@@ -740,6 +740,7 @@ function renderModelBenchmark() {
     tr.appendChild(el("td", "", fmtMetric(m.num_runs, "", mid, "num_runs")));
     tr.appendChild(el("td", "", fmtMetric(m.passed_count, "", mid, "passed_count")));
     tr.appendChild(el("td", "", fmtMetric(m.pass_at_1_rate, "%", mid, "pass_at_1_rate")));
+    tr.appendChild(el("td", "", fmtMetric(m.pass_at_3_rate !== undefined ? m.pass_at_3_rate : null, "%", mid, "pass_at_3_rate")));
     tr.appendChild(el("td", "", fmtMetric(m.syntax_valid, "%", mid, "syntax_valid")));
     tr.appendChild(el("td", "", fmtMetric(m.regression_free, "%", mid, "regression_free")));
     tr.appendChild(el("td", "", fmtMetric(m.avg_latency_seconds, "s", mid, "avg_latency_seconds")));

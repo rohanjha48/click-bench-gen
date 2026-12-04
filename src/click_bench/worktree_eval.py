@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -24,6 +25,9 @@ from click_bench.security import (
     redact_secrets,
 )
 from click_bench.synthesizer import write_harbor_task_package
+
+
+_WORKTREE_GIT_LOCK = threading.Lock()
 
 
 class GitWorktreeSandbox:
@@ -68,7 +72,8 @@ class GitWorktreeSandbox:
                 str(self.worktree_path),
                 self.base_commit,
             ]
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+            with _WORKTREE_GIT_LOCK:
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
             if res.returncode == 0:
                 return self.worktree_path
 
@@ -215,36 +220,38 @@ class GitWorktreeSandbox:
         """Remove worktree and delete the temporary branch."""
         if self.worktree_path and self.worktree_path.exists():
             if (self.repo_path / ".git").exists():
+                with _WORKTREE_GIT_LOCK:
+                    subprocess.run(
+                        [
+                            "git",
+                            "-C",
+                            str(self.repo_path),
+                            "worktree",
+                            "remove",
+                            "--force",
+                            str(self.worktree_path),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+            if self.worktree_path.exists():
+                shutil.rmtree(self.worktree_path, ignore_errors=True)
+
+        if self.branch_name and (self.repo_path / ".git").exists():
+            with _WORKTREE_GIT_LOCK:
                 subprocess.run(
                     [
                         "git",
                         "-C",
                         str(self.repo_path),
-                        "worktree",
-                        "remove",
-                        "--force",
-                        str(self.worktree_path),
+                        "branch",
+                        "-D",
+                        self.branch_name,
                     ],
                     capture_output=True,
                     text=True,
                     timeout=30,
                 )
-            if self.worktree_path.exists():
-                shutil.rmtree(self.worktree_path, ignore_errors=True)
-
-        if self.branch_name and (self.repo_path / ".git").exists():
-            subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    str(self.repo_path),
-                    "branch",
-                    "-D",
-                    self.branch_name,
-                ],
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
         self.branch_name = None
         self.worktree_path = None

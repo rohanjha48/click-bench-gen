@@ -165,9 +165,12 @@ class BenchmarkRecord(BaseModel):
     syntax_valid: bool
     execution_time_seconds: float
     tokens_used: int = 0
+    attempt_seed: int = 42
     api_error: bool = False
     error_message: Optional[str] = None
     generated_patch: Optional[str] = None
+    prompt_path: Optional[str] = None
+    output_path: Optional[str] = None
 
 
 class PipelineConfig(BaseModel):

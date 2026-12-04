@@ -84,23 +84,23 @@
   },
   "prompt_context": "# Task Specification: Context.lookup_default: Hierarchical default_map Precedence\n\n# Task: Hierarchical `default_map` Precedence in `Context.lookup_default`\n\nEnhance `Context.lookup_default(self, name: str, call: bool = True)` (`src/click/core.py`) to support parent `default_map` fallback when a child context does not define `name`.\n\n## Behavioral Contract\n- If `self.default_map` contains `name`, return it (calling it if `call=True` and `callable(value)`), preserving exact local precedence even if the mapped value is `None` or falsy.\n- If `name` is not in `self.default_map` (or `self.default_map is None`), walk `self.parent` up the context chain and check each ancestor's `default_map` for `name` (applying `call` if callable).\n- Return `None` if no context in the chain defines `name` in `default_map`.\n",
   "model_evaluations": {
-    "gemini:gemini-3.5-flash-lite": {
-      "pass_at_1": false,
-      "regression_free": false,
-      "syntax_valid": false,
-      "execution_time_seconds": 5.367948125000112,
-      "tokens_used": 592,
-      "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
-      "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1114,14 +1114,29 @@\n         return rv\n \n     def lookup_default(self, name: str, call: bool = True) -> t.Any:\n-        if self.default_map is not None:\n-            try:\n-                rv = self.default_map[name]\n-            except KeyError:\n-                pass\n-            else:\n-                return rv() if call and callable(rv) else rv\n-        return None\n+        ctx: t.Optional[Context] = self\n+        while ctx is not None:\n+            if ctx.default_map is not None:\n+                try:\n+                    rv = ctx.default_map[name]\n+                except KeyError:\n+                    pass\n+                else:\n+                    return rv() if call and callable(rv) else rv\n+            ctx = ctx.parent\n+        return None\n \n     def find_root(self) -> Context:\n         ctx = self"
-    },
-    "gemini:gemini-3.8-flash": {
-      "pass_at_1": false,
+    "gemini:gemini-3.5-flash": {
+      "pass_at_1": true,
       "regression_free": true,
-      "syntax_valid": false,
-      "execution_time_seconds": 4.325653707999663,
-      "tokens_used": 0,
-      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
-      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+      "syntax_valid": true,
+      "execution_time_seconds": 37.439832583999305,
+      "tokens_used": 12115,
+      "error_message": null,
+      "generated_patch": "An implementation has been created according to the specified behavioral contract for hierarchical `default_map` fallback in `Context.lookup_default`.\n\n### File: src/click/core.py\n<<<<<<< SEARCH\n    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:\n        \"\"\"Get the default for a parameter from :attr:`default_map`.\n\n        :param name: Name of the parameter.\n        :param call: If the default is a callable, call it. Disable to\n            return the callable instead.\n\n        .. versionchanged:: 8.0\n            Added the ``call`` parameter.\n        \"\"\"\n        if self.default_map is not None:\n            value = self.default_map.get(name)\n\n            if call and callable(value):\n                return value()\n\n            return value\n\n        return None\n=======\n    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:\n        \"\"\"Get the default for a parameter from :attr:`default_map`.\n\n        :param name: Name of the parameter.\n        :param call: If the default is a callable, call it. Disable to\n            return the callable instead.\n\n        .. versionchanged:: 8.0\n            Added the ``call`` parameter.\n        \"\"\"\n        node: t.Optional[\"Context\"] = self\n\n        while node is not None:\n            if node.default_map is not None and name in node.default_map:\n                value = node.default_map[name]\n\n                if call and callable(value):\n                    return value()\n\n                return value\n\n            node = node.parent\n\n        return None\n>>>>>>> REPLACE"
+    },
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": true,
+      "regression_free": true,
+      "syntax_valid": true,
+      "execution_time_seconds": 3.1146728330004407,
+      "tokens_used": 12126,
+      "error_message": null,
+      "generated_patch": "An implementation of the hierarchical `default_map` fallback for `Context.lookup_default` in `src/click/core.py` is provided below:\n\n### File: src/click/core.py\n```python\n<<<<<<< SEARCH\n    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:\n        \"\"\"Get the default for a parameter from :attr:`default_map`.\n\n        :param name: Name of the parameter.\n        :param call: If the default is a callable, call it. Disable to\n            return the callable instead.\n\n        .. versionchanged:: 8.0\n            Added the ``call`` parameter.\n        \"\"\"\n        if self.default_map is not None:\n            value = self.default_map.get(name)\n\n            if call and callable(value):\n                return value()\n\n            return value\n\n        return None\n=======\n    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:\n        \"\"\"Get the default for a parameter from :attr:`default_map`.\n\n        :param name: Name of the parameter.\n        :param call: If the default is a callable, call it. Disable to\n            return the callable instead.\n\n        .. versionchanged:: 8.0\n            Added the ``call`` parameter.\n        \"\"\"\n        ctx: t.Optional[Context] = self\n\n        while ctx is not None:\n            if ctx.default_map is not None and name in ctx.default_map:\n                value = ctx.default_map[name]\n\n                if call and callable(value):\n                    return value()\n\n                return value\n\n            ctx = ctx.parent\n\n        return None\n>>>>>>> REPLACE\n```"
     }
   }
 }

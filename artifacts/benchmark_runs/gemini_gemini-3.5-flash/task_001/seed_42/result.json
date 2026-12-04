@@ -1,0 +1,17 @@
+{
+  "task_id": "task_001",
+  "model_name": "gemini:gemini-3.5-flash",
+  "archetype": "custom_param_type",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 42.36633266700119,
+  "tokens_used": 3457,
+  "attempt_seed": 42,
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "generated_patch": "An implementation of `DurationParamType` for `click.types`.\n\n### File: src/click/types.py\n<<<<<<< SEARCH\n#: A UUID parameter.\nUUID = UUIDParameterType()\n=======\nclass DurationParamType(ParamType):\n    \"\"\"A parameter type that parses durations into floating point seconds.\n\n    Supports numeric inputs directly or string representations with optional\n    units: `ms` (milliseconds), `s` (seconds), `m` (minutes), `h` (hours), `d` (days).\n    \"\"\"\n\n    name = \"duration\"\n\n    _units: t.ClassVar[t.Dict[str, float]] = {\n        \"ms\": 0.001,\n        \"s\": 1.0,\n        \"m\": 60.0,\n        \"h\": 3600.0,\n        \"d\": 86400.0,\n    }\n\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> t.Any:\n        if value is None:\n            return None\n\n        if isinstance(value, (int, float)):\n            if value < 0:\n                self.fail(\n                    _(\"{value!r} is not a valid positive duration.\").format(value=value),\n                    param,\n                    ctx,\n                )\n            return float(value)\n\n        if not isinstance(value, str):\n            self.fail(\n                _(\"{value!r} is not a valid duration.\").format(value=value),\n                param,\n                ctx,\n            )\n\n        text = value.strip()\n        if not text:\n            self.fail(_(\"Empty string is not a valid duration.\"), param, ctx)\n\n        # Check unit suffixes starting from longest suffix (\"ms\" before \"s\")\n        multiplier = 1.0\n        number_str = text\n        for unit in sorted(self._units.keys(), key=len, reverse=True):\n            if text.lower().endswith(unit):\n                multiplier = self._units[unit]\n                number_str = text[: -len(unit)].rstrip()\n                break\n\n        try:\n            val = float(number_str)\n        except ValueError:\n            self.fail(\n                _(\"{value!r} is not a valid duration.\").format(value=value),\n                param,\n                ctx,\n            )\n\n        if val < 0:\n            self.fail(\n                _(\"{value!r} is not a valid positive duration.\").format(value=value),\n                param,\n                ctx,\n            )\n\n        return val * multiplier\n\n\n#: A UUID parameter.\nUUID = UUIDParameterType()\n\n#: A duration parameter.\nDURATION = DurationParamType()\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

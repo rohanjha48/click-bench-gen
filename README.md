@@ -47,11 +47,11 @@
 
 ---
 
-## Real Model Benchmark (`N=15`)
+## Real Model Benchmark (`N=15`, `pass@1` & `pass@3` across seeds `42, 43, 44`)
 
-Evaluated all 15 verified tasks against live Gemini models via `GEMINI_API_KEY` (zero simulated tables; raw error diagnostics archived in `public/data/benchmark.json`):
-- **`gemini-3.5-flash-lite`:** `0.0%` `pass@1` (`0 / 15`), `7.1%` syntax-valid across `14` real-patch runs (`1` API `503` error), `0.0%` regression-free, `5.29s` avg latency, `10,369` total tokens.
-- **`gemini-3.8-flash`:** `0.0%` `pass@1` (`0 / 15`), `15/15` API errors (`503`/`504`), `n/a` syntax-valid and `n/a` regression-free rates (excluded when `real_patch_count == 0`), `15.88s` avg latency, `0` tokens.
+Evaluated all 15 verified tasks against live Gemini models via `GEMINI_API_KEY` using AST-guided `SEARCH/REPLACE` prompts with full target source context (excluding API errors from pass-rate denominators; raw prompts and outputs archived under `artifacts/benchmark_runs/`):
+- **`gemini-3.5-flash`:** `57.1%` `pass@1`, `71.4%` `pass@3`, `100.0%` syntax-valid, `100.0%` regression-free across `19` non-API-error runs (`26/45` transient `503`/`504` API errors excluded), `23.9s` avg latency, `211,218` total tokens.
+- **`gemini-3.5-flash-lite`:** `66.7%` `pass@1`, `73.3%` `pass@3`, `95.1%` syntax-valid, `97.6%` regression-free across `41` non-API-error runs (`4/45` transient `503`/`504` API errors excluded), `8.55s` avg latency, `424,302` total tokens.
 
 ---
 

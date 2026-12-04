@@ -1,0 +1,147 @@
+An implementation of `KeyValueParamType` adhering strictly to the behavioral contract has been created.
+
+```python
+class KeyValueParamType(ParamType):
+    name = "key_value"
+
+    def __init__(self, sep: str = "=", allow_empty_value: bool = False) -> None:
+        self.sep = sep
+        self.allow_empty_value = allow_empty_value
+
+    def to_info_dict(self) -> t.Dict[str, t.Any]:
+        info_dict = super().to_info_dict()
+        info_dict.update(sep=self.sep, allow_empty_value=self.allow_empty_value)
+        return info_dict
+
+    def convert(
+        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+    ) -> t.Any:
+        if isinstance(value, tuple) and len(value) == 2:
+            key, val = value
+            if key and (val or self.allow_empty_value):
+                return value
+
+        if not isinstance(value, str):
+            value = str(value)
+
+        if self.sep not in value:
+            self.fail(
+                _("{value!r} does not match the format key{sep}value.").format(
+                    value=value, sep=self.sep
+                ),
+                param,
+                ctx,
+            )
+
+        key, _, val = value.partition(self.sep)
+        key = key.strip()
+
+        if not key or (not val and not self.allow_empty_value):
+            self.fail(
+                _("{value!r} does not match the format key{sep}value.").format(
+                    value=value, sep=self.sep
+                ),
+                param,
+                ctx,
+            )
+
+        return key, val
+```
+
+Here is the exact `SEARCH/REPLACE` block to insert `KeyValueParamType` right after `UUIDParameterType` in `src/click/types.py`.
+
+### File: src/click/types.py
+<<<<<<< SEARCH
+class UUIDParameterType(ParamType):
+    name = "uuid"
+
+    def convert(
+        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+    ) -> t.Any:
+        import uuid
+
+        if isinstance(value, uuid.UUID):
+            return value
+
+        value = value.strip()
+
+        try:
+            return uuid.UUID(value)
+        except ValueError:
+            self.fail(
+                _("{value!r} is not a valid UUID.").format(value=value), param, ctx
+            )
+
+    def __repr__(self) -> str:
+        return "UUID"
+=======
+class UUIDParameterType(ParamType):
+    name = "uuid"
+
+    def convert(
+        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+    ) -> t.Any:
+        import uuid
+
+        if isinstance(value, uuid.UUID):
+            return value
+
+        value = value.strip()
+
+        try:
+            return uuid.UUID(value)
+        except ValueError:
+            self.fail(
+                _("{value!r} is not a valid UUID.").format(value=value), param, ctx
+            )
+
+    def __repr__(self) -> str:
+        return "UUID"
+
+
+class KeyValueParamType(ParamType):
+    name = "key_value"
+
+    def __init__(self, sep: str = "=", allow_empty_value: bool = False) -> None:
+        self.sep = sep
+        self.allow_empty_value = allow_empty_value
+
+    def to_info_dict(self) -> t.Dict[str, t.Any]:
+        info_dict = super().to_info_dict()
+        info_dict.update(sep=self.sep, allow_empty_value=self.allow_empty_value)
+        return info_dict
+
+    def convert(
+        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+    ) -> t.Any:
+        if isinstance(value, tuple) and len(value) == 2:
+            key, val = value
+            if key and (val or self.allow_empty_value):
+                return value
+
+        if not isinstance(value, str):
+            value = str(value)
+
+        if self.sep not in value:
+            self.fail(
+                _("{value!r} does not match the format key{sep}value.").format(
+                    value=value, sep=self.sep
+                ),
+                param,
+                ctx,
+            )
+
+        key, _, val = value.partition(self.sep)
+        key = key.strip()
+
+        if not key or (not val and not self.allow_empty_value):
+            self.fail(
+                _("{value!r} does not match the format key{sep}value.").format(
+                    value=value, sep=self.sep
+                ),
+                param,
+                ctx,
+            )
+
+        return key, val
+>>>>>>> REPLACE

@@ -1,0 +1,91 @@
+An implementation of `DurationParamType` in `src/click/types.py`.
+
+### File: src/click/types.py
+<<<<<<< SEARCH
+#: A UUID parameter.
+UUID = UUIDParameterType()
+=======
+class DurationParamType(ParamType):
+    """Parse string durations with optional suffix units into float seconds.
+
+    Supports suffix units: `ms` (milliseconds), `s` (seconds), `m` (minutes),
+    `h` (hours), and `d` (days). Bare numeric values or strings are interpreted
+    as seconds. Numeric inputs (int, float) are accepted directly. All duration
+    values must be non-negative.
+    """
+
+    name = "duration"
+
+    _units = {
+        "ms": 0.001,
+        "s": 1.0,
+        "m": 60.0,
+        "h": 3600.0,
+        "d": 86400.0,
+    }
+
+    def convert(
+        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+    ) -> t.Any:
+        if value is None:
+            return None
+
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if value < 0:
+                self.fail(
+                    _("{value!r} is a negative duration.").format(value=value),
+                    param,
+                    ctx,
+                )
+            return float(value)
+
+        if isinstance(value, str):
+            s = value.strip()
+            if not s:
+                self.fail(_("Duration cannot be empty."), param, ctx)
+
+            # Check suffix units from longest to shortest ('ms' before 's')
+            suffix_unit = None
+            for unit in ("ms", "s", "m", "h", "d"):
+                if s.endswith(unit):
+                    suffix_unit = unit
+                    break
+
+            if suffix_unit is not None:
+                number_part = s[:-len(suffix_unit)].strip()
+                unit_multiplier = self._units[suffix_unit]
+            else:
+                number_part = s
+                unit_multiplier = 1.0
+
+            try:
+                num = float(number_part)
+            except ValueError:
+                self.fail(
+                    _("{value!r} is not a valid duration.").format(value=value),
+                    param,
+                    ctx,
+                )
+
+            if num < 0:
+                self.fail(
+                    _("{value!r} is a negative duration.").format(value=value),
+                    param,
+                    ctx,
+                )
+
+            return num * unit_multiplier
+
+        self.fail(
+            _("{value!r} is not a valid duration.").format(value=value),
+            param,
+            ctx,
+        )
+
+
+#: A duration parameter type.
+DURATION = DurationParamType()
+
+#: A UUID parameter.
+UUID = UUIDParameterType()
+>>>>>>> REPLACE

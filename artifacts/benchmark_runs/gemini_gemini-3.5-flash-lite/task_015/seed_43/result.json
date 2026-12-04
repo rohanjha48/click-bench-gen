@@ -1,0 +1,17 @@
+{
+  "task_id": "task_015",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "lifecycle_hooks",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 2.079923792000045,
+  "tokens_used": 17707,
+  "attempt_seed": 43,
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "generated_patch": "# File: src/click/core.py\n<<<<<<< SEARCH\n    def invoke(self, ctx: Context) -> t.Any:\n        def _process_result(value: t.Any) -> t.Any:\n            if self._result_callback is not None:\n                value = ctx.invoke(self._result_callback, value, **ctx.params)\n            return value\n=======\n    def invoke(self, ctx: Context) -> t.Any:\n        def _process_result(value: t.Any) -> t.Any:\n            if self.chain and self._result_callback is not None:\n                if ctx.meta.get(\"click.filter_none_results\") and isinstance(value, list):\n                    value = [x for x in value if x is not None]\n\n                if isinstance(value, list):\n                    ctx.meta[\"click.last_result_count\"] = len(value)\n                elif value is not None:\n                    ctx.meta[\"click.last_result_count\"] = 1\n                else:\n                    ctx.meta[\"click.last_result_count\"] = 0\n\n            if self._result_callback is not None:\n                value = ctx.invoke(self._result_callback, value, **ctx.params)\n            return value\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

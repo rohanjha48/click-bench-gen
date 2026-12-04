@@ -1,0 +1,79 @@
+### File: src/click/types.py
+<<<<<<< SEARCH
+    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:
+        self.choices = choices
+        self.case_sensitive = case_sensitive
+
+    def to_info_dict(self) -> t.Dict[str, t.Any]:
+        info_dict = super().to_info_dict()
+        info_dict["choices"] = self.choices
+        info_dict["case_sensitive"] = self.case_sensitive
+        return info_dict
+=======
+    def __init__(
+        self,
+        choices: t.Sequence[str],
+        case_sensitive: bool = True,
+        prefix_match: bool = False,
+    ) -> None:
+        self.choices = choices
+        self.case_sensitive = case_sensitive
+        self.prefix_match = prefix_match
+
+    def to_info_dict(self) -> t.Dict[str, t.Any]:
+        info_dict = super().to_info_dict()
+        info_dict["choices"] = self.choices
+        info_dict["case_sensitive"] = self.case_sensitive
+        info_dict["prefix_match"] = self.prefix_match
+        return info_dict
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        if normed_value in normed_choices:
+            return normed_choices[normed_value]
+
+        choices_str = ", ".join(map(repr, self.choices))
+        self.fail(
+            ngettext(
+                "{value!r} is not {choice}.",
+                "{value!r} is not one of {choices}.",
+                len(self.choices),
+            ).format(value=value, choice=choices_str, choices=choices_str),
+            param,
+            ctx,
+        )
+=======
+        if normed_value in normed_choices:
+            return normed_choices[normed_value]
+
+        if self.prefix_match and normed_value:
+            matches = [
+                original
+                for normed_choice, original in normed_choices.items()
+                if normed_choice.startswith(normed_value)
+            ]
+
+            if len(matches) == 1:
+                return matches[0]
+
+            if len(matches) > 1:
+                matches_str = ", ".join(map(repr, sorted(matches)))
+                self.fail(
+                    _("{value!r} matches multiple choices: {matches}.").format(
+                        value=value, matches=matches_str
+                    ),
+                    param,
+                    ctx,
+                )
+
+        choices_str = ", ".join(map(repr, self.choices))
+        self.fail(
+            ngettext(
+                "{value!r} is not {choice}.",
+                "{value!r} is not one of {choices}.",
+                len(self.choices),
+            ).format(value=value, choice=choices_str, choices=choices_str),
+            param,
+            ctx,
+        )
+>>>>>>> REPLACE

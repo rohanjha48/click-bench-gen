@@ -240,22 +240,23 @@ def main() -> int:
     if f"{killed_muts} / {total_muts}" not in readme_text:
         errors.append(f"README.md missing exact aggregate mutant ratio '{killed_muts} / {total_muts}'")
 
+    flash_main = models_bench.get("gemini:gemini-3.5-flash", {})
     flash_lite = models_bench.get("gemini:gemini-3.5-flash-lite", {})
     readme_plain = readme_text.replace("`", "")
-    if flash_lite:
-        exp_syn = f"{flash_lite['syntax_valid']}%"
-        exp_reg = f"{flash_lite['regression_free']}%"
-        exp_lat = f"{flash_lite['avg_latency_seconds']}s"
-        exp_tok = f"{int(flash_lite['total_tokens']):,}"
-        exp_real = f"{int(flash_lite['real_patch_count'])} real-patch runs"
-        for tok_val in (exp_syn, exp_reg, exp_lat, exp_tok, exp_real):
+    for model_tag, m_stats in (("gemini-3.5-flash", flash_main), ("gemini-3.5-flash-lite", flash_lite)):
+        if not m_stats:
+            continue
+        for tok_val in (
+            f"{m_stats['pass_at_1_rate']}%",
+            f"{m_stats['pass_at_3_rate']}%",
+            f"{m_stats['syntax_valid']}%",
+            f"{m_stats['regression_free']}%",
+            f"{m_stats['avg_latency_seconds']}s",
+            f"{int(m_stats['total_tokens']):,}",
+            f"{int(m_stats['real_patch_count'])} non-API-error runs",
+        ):
             if tok_val not in readme_plain:
-                errors.append(f"README.md missing gemini-3.5-flash-lite benchmark stat '{tok_val}'")
-    flash_38 = models_bench.get("gemini:gemini-3.8-flash", {})
-    if flash_38:
-        err_ratio = f"{int(flash_38['api_error_count'])}/{int(flash_38['num_runs'])} API errors"
-        if err_ratio not in readme_plain or "n/a" not in readme_plain:
-            errors.append(f"README.md missing gemini-3.8-flash '{err_ratio}' and 'n/a' rates")
+                errors.append(f"README.md missing {model_tag} benchmark stat '{tok_val}'")
 
     eval_text = (root / "EVALUATE.md").read_text(encoding="utf-8")
     if f"{killed_muts} / {total_muts}" not in eval_text or f"{agg_pct}%" not in eval_text:

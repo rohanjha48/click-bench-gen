@@ -1,0 +1,42 @@
+<<<<<<< SEARCH
+    :param case_sensitive: Set to false to make choices case
+        insensitive. Defaults to true.
+    """
+
+    name = "choice"
+
+    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:
+        self.choices = choices
+        self.case_sensitive = case_sensitive
+
+    def to_info_dict(self) -> t.Dict[str, t.Any]:
+        info_dict = super().to_info_dict()
+        info_dict["choices"] = self.choices
+        info_dict["case_sensitive"] = self.case_sensitive
+        return info_dict
+=======
+    :param case_sensitive: Set to false to make choices case
+        insensitive. Defaults to true.
+    :param prefix_match: Set to true to allow unambiguous prefix
+        matching. Defaults to false.
+    """
+
+    name = "choice"
+
+    def __init__(
+        self,
+        choices: t.Sequence[str],
+        case_sensitive: bool = True,
+        prefix_match: bool = False,
+    ) -> None:
+        self.choices = choices
+        self.case_sensitive = case_sensitive
+        self.prefix_match = prefix_match
+
+    def to_info_dict(self) -> t.Dict[str, t.Any]:
+        info_dict = super().to_info_dict()
+        info_dict["choices"] = self.choices
+        info_dict["case_sensitive"] = self.case_sensitive
+        info_dict["prefix_match"] = self.prefix_match
+        return info_dict
+>>>>>>> REPLACE

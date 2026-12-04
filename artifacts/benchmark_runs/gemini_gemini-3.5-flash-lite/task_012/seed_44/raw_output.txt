@@ -1,0 +1,41 @@
+An implementation that satisfies the behavioral contract to surface environment variable hints in `MissingParameter.format_message` is provided below:
+
+### File: src/click/exceptions.py
+<<<<<<< SEARCH
+        # Translate param_type for known types.
+        if param_type == "argument":
+            missing = _("Missing argument")
+        elif param_type == "option":
+            missing = _("Missing option")
+        elif param_type == "parameter":
+            missing = _("Missing parameter")
+        else:
+            missing = _("Missing {param_type}").format(param_type=param_type)
+
+        return f"{missing}{param_hint}.{msg}"
+=======
+        # Translate param_type for known types.
+        if param_type == "argument":
+            missing = _("Missing argument")
+        elif param_type == "option":
+            missing = _("Missing option")
+        elif param_type == "parameter":
+            missing = _("Missing parameter")
+        else:
+            missing = _("Missing {param_type}").format(param_type=param_type)
+
+        envvar_hint = ""
+
+        if self.param is not None and self.param.envvar is not None:
+            envvar = self.param.envvar
+
+            if isinstance(envvar, str):
+                envvar_hint = envvar
+            else:
+                envvar_hint = ", ".join(envvar)
+
+            if envvar_hint:
+                envvar_hint = f" (or set {envvar_hint})"
+
+        return f"{missing}{param_hint}{envvar_hint}.{msg}"
+>>>>>>> REPLACE

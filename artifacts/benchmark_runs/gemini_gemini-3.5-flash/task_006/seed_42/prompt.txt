@@ -1,0 +1,856 @@
+You are a principal Python engineer working on the pallets/click repository.
+Implement the specification cleanly against the exact target source provided below.
+
+# Task: Context-Manager Protocol Guard & `on_exit` Hook in `Context.with_resource`
+
+Enhance `Context.with_resource` (`src/click/core.py`).
+
+## Behavioral Contract
+- Accept an optional keyword-only `on_exit: t.Optional[t.Callable[[], t.Any]] = None` parameter.
+- Validate that `context_manager` implements both `__enter__` and `__exit__`; raise `TypeError` with a descriptive message if not.
+- If `on_exit` is provided, validate that it is callable (raise `TypeError` otherwise) and register it on `self._exit_stack` BEFORE entering `context_manager`, so teardown executes `context_manager.__exit__` first and `on_exit()` second (LIFO).
+- Return the value from `context_manager.__enter__()`.
+
+
+## Target Source Code (line numbers on left are for reading only; do NOT include line numbers in SEARCH/REPLACE)
+### Source Context: `src/click/core.py` (3042 lines total)
+```python
+# Lines 1-45
+1: import enum
+2: import errno
+3: import inspect
+4: import os
+5: import sys
+6: import typing as t
+7: from collections import abc
+8: from contextlib import contextmanager
+9: from contextlib import ExitStack
+10: from functools import update_wrapper
+11: from gettext import gettext as _
+12: from gettext import ngettext
+13: from itertools import repeat
+14: from types import TracebackType
+15: 
+16: from . import types
+17: from .exceptions import Abort
+18: from .exceptions import BadParameter
+19: from .exceptions import ClickException
+20: from .exceptions import Exit
+21: from .exceptions import MissingParameter
+22: from .exceptions import UsageError
+23: from .formatting import HelpFormatter
+24: from .formatting import join_options
+25: from .globals import pop_context
+26: from .globals import push_context
+27: from .parser import _flag_needs_value
+28: from .parser import OptionParser
+29: from .parser import split_opt
+30: from .termui import confirm
+31: from .termui import prompt
+32: from .termui import style
+33: from .utils import _detect_program_name
+34: from .utils import _expand_args
+35: from .utils import echo
+36: from .utils import make_default_short_help
+37: from .utils import make_str
+38: from .utils import PacifyFlushWrapper
+39: 
+40: if t.TYPE_CHECKING:
+41:     import typing_extensions as te
+42:     from .shell_completion import CompletionItem
+43: 
+44: F = t.TypeVar("F", bound=t.Callable[..., t.Any])
+45: V = t.TypeVar("V")
+
+...
+
+# Lines 150-921
+150:     ENVIRONMENT = enum.auto()
+151:     """The value was provided with an environment variable."""
+152:     DEFAULT = enum.auto()
+153:     """Used the default specified by the parameter."""
+154:     DEFAULT_MAP = enum.auto()
+155:     """Used a default provided by :attr:`Context.default_map`."""
+156:     PROMPT = enum.auto()
+157:     """Used a prompt to confirm a default or provide a value."""
+158: 
+159: 
+160: class Context:
+161:     """The context is a special internal object that holds state relevant
+162:     for the script execution at every single level.  It's normally invisible
+163:     to commands unless they opt-in to getting access to it.
+164: 
+165:     The context is useful as it can pass internal objects around and can
+166:     control special execution features such as reading data from
+167:     environment variables.
+168: 
+169:     A context can be used as context manager in which case it will call
+170:     :meth:`close` on teardown.
+171: 
+172:     :param command: the command class for this context.
+173:     :param parent: the parent context.
+174:     :param info_name: the info name for this invocation.  Generally this
+175:                       is the most descriptive name for the script or
+176:                       command.  For the toplevel script it is usually
+177:                       the name of the script, for commands below it it's
+178:                       the name of the script.
+179:     :param obj: an arbitrary object of user data.
+180:     :param auto_envvar_prefix: the prefix to use for automatic environment
+181:                                variables.  If this is `None` then reading
+182:                                from environment variables is disabled.  This
+183:                                does not affect manually set environment
+184:                                variables which are always read.
+185:     :param default_map: a dictionary (like object) with default values
+186:                         for parameters.
+187:     :param terminal_width: the width of the terminal.  The default is
+188:                            inherit from parent context.  If no context
+189:                            defines the terminal width then auto
+190:                            detection will be applied.
+191:     :param max_content_width: the maximum width for content rendered by
+192:                               Click (this currently only affects help
+193:                               pages).  This defaults to 80 characters if
+194:                               not overridden.  In other words: even if the
+195:                               terminal is larger than that, Click will not
+196:                               format things wider than 80 characters by
+197:                               default.  In addition to that, formatters might
+198:                               add some safety mapping on the right.
+199:     :param resilient_parsing: if this flag is enabled then Click will
+200:                               parse without any interactivity or callback
+201:                               invocation.  Default values will also be
+202:                               ignored.  This is useful for implementing
+203:                               things such as completion support.
+204:     :param allow_extra_args: if this is set to `True` then extra arguments
+205:                              at the end will not raise an error and will be
+206:                              kept on the context.  The default is to inherit
+207:                              from the command.
+208:     :param allow_interspersed_args: if this is set to `False` then options
+209:                                     and arguments cannot be mixed.  The
+210:                                     default is to inherit from the command.
+211:     :param ignore_unknown_options: instructs click to ignore options it does
+212:                                    not know and keeps them for later
+213:                                    processing.
+214:     :param help_option_names: optionally a list of strings that define how
+215:                               the default help parameter is named.  The
+216:                               default is ``['--help']``.
+217:     :param token_normalize_func: an optional function that is used to
+218:                                  normalize tokens (options, choices,
+219:                                  etc.).  This for instance can be used to
+220:                                  implement case insensitive behavior.
+221:     :param color: controls if the terminal supports ANSI colors or not.  The
+222:                   default is autodetection.  This is only needed if ANSI
+223:                   codes are used in texts that Click prints which is by
+224:                   default not the case.  This for instance would affect
+225:                   help output.
+226:     :param show_default: Show the default value for commands. If this
+227:         value is not set, it defaults to the value from the parent
+228:         context. ``Command.show_default`` overrides this default for the
+229:         specific command.
+230: 
+231:     .. versionchanged:: 8.1
+232:         The ``show_default`` parameter is overridden by
+233:         ``Command.show_default``, instead of the other way around.
+234: 
+235:     .. versionchanged:: 8.0
+236:         The ``show_default`` parameter defaults to the value from the
+237:         parent context.
+238: 
+239:     .. versionchanged:: 7.1
+240:        Added the ``show_default`` parameter.
+241: 
+242:     .. versionchanged:: 4.0
+243:         Added the ``color``, ``ignore_unknown_options``, and
+244:         ``max_content_width`` parameters.
+245: 
+246:     .. versionchanged:: 3.0
+247:         Added the ``allow_extra_args`` and ``allow_interspersed_args``
+248:         parameters.
+249: 
+250:     .. versionchanged:: 2.0
+251:         Added the ``resilient_parsing``, ``help_option_names``, and
+252:         ``token_normalize_func`` parameters.
+253:     """
+254: 
+255:     #: The formatter class to create with :meth:`make_formatter`.
+256:     #:
+257:     #: .. versionadded:: 8.0
+258:     formatter_class: t.Type["HelpFormatter"] = HelpFormatter
+259: 
+260:     def __init__(
+261:         self,
+262:         command: "Command",
+263:         parent: t.Optional["Context"] = None,
+264:         info_name: t.Optional[str] = None,
+265:         obj: t.Optional[t.Any] = None,
+266:         auto_envvar_prefix: t.Optional[str] = None,
+267:         default_map: t.Optional[t.MutableMapping[str, t.Any]] = None,
+268:         terminal_width: t.Optional[int] = None,
+269:         max_content_width: t.Optional[int] = None,
+270:         resilient_parsing: bool = False,
+271:         allow_extra_args: t.Optional[bool] = None,
+272:         allow_interspersed_args: t.Optional[bool] = None,
+273:         ignore_unknown_options: t.Optional[bool] = None,
+274:         help_option_names: t.Optional[t.List[str]] = None,
+275:         token_normalize_func: t.Optional[t.Callable[[str], str]] = None,
+276:         color: t.Optional[bool] = None,
+277:         show_default: t.Optional[bool] = None,
+278:     ) -> None:
+279:         #: the parent context or `None` if none exists.
+280:         self.parent = parent
+281:         #: the :class:`Command` for this context.
+282:         self.command = command
+283:         #: the descriptive information name
+284:         self.info_name = info_name
+285:         #: Map of parameter names to their parsed values. Parameters
+286:         #: with ``expose_value=False`` are not stored.
+287:         self.params: t.Dict[str, t.Any] = {}
+288:         #: the leftover arguments.
+289:         self.args: t.List[str] = []
+290:         #: protected arguments.  These are arguments that are prepended
+291:         #: to `args` when certain parsing scenarios are encountered but
+292:         #: must be never propagated to another arguments.  This is used
+293:         #: to implement nested parsing.
+294:         self.protected_args: t.List[str] = []
+295:         #: the collected prefixes of the command's options.
+296:         self._opt_prefixes: t.Set[str] = set(parent._opt_prefixes) if parent else set()
+297: 
+298:         if obj is None and parent is not None:
+299:             obj = parent.obj
+300: 
+301:         #: the user object stored.
+302:         self.obj: t.Any = obj
+303:         self._meta: t.Dict[str, t.Any] = getattr(parent, "meta", {})
+304: 
+305:         #: A dictionary (-like object) with defaults for parameters.
+306:         if (
+307:             default_map is None
+308:             and info_name is not None
+309:             and parent is not None
+310:             and parent.default_map is not None
+311:         ):
+312:             default_map = parent.default_map.get(info_name)
+313: 
+314:         self.default_map: t.Optional[t.MutableMapping[str, t.Any]] = default_map
+315: 
+316:         #: This flag indicates if a subcommand is going to be executed. A
+317:         #: group callback can use this information to figure out if it's
+318:         #: being executed directly or because the execution flow passes
+319:         #: onwards to a subcommand. By default it's None, but it can be
+320:         #: the name of the subcommand to execute.
+321:         #:
+322:         #: If chaining is enabled this will be set to ``'*'`` in case
+323:         #: any commands are executed.  It is however not possible to
+324:         #: figure out which ones.  If you require this knowledge you
+325:         #: should use a :func:`result_callback`.
+326:         self.invoked_subcommand: t.Optional[str] = None
+327: 
+328:         if terminal_width is None and parent is not None:
+329:             terminal_width = parent.terminal_width
+330: 
+331:         #: The width of the terminal (None is autodetection).
+332:         self.terminal_width: t.Optional[int] = terminal_width
+333: 
+334:         if max_content_width is None and parent is not None:
+335:             max_content_width = parent.max_content_width
+336: 
+337:         #: The maximum width of formatted content (None implies a sensible
+338:         #: default which is 80 for most things).
+339:         self.max_content_width: t.Optional[int] = max_content_width
+340: 
+341:         if allow_extra_args is None:
+342:             allow_extra_args = command.allow_extra_args
+343: 
+344:         #: Indicates if the context allows extra args or if it should
+345:         #: fail on parsing.
+346:         #:
+347:         #: .. versionadded:: 3.0
+348:         self.allow_extra_args = allow_extra_args
+349: 
+350:         if allow_interspersed_args is None:
+351:             allow_interspersed_args = command.allow_interspersed_args
+352: 
+353:         #: Indicates if the context allows mixing of arguments and
+354:         #: options or not.
+355:         #:
+356:         #: .. versionadded:: 3.0
+357:         self.allow_interspersed_args: bool = allow_interspersed_args
+358: 
+359:         if ignore_unknown_options is None:
+360:             ignore_unknown_options = command.ignore_unknown_options
+361: 
+362:         #: Instructs click to ignore options that a command does not
+363:         #: understand and will store it on the context for later
+364:         #: processing.  This is primarily useful for situations where you
+365:         #: want to call into external programs.  Generally this pattern is
+366:         #: strongly discouraged because it's not possibly to losslessly
+367:         #: forward all arguments.
+368:         #:
+369:         #: .. versionadded:: 4.0
+370:         self.ignore_unknown_options: bool = ignore_unknown_options
+371: 
+372:         if help_option_names is None:
+373:             if parent is not None:
+374:                 help_option_names = parent.help_option_names
+375:             else:
+376:                 help_option_names = ["--help"]
+377: 
+378:         #: The names for the help options.
+379:         self.help_option_names: t.List[str] = help_option_names
+380: 
+381:         if token_normalize_func is None and parent is not None:
+382:             token_normalize_func = parent.token_normalize_func
+383: 
+384:         #: An optional normalization function for tokens.  This is
+385:         #: options, choices, commands etc.
+386:         self.token_normalize_func: t.Optional[
+387:             t.Callable[[str], str]
+388:         ] = token_normalize_func
+389: 
+390:         #: Indicates if resilient parsing is enabled.  In that case Click
+391:         #: will do its best to not cause any failures and default values
+392:         #: will be ignored. Useful for completion.
+393:         self.resilient_parsing: bool = resilient_parsing
+394: 
+395:         # If there is no envvar prefix yet, but the parent has one and
+396:         # the command on this level has a name, we can expand the envvar
+397:         # prefix automatically.
+398:         if auto_envvar_prefix is None:
+399:             if (
+400:                 parent is not None
+401:                 and parent.auto_envvar_prefix is not None
+402:                 and self.info_name is not None
+403:             ):
+404:                 auto_envvar_prefix = (
+405:                     f"{parent.auto_envvar_prefix}_{self.info_name.upper()}"
+406:                 )
+407:         else:
+408:             auto_envvar_prefix = auto_envvar_prefix.upper()
+409: 
+410:         if auto_envvar_prefix is not None:
+411:             auto_envvar_prefix = auto_envvar_prefix.replace("-", "_")
+412: 
+413:         self.auto_envvar_prefix: t.Optional[str] = auto_envvar_prefix
+414: 
+415:         if color is None and parent is not None:
+416:             color = parent.color
+417: 
+418:         #: Controls if styling output is wanted or not.
+419:         self.color: t.Optional[bool] = color
+420: 
+421:         if show_default is None and parent is not None:
+422:             show_default = parent.show_default
+423: 
+424:         #: Show option default values when formatting help text.
+425:         self.show_default: t.Optional[bool] = show_default
+426: 
+427:         self._close_callbacks: t.List[t.Callable[[], t.Any]] = []
+428:         self._depth = 0
+429:         self._parameter_source: t.Dict[str, ParameterSource] = {}
+430:         self._exit_stack = ExitStack()
+431: 
+432:     def to_info_dict(self) -> t.Dict[str, t.Any]:
+433:         """Gather information that could be useful for a tool generating
+434:         user-facing documentation. This traverses the entire CLI
+435:         structure.
+436: 
+437:         .. code-block:: python
+438: 
+439:             with Context(cli) as ctx:
+440:                 info = ctx.to_info_dict()
+441: 
+442:         .. versionadded:: 8.0
+443:         """
+444:         return {
+445:             "command": self.command.to_info_dict(self),
+446:             "info_name": self.info_name,
+447:             "allow_extra_args": self.allow_extra_args,
+448:             "allow_interspersed_args": self.allow_interspersed_args,
+449:             "ignore_unknown_options": self.ignore_unknown_options,
+450:             "auto_envvar_prefix": self.auto_envvar_prefix,
+451:         }
+452: 
+453:     def __enter__(self) -> "Context":
+454:         self._depth += 1
+455:         push_context(self)
+456:         return self
+457: 
+458:     def __exit__(
+459:         self,
+460:         exc_type: t.Optional[t.Type[BaseException]],
+461:         exc_value: t.Optional[BaseException],
+462:         tb: t.Optional[TracebackType],
+463:     ) -> None:
+464:         self._depth -= 1
+465:         if self._depth == 0:
+466:             self.close()
+467:         pop_context()
+468: 
+469:     @contextmanager
+470:     def scope(self, cleanup: bool = True) -> t.Iterator["Context"]:
+471:         """This helper method can be used with the context object to promote
+472:         it to the current thread local (see :func:`get_current_context`).
+473:         The default behavior of this is to invoke the cleanup functions which
+474:         can be disabled by setting `cleanup` to `False`.  The cleanup
+475:         functions are typically used for things such as closing file handles.
+476: 
+477:         If the cleanup is intended the context object can also be directly
+478:         used as a context manager.
+479: 
+480:         Example usage::
+481: 
+482:             with ctx.scope():
+483:                 assert get_current_context() is ctx
+484: 
+485:         This is equivalent::
+486: 
+487:             with ctx:
+488:                 assert get_current_context() is ctx
+489: 
+490:         .. versionadded:: 5.0
+491: 
+492:         :param cleanup: controls if the cleanup functions should be run or
+493:                         not.  The default is to run these functions.  In
+494:                         some situations the context only wants to be
+495:                         temporarily pushed in which case this can be disabled.
+496:                         Nested pushes automatically defer the cleanup.
+497:         """
+498:         if not cleanup:
+499:             self._depth += 1
+500:         try:
+501:             with self as rv:
+502:                 yield rv
+503:         finally:
+504:             if not cleanup:
+505:                 self._depth -= 1
+506: 
+507:     @property
+508:     def meta(self) -> t.Dict[str, t.Any]:
+509:         """This is a dictionary which is shared with all the contexts
+510:         that are nested.  It exists so that click utilities can store some
+511:         state here if they need to.  It is however the responsibility of
+512:         that code to manage this dictionary well.
+513: 
+514:         The keys are supposed to be unique dotted strings.  For instance
+515:         module paths are a good choice for it.  What is stored in there is
+516:         irrelevant for the operation of click.  However what is important is
+517:         that code that places data here adheres to the general semantics of
+518:         the system.
+519: 
+520:         Example usage::
+521: 
+522:             LANG_KEY = f'{__name__}.lang'
+523: 
+524:             def set_language(value):
+525:                 ctx = get_current_context()
+526:                 ctx.meta[LANG_KEY] = value
+527: 
+528:             def get_language():
+529:                 return get_current_context().meta.get(LANG_KEY, 'en_US')
+530: 
+531:         .. versionadded:: 5.0
+532:         """
+533:         return self._meta
+534: 
+535:     def make_formatter(self) -> HelpFormatter:
+536:         """Creates the :class:`~click.HelpFormatter` for the help and
+537:         usage output.
+538: 
+539:         To quickly customize the formatter class used without overriding
+540:         this method, set the :attr:`formatter_class` attribute.
+541: 
+542:         .. versionchanged:: 8.0
+543:             Added the :attr:`formatter_class` attribute.
+544:         """
+545:         return self.formatter_class(
+546:             width=self.terminal_width, max_width=self.max_content_width
+547:         )
+548: 
+549:     def with_resource(self, context_manager: t.ContextManager[V]) -> V:
+550:         """Register a resource as if it were used in a ``with``
+551:         statement. The resource will be cleaned up when the context is
+552:         popped.
+553: 
+554:         Uses :meth:`contextlib.ExitStack.enter_context`. It calls the
+555:         resource's ``__enter__()`` method and returns the result. When
+556:         the context is popped, it closes the stack, which calls the
+557:         resource's ``__exit__()`` method.
+558: 
+559:         To register a cleanup function for something that isn't a
+560:         context manager, use :meth:`call_on_close`. Or use something
+561:         from :mod:`contextlib` to turn it into a context manager first.
+562: 
+563:         .. code-block:: python
+564: 
+565:             @click.group()
+566:             @click.option("--name")
+567:             @click.pass_context
+568:             def cli(ctx):
+569:                 ctx.obj = ctx.with_resource(connect_db(name))
+570: 
+571:         :param context_manager: The context manager to enter.
+572:         :return: Whatever ``context_manager.__enter__()`` returns.
+573: 
+574:         .. versionadded:: 8.0
+575:         """
+576:         return self._exit_stack.enter_context(context_manager)
+577: 
+578:     def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
+579:         """Register a function to be called when the context tears down.
+580: 
+581:         This can be used to close resources opened during the script
+582:         execution. Resources that support Python's context manager
+583:         protocol which would be used in a ``with`` statement should be
+584:         registered with :meth:`with_resource` instead.
+585: 
+586:         :param f: The function to execute on teardown.
+587:         """
+588:         return self._exit_stack.callback(f)
+589: 
+590:     def close(self) -> None:
+591:         """Invoke all close callbacks registered with
+592:         :meth:`call_on_close`, and exit all context managers entered
+593:         with :meth:`with_resource`.
+594:         """
+595:         self._exit_stack.close()
+596:         # In case the context is reused, create a new exit stack.
+597:         self._exit_stack = ExitStack()
+598: 
+599:     @property
+600:     def command_path(self) -> str:
+601:         """The computed command path.  This is used for the ``usage``
+602:         information on the help page.  It's automatically created by
+603:         combining the info names of the chain of contexts to the root.
+604:         """
+605:         rv = ""
+606:         if self.info_name is not None:
+607:             rv = self.info_name
+608:         if self.parent is not None:
+609:             parent_command_path = [self.parent.command_path]
+610: 
+611:             if isinstance(self.parent.command, Command):
+612:                 for param in self.parent.command.get_params(self):
+613:                     parent_command_path.extend(param.get_usage_pieces(self))
+614: 
+615:             rv = f"{' '.join(parent_command_path)} {rv}"
+616:         return rv.lstrip()
+617: 
+618:     def find_root(self) -> "Context":
+619:         """Finds the outermost context."""
+620:         node = self
+621:         while node.parent is not None:
+622:             node = node.parent
+623:         return node
+624: 
+625:     def find_object(self, object_type: t.Type[V]) -> t.Optional[V]:
+626:         """Finds the closest object of a given type."""
+627:         node: t.Optional["Context"] = self
+628: 
+629:         while node is not None:
+630:             if isinstance(node.obj, object_type):
+631:                 return node.obj
+632: 
+633:             node = node.parent
+634: 
+635:         return None
+636: 
+637:     def ensure_object(self, object_type: t.Type[V]) -> V:
+638:         """Like :meth:`find_object` but sets the innermost object to a
+639:         new instance of `object_type` if it does not exist.
+640:         """
+641:         rv = self.find_object(object_type)
+642:         if rv is None:
+643:             self.obj = rv = object_type()
+644:         return rv
+645: 
+646:     @t.overload
+647:     def lookup_default(
+648:         self, name: str, call: "te.Literal[True]" = True
+649:     ) -> t.Optional[t.Any]:
+650:         ...
+651: 
+652:     @t.overload
+653:     def lookup_default(
+654:         self, name: str, call: "te.Literal[False]" = ...
+655:     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:
+656:         ...
+657: 
+658:     def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+659:         """Get the default for a parameter from :attr:`default_map`.
+660: 
+661:         :param name: Name of the parameter.
+662:         :param call: If the default is a callable, call it. Disable to
+663:             return the callable instead.
+664: 
+665:         .. versionchanged:: 8.0
+666:             Added the ``call`` parameter.
+667:         """
+668:         if self.default_map is not None:
+669:             value = self.default_map.get(name)
+670: 
+671:             if call and callable(value):
+672:                 return value()
+673: 
+674:             return value
+675: 
+676:         return None
+677: 
+678:     def fail(self, message: str) -> "te.NoReturn":
+679:         """Aborts the execution of the program with a specific error
+680:         message.
+681: 
+682:         :param message: the error message to fail with.
+683:         """
+684:         raise UsageError(message, self)
+685: 
+686:     def abort(self) -> "te.NoReturn":
+687:         """Aborts the script."""
+688:         raise Abort()
+689: 
+690:     def exit(self, code: int = 0) -> "te.NoReturn":
+691:         """Exits the application with a given exit code."""
+692:         raise Exit(code)
+693: 
+694:     def get_usage(self) -> str:
+695:         """Helper method to get formatted usage string for the current
+696:         context and command.
+697:         """
+698:         return self.command.get_usage(self)
+699: 
+700:     def get_help(self) -> str:
+701:         """Helper method to get formatted help page for the current
+702:         context and command.
+703:         """
+704:         return self.command.get_help(self)
+705: 
+706:     def _make_sub_context(self, command: "Command") -> "Context":
+707:         """Create a new context of the same type as this context, but
+708:         for a new command.
+709: 
+710:         :meta private:
+711:         """
+712:         return type(self)(command, info_name=command.name, parent=self)
+713: 
+714:     @t.overload
+715:     def invoke(
+716:         __self,  # noqa: B902
+717:         __callback: "t.Callable[..., V]",
+718:         *args: t.Any,
+719:         **kwargs: t.Any,
+720:     ) -> V:
+721:         ...
+722: 
+723:     @t.overload
+724:     def invoke(
+725:         __self,  # noqa: B902
+726:         __callback: "Command",
+727:         *args: t.Any,
+728:         **kwargs: t.Any,
+729:     ) -> t.Any:
+730:         ...
+731: 
+732:     def invoke(
+733:         __self,  # noqa: B902
+734:         __callback: t.Union["Command", "t.Callable[..., V]"],
+735:         *args: t.Any,
+736:         **kwargs: t.Any,
+737:     ) -> t.Union[t.Any, V]:
+738:         """Invokes a command callback in exactly the way it expects.  There
+739:         are two ways to invoke this method:
+740: 
+741:         1.  the first argument can be a callback and all other arguments and
+742:             keyword arguments are forwarded directly to the function.
+743:         2.  the first argument is a click command object.  In that case all
+744:             arguments are forwarded as well but proper click parameters
+745:             (options and click arguments) must be keyword arguments and Click
+746:             will fill in defaults.
+747: 
+748:         Note that before Click 3.2 keyword arguments were not properly filled
+749:         in against the intention of this code and no context was created.  For
+750:         more information about this change and why it was done in a bugfix
+751:         release see :ref:`upgrade-to-3.2`.
+752: 
+753:         .. versionchanged:: 8.0
+754:             All ``kwargs`` are tracked in :attr:`params` so they will be
+755:             passed if :meth:`forward` is called at multiple levels.
+756:         """
+757:         if isinstance(__callback, Command):
+758:             other_cmd = __callback
+759: 
+760:             if other_cmd.callback is None:
+761:                 raise TypeError(
+762:                     "The given command does not have a callback that can be invoked."
+763:                 )
+764:             else:
+765:                 __callback = t.cast("t.Callable[..., V]", other_cmd.callback)
+766: 
+767:             ctx = __self._make_sub_context(other_cmd)
+768: 
+769:             for param in other_cmd.params:
+770:                 if param.name not in kwargs and param.expose_value:
+771:                     kwargs[param.name] = param.type_cast_value(  # type: ignore
+772:                         ctx, param.get_default(ctx)
+773:                     )
+774: 
+775:             # Track all kwargs as params, so that forward() will pass
+776:             # them on in subsequent calls.
+777:             ctx.params.update(kwargs)
+778:         else:
+779:             ctx = __self
+780: 
+781:         with augment_usage_errors(__self):
+782:             with ctx:
+783:                 return __callback(*args, **kwargs)
+784: 
+785:     def forward(
+786:         __self, __cmd: "Command", *args: t.Any, **kwargs: t.Any  # noqa: B902
+787:     ) -> t.Any:
+788:         """Similar to :meth:`invoke` but fills in default keyword
+789:         arguments from the current context if the other command expects
+790:         it.  This cannot invoke callbacks directly, only other commands.
+791: 
+792:         .. versionchanged:: 8.0
+793:             All ``kwargs`` are tracked in :attr:`params` so they will be
+794:             passed if ``forward`` is called at multiple levels.
+795:         """
+796:         # Can only forward to other commands, not direct callbacks.
+797:         if not isinstance(__cmd, Command):
+798:             raise TypeError("Callback is not a command.")
+799: 
+800:         for param in __self.params:
+801:             if param not in kwargs:
+802:                 kwargs[param] = __self.params[param]
+803: 
+804:         return __self.invoke(__cmd, *args, **kwargs)
+805: 
+806:     def set_parameter_source(self, name: str, source: ParameterSource) -> None:
+807:         """Set the source of a parameter. This indicates the location
+808:         from which the value of the parameter was obtained.
+809: 
+810:         :param name: The name of the parameter.
+811:         :param source: A member of :class:`~click.core.ParameterSource`.
+812:         """
+813:         self._parameter_source[name] = source
+814: 
+815:     def get_parameter_source(self, name: str) -> t.Optional[ParameterSource]:
+816:         """Get the source of a parameter. This indicates the location
+817:         from which the value of the parameter was obtained.
+818: 
+819:         This can be useful for determining when a user specified a value
+820:         on the command line that is the same as the default value. It
+821:         will be :attr:`~click.core.ParameterSource.DEFAULT` only if the
+822:         value was actually taken from the default.
+823: 
+824:         :param name: The name of the parameter.
+825:         :rtype: ParameterSource
+826: 
+827:         .. versionchanged:: 8.0
+828:             Returns ``None`` if the parameter was not provided from any
+829:             source.
+830:         """
+831:         return self._parameter_source.get(name)
+832: 
+833: 
+834: class BaseCommand:
+835:     """The base command implements the minimal API contract of commands.
+836:     Most code will never use this as it does not implement a lot of useful
+837:     functionality but it can act as the direct subclass of alternative
+838:     parsing methods that do not depend on the Click parser.
+839: 
+840:     For instance, this can be used to bridge Click and other systems like
+841:     argparse or docopt.
+842: 
+843:     Because base commands do not implement a lot of the API that other
+844:     parts of Click take for granted, they are not supported for all
+845:     operations.  For instance, they cannot be used with the decorators
+846:     usually and they have no built-in callback system.
+847: 
+848:     .. versionchanged:: 2.0
+849:        Added the `context_settings` parameter.
+850: 
+851:     :param name: the name of the command to use unless a group overrides it.
+852:     :param context_settings: an optional dictionary with defaults that are
+853:                              passed to the context object.
+854:     """
+855: 
+856:     #: The context class to create with :meth:`make_context`.
+857:     #:
+858:     #: .. versionadded:: 8.0
+859:     context_class: t.Type[Context] = Context
+860:     #: the default for the :attr:`Context.allow_extra_args` flag.
+861:     allow_extra_args = False
+862:     #: the default for the :attr:`Context.allow_interspersed_args` flag.
+863:     allow_interspersed_args = True
+864:     #: the default for the :attr:`Context.ignore_unknown_options` flag.
+865:     ignore_unknown_options = False
+866: 
+867:     def __init__(
+868:         self,
+869:         name: t.Optional[str],
+870:         context_settings: t.Optional[t.MutableMapping[str, t.Any]] = None,
+871:     ) -> None:
+872:         #: the name the command thinks it has.  Upon registering a command
+873:         #: on a :class:`Group` the group will default the command name
+874:         #: with this information.  You should instead use the
+875:         #: :class:`Context`\'s :attr:`~Context.info_name` attribute.
+876:         self.name = name
+877: 
+878:         if context_settings is None:
+879:             context_settings = {}
+880: 
+881:         #: an optional dictionary with defaults passed to the context.
+882:         self.context_settings: t.MutableMapping[str, t.Any] = context_settings
+883: 
+884:     def to_info_dict(self, ctx: Context) -> t.Dict[str, t.Any]:
+885:         """Gather information that could be useful for a tool generating
+886:         user-facing documentation. This traverses the entire structure
+887:         below this command.
+888: 
+889:         Use :meth:`click.Context.to_info_dict` to traverse the entire
+890:         CLI structure.
+891: 
+892:         :param ctx: A :class:`Context` representing this command.
+893: 
+894:         .. versionadded:: 8.0
+895:         """
+896:         return {"name": self.name}
+897: 
+898:     def __repr__(self) -> str:
+899:         return f"<{self.__class__.__name__} {self.name}>"
+900: 
+901:     def get_usage(self, ctx: Context) -> str:
+902:         raise NotImplementedError("Base commands cannot get usage")
+903: 
+904:     def get_help(self, ctx: Context) -> str:
+905:         raise NotImplementedError("Base commands cannot get help")
+906: 
+907:     def make_context(
+908:         self,
+909:         info_name: t.Optional[str],
+910:         args: t.List[str],
+911:         parent: t.Optional[Context] = None,
+912:         **extra: t.Any,
+913:     ) -> Context:
+914:         """This function when given an info name and arguments will kick
+915:         off the parsing and create a new :class:`Context`.  It does not
+916:         invoke the actual command callback though.
+917: 
+918:         To quickly customize the context class used without overriding
+919:         this method, set the :attr:`context_class` attribute.
+920: 
+921:         :param info_name: the info name for this invocation.  Generally this
+```
+
+## Required Output Format
+Return ONLY one or more `SEARCH/REPLACE` blocks modifying the target file(s) under `src/click/`.
+Each `SEARCH` block MUST match exact existing verbatim lines (including exact indentation) from the target file above:
+
+### File: src/click/core.py
+<<<<<<< SEARCH
+exact existing lines from target file
+=======
+updated replacement lines
+>>>>>>> REPLACE
+
+Constraints:
+- Do NOT return line numbers inside SEARCH or REPLACE blocks.
+- Maintain existing backward compatibility and indentation.
+- Never omit required edge cases or type signatures from the specification.

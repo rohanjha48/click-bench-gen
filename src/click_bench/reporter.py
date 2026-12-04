@@ -126,7 +126,7 @@ class MetricsAggregator:
                 "kill_rate_pct": round(rate, 1),
             }
 
-        # Model Benchmark Aggregations
+        # Model Benchmark Aggregations (pass@1 over primary seed, pass@3 over all seeds, API errors excluded from denominators)
         models_data: Dict[str, Dict[str, Any]] = {}
         arch_model_matrix: Dict[str, Dict[str, Dict[str, int]]] = {}
         tier_model_matrix: Dict[str, Dict[str, Dict[str, int]]] = {}
@@ -145,10 +145,9 @@ class MetricsAggregator:
                     "total_latency": 0.0,
                     "total_tokens": 0,
                     "error_details": [],
+                    "tasks": {},
                 }
             models_data[m]["total_evals"] += 1
-            if b.pass_at_1:
-                models_data[m]["passed"] += 1
             gen_patch = b.generated_patch or ""
             err_text = b.error_message or ""
             is_api_err = (
@@ -162,14 +161,33 @@ class MetricsAggregator:
                 or "API call error" in err_text
                 or "DEADLINE_EXCEEDED" in err_text
             )
+            t_bucket = models_data[m]["tasks"].setdefault(
+                b.task_id,
+                {
+                    "archetype": b.archetype.value,
+                    "difficulty": b.difficulty.value,
+                    "attempts": [],
+                },
+            )
+            t_bucket["attempts"].append(
+                {
+                    "seed": int(getattr(b, "attempt_seed", 42) or 42),
+                    "passed": bool(b.pass_at_1) and not is_api_err,
+                    "api_error": is_api_err,
+                }
+            )
+
             if is_api_err:
                 models_data[m]["api_errors"] += 1
                 full_err = gen_patch.strip() or (b.error_message or "API call error")
                 models_data[m]["error_details"].append({
                     "task_id": b.task_id,
+                    "seed": int(getattr(b, "attempt_seed", 42) or 42),
                     "error_message": full_err,
                 })
             else:
+                if b.pass_at_1:
+                    models_data[m]["passed"] += 1
                 models_data[m]["valid_patch_runs"] += 1
                 if b.regression_free:
                     models_data[m]["valid_regr_free"] += 1
@@ -180,48 +198,83 @@ class MetricsAggregator:
                 if not b.pass_at_1 and b.error_message:
                     models_data[m]["error_details"].append({
                         "task_id": b.task_id,
+                        "seed": int(getattr(b, "attempt_seed", 42) or 42),
                         "error_message": b.error_message,
                     })
             models_data[m]["total_latency"] += b.execution_time_seconds
             models_data[m]["total_tokens"] += b.tokens_used
 
-            # Archetype Matrix
-            arch_key = b.archetype.value
-            if arch_key not in arch_model_matrix:
-                arch_model_matrix[arch_key] = {}
-            if m not in arch_model_matrix[arch_key]:
-                arch_model_matrix[arch_key][m] = {"passed": 0, "total": 0}
-            arch_model_matrix[arch_key][m]["total"] += 1
-            if b.pass_at_1:
-                arch_model_matrix[arch_key][m]["passed"] += 1
-
-            # Tier Matrix
-            tier_key = b.difficulty.value
-            if tier_key not in tier_model_matrix:
-                tier_model_matrix[tier_key] = {}
-            if m not in tier_model_matrix[tier_key]:
-                tier_model_matrix[tier_key][m] = {"passed": 0, "total": 0}
-            tier_model_matrix[tier_key][m]["total"] += 1
-            if b.pass_at_1:
-                tier_model_matrix[tier_key][m]["passed"] += 1
-
-        # Model Summaries
+        # Model Summaries (drop dead models where 100% of runs failed with API errors)
         ev_models_root = self.config.project_root / "evidence" / "models"
+        bench_runs_root = self.config.project_root / "artifacts" / "benchmark_runs"
         model_summaries: Dict[str, Any] = {}
+        dropped_models: List[str] = []
+        arch_pass3_matrix: Dict[str, Dict[str, Optional[float]]] = {}
+        tier_pass3_matrix: Dict[str, Dict[str, Optional[float]]] = {}
+
         for m, stats in models_data.items():
             tot = stats["total_evals"]
             api_errs = stats["api_errors"]
             valid_runs = stats["valid_patch_runs"]
             clean_id = m.split(":", 1)[-1] if ":" in m else m
-            run_date = ""
-            m_ev_dir = ev_models_root / clean_id
-            if m_ev_dir.is_dir():
-                res_files = sorted(m_ev_dir.rglob("result.json"))
-                if res_files:
-                    mtime = max(p.stat().st_mtime for p in res_files)
-                    run_date = datetime.datetime.fromtimestamp(mtime, tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            if valid_runs == 0 and tot > 0:
+                dropped_models.append(m)
+                continue
 
-            pass_rate = round((stats["passed"] / tot) * 100.0, 1) if tot else 0.0
+            run_date = ""
+            slug = m.replace(":", "_").replace("/", "_")
+            for search_dir in (bench_runs_root / slug, ev_models_root / clean_id):
+                if search_dir.is_dir():
+                    res_files = sorted(search_dir.rglob("result.json"))
+                    if res_files:
+                        mtime = max(p.stat().st_mtime for p in res_files)
+                        run_date = datetime.datetime.fromtimestamp(mtime, tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                        break
+
+            # Per-task primary pass@1 and multi-seed pass@3 (excluding API errors from denominators)
+            primary_valid = 0
+            primary_passed = 0
+            pass3_valid = 0
+            pass3_passed = 0
+            per_arch: Dict[str, Dict[str, int]] = {}
+            per_tier: Dict[str, Dict[str, int]] = {}
+
+            for tid, tinfo in stats["tasks"].items():
+                attempts = sorted(tinfo["attempts"], key=lambda a: a["seed"])
+                arch_k = tinfo["archetype"]
+                tier_k = tinfo["difficulty"]
+                per_arch.setdefault(arch_k, {"p1_pass": 0, "p1_den": 0, "p3_pass": 0, "p3_den": 0})
+                per_tier.setdefault(tier_k, {"p1_pass": 0, "p1_den": 0, "p3_pass": 0, "p3_den": 0})
+
+                non_err_attempts = [a for a in attempts if not a["api_error"]]
+                primary = attempts[0]
+                if not primary["api_error"]:
+                    primary_valid += 1
+                    per_arch[arch_k]["p1_den"] += 1
+                    per_tier[tier_k]["p1_den"] += 1
+                    if primary["passed"]:
+                        primary_passed += 1
+                        per_arch[arch_k]["p1_pass"] += 1
+                        per_tier[tier_k]["p1_pass"] += 1
+
+                if non_err_attempts:
+                    pass3_valid += 1
+                    per_arch[arch_k]["p3_den"] += 1
+                    per_tier[tier_k]["p3_den"] += 1
+                    if any(a["passed"] for a in non_err_attempts):
+                        pass3_passed += 1
+                        per_arch[arch_k]["p3_pass"] += 1
+                        per_tier[tier_k]["p3_pass"] += 1
+
+            for a_k, ac in per_arch.items():
+                arch_model_matrix.setdefault(a_k, {})[m] = {"passed": ac["p1_pass"], "total": ac["p1_den"]}
+                arch_pass3_matrix.setdefault(a_k, {})[m] = round((ac["p3_pass"] / ac["p3_den"]) * 100.0, 1) if ac["p3_den"] > 0 else None
+            for t_k, tc in per_tier.items():
+                tier_model_matrix.setdefault(t_k, {})[m] = {"passed": tc["p1_pass"], "total": tc["p1_den"]}
+                tier_pass3_matrix.setdefault(t_k, {})[m] = round((tc["p3_pass"] / tc["p3_den"]) * 100.0, 1) if tc["p3_den"] > 0 else None
+
+            pass_rate = round((primary_passed / primary_valid) * 100.0, 1) if primary_valid > 0 else None
+            pass3_rate = round((pass3_passed / pass3_valid) * 100.0, 1) if pass3_valid > 0 else None
             regr_free_pct = round((stats["valid_regr_free"] / valid_runs) * 100.0, 1) if valid_runs > 0 else None
             regr_break_pct = round((stats["regressions"] / valid_runs) * 100.0, 1) if valid_runs > 0 else None
             syntax_valid_pct = round((stats["valid_syntax_ok"] / valid_runs) * 100.0, 1) if valid_runs > 0 else None
@@ -230,8 +283,11 @@ class MetricsAggregator:
                 "model_id": clean_id,
                 "run_date": run_date,
                 "num_runs": tot,
-                "passed_count": stats["passed"],
+                "task_count": len(stats["tasks"]),
+                "passed_count": primary_passed,
+                "pass_at_3_count": pass3_passed,
                 "pass_at_1_rate": pass_rate,
+                "pass_at_3_rate": pass3_rate,
                 "api_error_count": api_errs,
                 "api_error_flagged": api_errs > 0,
                 "status_badge": f"API ERROR ({api_errs}/{tot})" if api_errs > 0 else "OK",
@@ -243,6 +299,7 @@ class MetricsAggregator:
                 "total_tokens": stats["total_tokens"],
                 "eval_count": tot,
                 "pass_at_1_pct": pass_rate,
+                "pass_at_3_pct": pass3_rate,
                 "regression_free_pct": regr_free_pct,
                 "regression_break_rate_pct": regr_break_pct,
                 "syntax_valid_pct": syntax_valid_pct,
@@ -251,24 +308,23 @@ class MetricsAggregator:
             }
 
         # Formatted matrices
-        formatted_arch_matrix: Dict[str, Dict[str, float]] = {}
+        formatted_arch_matrix: Dict[str, Dict[str, Optional[float]]] = {}
         for a_k, m_dict in arch_model_matrix.items():
             formatted_arch_matrix[a_k] = {}
             for m_k, counts in m_dict.items():
-                pct = (counts["passed"] / counts["total"] * 100.0) if counts["total"] else 0.0
-                formatted_arch_matrix[a_k][m_k] = round(pct, 1)
+                formatted_arch_matrix[a_k][m_k] = round((counts["passed"] / counts["total"] * 100.0), 1) if counts["total"] else None
 
-        formatted_tier_matrix: Dict[str, Dict[str, float]] = {}
+        formatted_tier_matrix: Dict[str, Dict[str, Optional[float]]] = {}
         for t_k, m_dict in tier_model_matrix.items():
             formatted_tier_matrix[t_k] = {}
             for m_k, counts in m_dict.items():
-                pct = (counts["passed"] / counts["total"] * 100.0) if counts["total"] else 0.0
-                formatted_tier_matrix[t_k][m_k] = round(pct, 1)
+                formatted_tier_matrix[t_k][m_k] = round((counts["passed"] / counts["total"] * 100.0), 1) if counts["total"] else None
 
         return {
             "metadata": {
                 "pinned_commit": self.config.pinned_commit,
                 "seed": self.config.seed,
+                "dropped_dead_models": dropped_models,
             },
             "ast_analysis": ast_summary or {},
             "synthesis": {
@@ -295,6 +351,8 @@ class MetricsAggregator:
             "models_benchmark": model_summaries,
             "archetype_pass_matrix": formatted_arch_matrix,
             "difficulty_pass_matrix": formatted_tier_matrix,
+            "archetype_pass3_matrix": arch_pass3_matrix,
+            "difficulty_pass3_matrix": tier_pass3_matrix,
         }
 
 
