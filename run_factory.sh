@@ -8,6 +8,14 @@ PYTHON_BIN="${PYTHON_BIN:-$ROOT_DIR/.venv/bin/python}"
 if [ ! -x "$PYTHON_BIN" ]; then
   PYTHON_BIN="$(command -v python3)"
 fi
+if ! "$PYTHON_BIN" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
+  if command -v python3.12 >/dev/null 2>&1; then
+    PYTHON_BIN="python3.12"
+  else
+    echo "ERROR: Python >=3.12 is required by harbor==0.25.0 (found $("$PYTHON_BIN" --version 2>&1))." >&2
+    exit 1
+  fi
+fi
 HARBOR_BIN="${HARBOR_BIN:-$ROOT_DIR/.venv/bin/harbor}"
 if [ ! -x "$HARBOR_BIN" ]; then
   HARBOR_BIN="$(command -v harbor)"

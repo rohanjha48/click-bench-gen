@@ -7,7 +7,7 @@ name = "click-bench-gen"
 version = "0.1.0"
 description = "Deterministic Feature-Task Synthesis & 3-Gate Verification Pipeline for pallets/click"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "typer==0.29.3",
     "rich==15.0.0",
