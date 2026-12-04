@@ -31,7 +31,11 @@ const state = {
   activeFilePath: "instruction.md",
   activeReplayGate: "nop",
   openErrorModelId: null,
+  replayAbortController: null,
+  replayFastForward: false,
 };
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -354,6 +358,10 @@ function renderTaskExplorer() {
    TAB 2: Task Inspector (File Tree, Diff Viewer, 3-Gate Log Replay)
    ============================================================================ */
 function openProofModal(taskId) {
+  if (state.replayAbortController) {
+    state.replayAbortController.abort();
+    state.replayAbortController = null;
+  }
   state.activeTaskId = taskId;
   state.activeFilePath = "instruction.md";
   const sel = document.getElementById("inspector-task-select");
@@ -434,6 +442,77 @@ function renderTaskInspector() {
   renderDiffSafely(document.getElementById("inspector-mutant-diff"), (full.evidence && full.evidence.mutant_patch) || "");
 
   renderLogReplay();
+}
+
+function appendTerminalLine(terminalContainer, text, className = "replay-line") {
+  const div = el("div", className, text);
+  terminalContainer.appendChild(div);
+  terminalContainer.scrollTop = terminalContainer.scrollHeight;
+}
+
+async function streamLogToTerminal(logText, terminalContainer, delayMs, taskId, signal) {
+  const lines = String(logText || "").split("\n");
+  for (const line of lines) {
+    if ((signal && signal.aborted) || state.activeTaskId !== taskId) {
+      return false;
+    }
+    appendTerminalLine(terminalContainer, line);
+    const effectiveDelay = state.replayFastForward ? 0 : delayMs;
+    if (effectiveDelay > 0) {
+      await sleep(effectiveDelay);
+    } else {
+      await sleep(0);
+    }
+    if ((signal && signal.aborted) || state.activeTaskId !== taskId) {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function runThreeGateReplay(taskId) {
+  const full = state.tasksFullById.get(taskId);
+  const terminalContainer = document.getElementById("inspector-log-viewport");
+  const cmdEl = document.getElementById("replay-harbor-cmd");
+  if (!full || !terminalContainer) return;
+
+  if (state.replayAbortController) {
+    state.replayAbortController.abort();
+  }
+  const controller = new AbortController();
+  state.replayAbortController = controller;
+  const { signal } = controller;
+
+  terminalContainer.replaceChildren();
+  const ev = full.evidence || {};
+  const mb = ev.mutant_breakdown || {};
+  const killed = Number(mb.killed_mutants ?? 0);
+  const total = Number(mb.total_mutants ?? 0);
+  const killPct = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
+
+  if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a nop -k 1`;
+  appendTerminalLine(terminalContainer, "[SYSTEM] Running Harbor Gate 1 (NOP Baseline)...", "replay-line replay-line-sys");
+  const ok1 = await streamLogToTerminal(ev.nop_stdout || "", terminalContainer, 10, taskId, signal);
+  if (!ok1) return;
+  appendTerminalLine(terminalContainer, "[RESULT] Reward: 0.0 (Baseline Fails as Expected)", "replay-line replay-line-res");
+
+  await sleep(state.replayFastForward ? 0 : 120);
+  if (signal.aborted || state.activeTaskId !== taskId) return;
+
+  if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a oracle -k 1`;
+  appendTerminalLine(terminalContainer, "", "replay-line");
+  appendTerminalLine(terminalContainer, "[SYSTEM] Running Harbor Gate 2 (Oracle Solution)...", "replay-line replay-line-sys");
+  const ok2 = await streamLogToTerminal(ev.oracle_stdout || "", terminalContainer, 10, taskId, signal);
+  if (!ok2) return;
+  appendTerminalLine(terminalContainer, "[RESULT] Reward: 1.0 (Solution + Regression Pass)", "replay-line replay-line-res");
+
+  await sleep(state.replayFastForward ? 0 : 120);
+  if (signal.aborted || state.activeTaskId !== taskId) return;
+
+  if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${taskId}/mutant_breakdown.json`;
+  appendTerminalLine(terminalContainer, "", "replay-line");
+  appendTerminalLine(terminalContainer, "[SYSTEM] Running AST Mutation Kill-Check...", "replay-line replay-line-sys");
+  appendTerminalLine(terminalContainer, `[RESULT] ${killed} / ${total} mutants killed (${killPct}%)`, "replay-line replay-line-res");
 }
 
 function renderLogReplay() {
@@ -660,12 +739,34 @@ document.addEventListener("DOMContentLoaded", async () => {
   const selEl = document.getElementById("inspector-task-select");
   if (selEl) {
     selEl.addEventListener("change", () => {
+      if (state.replayAbortController) {
+        state.replayAbortController.abort();
+        state.replayAbortController = null;
+      }
       state.activeTaskId = selEl.value;
       renderTaskInspector();
     });
   }
+  const replay3GateBtn = document.getElementById("btn-replay-3gate");
+  if (replay3GateBtn) {
+    replay3GateBtn.addEventListener("click", () => {
+      runThreeGateReplay(state.activeTaskId);
+    });
+  }
+  const fastFwdBtn = document.getElementById("btn-replay-fast-forward");
+  if (fastFwdBtn) {
+    fastFwdBtn.addEventListener("click", () => {
+      state.replayFastForward = !state.replayFastForward;
+      fastFwdBtn.setAttribute("aria-pressed", String(state.replayFastForward));
+      fastFwdBtn.textContent = state.replayFastForward ? "Fast Forward: On" : "Fast Forward: Off";
+    });
+  }
   document.querySelectorAll(".replay-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (state.replayAbortController) {
+        state.replayAbortController.abort();
+        state.replayAbortController = null;
+      }
       state.activeReplayGate = btn.dataset.gate || "nop";
       renderLogReplay();
     });

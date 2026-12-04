@@ -874,8 +874,7 @@ tr.mutated-operator-line td {
   font-weight: 700;
 }
 
-.tokenized-code-view,
-.log-replay-viewport {
+.tokenized-code-view {
   margin: 0;
   padding: 14px;
   font-family: var(--font-mono);
@@ -887,6 +886,34 @@ tr.mutated-operator-line td {
   color: var(--ink-primary);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.log-replay-viewport {
+  margin: 0;
+  padding: 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-y: auto;
+  max-height: 420px;
+  background: #0F172A;
+  color: #10B981;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.replay-line {
+  min-height: 1.2em;
+}
+
+.replay-line-sys {
+  color: #38BDF8;
+  font-weight: 700;
+}
+
+.replay-line-res {
+  color: #34D399;
+  font-weight: 700;
 }
 
 .tok-kw { color: var(--royal-blue); font-weight: 600; }
