@@ -1,7 +1,17 @@
 #!/bin/bash
 set -u
 mkdir -p /logs/verifier
+if [ -d /logs/artifacts/app/src ]; then
+    cp -a /logs/artifacts/app/src/. /app/src/
+elif [ -d /logs/artifacts/src ]; then
+    cp -a /logs/artifacts/src/. /app/src/
+fi
 cd /app
+if ! python3 -c "import click" >/dev/null 2>&1; then
+    echo "import click failed" >&2
+    echo 0 > /logs/verifier/reward.txt
+    exit 1
+fi
 if ! patch -p1 --batch --no-backup-if-mismatch -i /tests/test.patch; then
     echo 0 > /logs/verifier/reward.txt
     exit 1

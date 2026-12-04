@@ -1,26 +1,44 @@
 --- a/src/click/types.py
 +++ b/src/click/types.py
-@@ -979,6 +979,8 @@
-     def convert(
-         self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
-     ) -> t.Any:
-+        if isinstance(value, (str, bytes)) or not hasattr(value, "__len__"):
-+            self.fail("Value must be a sized sequence for Tuple.", param=param, ctx=ctx)
-         len_type = len(self.types)
-         len_value = len(value)
+@@ -242,14 +242,21 @@
  
-@@ -993,7 +995,13 @@
-                 ctx=ctx,
-             )
+     name = "choice"
  
--        return tuple(ty(x, param, ctx) for ty, x in zip(self.types, value))
-+        out = []
-+        for idx, (ty, x) in enumerate(zip(self.types, value), 1):
-+            try:
-+                out.append(ty(x, param, ctx))
-+            except BadParameter as exc:
-+                raise BadParameter(f"Element {idx}: {exc.format_message()}", ctx=ctx, param=param) from exc
-+        return tuple(out)
+-    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:
++    def __init__(
++        self,
++        choices: t.Sequence[str],
++        case_sensitive: bool = True,
++        prefix_match: bool = False,
++    ) -> None:
+         self.choices = choices
+         self.case_sensitive = case_sensitive
++        self.prefix_match = prefix_match
  
+     def to_info_dict(self) -> t.Dict[str, t.Any]:
+         info_dict = super().to_info_dict()
+         info_dict["choices"] = self.choices
+         info_dict["case_sensitive"] = self.case_sensitive
++        info_dict["prefix_match"] = self.prefix_match
+         return info_dict
  
- def convert_type(ty: t.Optional[t.Any], default: t.Optional[t.Any] = None) -> ParamType:
+     def get_metavar(self, param: "Parameter") -> str:
+@@ -291,6 +298,18 @@
+ 
+         if normed_value in normed_choices:
+             return normed_choices[normed_value]
++
++        if self.prefix_match and isinstance(normed_value, str) and normed_value:
++            matches = [
++                original
++                for key, original in normed_choices.items()
++                if isinstance(key, str) and key.startswith(normed_value)
++            ]
++            if len(matches) == 1:
++                return matches[0]
++            if matches:
++                ambiguous = ', '.join(map(repr, matches))
++                self.fail(f"Ambiguous prefix {value!r}; matches {ambiguous}.", param, ctx)
+ 
+         choices_str = ", ".join(map(repr, self.choices))
+         self.fail(

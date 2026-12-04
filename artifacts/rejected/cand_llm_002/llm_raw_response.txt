@@ -1,0 +1,7 @@
+```json
+{
+  "title": "Add max_len truncation with ellipsis to format_filename",
+  "solution_patch": "--- src/click/utils.py\n+++ src/click/utils.py\n@@ -165,11 +165,15 @@\n     return rv\n \n \n-def format_filename(filename: \"t.Union[str, os.PathLike[str]]\") -> str:\n+def format_filename(filename: \"t.Union[str, os.PathLike[str]]\", max_len: t.Optional[int] = None) -> str:\n     \"\"\"Arbitraryfilename formatting.\"\"\"\n     if isinstance(filename, os.PathLike):\n         filename = os.fspath(filename)\n-    return os.fsdecode(filename)\n+    rv = os.fsdecode(filename)\n+    if max_len is not None and len(rv) > max_len:\n+        if max_len <= 3:\n+            return rv[:max_len]\n+        return rv[: max_len - 3] + \"...\"\n     return rv\n \n \n",
+  "test_patch": "--- tests/test_utils.py\n+++ tests/test_utils.py\n@@ -125,6 +125,13 @@\n     assert format_filename(b\"foo/bar\") == \"foo/bar\"\n     assert format_filename(\"foo/bar\") == \"foo/bar\"\n     assert format_filename(pathlib.Path(\"foo/bar\")) == \"foo/bar\"\n+\n+    # Test max_len truncation\n+    long_name = \"very_long_filename_that_exceeds_limit.txt\"\n+    assert format_filename(long_name, max_len=15) == \"very_long_fi...\"\n+    assert format_filename(long_name, max_len=50) == long_name\n+    assert format_filename(\"abcd\", max_len=3) == \"abc\"\n+    assert format_filename(\"abcd\", max_len=2) == \"ab\"\n \n \n def test_get_app_dir():\n"
+}
+```

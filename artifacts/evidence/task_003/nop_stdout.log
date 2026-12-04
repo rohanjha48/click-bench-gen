@@ -1,22 +1,19 @@
-  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:08 0:00:00
-adhoc • nop
-┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
-┃ Trials ┃ Exceptions ┃  Mean ┃
-┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
-│      1 │          0 │ 0.000 │
-└────────┴────────────┴───────┘
+patching file tests/test_choice_prefix_match.py
+F....................................................................... [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 86%]
+..................................                                       [100%]
+=================================== FAILURES ===================================
+_________________________ test_choice_prefix_collision _________________________
 
-┏━━━━━━━━┳━━━━━━━┓
-┃ Reward ┃ Count ┃
-┡━━━━━━━━╇━━━━━━━┩
-│ 0.0    │     1 │
-└────────┴───────┘
+    def test_choice_prefix_collision():
+        runner = CliRunner()
+    
+        @click.command()
+>       @click.option("--mode", type=click.Choice(["deploy", "describe", "status"], case_sensitive=False, prefix_match=True))
+E       TypeError: Choice.__init__() got an unexpected keyword argument 'prefix_match'
 
-Job Info
-Total runtime: 8s
-Results written to 
-artifacts/harbor_runs/task_003/nop/2026-12-04__05-16-08/result.json
-Inspect results by running `harbor view artifacts/harbor_runs/task_003/nop`
-Share results by running `harbor upload 
-artifacts/harbor_runs/task_003/nop/2026-12-04__05-16-08`
-
+tests/test_choice_prefix_match.py:10: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_choice_prefix_match.py::test_choice_prefix_collision - Type...
+1 failed, 249 passed in 0.14s

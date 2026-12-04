@@ -1,11 +1,15 @@
---- a/src/click/formatting.py
-+++ b/src/click/formatting.py
-@@ -239,7 +239,7 @@
-                 self.write("\n")
-                 self.write(" " * (first_col + self.current_indent))
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -221,11 +221,7 @@
  
--            indent_adj = self.current_indent if self.width < 60 else 0
-+            indent_adj = None
-             text_width = max(self.width - first_col - indent_adj - 2, 10)
-             wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)
-             lines = wrapped_text.splitlines()
+         unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))
+         possibility_str = ", ".join(unique_sorted)
+-        suggest = ngettext(
+-            "Did you mean {possibility}?",
+-            "(Possible options: {possibilities})",
+-            len(unique_sorted),
+-        ).format(possibility=possibility_str, possibilities=possibility_str)
++        suggest = None
+         return f"{self.message} {suggest}"
+ 
+ 

@@ -1,22 +1,23 @@
-  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:06 0:00:00
-adhoc • nop
-┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
-┃ Trials ┃ Exceptions ┃  Mean ┃
-┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
-│      1 │          0 │ 0.000 │
-└────────┴────────────┴───────┘
+patching file tests/test_context_call_on_close_args.py
+F....................................................................... [ 30%]
+........................................................................ [ 61%]
+........................................................................ [ 91%]
+...................                                                      [100%]
+=================================== FAILURES ===================================
+____________________ test_call_on_close_validation_and_args ____________________
 
-┏━━━━━━━━┳━━━━━━━┓
-┃ Reward ┃ Count ┃
-┡━━━━━━━━╇━━━━━━━┩
-│ 0.0    │     1 │
-└────────┴───────┘
+    def test_call_on_close_validation_and_args():
+        closed = []
+    
+        def cleanup(name, *, force=False):
+            closed.append((name, force))
+    
+        ctx = click.Context(click.Command("run"))
+        with ctx:
+>           ret = ctx.call_on_close(cleanup, "db", force=True)
+E           TypeError: Context.call_on_close() got an unexpected keyword argument 'force'
 
-Job Info
-Total runtime: 6s
-Results written to 
-artifacts/harbor_runs/task_014/nop/2026-12-04__05-17-05/result.json
-Inspect results by running `harbor view artifacts/harbor_runs/task_014/nop`
-Share results by running `harbor upload 
-artifacts/harbor_runs/task_014/nop/2026-12-04__05-17-05`
-
+tests/test_context_call_on_close_args.py:13: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_context_call_on_close_args.py::test_call_on_close_validation_and_args
+1 failed, 234 passed in 0.14s

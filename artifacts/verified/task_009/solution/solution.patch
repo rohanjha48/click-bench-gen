@@ -1,16 +1,20 @@
---- a/src/click/core.py
-+++ b/src/click/core.py
-@@ -2434,6 +2434,13 @@
-         .. versionadded:: 8.0
-         """
-         if self._custom_shell_complete is not None:
-+            if ctx.command is not None and hasattr(ctx.command, "get_params"):
-+                for sibling in ctx.command.get_params(ctx):
-+                    if sibling is self or sibling.name is None or sibling.name in ctx.params:
-+                        continue
-+                    s_def = sibling.get_default(ctx)
-+                    if s_def is not None:
-+                        ctx.params[sibling.name] = s_def
-             results = self._custom_shell_complete(ctx, self, incomplete)
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -564,11 +564,12 @@
+     # value differently. Might keep the value joined, return the "="
+     # as a separate item, or return the split name and value. Always
+     # split and discard the "=" to make completion easier.
+-    if incomplete == "=":
+-        incomplete = ""
+-    elif "=" in incomplete and _start_of_option(ctx, incomplete):
+-        name, _, incomplete = incomplete.partition("=")
+-        args.append(name)
++    if "--" not in args:
++        if incomplete == "=":
++            incomplete = ""
++        elif "=" in incomplete and _start_of_option(ctx, incomplete):
++            name, _, incomplete = incomplete.partition("=")
++            args.append(name)
  
-             if results and isinstance(results[0], str):
+     # The "--" marker tells Click to stop treating values as options
+     # even if they start with the option character. If it hasn't been

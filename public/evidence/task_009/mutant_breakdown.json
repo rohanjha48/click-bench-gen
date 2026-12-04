@@ -1,11 +1,53 @@
 {
   "task_id": "task_009",
-  "total_mutants": 13,
-  "killed_mutants": 12,
-  "survived_mutants": 1,
-  "kill_rate": 0.9231,
-  "kill_rate_pct": 92.3,
-  "survived_descriptions": [
-    "Mutated boolean op at line 2437: 'ctx.command is not None and hasattr(ctx.command, 'get_params')' -> 'ctx.command is not None or hasattr(ctx.command, 'get_params')'"
+  "total_mutants": 9,
+  "killed_mutants": 9,
+  "kill_rate": 1.0,
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Inverted conditional at line 567: '--' not in args",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Mutated comparison at line 567: ''--' not in args' -> ''--' in args'",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Inverted conditional at line 568: incomplete == '='",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Mutated comparison at line 568: 'incomplete == '='' -> 'incomplete != '=''",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Mutated assignment at line 569: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "desc": "Inverted conditional at line 570: '=' in incomplete and _start_of_option(ctx, incomplete)",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "desc": "Mutated boolean op at line 570: ''=' in incomplete and _start_of_option(ctx, incomplete)' -> ''=' in incomplete or _start_of_option(ctx, incomplete)'",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "desc": "Mutated comparison at line 570: ''=' in incomplete' -> ''=' not in incomplete'",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "desc": "Mutated assignment at line 571: value set to None",
+      "killed": true
+    }
   ]
 }

@@ -1,9 +1,10 @@
-# Task: Parent-Scope Depth & `resilient_parsing` Isolation in `Context.find_object`
+# Task: Default & Missing-Key Guard in `click.decorators.pass_meta_key`
 
-Extend `Context.find_object` (`src/click/core.py`) with optional `max_depth: t.Optional[int] = None` and `respect_resilient: bool = False` parameters.
+Extend `pass_meta_key` (`src/click/decorators.py`) while preserving `FC` generic decorator typing.
 
 ## Behavioral Contract
-- If `max_depth is not None` and `max_depth < 0`, raise `ValueError`.
-- Walk from `self` upward through `parent`, stopping if `depth > max_depth`.
-- When `respect_resilient=True` and `node.resilient_parsing` is `True`, skip `node` and continue to its parent (isolating completion/resilient contexts from mutating parent state).
-- Return the closest matching `node.obj` of `object_type`, or `None` if not found.
+- Add optional `required: bool = True` and `default: t.Any = None` keyword arguments to `pass_meta_key(key, *, doc_description=None, required=True, default=None)`.
+- When `key` is missing from `ctx.meta`:
+  - If `required=True` (default), raise `RuntimeError` with a clear message naming `key` (instead of a raw `KeyError`).
+  - If `required=False`, pass `default` as the first argument to the wrapped function.
+- When `key` is present in `ctx.meta`, pass `ctx.meta[key]` even if its value is `None` or `False`.

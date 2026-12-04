@@ -1,0 +1,13 @@
+{
+  "task_id": "task_012",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "error_formatting",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 2.410804000001008,
+  "tokens_used": 485,
+  "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 1)",
+  "generated_patch": "diff --git a/src/click/exceptions.py b/src/click/exceptions.py\nindex a5f577ea..349f96ff 100644\n--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -166,6 +166,17 @@ class MissingParameter(BadParameter):\n         if self.message:\n             return self.message\n \n+        message = super().format_message()\n+\n+        if self.param is not None and self.param.envvar is not None:\n+            envvars = self.param.envvar\n+            if isinstance(envvars, str):\n+                envvars = [envvars]\n+            if envvars:\n+                envvar_str = \", \".join(envvars)\n+                message += f\" (or set {envvar_str})\"\n+\n+        return message\n+\n-        return super().format_message()\n \n class NoSuchOption(UsageError):"
+}

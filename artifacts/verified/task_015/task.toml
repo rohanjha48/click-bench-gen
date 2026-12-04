@@ -1,16 +1,18 @@
 schema_version = "1.4"
+artifacts = ["/app/src"]
 
 [metadata]
 task_id = "task_015"
 title = "Group.invoke: result_callback Chain Aggregation & Empty List Guard"
 archetype = "lifecycle_hooks"
 difficulty = "tier_3_hard"
-seed = 1442
+seed = 42
 repo_url = "https://github.com/pallets/click.git"
 base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
 license = "BSD-3-Clause"
 target_files = ["src/click/core.py"]
 target_symbols = ["Group"]
+ast_anchor = "src/click/core.py:Group"
 test_file_path = "tests/test_group_invoke_result_callback.py"
 
 [verifier]

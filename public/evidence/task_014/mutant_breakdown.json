@@ -1,9 +1,18 @@
 {
   "task_id": "task_014",
-  "total_mutants": 13,
-  "killed_mutants": 13,
-  "survived_mutants": 0,
+  "total_mutants": 2,
+  "killed_mutants": 2,
   "kill_rate": 1.0,
-  "kill_rate_pct": 100.0,
-  "survived_descriptions": []
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Inverted conditional at line 590: not callable(f)",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Mutated return statement at line 592: 'return self._exit_stack.callback(f, *args, **kwargs)' -> 'return None'",
+      "killed": true
+    }
+  ]
 }

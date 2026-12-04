@@ -1,0 +1,300 @@
+patching file tests/test_context_call_on_close_args.py
+F....................................................................... [ 30%]
+..................................................F.FF.................. [ 61%]
+............F....F.F.................................................... [ 91%]
+.FF................                                                      [100%]
+=================================== FAILURES ===================================
+____________________ test_call_on_close_validation_and_args ____________________
+
+    def test_call_on_close_validation_and_args():
+        closed = []
+    
+        def cleanup(name, *, force=False):
+            closed.append((name, force))
+    
+        ctx = click.Context(click.Command("run"))
+        with ctx:
+>           ret = ctx.call_on_close(cleanup, "db", force=True)
+
+tests/test_context_call_on_close_args.py:13: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.core.Context object at 0xffff86a12990>
+f = <function test_call_on_close_validation_and_args.<locals>.cleanup at 0xffff8679c040>
+args = ('db',), kwargs = {'force': True}
+
+    def call_on_close(
+        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any
+    ) -> t.Callable[..., t.Any]:
+        """Register a function to be called when the context tears down.
+    
+        This can be used to close resources opened during the script
+        execution. Resources that support Python's context manager
+        protocol which would be used in a ``with`` statement should be
+        registered with :meth:`with_resource` instead.
+    
+        :param f: The function to execute on teardown.
+        """
+        if callable(f):
+>           raise TypeError("call_on_close requires a callable.")
+E           TypeError: call_on_close requires a callable.
+
+src/click/core.py:591: TypeError
+________________________________ test_file_args ________________________________
+
+runner = <click.testing.CliRunner object at 0xffff86958f90>
+
+    def test_file_args(runner):
+        @click.command()
+        @click.argument("input", type=click.File("rb"))
+        @click.argument("output", type=click.File("wb"))
+        def inout(input, output):
+            while True:
+                chunk = input.read(1024)
+                if not chunk:
+                    break
+                output.write(chunk)
+    
+        with runner.isolated_filesystem():
+            result = runner.invoke(inout, ["-", "hello.txt"], input="Hey!")
+            assert result.output == ""
+>           assert result.exit_code == 0
+E           AssertionError: assert 1 == 0
+E            +  where 1 = <Result TypeError('call_on_close requires a callable.')>.exit_code
+
+tests/test_arguments.py:118: AssertionError
+______________________________ test_file_atomics _______________________________
+
+runner = <click.testing.CliRunner object at 0xffff86958450>
+
+    def test_file_atomics(runner):
+        @click.command()
+        @click.argument("output", type=click.File("wb", atomic=True))
+        def inout(output):
+            output.write(b"Foo bar baz\n")
+            output.flush()
+            with open(output.name, "rb") as f:
+                old_content = f.read()
+                assert old_content == b"OLD\n"
+    
+        with runner.isolated_filesystem():
+            with open("foo.txt", "wb") as f:
+                f.write(b"OLD\n")
+>           result = runner.invoke(inout, ["foo.txt"], input="Hey!", catch_exceptions=False)
+
+tests/test_arguments.py:151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/click/testing.py:408: in invoke
+    return_value = cli.main(args=args or (), prog_name=prog_name, **extra)
+src/click/core.py:1081: in main
+    with self.make_context(prog_name, args, **extra) as ctx:
+src/click/core.py:947: in make_context
+    self.parse_args(ctx, args)
+src/click/core.py:1412: in parse_args
+    value, args = param.handle_parse_result(ctx, opts, args)
+src/click/core.py:2404: in handle_parse_result
+    value = self.process_value(ctx, value)
+src/click/core.py:2360: in process_value
+    value = self.type_cast_value(ctx, value)
+src/click/core.py:2348: in type_cast_value
+    return convert(value)
+src/click/core.py:2320: in convert
+    return self.type(value, param=self, ctx=ctx)
+src/click/types.py:83: in __call__
+    return self.convert(value, param, ctx)
+src/click/types.py:720: in convert
+    ctx.call_on_close(lf.close_intelligently)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.core.Context object at 0xffff86789490>
+f = <bound method LazyFile.close_intelligently of <unopened file 'foo.txt' wb>>
+args = (), kwargs = {}
+
+    def call_on_close(
+        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any
+    ) -> t.Callable[..., t.Any]:
+        """Register a function to be called when the context tears down.
+    
+        This can be used to close resources opened during the script
+        execution. Resources that support Python's context manager
+        protocol which would be used in a ``with`` statement should be
+        registered with :meth:`with_resource` instead.
+    
+        :param f: The function to execute on teardown.
+        """
+        if callable(f):
+>           raise TypeError("call_on_close requires a callable.")
+E           TypeError: call_on_close requires a callable.
+
+src/click/core.py:591: TypeError
+_____________________________ test_stdout_default ______________________________
+
+runner = <click.testing.CliRunner object at 0xffff8680d210>
+
+    def test_stdout_default(runner):
+        @click.command()
+        @click.argument("output", type=click.File("w"), default="-")
+        def inout(output):
+            output.write("Foo bar baz\n")
+            output.flush()
+    
+        result = runner.invoke(inout, [])
+>       assert not result.exception
+E       AssertionError: assert not TypeError('call_on_close requires a callable.')
+E        +  where TypeError('call_on_close requires a callable.') = <Result TypeError('call_on_close requires a callable.')>.exception
+
+tests/test_arguments.py:166: AssertionError
+_______________________________ test_multi_enter _______________________________
+
+runner = <click.testing.CliRunner object at 0xffff86726250>
+
+    def test_multi_enter(runner):
+        called = []
+    
+        @click.command()
+        @click.pass_context
+        def cli(ctx):
+            def callback():
+                called.append(True)
+    
+            ctx.call_on_close(callback)
+    
+            with ctx:
+                pass
+            assert not called
+    
+        result = runner.invoke(cli, [])
+>       assert result.exception is None
+E       AssertionError: assert TypeError('call_on_close requires a callable.') is None
+E        +  where TypeError('call_on_close requires a callable.') = <Result TypeError('call_on_close requires a callable.')>.exception
+
+tests/test_context.py:119: AssertionError
+_____________________________ test_context_pushing _____________________________
+
+    def test_context_pushing():
+        rv = []
+    
+        @click.command()
+        def cli():
+            pass
+    
+        ctx = click.Context(cli)
+    
+>       @ctx.call_on_close
+
+tests/test_context.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.core.Context object at 0xffff86946bd0>
+f = <function test_context_pushing.<locals>.test_callback at 0xffff8698fa60>
+args = (), kwargs = {}
+
+    def call_on_close(
+        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any
+    ) -> t.Callable[..., t.Any]:
+        """Register a function to be called when the context tears down.
+    
+        This can be used to close resources opened during the script
+        execution. Resources that support Python's context manager
+        protocol which would be used in a ``with`` statement should be
+        registered with :meth:`with_resource` instead.
+    
+        :param f: The function to execute on teardown.
+        """
+        if callable(f):
+>           raise TypeError("call_on_close requires a callable.")
+E           TypeError: call_on_close requires a callable.
+
+src/click/core.py:591: TypeError
+____________________________ test_close_before_pop _____________________________
+
+runner = <click.testing.CliRunner object at 0xffff86a42790>
+
+    def test_close_before_pop(runner):
+        called = []
+    
+        @click.command()
+        @click.pass_context
+        def cli(ctx):
+            ctx.obj = "test"
+    
+            @ctx.call_on_close
+            def foo():
+                assert click.get_current_context().obj == "test"
+                called.append(True)
+    
+            click.echo("aha!")
+    
+        result = runner.invoke(cli, [])
+>       assert not result.exception
+E       AssertionError: assert not TypeError('call_on_close requires a callable.')
+E        +  where TypeError('call_on_close requires a callable.') = <Result TypeError('call_on_close requires a callable.')>.exception
+
+tests/test_context.py:235: AssertionError
+_______________________________ test_file_option _______________________________
+
+runner = <click.testing.CliRunner object at 0xffff86a50250>
+
+    def test_file_option(runner):
+        @click.command()
+        @click.option("--file", type=click.File("w"))
+        def input(file):
+            file.write("Hello World!\n")
+    
+        @click.command()
+        @click.option("--file", type=click.File("r"))
+        def output(file):
+            click.echo(file.read())
+    
+        with runner.isolated_filesystem():
+            result_in = runner.invoke(input, ["--file=example.txt"])
+            result_out = runner.invoke(output, ["--file=example.txt"])
+    
+>       assert not result_in.exception
+E       AssertionError: assert not TypeError('call_on_close requires a callable.')
+E        +  where TypeError('call_on_close requires a callable.') = <Result TypeError('call_on_close requires a callable.')>.exception
+
+tests/test_basic.py:272: AssertionError
+_____________________________ test_file_lazy_mode ______________________________
+
+runner = <click.testing.CliRunner object at 0xffff8696ff50>
+
+    def test_file_lazy_mode(runner):
+        do_io = False
+    
+        @click.command()
+        @click.option("--file", type=click.File("w"))
+        def input(file):
+            if do_io:
+                file.write("Hello World!\n")
+    
+        @click.command()
+        @click.option("--file", type=click.File("r"))
+        def output(file):
+            pass
+    
+        with runner.isolated_filesystem():
+            os.mkdir("example.txt")
+    
+            do_io = True
+            result_in = runner.invoke(input, ["--file=example.txt"])
+            assert result_in.exit_code == 1
+    
+            do_io = False
+            result_in = runner.invoke(input, ["--file=example.txt"])
+>           assert result_in.exit_code == 0
+E           AssertionError: assert 1 == 0
+E            +  where 1 = <Result TypeError('call_on_close requires a callable.')>.exit_code
+
+tests/test_basic.py:301: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_context_call_on_close_args.py::test_call_on_close_validation_and_args
+FAILED tests/test_arguments.py::test_file_args - AssertionError: assert 1 == 0
+FAILED tests/test_arguments.py::test_file_atomics - TypeError: call_on_close ...
+FAILED tests/test_arguments.py::test_stdout_default - AssertionError: assert ...
+FAILED tests/test_context.py::test_multi_enter - AssertionError: assert TypeE...
+FAILED tests/test_context.py::test_context_pushing - TypeError: call_on_close...
+FAILED tests/test_context.py::test_close_before_pop - AssertionError: assert ...
+FAILED tests/test_basic.py::test_file_option - AssertionError: assert not Typ...
+FAILED tests/test_basic.py::test_file_lazy_mode - AssertionError: assert 1 == 0
+9 failed, 226 passed in 0.21s

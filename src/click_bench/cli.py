@@ -187,6 +187,9 @@ def validate(
     verified_count = sum(1 for v in validations if v.passed_all_gates)
     yield_pct = (verified_count / len(candidates) * 100.0) if candidates else 0.0
     console.print(f"[bold green]Verified {verified_count}/{len(candidates)} tasks ({yield_pct:.1f}% yield) in {cfg.verified_dir}[/bold green]")
+    if verified_count == 0:
+        console.print("[bold red]ERROR: 0 tasks verified across all gates. Failing hard.[/bold red]")
+        raise typer.Exit(code=1)
 
 
 @app.command()
@@ -211,10 +214,8 @@ def benchmark(
         raise typer.Exit(code=1)
 
     eval_models = models or [
-        "claude-3-5-sonnet",
-        "gpt-4o",
-        "gemini-2.5-pro",
-        "gpt-4o-mini",
+        "gemini:gemini-3.5-flash-lite",
+        "gemini:gemini-3.8-flash",
     ]
 
     console.print(f"Evaluating [bold]{len(eval_models)}[/bold] models on [bold]{len(verified_tasks)}[/bold] verified tasks...")
@@ -289,6 +290,22 @@ def report(
     console.print(f"[green]HTML report:     {h_p}[/green]")
 
 
+def _preflight_container_tools() -> None:
+    """Verify Docker daemon and Harbor CLI are reachable before pipeline execution."""
+    import shutil
+    import subprocess
+    docker_bin = shutil.which("docker") or "/Applications/Docker.app/Contents/Resources/bin/docker"
+    d_res = subprocess.run([docker_bin, "info"], capture_output=True, text=True, timeout=15)
+    if d_res.returncode != 0:
+        console.print(f"[bold red]Docker preflight failed:[/bold red] {d_res.stderr.strip()}")
+        raise typer.Exit(code=1)
+    harbor_bin = shutil.which("harbor") or str(Path(sys.executable).parent / "harbor")
+    h_res = subprocess.run([harbor_bin, "--version"], capture_output=True, text=True, timeout=15)
+    if h_res.returncode != 0:
+        console.print(f"[bold red]Harbor preflight failed:[/bold red] {h_res.stderr.strip()}")
+        raise typer.Exit(code=1)
+
+
 @app.command()
 def pipeline(
     count: int = typer.Option(5, "--count", "-n", help="Number of tasks to synthesize across archetypes."),
@@ -304,6 +321,8 @@ def pipeline(
     if count < 1:
         console.print("[red]Task count must be at least 1.[/red]")
         raise typer.Exit(code=1)
+
+    _preflight_container_tools()
 
     console.print(Panel.fit(
         "[bold cyan]click-bench-gen Pipeline[/bold cyan]\n"

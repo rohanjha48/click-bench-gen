@@ -1,0 +1,26 @@
+patching file tests/test_choice_prefix_match.py
+F....................................................................... [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 86%]
+..................................                                       [100%]
+=================================== FAILURES ===================================
+_________________________ test_choice_prefix_collision _________________________
+
+    def test_choice_prefix_collision():
+        runner = CliRunner()
+    
+        @click.command()
+        @click.option("--mode", type=click.Choice(["deploy", "describe", "status"], case_sensitive=False, prefix_match=True))
+        def cli(mode):
+            click.echo(f"mode={mode}")
+    
+>       assert runner.invoke(cli, ["--mode", "s"]).output.strip() == "mode=status"
+E       AssertionError: assert 'mode=None' == 'mode=status'
+E         
+E         - mode=status
+E         + mode=None
+
+tests/test_choice_prefix_match.py:14: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_choice_prefix_match.py::test_choice_prefix_collision - Asse...
+1 failed, 249 passed in 0.14s

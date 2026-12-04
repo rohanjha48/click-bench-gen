@@ -31,6 +31,10 @@ fi
 
 echo "[1/6] Checking pinned dependencies & target_repo..."
 "$PYTHON_BIN" -c "import click_bench, harbor, pydantic, pytest" 2>/dev/null || "$PYTHON_BIN" -m pip install -q -e .
+if [ ! -d "$ROOT_DIR/target_repo/src/click" ]; then
+  git clone --filter=blob:none https://github.com/pallets/click.git "$ROOT_DIR/target_repo"
+  git -C "$ROOT_DIR/target_repo" checkout 874ca2bc1c30d93a4ac6e36a15ed685eafe89097
+fi
 
 echo "[2/6] Running harbor lint across all 15 tasks..."
 "$HARBOR_BIN" lint artifacts/verified/task_*

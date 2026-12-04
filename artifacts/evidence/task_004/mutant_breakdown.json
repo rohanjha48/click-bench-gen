@@ -1,9 +1,38 @@
 {
   "task_id": "task_004",
-  "total_mutants": 21,
-  "killed_mutants": 21,
-  "survived_mutants": 0,
+  "total_mutants": 6,
+  "killed_mutants": 6,
   "kill_rate": 1.0,
-  "kill_rate_pct": 100.0,
-  "survived_descriptions": []
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Flipped boolean constant at line 103: True -> False",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Inverted conditional at line 121: key not in ctx.meta",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Inverted conditional at line 122: required",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Mutated assignment at line 124: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "desc": "Mutated assignment at line 126: value set to None",
+      "killed": true
+    }
+  ]
 }

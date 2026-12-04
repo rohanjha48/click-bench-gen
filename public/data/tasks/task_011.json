@@ -1,43 +1,53 @@
 {
   "task_id": "task_011",
-  "title": "HelpFormatter.write_dl: Narrow Width Multi-Paragraph Wrapping",
+  "title": "NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting",
   "archetype": "error_formatting",
   "difficulty": "tier_2_medium",
   "target_files": [
-    "src/click/formatting.py"
+    "src/click/exceptions.py"
   ],
   "target_symbols": [
-    "HelpFormatter"
+    "NoSuchOption"
   ],
-  "test_file_path": "tests/test_formatting_write_dl_narrow.py",
-  "specification": "# Task: Multi-Paragraph Definition Wrapping in `HelpFormatter.write_dl`\n\nUpdate `HelpFormatter.write_dl` (`src/click/formatting.py`) so narrow terminal widths (`self.width` / `col_max`) wrap multi-paragraph definitions cleanly without overflowing or collapsing blank paragraph separators.\n\n## Behavioral Contract\n- Compute `text_width = max(self.width - first_col - self.current_indent - 2, 10)` so nested indentation is accounted for.\n- When `wrap_text` produces multi-line or multi-paragraph text, preserve paragraph separators and indent wrapped lines consistently.\n- Preserve existing behavior for single-line and empty-second-column rows.\n",
-  "solution_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -239,7 +239,8 @@\n                 self.write(\"\\n\")\n                 self.write(\" \" * (first_col + self.current_indent))\n \n-            text_width = max(self.width - first_col - 2, 10)\n+            indent_adj = self.current_indent if self.width < 60 else 0\n+            text_width = max(self.width - first_col - indent_adj - 2, 10)\n             wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)\n             lines = wrapped_text.splitlines()\n \n",
-  "test_patch": "--- a/tests/test_formatting_write_dl_narrow.py\n+++ b/tests/test_formatting_write_dl_narrow.py\n@@ -0,0 +1,36 @@\n+from click.formatting import HelpFormatter\n+\n+\n+def test_write_dl_narrow_multi_paragraph():\n+    fmt2 = HelpFormatter(indent_increment=4, width=20)\n+    fmt2.indent()\n+    fmt2.write_dl([(\"--opt\", \"12345 12345 12345\")])\n+    assert len(fmt2.getvalue().splitlines()) == 3\n+\n+    fmt3 = HelpFormatter(indent_increment=4, width=28)\n+    fmt3.indent()\n+    fmt3.write_dl([(\"--a\", \"12345678 12345678\")])\n+    assert len(fmt3.getvalue().splitlines()) == 1\n+\n+    fmt4 = HelpFormatter(indent_increment=4, width=60)\n+    fmt4.indent()\n+    fmt4.write_dl([(\"--a\", \"a\" * 25 + \" \" + \"b\" * 25)])\n+    assert len(fmt4.getvalue().splitlines()) == 1\n+\n+    fmt5 = HelpFormatter(indent_increment=4, width=59)\n+    fmt5.indent()\n+    fmt5.write_dl([(\"--a\", \"a\" * 25 + \" \" + \"b\" * 25)])\n+    assert len(fmt5.getvalue().splitlines()) == 2\n+\n+    fmt = HelpFormatter(indent_increment=4, width=44)\n+    fmt.indent()\n+    fmt.write_dl([\n+        (\"--empty\", \"\"),\n+        (\"--opt\", \"First paragraph with enough words to wrap cleanly.\\n\\nSecond paragraph also wraps cleanly.\"),\n+    ])\n+    out = fmt.getvalue()\n+    lines = out.splitlines()\n+    assert len(lines) >= 4\n+    assert lines[-1].startswith(\" \" * 13)\n+    for ln in lines:\n+        assert len(ln) <= 44\n",
-  "mutant_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -239,7 +239,7 @@\n                 self.write(\"\\n\")\n                 self.write(\" \" * (first_col + self.current_indent))\n \n-            indent_adj = self.current_indent if self.width < 60 else 0\n+            indent_adj = None\n             text_width = max(self.width - first_col - indent_adj - 2, 10)\n             wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)\n             lines = wrapped_text.splitlines()\n",
+  "test_file_path": "tests/test_no_such_option_sorting.py",
+  "specification": "# Task: Deterministic Case-Insensitive Sorting & Deduplication in `NoSuchOption.format_message`\n\nUpdate `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- When `self.possibilities` is non-empty:\n  - Deduplicate possibilities while preserving deterministic ordering.\n  - Sort possibilities using `(p.lower(), p)` so mixed-case options (e.g., `--Alpha` and `--beta`) are ordered case-insensitively and deterministically.\n  - Format singular (`\"Did you mean ...?\"`) vs plural (`\"(Possible options: ...)\"`) using the deduplicated count.\n",
+  "solution_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -219,11 +219,12 @@\n         if not self.possibilities:\n             return self.message\n \n-        possibility_str = \", \".join(sorted(self.possibilities))\n+        unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n+        possibility_str = \", \".join(unique_sorted)\n         suggest = ngettext(\n             \"Did you mean {possibility}?\",\n             \"(Possible options: {possibilities})\",\n-            len(self.possibilities),\n+            len(unique_sorted),\n         ).format(possibility=possibility_str, possibilities=possibility_str)\n         return f\"{self.message} {suggest}\"\n \n",
+  "test_patch": "--- a/tests/test_no_such_option_sorting.py\n+++ b/tests/test_no_such_option_sorting.py\n@@ -0,0 +1,13 @@\n+from click.exceptions import NoSuchOption\n+\n+\n+def test_no_such_option_case_insensitive_dedupe():\n+    plain = NoSuchOption(\"--foo\")\n+    assert plain.format_message() == \"No such option: --foo\"\n+\n+    dup = NoSuchOption(\"--foo\", possibilities=[\"--for\", \"--for\"])\n+    assert \"Did you mean --for?\" in dup.format_message()\n+\n+    mixed = NoSuchOption(\"--v\", possibilities=[\"--zeta\", \"--Beta\", \"--alpha\"])\n+    msg = mixed.format_message()\n+    assert \"(Possible options: --alpha, --Beta, --zeta)\" in msg\n",
+  "mutant_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -221,11 +221,7 @@\n \n         unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n         possibility_str = \", \".join(unique_sorted)\n-        suggest = ngettext(\n-            \"Did you mean {possibility}?\",\n-            \"(Possible options: {possibilities})\",\n-            len(unique_sorted),\n-        ).format(possibility=possibility_str, possibilities=possibility_str)\n+        suggest = None\n         return f\"{self.message} {suggest}\"\n \n \n",
   "validation_record": {
     "task_id": "task_011",
     "archetype": "error_formatting",
     "difficulty": "tier_2_medium",
     "passed_all_gates": true,
-    "harbor_nop_reward": 0.0,
-    "harbor_oracle_reward": 1.0,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": 0.0,
-    "reward_drop": 1.0,
-    "nop_job_dir": "artifacts/harbor_runs/task_011/nop/2026-12-04__05-16-47/task_011__Aupgc6k",
-    "oracle_job_dir": "artifacts/harbor_runs/task_011/oracle/2026-12-04__05-16-56/task_011__Z4RMUff",
-    "nop_log_path": "artifacts/harbor_runs/task_011/nop_stdout.log",
-    "oracle_log_path": "artifacts/harbor_runs/task_011/oracle_stdout.log",
-    "executed_at": "2026-12-03T23:51:08.964354+00:00",
+    "gate3_mutated_oracle_reward": null,
+    "reward_drop": null,
     "gate_0_security": {
       "passed": true,
       "violations": []
+    },
+    "gate_1_fail_to_pass": {
+      "passed": false,
+      "baseline_tests_failed": false
+    },
+    "gate_2_solvability_regression": {
+      "passed": false,
+      "solution_tests_passed": false,
+      "regression_tests_passed": false
+    },
+    "gate_3_mutation_kill": {
+      "passed": false,
+      "mutant_tests_failed": false,
+      "mutants_total": 0,
+      "mutants_killed": 0,
+      "kill_rate": 0.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -47,6 +57,7 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/fo",
       "details": {
         "harbor_reward": 1.0,
         "agent": "oracle"
@@ -56,43 +67,38 @@
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Mutated assignment at line 224: value set to None\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "task_id": "task_011",
-        "total_mutants": 15,
-        "killed_mutants": 13,
-        "survived_mutants": 2,
-        "kill_rate": 0.8667,
-        "kill_rate_pct": 86.7,
-        "survived_descriptions": [
-          "Mutated integer constant at line 242: 0 -> 1",
-          "Mutated integer constant at line 243: 10 -> 9"
-        ]
+        "mutant_desc": "Mutated assignment at line 224: value set to None",
+        "harbor_reward": 0.0,
+        "reward_drop": 1.0,
+        "total_mutants": 1,
+        "killed_mutants": 1,
+        "kill_rate_pct": 100.0
       }
     },
-    "gate_1_fail_to_pass": {
-      "passed": true,
-      "baseline_tests_failed": true
-    },
-    "gate_2_solvability_regression": {
-      "passed": true
-    },
-    "gate_3_mutation_kill": {
-      "passed": true,
-      "kill_rate": 0.8667,
-      "total_mutants": 15,
-      "killed_mutants": 13
-    }
+    "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -221,11 +221,7 @@\n \n         unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n         possibility_str = \", \".join(unique_sorted)\n-        suggest = ngettext(\n-            \"Did you mean {possibility}?\",\n-            \"(Possible options: {possibilities})\",\n-            len(unique_sorted),\n-        ).format(possibility=possibility_str, possibilities=possibility_str)\n+        suggest = None\n         return f\"{self.message} {suggest}\"\n \n \n",
+    "failure_reason": null
   },
-  "prompt_context": "# Task Specification: HelpFormatter.write_dl: Narrow Width Multi-Paragraph Wrapping\n\n# Task: Multi-Paragraph Definition Wrapping in `HelpFormatter.write_dl`\n\nUpdate `HelpFormatter.write_dl` (`src/click/formatting.py`) so narrow terminal widths (`self.width` / `col_max`) wrap multi-paragraph definitions cleanly without overflowing or collapsing blank paragraph separators.\n\n## Behavioral Contract\n- Compute `text_width = max(self.width - first_col - self.current_indent - 2, 10)` so nested indentation is accounted for.\n- When `wrap_text` produces multi-line or multi-paragraph text, preserve paragraph separators and indent wrapped lines consistently.\n- Preserve existing behavior for single-line and empty-second-column rows.\n",
+  "prompt_context": "# Task Specification: NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting\n\n# Task: Deterministic Case-Insensitive Sorting & Deduplication in `NoSuchOption.format_message`\n\nUpdate `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- When `self.possibilities` is non-empty:\n  - Deduplicate possibilities while preserving deterministic ordering.\n  - Sort possibilities using `(p.lower(), p)` so mixed-case options (e.g., `--Alpha` and `--beta`) are ordered case-insensitively and deterministically.\n  - Format singular (`\"Did you mean ...?\"`) vs plural (`\"(Possible options: ...)\"`) using the deduplicated count.\n",
   "model_evaluations": {
-    "gemini-3.5-flash-lite": {
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 1.299930499999391,
+      "tokens_used": 462,
+      "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/exceptions.py b/src/click/exceptions.py\nindex a5d1e285..9ea57eb8 100644\n--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -155,7 +155,8 @@ class NoSuchOption(BadParameter):\n         msg = [super().format_message()]\n \n         if self.possibilities:\n-            possibilities = sorted(self.possibilities)\n+            # Deduplicate while preserving order, then sort case-insensitively and deterministically\n+            possibilities = sorted(dict.fromkeys(self.possibilities), key=lambda p: (p.lower(), p))\n \n             if len(possibilities) == 1:\n                 msg.append(f\"Did you mean {possibilities[0]}?\")"
+    },
+    "gemini:gemini-3.8-flash": {
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 2.038,
-      "tokens_used": 3262,
-      "error_message": "git apply failed: error: corrupt patch at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmpm98g_8bp/repo/gen.patch:30",
-      "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -242,16 +242,18 @@\n                 self.write(\"\\n\")\n                 self.write(\" \" * (first_col + self.current_indent))\n \n-            text_width = max(self.width - first_col - 2, 10)\n+            text_width = max(self.width - first_col - self.current_indent - 2, 10)\n             wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)\n-            lines = wrapped_text.splitlines()\n+            paragraphs = wrapped_text.split(\"\\n\\n\")\n \n-            if lines:\n-                self.write(f\"{lines[0]}\\n\")\n-\n-                for line in lines[1:]:\n-                    self.write(f\"{'':>{first_col + self.current_indent}}{line}\\n\")\n-            else:\n-                self.write(\"\\n\")\n+            for i, paragraph in enumerate(paragraphs):\n+                if i > 0:\n+                    self.write(\"\\n\\n\" + \" \" * (first_col + self.current_indent))\n+                lines = paragraph.splitlines()\n+                if lines:\n+                    self.write(f\"{lines[0]}\\n\")\n+                    for line in lines[1:]:\n+                        self.write(f\"{'':>{first_col + self.current_indent}}{line}\\n\")\n+            if not paragraphs or not second:\n                 self.write(\"\\n\")\n"
+      "execution_time_seconds": 26.55123795899999,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
     }
   }
 }

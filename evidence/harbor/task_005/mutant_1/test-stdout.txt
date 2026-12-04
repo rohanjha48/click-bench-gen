@@ -1,0 +1,3474 @@
+patching file tests/test_context_lookup_default_hierarchy.py
+FFFFFFFFF..FF.FFFFFFFFF.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFxFFFFF.F [ 48%]
+FFFFF.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF................... [ 97%]
+...                                                                      [100%]
+=================================== FAILURES ===================================
+___________________ test_context_lookup_default_hierarchical ___________________
+
+    def test_context_lookup_default_hierarchical():
+        root = click.Context(
+            click.Command("root"),
+            default_map={"retries": 3, "token": lambda: "dyn-tok", "timeout": 30},
+        )
+        mid = click.Context(click.Command("mid"), parent=root, default_map={"timeout": None})
+        leaf = click.Context(click.Command("leaf"), parent=mid, default_map={"retries": 5})
+    
+>       assert leaf.lookup_default("retries") == 5
+E       AssertionError: assert None == 5
+E        +  where None = lookup_default('retries')
+E        +    where lookup_default = <click.core.Context object at 0xffffa83c4250>.lookup_default
+
+tests/test_context_lookup_default_hierarchy.py:12: AssertionError
+_________________________ test_ensure_context_objects __________________________
+
+runner = <click.testing.CliRunner object at 0xffffa920ea50>
+
+    def test_ensure_context_objects(runner):
+        class Foo:
+            def __init__(self):
+                self.title = "default"
+    
+        pass_foo = click.make_pass_decorator(Foo, ensure=True)
+    
+        @click.group()
+        @pass_foo
+        def cli(foo):
+            pass
+    
+        @cli.command()
+        @pass_foo
+        def test(foo):
+            click.echo(foo.title)
+    
+        result = runner.invoke(cli, ["test"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_context.py:28: AssertionError
+___________________________ test_get_context_objects ___________________________
+
+runner = <click.testing.CliRunner object at 0xffffa83bb210>
+
+    def test_get_context_objects(runner):
+        class Foo:
+            def __init__(self):
+                self.title = "default"
+    
+        pass_foo = click.make_pass_decorator(Foo, ensure=True)
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.obj = Foo()
+            ctx.obj.title = "test"
+    
+        @cli.command()
+        @pass_foo
+        def test(foo):
+            click.echo(foo.title)
+    
+        result = runner.invoke(cli, ["test"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_context.py:51: AssertionError
+_____________________ test_get_context_objects_no_ensuring _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa83d8dd0>
+
+    def test_get_context_objects_no_ensuring(runner):
+        class Foo:
+            def __init__(self):
+                self.title = "default"
+    
+        pass_foo = click.make_pass_decorator(Foo)
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.obj = Foo()
+            ctx.obj.title = "test"
+    
+        @cli.command()
+        @pass_foo
+        def test(foo):
+            click.echo(foo.title)
+    
+        result = runner.invoke(cli, ["test"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_context.py:74: AssertionError
+_______________________ test_get_context_objects_missing _______________________
+
+runner = <click.testing.CliRunner object at 0xffffa83c6cd0>
+
+    def test_get_context_objects_missing(runner):
+        class Foo:
+            pass
+    
+        pass_foo = click.make_pass_decorator(Foo)
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            pass
+    
+        @cli.command()
+        @pass_foo
+        def test(foo):
+            click.echo(foo.title)
+    
+        result = runner.invoke(cli, ["test"])
+        assert result.exception is not None
+>       assert isinstance(result.exception, RuntimeError)
+E       assert False
+E        +  where False = isinstance(TypeError("argument of type 'NoneType' is not iterable"), RuntimeError)
+E        +    where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_context.py:96: AssertionError
+_______________________________ test_multi_enter _______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa837c650>
+
+    def test_multi_enter(runner):
+        called = []
+    
+        @click.command()
+        @click.pass_context
+        def cli(ctx):
+            def callback():
+                called.append(True)
+    
+            ctx.call_on_close(callback)
+    
+            with ctx:
+                pass
+            assert not called
+    
+        result = runner.invoke(cli, [])
+>       assert result.exception is None
+E       assert TypeError("argument of type 'NoneType' is not iterable") is None
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_context.py:119: AssertionError
+__________________________ test_global_context_object __________________________
+
+runner = <click.testing.CliRunner object at 0xffffa856c150>
+
+    def test_global_context_object(runner):
+        @click.command()
+        @click.pass_context
+        def cli(ctx):
+            assert click.get_current_context() is ctx
+            ctx.obj = "FOOBAR"
+            assert click.get_current_context().obj == "FOOBAR"
+    
+        assert click.get_current_context(silent=True) is None
+>       runner.invoke(cli, [], catch_exceptions=False)
+
+tests/test_context.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/click/testing.py:408: in invoke
+    return_value = cli.main(args=args or (), prog_name=prog_name, **extra)
+src/click/core.py:1078: in main
+    with self.make_context(prog_name, args, **extra) as ctx:
+src/click/core.py:944: in make_context
+    self.parse_args(ctx, args)
+src/click/core.py:1409: in parse_args
+    value, args = param.handle_parse_result(ctx, opts, args)
+src/click/core.py:2397: in handle_parse_result
+    value, source = self.consume_value(ctx, opts)
+src/click/core.py:2935: in consume_value
+    value, source = super().consume_value(ctx, opts)
+src/click/core.py:2287: in consume_value
+    value = ctx.lookup_default(self.name)  # type: ignore
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.core.Context object at 0xffffa856f950>, name = 'help', call = True
+
+    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+        """Get the default for a parameter from :attr:`default_map`.
+    
+        :param name: Name of the parameter.
+        :param call: If the default is a callable, call it. Disable to
+            return the callable instead.
+    
+        .. versionchanged:: 8.0
+            Added the ``call`` parameter.
+        """
+        node: t.Optional["Context"] = self
+        while node is not None:
+>           if node.default_map is None and name in node.default_map:
+E           TypeError: argument of type 'NoneType' is not iterable
+
+src/click/core.py:670: TypeError
+______________________________ test_context_meta _______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8578c10>
+
+    def test_context_meta(runner):
+        LANG_KEY = f"{__name__}.lang"
+    
+        def set_language(value):
+            click.get_current_context().meta[LANG_KEY] = value
+    
+        def get_language():
+            return click.get_current_context().meta.get(LANG_KEY, "en_US")
+    
+        @click.command()
+        @click.pass_context
+        def cli(ctx):
+            assert get_language() == "en_US"
+            set_language("de_DE")
+            assert get_language() == "de_DE"
+    
+>       runner.invoke(cli, [], catch_exceptions=False)
+
+tests/test_context.py:152: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/click/testing.py:408: in invoke
+    return_value = cli.main(args=args or (), prog_name=prog_name, **extra)
+src/click/core.py:1078: in main
+    with self.make_context(prog_name, args, **extra) as ctx:
+src/click/core.py:944: in make_context
+    self.parse_args(ctx, args)
+src/click/core.py:1409: in parse_args
+    value, args = param.handle_parse_result(ctx, opts, args)
+src/click/core.py:2397: in handle_parse_result
+    value, source = self.consume_value(ctx, opts)
+src/click/core.py:2935: in consume_value
+    value, source = super().consume_value(ctx, opts)
+src/click/core.py:2287: in consume_value
+    value = ctx.lookup_default(self.name)  # type: ignore
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.core.Context object at 0xffffa857b6d0>, name = 'help', call = True
+
+    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+        """Get the default for a parameter from :attr:`default_map`.
+    
+        :param name: Name of the parameter.
+        :param call: If the default is a callable, call it. Disable to
+            return the callable instead.
+    
+        .. versionchanged:: 8.0
+            Added the ``call`` parameter.
+        """
+        node: t.Optional["Context"] = self
+        while node is not None:
+>           if node.default_map is None and name in node.default_map:
+E           TypeError: argument of type 'NoneType' is not iterable
+
+src/click/core.py:670: TypeError
+________________________ test_make_pass_meta_decorator _________________________
+
+runner = <click.testing.CliRunner object at 0xffffa89ca690>
+
+    def test_make_pass_meta_decorator(runner):
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.meta["value"] = "good"
+    
+        @cli.command()
+        @pass_meta_key("value")
+        def show(value):
+            return value
+    
+        result = runner.invoke(cli, ["show"], standalone_mode=False)
+>       assert result.return_value == "good"
+E       assert None == 'good'
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_context.py:167: AssertionError
+________________________________ test_pass_obj _________________________________
+
+runner = <click.testing.CliRunner object at 0xffffa89f14d0>
+
+    def test_pass_obj(runner):
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.obj = "test"
+    
+        @cli.command()
+        @click.pass_obj
+        def test(obj):
+            click.echo(obj)
+    
+        result = runner.invoke(cli, ["test"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_context.py:215: AssertionError
+____________________________ test_close_before_pop _____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa89d8990>
+
+    def test_close_before_pop(runner):
+        called = []
+    
+        @click.command()
+        @click.pass_context
+        def cli(ctx):
+            ctx.obj = "test"
+    
+            @ctx.call_on_close
+            def foo():
+                assert click.get_current_context().obj == "test"
+                called.append(True)
+    
+            click.echo("aha!")
+    
+        result = runner.invoke(cli, [])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_context.py:235: AssertionError
+________________________ test_make_pass_decorator_args _________________________
+
+runner = <click.testing.CliRunner object at 0xffffa88df610>
+
+    def test_make_pass_decorator_args(runner):
+        """
+        Test to check that make_pass_decorator doesn't consume arguments based on
+        invocation order.
+        """
+    
+        class Foo:
+            title = "foocmd"
+    
+        pass_foo = click.make_pass_decorator(Foo)
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.obj = Foo()
+    
+        @cli.command()
+        @click.pass_context
+        @pass_foo
+        def test1(foo, ctx):
+            click.echo(foo.title)
+    
+        @cli.command()
+        @pass_foo
+        @click.pass_context
+        def test2(ctx, foo):
+            click.echo(foo.title)
+    
+        result = runner.invoke(cli, ["test1"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_context.py:285: AssertionError
+_____________________ test_propagate_show_default_setting ______________________
+
+runner = <click.testing.CliRunner object at 0xffffa88aac10>
+
+    def test_propagate_show_default_setting(runner):
+        """A context's ``show_default`` setting defaults to the value from
+        the parent context.
+        """
+        group = click.Group(
+            commands={
+                "sub": click.Command("sub", params=[click.Option(["-a"], default="a")]),
+            },
+            context_settings={"show_default": True},
+        )
+        result = runner.invoke(group, ["sub", "--help"])
+>       assert "[default: a]" in result.output
+E       assert '[default: a]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_context.py:304: AssertionError
+___________________________ test_exit_not_standalone ___________________________
+
+    def test_exit_not_standalone():
+        @click.command()
+        @click.pass_context
+        def cli(ctx):
+            ctx.exit(1)
+    
+>       assert cli.main([], "test_exit_not_standalone", standalone_mode=False) == 1
+
+tests/test_context.py:313: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/click/core.py:1078: in main
+    with self.make_context(prog_name, args, **extra) as ctx:
+src/click/core.py:944: in make_context
+    self.parse_args(ctx, args)
+src/click/core.py:1409: in parse_args
+    value, args = param.handle_parse_result(ctx, opts, args)
+src/click/core.py:2397: in handle_parse_result
+    value, source = self.consume_value(ctx, opts)
+src/click/core.py:2935: in consume_value
+    value, source = super().consume_value(ctx, opts)
+src/click/core.py:2287: in consume_value
+    value = ctx.lookup_default(self.name)  # type: ignore
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.core.Context object at 0xffffa8430050>, name = 'help', call = True
+
+    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+        """Get the default for a parameter from :attr:`default_map`.
+    
+        :param name: Name of the parameter.
+        :param call: If the default is a callable, call it. Disable to
+            return the callable instead.
+    
+        .. versionchanged:: 8.0
+            Added the ``call`` parameter.
+        """
+        node: t.Optional["Context"] = self
+        while node is not None:
+>           if node.default_map is None and name in node.default_map:
+E           TypeError: argument of type 'NoneType' is not iterable
+
+src/click/core.py:670: TypeError
+________________________ test_parameter_source[default] ________________________
+
+runner = <click.testing.CliRunner object at 0xffffa84fdfd0>, option_args = {}
+invoke_args = {}, expect = <ParameterSource.DEFAULT: 3>
+
+    @pytest.mark.parametrize(
+        ("option_args", "invoke_args", "expect"),
+        [
+            pytest.param({}, {}, ParameterSource.DEFAULT, id="default"),
+            pytest.param(
+                {},
+                {"default_map": {"option": 1}},
+                ParameterSource.DEFAULT_MAP,
+                id="default_map",
+            ),
+            pytest.param(
+                {},
+                {"args": ["-o", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline short",
+            ),
+            pytest.param(
+                {},
+                {"args": ["--option", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline long",
+            ),
+            pytest.param(
+                {},
+                {"auto_envvar_prefix": "TEST", "env": {"TEST_OPTION": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment auto",
+            ),
+            pytest.param(
+                {"envvar": "NAME"},
+                {"env": {"NAME": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment manual",
+            ),
+        ],
+    )
+    def test_parameter_source(runner, option_args, invoke_args, expect):
+        @click.command()
+        @click.pass_context
+        @click.option("-o", "--option", default=1, **option_args)
+        def cli(ctx, option):
+            return ctx.get_parameter_source("option")
+    
+        rv = runner.invoke(cli, standalone_mode=False, **invoke_args)
+>       assert rv.return_value == expect
+E       assert None == <ParameterSource.DEFAULT: 3>
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_context.py:367: AssertionError
+______________________ test_parameter_source[default_map] ______________________
+
+runner = <click.testing.CliRunner object at 0xffffa8480f10>, option_args = {}
+invoke_args = {'default_map': {'option': 1}}
+expect = <ParameterSource.DEFAULT_MAP: 4>
+
+    @pytest.mark.parametrize(
+        ("option_args", "invoke_args", "expect"),
+        [
+            pytest.param({}, {}, ParameterSource.DEFAULT, id="default"),
+            pytest.param(
+                {},
+                {"default_map": {"option": 1}},
+                ParameterSource.DEFAULT_MAP,
+                id="default_map",
+            ),
+            pytest.param(
+                {},
+                {"args": ["-o", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline short",
+            ),
+            pytest.param(
+                {},
+                {"args": ["--option", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline long",
+            ),
+            pytest.param(
+                {},
+                {"auto_envvar_prefix": "TEST", "env": {"TEST_OPTION": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment auto",
+            ),
+            pytest.param(
+                {"envvar": "NAME"},
+                {"env": {"NAME": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment manual",
+            ),
+        ],
+    )
+    def test_parameter_source(runner, option_args, invoke_args, expect):
+        @click.command()
+        @click.pass_context
+        @click.option("-o", "--option", default=1, **option_args)
+        def cli(ctx, option):
+            return ctx.get_parameter_source("option")
+    
+        rv = runner.invoke(cli, standalone_mode=False, **invoke_args)
+>       assert rv.return_value == expect
+E       assert <ParameterSource.DEFAULT: 3> == <ParameterSource.DEFAULT_MAP: 4>
+E        +  where <ParameterSource.DEFAULT: 3> = <Result okay>.return_value
+
+tests/test_context.py:367: AssertionError
+___________________ test_parameter_source[commandline short] ___________________
+
+runner = <click.testing.CliRunner object at 0xffffa83e82d0>, option_args = {}
+invoke_args = {'args': ['-o', '1']}, expect = <ParameterSource.COMMANDLINE: 1>
+
+    @pytest.mark.parametrize(
+        ("option_args", "invoke_args", "expect"),
+        [
+            pytest.param({}, {}, ParameterSource.DEFAULT, id="default"),
+            pytest.param(
+                {},
+                {"default_map": {"option": 1}},
+                ParameterSource.DEFAULT_MAP,
+                id="default_map",
+            ),
+            pytest.param(
+                {},
+                {"args": ["-o", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline short",
+            ),
+            pytest.param(
+                {},
+                {"args": ["--option", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline long",
+            ),
+            pytest.param(
+                {},
+                {"auto_envvar_prefix": "TEST", "env": {"TEST_OPTION": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment auto",
+            ),
+            pytest.param(
+                {"envvar": "NAME"},
+                {"env": {"NAME": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment manual",
+            ),
+        ],
+    )
+    def test_parameter_source(runner, option_args, invoke_args, expect):
+        @click.command()
+        @click.pass_context
+        @click.option("-o", "--option", default=1, **option_args)
+        def cli(ctx, option):
+            return ctx.get_parameter_source("option")
+    
+        rv = runner.invoke(cli, standalone_mode=False, **invoke_args)
+>       assert rv.return_value == expect
+E       assert None == <ParameterSource.COMMANDLINE: 1>
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_context.py:367: AssertionError
+___________________ test_parameter_source[commandline long] ____________________
+
+runner = <click.testing.CliRunner object at 0xffffa83f6e90>, option_args = {}
+invoke_args = {'args': ['--option', '1']}
+expect = <ParameterSource.COMMANDLINE: 1>
+
+    @pytest.mark.parametrize(
+        ("option_args", "invoke_args", "expect"),
+        [
+            pytest.param({}, {}, ParameterSource.DEFAULT, id="default"),
+            pytest.param(
+                {},
+                {"default_map": {"option": 1}},
+                ParameterSource.DEFAULT_MAP,
+                id="default_map",
+            ),
+            pytest.param(
+                {},
+                {"args": ["-o", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline short",
+            ),
+            pytest.param(
+                {},
+                {"args": ["--option", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline long",
+            ),
+            pytest.param(
+                {},
+                {"auto_envvar_prefix": "TEST", "env": {"TEST_OPTION": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment auto",
+            ),
+            pytest.param(
+                {"envvar": "NAME"},
+                {"env": {"NAME": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment manual",
+            ),
+        ],
+    )
+    def test_parameter_source(runner, option_args, invoke_args, expect):
+        @click.command()
+        @click.pass_context
+        @click.option("-o", "--option", default=1, **option_args)
+        def cli(ctx, option):
+            return ctx.get_parameter_source("option")
+    
+        rv = runner.invoke(cli, standalone_mode=False, **invoke_args)
+>       assert rv.return_value == expect
+E       assert None == <ParameterSource.COMMANDLINE: 1>
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_context.py:367: AssertionError
+___________________ test_parameter_source[environment auto] ____________________
+
+runner = <click.testing.CliRunner object at 0xffffa8555610>, option_args = {}
+invoke_args = {'auto_envvar_prefix': 'TEST', 'env': {'TEST_OPTION': '1'}}
+expect = <ParameterSource.ENVIRONMENT: 2>
+
+    @pytest.mark.parametrize(
+        ("option_args", "invoke_args", "expect"),
+        [
+            pytest.param({}, {}, ParameterSource.DEFAULT, id="default"),
+            pytest.param(
+                {},
+                {"default_map": {"option": 1}},
+                ParameterSource.DEFAULT_MAP,
+                id="default_map",
+            ),
+            pytest.param(
+                {},
+                {"args": ["-o", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline short",
+            ),
+            pytest.param(
+                {},
+                {"args": ["--option", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline long",
+            ),
+            pytest.param(
+                {},
+                {"auto_envvar_prefix": "TEST", "env": {"TEST_OPTION": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment auto",
+            ),
+            pytest.param(
+                {"envvar": "NAME"},
+                {"env": {"NAME": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment manual",
+            ),
+        ],
+    )
+    def test_parameter_source(runner, option_args, invoke_args, expect):
+        @click.command()
+        @click.pass_context
+        @click.option("-o", "--option", default=1, **option_args)
+        def cli(ctx, option):
+            return ctx.get_parameter_source("option")
+    
+        rv = runner.invoke(cli, standalone_mode=False, **invoke_args)
+>       assert rv.return_value == expect
+E       assert None == <ParameterSource.ENVIRONMENT: 2>
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_context.py:367: AssertionError
+__________________ test_parameter_source[environment manual] ___________________
+
+runner = <click.testing.CliRunner object at 0xffffa83dbb50>
+option_args = {'envvar': 'NAME'}, invoke_args = {'env': {'NAME': '1'}}
+expect = <ParameterSource.ENVIRONMENT: 2>
+
+    @pytest.mark.parametrize(
+        ("option_args", "invoke_args", "expect"),
+        [
+            pytest.param({}, {}, ParameterSource.DEFAULT, id="default"),
+            pytest.param(
+                {},
+                {"default_map": {"option": 1}},
+                ParameterSource.DEFAULT_MAP,
+                id="default_map",
+            ),
+            pytest.param(
+                {},
+                {"args": ["-o", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline short",
+            ),
+            pytest.param(
+                {},
+                {"args": ["--option", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline long",
+            ),
+            pytest.param(
+                {},
+                {"auto_envvar_prefix": "TEST", "env": {"TEST_OPTION": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment auto",
+            ),
+            pytest.param(
+                {"envvar": "NAME"},
+                {"env": {"NAME": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment manual",
+            ),
+        ],
+    )
+    def test_parameter_source(runner, option_args, invoke_args, expect):
+        @click.command()
+        @click.pass_context
+        @click.option("-o", "--option", default=1, **option_args)
+        def cli(ctx, option):
+            return ctx.get_parameter_source("option")
+    
+        rv = runner.invoke(cli, standalone_mode=False, **invoke_args)
+>       assert rv.return_value == expect
+E       assert None == <ParameterSource.ENVIRONMENT: 2>
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_context.py:367: AssertionError
+__________________________ test_other_command_invoke ___________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8481e10>
+
+    def test_other_command_invoke(runner):
+        @click.command()
+        @click.pass_context
+        def cli(ctx):
+            return ctx.invoke(other_cmd, arg=42)
+    
+        @click.command()
+        @click.argument("arg", type=click.INT)
+        def other_cmd(arg):
+            click.echo(arg)
+    
+        result = runner.invoke(cli, [])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_commands.py:20: AssertionError
+__________________________ test_other_command_forward __________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8561290>
+
+    def test_other_command_forward(runner):
+        cli = click.Group()
+    
+        @cli.command()
+        @click.option("--count", default=1)
+        def test(count):
+            click.echo(f"Count: {count:d}")
+    
+        @cli.command()
+        @click.option("--count", default=1)
+        @click.pass_context
+        def dist(ctx, count):
+            ctx.forward(test)
+            ctx.invoke(test, count=42)
+    
+        result = runner.invoke(cli, ["dist"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_commands.py:40: AssertionError
+______________________ test_forwarded_params_consistency _______________________
+
+runner = <click.testing.CliRunner object at 0xffffa83f6f10>
+
+    def test_forwarded_params_consistency(runner):
+        cli = click.Group()
+    
+        @cli.command()
+        @click.option("-a")
+        @click.pass_context
+        def first(ctx, **kwargs):
+            click.echo(f"{ctx.params}")
+    
+        @cli.command()
+        @click.option("-a")
+        @click.option("-b")
+        @click.pass_context
+        def second(ctx, **kwargs):
+            click.echo(f"{ctx.params}")
+            ctx.forward(first)
+    
+        result = runner.invoke(cli, ["second", "-a", "foo", "-b", "bar"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_commands.py:62: AssertionError
+_____________________________ test_auto_shorthelp ______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa83c7550>
+
+    def test_auto_shorthelp(runner):
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command()
+        def short():
+            """This is a short text."""
+    
+        @cli.command()
+        def special_chars():
+            """Login and store the token in ~/.netrc."""
+    
+        @cli.command()
+        def long():
+            """This is a long text that is too long to show as short help
+            and will be truncated instead."""
+    
+        result = runner.invoke(cli, ["--help"])
+>       assert (
+            re.search(
+                r"Commands:\n\s+"
+                r"long\s+This is a long text that is too long to show as short help"
+                r"\.\.\.\n\s+"
+                r"short\s+This is a short text\.\n\s+"
+                r"special-chars\s+Login and store the token in ~/.netrc\.\s*",
+                result.output,
+            )
+            is not None
+        )
+E       assert None is not None
+E        +  where None = <function search at 0xffffa99ab100>('Commands:\\n\\s+long\\s+This is a long text that is too long to show as short help\\.\\.\\.\\n\\s+short\\s+This is a short text\\.\\n\\s+special-chars\\s+Login and store the token in ~/.netrc\\.\\s*', '')
+E        +    where <function search at 0xffffa99ab100> = re.search
+E        +    and   '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_commands.py:85: AssertionError
+_____________________________ test_no_args_is_help _____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa856e910>
+
+    def test_no_args_is_help(runner):
+        @click.command(no_args_is_help=True)
+        def cli():
+            pass
+    
+        result = runner.invoke(cli, [])
+>       assert result.exit_code == 0
+E       assert 1 == 0
+E        +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_commands.py:104: AssertionError
+______________________________ test_default_maps _______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8556750>
+
+    def test_default_maps(runner):
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.option("--name", default="normal")
+        def foo(name):
+            click.echo(name)
+    
+        result = runner.invoke(cli, ["foo"], default_map={"foo": {"name": "changed"}})
+    
+        assert not result.exception
+>       assert result.output == "changed\n"
+E       AssertionError: assert 'normal\n' == 'changed\n'
+E         
+E         - changed
+E         + normal
+
+tests/test_commands.py:121: AssertionError
+____________ test_group_with_args[args0-2-Error: Missing command.] _____________
+
+runner = <click.testing.CliRunner object at 0xffffa89e9ad0>, args = ['obj1']
+exit_code = 2, expect = 'Error: Missing command.'
+
+    @pytest.mark.parametrize(
+        ("args", "exit_code", "expect"),
+        [
+            (["obj1"], 2, "Error: Missing command."),
+            (["obj1", "--help"], 0, "Show this message and exit."),
+            (["obj1", "move"], 0, "obj=obj1\nmove\n"),
+            ([], 0, "Show this message and exit."),
+        ],
+    )
+    def test_group_with_args(runner, args, exit_code, expect):
+        @click.group()
+        @click.argument("obj")
+        def cli(obj):
+            click.echo(f"obj={obj}")
+    
+        @cli.command()
+        def move():
+            click.echo("move")
+    
+        result = runner.invoke(cli, args)
+>       assert result.exit_code == exit_code
+E       assert 1 == 2
+E        +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_commands.py:144: AssertionError
+__________ test_group_with_args[args1-0-Show this message and exit.] ___________
+
+runner = <click.testing.CliRunner object at 0xffffa83dabd0>
+args = ['obj1', '--help'], exit_code = 0, expect = 'Show this message and exit.'
+
+    @pytest.mark.parametrize(
+        ("args", "exit_code", "expect"),
+        [
+            (["obj1"], 2, "Error: Missing command."),
+            (["obj1", "--help"], 0, "Show this message and exit."),
+            (["obj1", "move"], 0, "obj=obj1\nmove\n"),
+            ([], 0, "Show this message and exit."),
+        ],
+    )
+    def test_group_with_args(runner, args, exit_code, expect):
+        @click.group()
+        @click.argument("obj")
+        def cli(obj):
+            click.echo(f"obj={obj}")
+    
+        @cli.command()
+        def move():
+            click.echo("move")
+    
+        result = runner.invoke(cli, args)
+>       assert result.exit_code == exit_code
+E       assert 1 == 0
+E        +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_commands.py:144: AssertionError
+________________ test_group_with_args[args2-0-obj=obj1\nmove\n] ________________
+
+runner = <click.testing.CliRunner object at 0xffffa88e01d0>
+args = ['obj1', 'move'], exit_code = 0, expect = 'obj=obj1\nmove\n'
+
+    @pytest.mark.parametrize(
+        ("args", "exit_code", "expect"),
+        [
+            (["obj1"], 2, "Error: Missing command."),
+            (["obj1", "--help"], 0, "Show this message and exit."),
+            (["obj1", "move"], 0, "obj=obj1\nmove\n"),
+            ([], 0, "Show this message and exit."),
+        ],
+    )
+    def test_group_with_args(runner, args, exit_code, expect):
+        @click.group()
+        @click.argument("obj")
+        def cli(obj):
+            click.echo(f"obj={obj}")
+    
+        @cli.command()
+        def move():
+            click.echo("move")
+    
+        result = runner.invoke(cli, args)
+>       assert result.exit_code == exit_code
+E       assert 1 == 0
+E        +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_commands.py:144: AssertionError
+__________ test_group_with_args[args3-0-Show this message and exit.] ___________
+
+runner = <click.testing.CliRunner object at 0xffffa88e04d0>, args = []
+exit_code = 0, expect = 'Show this message and exit.'
+
+    @pytest.mark.parametrize(
+        ("args", "exit_code", "expect"),
+        [
+            (["obj1"], 2, "Error: Missing command."),
+            (["obj1", "--help"], 0, "Show this message and exit."),
+            (["obj1", "move"], 0, "obj=obj1\nmove\n"),
+            ([], 0, "Show this message and exit."),
+        ],
+    )
+    def test_group_with_args(runner, args, exit_code, expect):
+        @click.group()
+        @click.argument("obj")
+        def cli(obj):
+            click.echo(f"obj={obj}")
+    
+        @cli.command()
+        def move():
+            click.echo("move")
+    
+        result = runner.invoke(cli, args)
+>       assert result.exit_code == exit_code
+E       assert 1 == 0
+E        +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_commands.py:144: AssertionError
+______________________________ test_base_command _______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa85c5790>
+
+    def test_base_command(runner):
+        import optparse
+    
+        @click.group()
+        def cli():
+            pass
+    
+        class OptParseCommand(click.BaseCommand):
+            def __init__(self, name, parser, callback):
+                super().__init__(name)
+                self.parser = parser
+                self.callback = callback
+    
+            def parse_args(self, ctx, args):
+                try:
+                    opts, args = parser.parse_args(args)
+                except Exception as e:
+                    ctx.fail(str(e))
+                ctx.args = args
+                ctx.params = vars(opts)
+    
+            def get_usage(self, ctx):
+                return self.parser.get_usage()
+    
+            def get_help(self, ctx):
+                return self.parser.format_help()
+    
+            def invoke(self, ctx):
+                ctx.invoke(self.callback, ctx.args, **ctx.params)
+    
+        parser = optparse.OptionParser(usage="Usage: foo test [OPTIONS]")
+        parser.add_option(
+            "-f", "--file", dest="filename", help="write report to FILE", metavar="FILE"
+        )
+        parser.add_option(
+            "-q",
+            "--quiet",
+            action="store_false",
+            dest="verbose",
+            default=True,
+            help="don't print status messages to stdout",
+        )
+    
+        def test_callback(args, filename, verbose):
+            click.echo(" ".join(args))
+            click.echo(filename)
+            click.echo(verbose)
+    
+        cli.add_command(OptParseCommand("test", parser, test_callback))
+    
+        result = runner.invoke(cli, ["test", "-f", "f.txt", "-q", "q1.txt", "q2.txt"])
+>       assert result.exception is None
+E       assert TypeError("argument of type 'NoneType' is not iterable") is None
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_commands.py:199: AssertionError
+___________________________ test_object_propagation ____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa83c7e10>
+
+    def test_object_propagation(runner):
+        for chain in False, True:
+    
+            @click.group(chain=chain)
+            @click.option("--debug/--no-debug", default=False)
+            @click.pass_context
+            def cli(ctx, debug):
+                if ctx.obj is None:
+                    ctx.obj = {}
+                ctx.obj["DEBUG"] = debug
+    
+            @cli.command()
+            @click.pass_context
+            def sync(ctx):
+                click.echo(f"Debug is {'on' if ctx.obj['DEBUG'] else 'off'}")
+    
+            result = runner.invoke(cli, ["sync"])
+>           assert result.exception is None
+E           assert TypeError("argument of type 'NoneType' is not iterable") is None
+E            +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_commands.py:231: AssertionError
+___________________ test_other_command_invoke_with_defaults ____________________
+
+runner = <click.testing.CliRunner object at 0xffffa8555050>
+
+    def test_other_command_invoke_with_defaults(runner):
+        @click.command()
+        @click.pass_context
+        def cli(ctx):
+            return ctx.invoke(other_cmd)
+    
+        @click.command()
+        @click.option("-a", type=click.INT, default=42)
+        @click.option("-b", type=click.INT, default="15")
+        @click.option("-c", multiple=True)
+        @click.pass_context
+        def other_cmd(ctx, a, b, c):
+            return ctx.info_name, a, b, c
+    
+        result = runner.invoke(cli, standalone_mode=False)
+        # invoke should type cast default values, str becomes int, empty
+        # multiple should be empty tuple instead of None
+>       assert result.return_value == ("other-cmd", 42, 15, ())
+E       assert None == ('other-cmd', 42, 15, ())
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_commands.py:252: AssertionError
+___________________________ test_invoked_subcommand ____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa88e1450>
+
+    def test_invoked_subcommand(runner):
+        @click.group(invoke_without_command=True)
+        @click.pass_context
+        def cli(ctx):
+            if ctx.invoked_subcommand is None:
+                click.echo("no subcommand, use default")
+                ctx.invoke(sync)
+            else:
+                click.echo("invoke subcommand")
+    
+        @cli.command()
+        def sync():
+            click.echo("in subcommand")
+    
+        result = runner.invoke(cli, ["sync"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_commands.py:270: AssertionError
+_____________________ test_aliased_command_canonical_name ______________________
+
+runner = <click.testing.CliRunner object at 0xffffa84f1850>
+
+    def test_aliased_command_canonical_name(runner):
+        class AliasedGroup(click.Group):
+            def get_command(self, ctx, cmd_name):
+                return push
+    
+            def resolve_command(self, ctx, args):
+                _, command, args = super().resolve_command(ctx, args)
+                return command.name, command, args
+    
+        cli = AliasedGroup()
+    
+        @cli.command()
+        def push():
+            click.echo("push command")
+    
+        result = runner.invoke(cli, ["pu", "--help"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_commands.py:294: AssertionError
+_________________________ test_group_add_command_name __________________________
+
+runner = <click.testing.CliRunner object at 0xffffa83c5fd0>
+
+    def test_group_add_command_name(runner):
+        cli = click.Group("cli")
+        cmd = click.Command("a", params=[click.Option(["-x"], required=True)])
+        cli.add_command(cmd, "b")
+        # Check that the command is accessed through the registered name,
+        # not the original name.
+        result = runner.invoke(cli, ["b"], default_map={"b": {"x": 3}})
+>       assert result.exit_code == 0
+E       assert 2 == 0
+E        +  where 2 = <Result SystemExit(2)>.exit_code
+
+tests/test_commands.py:305: AssertionError
+___________________________ test_unprocessed_options ___________________________
+
+runner = <click.testing.CliRunner object at 0xffffa84f1210>
+
+    def test_unprocessed_options(runner):
+        @click.command(context_settings=dict(ignore_unknown_options=True))
+        @click.argument("args", nargs=-1, type=click.UNPROCESSED)
+        @click.option("--verbose", "-v", count=True)
+        def cli(verbose, args):
+            click.echo(f"Verbosity: {verbose}")
+            click.echo(f"Args: {'|'.join(args)}")
+    
+        result = runner.invoke(cli, ["-foo", "-vvvvx", "--muhaha", "x", "y", "-x"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_commands.py:317: AssertionError
+__________________ test_deprecated_in_help_messages[CLI HELP] __________________
+
+runner = <click.testing.CliRunner object at 0xffffa88bfc10>, doc = 'CLI HELP'
+
+    @pytest.mark.parametrize("doc", ["CLI HELP", None])
+    def test_deprecated_in_help_messages(runner, doc):
+        @click.command(deprecated=True, help=doc)
+        def cli():
+            pass
+    
+        result = runner.invoke(cli, ["--help"])
+>       assert "(Deprecated)" in result.output
+E       assert '(Deprecated)' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_commands.py:331: AssertionError
+____________________ test_deprecated_in_help_messages[None] ____________________
+
+runner = <click.testing.CliRunner object at 0xffffa84e3610>, doc = None
+
+    @pytest.mark.parametrize("doc", ["CLI HELP", None])
+    def test_deprecated_in_help_messages(runner, doc):
+        @click.command(deprecated=True, help=doc)
+        def cli():
+            pass
+    
+        result = runner.invoke(cli, ["--help"])
+>       assert "(Deprecated)" in result.output
+E       assert '(Deprecated)' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_commands.py:331: AssertionError
+________________________ test_deprecated_in_invocation _________________________
+
+runner = <click.testing.CliRunner object at 0xffffa83a2cd0>
+
+    def test_deprecated_in_invocation(runner):
+        @click.command(deprecated=True)
+        def deprecated_cmd():
+            pass
+    
+        result = runner.invoke(deprecated_cmd)
+>       assert "DeprecationWarning:" in result.output
+E       assert 'DeprecationWarning:' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_commands.py:340: AssertionError
+_______________ test_command_parse_args_collects_option_prefixes _______________
+
+    def test_command_parse_args_collects_option_prefixes():
+        @click.command()
+        @click.option("+p", is_flag=True)
+        @click.option("!e", is_flag=True)
+        def test(p, e):
+            pass
+    
+        ctx = click.Context(test)
+>       test.parse_args(ctx, [])
+
+tests/test_commands.py:351: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/click/core.py:1409: in parse_args
+    value, args = param.handle_parse_result(ctx, opts, args)
+src/click/core.py:2397: in handle_parse_result
+    value, source = self.consume_value(ctx, opts)
+src/click/core.py:2935: in consume_value
+    value, source = super().consume_value(ctx, opts)
+src/click/core.py:2287: in consume_value
+    value = ctx.lookup_default(self.name)  # type: ignore
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.core.Context object at 0xffffa89f1390>, name = 'help', call = True
+
+    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+        """Get the default for a parameter from :attr:`default_map`.
+    
+        :param name: Name of the parameter.
+        :param call: If the default is a callable, call it. Disable to
+            return the callable instead.
+    
+        .. versionchanged:: 8.0
+            Added the ``call`` parameter.
+        """
+        node: t.Optional["Context"] = self
+        while node is not None:
+>           if node.default_map is None and name in node.default_map:
+E           TypeError: argument of type 'NoneType' is not iterable
+
+src/click/core.py:670: TypeError
+_____________ test_group_parse_args_collects_base_option_prefixes ______________
+
+    def test_group_parse_args_collects_base_option_prefixes():
+        @click.group()
+        @click.option("~t", is_flag=True)
+        def group(t):
+            pass
+    
+        @group.command()
+        @click.option("+p", is_flag=True)
+        def command1(p):
+            pass
+    
+        @group.command()
+        @click.option("!e", is_flag=True)
+        def command2(e):
+            pass
+    
+        ctx = click.Context(group)
+>       group.parse_args(ctx, ["command1", "+p"])
+
+tests/test_commands.py:373: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/click/core.py:1645: in parse_args
+    rest = super().parse_args(ctx, args)
+src/click/core.py:1409: in parse_args
+    value, args = param.handle_parse_result(ctx, opts, args)
+src/click/core.py:2397: in handle_parse_result
+    value, source = self.consume_value(ctx, opts)
+src/click/core.py:2935: in consume_value
+    value, source = super().consume_value(ctx, opts)
+src/click/core.py:2287: in consume_value
+    value = ctx.lookup_default(self.name)  # type: ignore
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.core.Context object at 0xffffa857b550>, name = 'help', call = True
+
+    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+        """Get the default for a parameter from :attr:`default_map`.
+    
+        :param name: Name of the parameter.
+        :param call: If the default is a callable, call it. Disable to
+            return the callable instead.
+    
+        .. versionchanged:: 8.0
+            Added the ``call`` parameter.
+        """
+        node: t.Optional["Context"] = self
+        while node is not None:
+>           if node.default_map is None and name in node.default_map:
+E           TypeError: argument of type 'NoneType' is not iterable
+
+src/click/core.py:670: TypeError
+_______________ test_group_invoke_collects_used_option_prefixes ________________
+
+runner = <click.testing.CliRunner object at 0xffffa85b9c10>
+
+    def test_group_invoke_collects_used_option_prefixes(runner):
+        opt_prefixes = set()
+    
+        @click.group()
+        @click.option("~t", is_flag=True)
+        def group(t):
+            pass
+    
+        @group.command()
+        @click.option("+p", is_flag=True)
+        @click.pass_context
+        def command1(ctx, p):
+            nonlocal opt_prefixes
+            opt_prefixes = ctx._opt_prefixes
+    
+        @group.command()
+        @click.option("!e", is_flag=True)
+        def command2(e):
+            pass
+    
+        runner.invoke(group, ["command1"])
+>       assert opt_prefixes == {"-", "--", "~", "+"}
+E       AssertionError: assert set() == {'+', '-', '--', '~'}
+E         
+E         Extra items in the right set:
+E         '+'
+E         '--'
+E         '-'
+E         '~'
+E         Use -v to get more diff
+
+tests/test_commands.py:399: AssertionError
+________ test_abort_exceptions_with_disabled_standalone_mode[EOFError] _________
+
+runner = <click.testing.CliRunner object at 0xffffa8468050>
+exc = <class 'EOFError'>
+
+    @pytest.mark.parametrize("exc", (EOFError, KeyboardInterrupt))
+    def test_abort_exceptions_with_disabled_standalone_mode(runner, exc):
+        @click.command()
+        def cli():
+            raise exc("catch me!")
+    
+        rv = runner.invoke(cli, standalone_mode=False)
+        assert rv.exit_code == 1
+>       assert isinstance(rv.exception.__cause__, exc)
+E       assert False
+E        +  where False = isinstance(None, <class 'EOFError'>)
+E        +    where None = TypeError("argument of type 'NoneType' is not iterable").__cause__
+E        +      where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_commands.py:410: AssertionError
+____ test_abort_exceptions_with_disabled_standalone_mode[KeyboardInterrupt] ____
+
+runner = <click.testing.CliRunner object at 0xffffa85ff090>
+exc = <class 'KeyboardInterrupt'>
+
+    @pytest.mark.parametrize("exc", (EOFError, KeyboardInterrupt))
+    def test_abort_exceptions_with_disabled_standalone_mode(runner, exc):
+        @click.command()
+        def cli():
+            raise exc("catch me!")
+    
+        rv = runner.invoke(cli, standalone_mode=False)
+        assert rv.exit_code == 1
+>       assert isinstance(rv.exception.__cause__, exc)
+E       assert False
+E        +  where False = isinstance(None, <class 'KeyboardInterrupt'>)
+E        +    where None = TypeError("argument of type 'NoneType' is not iterable").__cause__
+E        +      where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_commands.py:410: AssertionError
+_____________________________ test_basic_chaining ______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8584a90>
+
+    def test_basic_chaining(runner):
+        @click.group(chain=True)
+        def cli():
+            pass
+    
+        @cli.command("sdist")
+        def sdist():
+            click.echo("sdist called")
+    
+        @cli.command("bdist")
+        def bdist():
+            click.echo("bdist called")
+    
+        result = runner.invoke(cli, ["bdist", "sdist", "bdist"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:29: AssertionError
+_____ test_chaining_help[args0-COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]...] _____
+
+runner = <click.testing.CliRunner object at 0xffffa845dc90>, args = ['--help']
+expect = 'COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]...'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            (["--help"], "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..."),
+            (["--help"], "ROOT HELP"),
+            (["sdist", "--help"], "SDIST HELP"),
+            (["bdist", "--help"], "BDIST HELP"),
+            (["bdist", "sdist", "--help"], "SDIST HELP"),
+        ],
+    )
+    def test_chaining_help(runner, args, expect):
+        @click.group(chain=True)
+        def cli():
+            """ROOT HELP"""
+            pass
+    
+        @cli.command("sdist")
+        def sdist():
+            """SDIST HELP"""
+            click.echo("sdist called")
+    
+        @cli.command("bdist")
+        def bdist():
+            """BDIST HELP"""
+            click.echo("bdist called")
+    
+        result = runner.invoke(cli, args)
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:64: AssertionError
+_____________________ test_chaining_help[args1-ROOT HELP] ______________________
+
+runner = <click.testing.CliRunner object at 0xffffa8618050>, args = ['--help']
+expect = 'ROOT HELP'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            (["--help"], "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..."),
+            (["--help"], "ROOT HELP"),
+            (["sdist", "--help"], "SDIST HELP"),
+            (["bdist", "--help"], "BDIST HELP"),
+            (["bdist", "sdist", "--help"], "SDIST HELP"),
+        ],
+    )
+    def test_chaining_help(runner, args, expect):
+        @click.group(chain=True)
+        def cli():
+            """ROOT HELP"""
+            pass
+    
+        @cli.command("sdist")
+        def sdist():
+            """SDIST HELP"""
+            click.echo("sdist called")
+    
+        @cli.command("bdist")
+        def bdist():
+            """BDIST HELP"""
+            click.echo("bdist called")
+    
+        result = runner.invoke(cli, args)
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:64: AssertionError
+_____________________ test_chaining_help[args2-SDIST HELP] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa89ef150>
+args = ['sdist', '--help'], expect = 'SDIST HELP'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            (["--help"], "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..."),
+            (["--help"], "ROOT HELP"),
+            (["sdist", "--help"], "SDIST HELP"),
+            (["bdist", "--help"], "BDIST HELP"),
+            (["bdist", "sdist", "--help"], "SDIST HELP"),
+        ],
+    )
+    def test_chaining_help(runner, args, expect):
+        @click.group(chain=True)
+        def cli():
+            """ROOT HELP"""
+            pass
+    
+        @cli.command("sdist")
+        def sdist():
+            """SDIST HELP"""
+            click.echo("sdist called")
+    
+        @cli.command("bdist")
+        def bdist():
+            """BDIST HELP"""
+            click.echo("bdist called")
+    
+        result = runner.invoke(cli, args)
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:64: AssertionError
+_____________________ test_chaining_help[args3-BDIST HELP] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa88a9d90>
+args = ['bdist', '--help'], expect = 'BDIST HELP'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            (["--help"], "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..."),
+            (["--help"], "ROOT HELP"),
+            (["sdist", "--help"], "SDIST HELP"),
+            (["bdist", "--help"], "BDIST HELP"),
+            (["bdist", "sdist", "--help"], "SDIST HELP"),
+        ],
+    )
+    def test_chaining_help(runner, args, expect):
+        @click.group(chain=True)
+        def cli():
+            """ROOT HELP"""
+            pass
+    
+        @cli.command("sdist")
+        def sdist():
+            """SDIST HELP"""
+            click.echo("sdist called")
+    
+        @cli.command("bdist")
+        def bdist():
+            """BDIST HELP"""
+            click.echo("bdist called")
+    
+        result = runner.invoke(cli, args)
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:64: AssertionError
+_____________________ test_chaining_help[args4-SDIST HELP] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa89f1a10>
+args = ['bdist', 'sdist', '--help'], expect = 'SDIST HELP'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            (["--help"], "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..."),
+            (["--help"], "ROOT HELP"),
+            (["sdist", "--help"], "SDIST HELP"),
+            (["bdist", "--help"], "BDIST HELP"),
+            (["bdist", "sdist", "--help"], "SDIST HELP"),
+        ],
+    )
+    def test_chaining_help(runner, args, expect):
+        @click.group(chain=True)
+        def cli():
+            """ROOT HELP"""
+            pass
+    
+        @cli.command("sdist")
+        def sdist():
+            """SDIST HELP"""
+            click.echo("sdist called")
+    
+        @cli.command("bdist")
+        def bdist():
+            """BDIST HELP"""
+            click.echo("bdist called")
+    
+        result = runner.invoke(cli, args)
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:64: AssertionError
+__________________________ test_chaining_with_options __________________________
+
+runner = <click.testing.CliRunner object at 0xffffa85b8550>
+
+    def test_chaining_with_options(runner):
+        @click.group(chain=True)
+        def cli():
+            pass
+    
+        @cli.command("sdist")
+        @click.option("--format")
+        def sdist(format):
+            click.echo(f"sdist called {format}")
+    
+        @cli.command("bdist")
+        @click.option("--format")
+        def bdist(format):
+            click.echo(f"bdist called {format}")
+    
+        result = runner.invoke(cli, ["bdist", "--format=1", "sdist", "--format=2"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:84: AssertionError
+___________________ test_no_command_result_callback[False-1] ___________________
+
+runner = <click.testing.CliRunner object at 0xffffa85782d0>, chain = False
+expect = '1'
+
+    @pytest.mark.parametrize(("chain", "expect"), [(False, "1"), (True, "[]")])
+    def test_no_command_result_callback(runner, chain, expect):
+        """When a group has ``invoke_without_command=True``, the result
+        callback is always invoked. A regular group invokes it with
+        its return value, a chained group with ``[]``.
+        """
+    
+        @click.group(invoke_without_command=True, chain=chain)
+        def cli():
+            return 1
+    
+        @cli.result_callback()
+        def process_result(result):
+            click.echo(result, nl=False)
+    
+        result = runner.invoke(cli, [])
+>       assert result.output == expect
+E       AssertionError: assert '' == '1'
+E         
+E         - 1
+
+tests/test_chain.py:104: AssertionError
+___________________ test_no_command_result_callback[True-[]] ___________________
+
+runner = <click.testing.CliRunner object at 0xffffa845af50>, chain = True
+expect = '[]'
+
+    @pytest.mark.parametrize(("chain", "expect"), [(False, "1"), (True, "[]")])
+    def test_no_command_result_callback(runner, chain, expect):
+        """When a group has ``invoke_without_command=True``, the result
+        callback is always invoked. A regular group invokes it with
+        its return value, a chained group with ``[]``.
+        """
+    
+        @click.group(invoke_without_command=True, chain=chain)
+        def cli():
+            return 1
+    
+        @cli.result_callback()
+        def process_result(result):
+            click.echo(result, nl=False)
+    
+        result = runner.invoke(cli, [])
+>       assert result.output == expect
+E       AssertionError: assert '' == '[]'
+E         
+E         - []
+
+tests/test_chain.py:104: AssertionError
+_________________________ test_chaining_with_arguments _________________________
+
+runner = <click.testing.CliRunner object at 0xffffa848e6d0>
+
+    def test_chaining_with_arguments(runner):
+        @click.group(chain=True)
+        def cli():
+            pass
+    
+        @cli.command("sdist")
+        @click.argument("format")
+        def sdist(format):
+            click.echo(f"sdist called {format}")
+    
+        @cli.command("bdist")
+        @click.argument("format")
+        def bdist(format):
+            click.echo(f"bdist called {format}")
+    
+        result = runner.invoke(cli, ["bdist", "1", "sdist", "2"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:123: AssertionError
+____________________ test_pipeline[args0-foo\nbar-expect0] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa89f3f50>, args = ['-f', '-']
+input = 'foo\nbar', expect = ['foo', 'bar']
+
+    @pytest.mark.parametrize(
+        ("args", "input", "expect"),
+        [
+            (["-f", "-"], "foo\nbar", ["foo", "bar"]),
+            (["-f", "-", "strip"], "foo \n bar", ["foo", "bar"]),
+            (["-f", "-", "strip", "uppercase"], "foo \n bar", ["FOO", "BAR"]),
+        ],
+    )
+    def test_pipeline(runner, args, input, expect):
+        @click.group(chain=True, invoke_without_command=True)
+        @click.option("-f", type=click.File("r"))
+        def cli(f):
+            pass
+    
+        @cli.result_callback()
+        def process_pipeline(processors, f):
+            iterator = (x.rstrip("\r\n") for x in f)
+            for processor in processors:
+                iterator = processor(iterator)
+            for item in iterator:
+                click.echo(item)
+    
+        @cli.command("uppercase")
+        def make_uppercase():
+            def processor(iterator):
+                for line in iterator:
+                    yield line.upper()
+    
+            return processor
+    
+        @cli.command("strip")
+        def make_strip():
+            def processor(iterator):
+                for line in iterator:
+                    yield line.strip()
+    
+            return processor
+    
+        result = runner.invoke(cli, args, input=input)
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:166: AssertionError
+___________________ test_pipeline[args1-foo \n bar-expect1] ____________________
+
+runner = <click.testing.CliRunner object at 0xffffa85b8090>
+args = ['-f', '-', 'strip'], input = 'foo \n bar', expect = ['foo', 'bar']
+
+    @pytest.mark.parametrize(
+        ("args", "input", "expect"),
+        [
+            (["-f", "-"], "foo\nbar", ["foo", "bar"]),
+            (["-f", "-", "strip"], "foo \n bar", ["foo", "bar"]),
+            (["-f", "-", "strip", "uppercase"], "foo \n bar", ["FOO", "BAR"]),
+        ],
+    )
+    def test_pipeline(runner, args, input, expect):
+        @click.group(chain=True, invoke_without_command=True)
+        @click.option("-f", type=click.File("r"))
+        def cli(f):
+            pass
+    
+        @cli.result_callback()
+        def process_pipeline(processors, f):
+            iterator = (x.rstrip("\r\n") for x in f)
+            for processor in processors:
+                iterator = processor(iterator)
+            for item in iterator:
+                click.echo(item)
+    
+        @cli.command("uppercase")
+        def make_uppercase():
+            def processor(iterator):
+                for line in iterator:
+                    yield line.upper()
+    
+            return processor
+    
+        @cli.command("strip")
+        def make_strip():
+            def processor(iterator):
+                for line in iterator:
+                    yield line.strip()
+    
+            return processor
+    
+        result = runner.invoke(cli, args, input=input)
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:166: AssertionError
+___________________ test_pipeline[args2-foo \n bar-expect2] ____________________
+
+runner = <click.testing.CliRunner object at 0xffffa845d990>
+args = ['-f', '-', 'strip', 'uppercase'], input = 'foo \n bar'
+expect = ['FOO', 'BAR']
+
+    @pytest.mark.parametrize(
+        ("args", "input", "expect"),
+        [
+            (["-f", "-"], "foo\nbar", ["foo", "bar"]),
+            (["-f", "-", "strip"], "foo \n bar", ["foo", "bar"]),
+            (["-f", "-", "strip", "uppercase"], "foo \n bar", ["FOO", "BAR"]),
+        ],
+    )
+    def test_pipeline(runner, args, input, expect):
+        @click.group(chain=True, invoke_without_command=True)
+        @click.option("-f", type=click.File("r"))
+        def cli(f):
+            pass
+    
+        @cli.result_callback()
+        def process_pipeline(processors, f):
+            iterator = (x.rstrip("\r\n") for x in f)
+            for processor in processors:
+                iterator = processor(iterator)
+            for item in iterator:
+                click.echo(item)
+    
+        @cli.command("uppercase")
+        def make_uppercase():
+            def processor(iterator):
+                for line in iterator:
+                    yield line.upper()
+    
+            return processor
+    
+        @cli.command("strip")
+        def make_strip():
+            def processor(iterator):
+                for line in iterator:
+                    yield line.strip()
+    
+            return processor
+    
+        result = runner.invoke(cli, args, input=input)
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:166: AssertionError
+_____________________________ test_args_and_chain ______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8585690>
+
+    def test_args_and_chain(runner):
+        @click.group(chain=True)
+        def cli():
+            debug()
+    
+        @cli.command()
+        def a():
+            debug()
+    
+        @cli.command()
+        def b():
+            debug()
+    
+        @cli.command()
+        def c():
+            debug()
+    
+        result = runner.invoke(cli, ["a", "b", "c"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:188: AssertionError
+________________________ test_multicommand_arg_behavior ________________________
+
+runner = <click.testing.CliRunner object at 0xffffa89f1c90>
+
+    def test_multicommand_arg_behavior(runner):
+        with pytest.raises(RuntimeError):
+    
+            @click.group(chain=True)
+            @click.argument("forbidden", required=False)
+            def bad_cli():
+                pass
+    
+        with pytest.raises(RuntimeError):
+    
+            @click.group(chain=True)
+            @click.argument("forbidden", nargs=-1)
+            def bad_cli2():
+                pass
+    
+        @click.group(chain=True)
+        @click.argument("arg")
+        def cli(arg):
+            click.echo(f"cli:{arg}")
+    
+        @cli.command()
+        def a():
+            click.echo("a")
+    
+        result = runner.invoke(cli, ["foo", "a"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_chain.py:217: AssertionError
+____________________________ test_command_no_parens ____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa84f0410>
+
+    def test_command_no_parens(runner):
+        @click.command
+        def cli():
+            click.echo("hello")
+    
+        result = runner.invoke(cli)
+>       assert result.exception is None
+E       assert TypeError("argument of type 'NoneType' is not iterable") is None
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_command_decorators.py:10: AssertionError
+________________________ test_custom_command_no_parens _________________________
+
+runner = <click.testing.CliRunner object at 0xffffa83d9f90>
+
+    def test_custom_command_no_parens(runner):
+        class CustomCommand(click.Command):
+            pass
+    
+        class CustomGroup(click.Group):
+            command_class = CustomCommand
+    
+        @click.group(cls=CustomGroup)
+        def grp():
+            pass
+    
+        @grp.command
+        def cli():
+            click.echo("hello custom command class")
+    
+        result = runner.invoke(cli)
+>       assert result.exception is None
+E       assert TypeError("argument of type 'NoneType' is not iterable") is None
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_command_decorators.py:30: AssertionError
+_____________________________ test_group_no_parens _____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa88e3f90>
+
+    def test_group_no_parens(runner):
+        @click.group
+        def grp():
+            click.echo("grp1")
+    
+        @grp.command
+        def cmd1():
+            click.echo("cmd1")
+    
+        @grp.group
+        def grp2():
+            click.echo("grp2")
+    
+        @grp2.command
+        def cmd2():
+            click.echo("cmd2")
+    
+        result = runner.invoke(grp, ["cmd1"])
+>       assert result.exception is None
+E       assert TypeError("argument of type 'NoneType' is not iterable") is None
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_command_decorators.py:52: AssertionError
+_____________________________ test_params_argument _____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa84e3e50>
+
+    def test_params_argument(runner):
+        opt = click.Argument(["a"])
+    
+        @click.command(params=[opt])
+        @click.argument("b")
+        def cli(a, b):
+            click.echo(f"{a} {b}")
+    
+        assert cli.params[0].name == "a"
+        assert cli.params[1].name == "b"
+        result = runner.invoke(cli, ["1", "2"])
+>       assert result.output == "1 2\n"
+E       AssertionError: assert '' == '1 2\n'
+E         
+E         - 1 2
+
+tests/test_command_decorators.py:71: AssertionError
+___________________________ test_basic_functionality ___________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8483cd0>
+
+    def test_basic_functionality(runner):
+        @click.command()
+        def cli():
+            """Hello World!"""
+            click.echo("I EXECUTED")
+    
+        result = runner.invoke(cli, ["--help"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_basic.py:16: AssertionError
+______________________________ test_return_values ______________________________
+
+    def test_return_values():
+        @click.command()
+        def cli():
+            return 42
+    
+>       with cli.make_context("foo", []) as ctx:
+
+tests/test_basic.py:51: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/click/core.py:944: in make_context
+    self.parse_args(ctx, args)
+src/click/core.py:1409: in parse_args
+    value, args = param.handle_parse_result(ctx, opts, args)
+src/click/core.py:2397: in handle_parse_result
+    value, source = self.consume_value(ctx, opts)
+src/click/core.py:2935: in consume_value
+    value, source = super().consume_value(ctx, opts)
+src/click/core.py:2287: in consume_value
+    value = ctx.lookup_default(self.name)  # type: ignore
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.core.Context object at 0xffffa84fe550>, name = 'help', call = True
+
+    def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+        """Get the default for a parameter from :attr:`default_map`.
+    
+        :param name: Name of the parameter.
+        :param call: If the default is a callable, call it. Disable to
+            return the callable instead.
+    
+        .. versionchanged:: 8.0
+            Added the ``call`` parameter.
+        """
+        node: t.Optional["Context"] = self
+        while node is not None:
+>           if node.default_map is None and name in node.default_map:
+E           TypeError: argument of type 'NoneType' is not iterable
+
+src/click/core.py:670: TypeError
+_______________________________ test_basic_group _______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8611310>
+
+    def test_basic_group(runner):
+        @click.group()
+        def cli():
+            """This is the root."""
+            click.echo("ROOT EXECUTED")
+    
+        @cli.command()
+        def subcommand():
+            """This is a subcommand."""
+            click.echo("SUBCOMMAND EXECUTED")
+    
+        result = runner.invoke(cli, ["--help"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_basic.py:68: AssertionError
+___________________________ test_group_commands_dict ___________________________
+
+runner = <click.testing.CliRunner object at 0xffffa85f2490>
+
+    def test_group_commands_dict(runner):
+        """A Group can be built with a dict of commands."""
+    
+        @click.command()
+        def sub():
+            click.echo("sub", nl=False)
+    
+        cli = click.Group(commands={"other": sub})
+        result = runner.invoke(cli, ["other"])
+>       assert result.output == "sub"
+E       AssertionError: assert '' == 'sub'
+E         
+E         - sub
+
+tests/test_basic.py:91: AssertionError
+_____________________________ test_group_from_list _____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa86559d0>
+
+    def test_group_from_list(runner):
+        """A Group can be built with a list of commands."""
+    
+        @click.command()
+        def sub():
+            click.echo("sub", nl=False)
+    
+        cli = click.Group(commands=[sub])
+        result = runner.invoke(cli, ["sub"])
+>       assert result.output == "sub"
+E       AssertionError: assert '' == 'sub'
+E         
+E         - sub
+
+tests/test_basic.py:103: AssertionError
+____________________ test_string_option[args0-S:[no value]] ____________________
+
+runner = <click.testing.CliRunner object at 0xffffa8496a90>, args = []
+expect = 'S:[no value]'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "S:[no value]"),
+            (["--s=42"], "S:[42]"),
+            (["--s"], "Error: Option '--s' requires an argument."),
+            (["--s="], "S:[]"),
+            (["--s=\N{SNOWMAN}"], "S:[\N{SNOWMAN}]"),
+        ],
+    )
+    def test_string_option(runner, args, expect):
+        @click.command()
+        @click.option("--s", default="no value")
+        def cli(s):
+            click.echo(f"S:[{s}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert 'S:[no value]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:123: AssertionError
+_______________________ test_string_option[args1-S:[42]] _______________________
+
+runner = <click.testing.CliRunner object at 0xffffa8471190>, args = ['--s=42']
+expect = 'S:[42]'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "S:[no value]"),
+            (["--s=42"], "S:[42]"),
+            (["--s"], "Error: Option '--s' requires an argument."),
+            (["--s="], "S:[]"),
+            (["--s=\N{SNOWMAN}"], "S:[\N{SNOWMAN}]"),
+        ],
+    )
+    def test_string_option(runner, args, expect):
+        @click.command()
+        @click.option("--s", default="no value")
+        def cli(s):
+            click.echo(f"S:[{s}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert 'S:[42]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:123: AssertionError
+________________________ test_string_option[args3-S:[]] ________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8655350>, args = ['--s=']
+expect = 'S:[]'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "S:[no value]"),
+            (["--s=42"], "S:[42]"),
+            (["--s"], "Error: Option '--s' requires an argument."),
+            (["--s="], "S:[]"),
+            (["--s=\N{SNOWMAN}"], "S:[\N{SNOWMAN}]"),
+        ],
+    )
+    def test_string_option(runner, args, expect):
+        @click.command()
+        @click.option("--s", default="no value")
+        def cli(s):
+            click.echo(f"S:[{s}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert 'S:[]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:123: AssertionError
+_____________________ test_string_option[args4-S:[\u2603]] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa88a9a50>, args = ['--s=☃']
+expect = 'S:[☃]'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "S:[no value]"),
+            (["--s=42"], "S:[42]"),
+            (["--s"], "Error: Option '--s' requires an argument."),
+            (["--s="], "S:[]"),
+            (["--s=\N{SNOWMAN}"], "S:[\N{SNOWMAN}]"),
+        ],
+    )
+    def test_string_option(runner, args, expect):
+        @click.command()
+        @click.option("--s", default="no value")
+        def cli(s):
+            click.echo(f"S:[{s}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert 'S:[☃]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:123: AssertionError
+________________________ test_int_option[args0-I:[84]] _________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8459950>, args = []
+expect = 'I:[84]'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "I:[84]"),
+            (["--i=23"], "I:[46]"),
+            (["--i=x"], "Error: Invalid value for '--i': 'x' is not a valid integer."),
+        ],
+    )
+    def test_int_option(runner, args, expect):
+        @click.command()
+        @click.option("--i", default=42)
+        def cli(i):
+            click.echo(f"I:[{i * 2}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert 'I:[84]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:146: AssertionError
+________________________ test_int_option[args1-I:[46]] _________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8657ed0>, args = ['--i=23']
+expect = 'I:[46]'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "I:[84]"),
+            (["--i=23"], "I:[46]"),
+            (["--i=x"], "Error: Invalid value for '--i': 'x' is not a valid integer."),
+        ],
+    )
+    def test_int_option(runner, args, expect):
+        @click.command()
+        @click.option("--i", default=42)
+        def cli(i):
+            click.echo(f"I:[{i * 2}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert 'I:[46]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:146: AssertionError
+_ test_int_option[args2-Error: Invalid value for '--i': 'x' is not a valid integer.] _
+
+runner = <click.testing.CliRunner object at 0xffffa84964d0>, args = ['--i=x']
+expect = "Error: Invalid value for '--i': 'x' is not a valid integer."
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "I:[84]"),
+            (["--i=23"], "I:[46]"),
+            (["--i=x"], "Error: Invalid value for '--i': 'x' is not a valid integer."),
+        ],
+    )
+    def test_int_option(runner, args, expect):
+        @click.command()
+        @click.option("--i", default=42)
+        def cli(i):
+            click.echo(f"I:[{i * 2}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert "Error: Invalid value for '--i': 'x' is not a valid integer." in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:146: AssertionError
+_______ test_uuid_option[args0-U:[ba122011-349f-423b-873b-9d6a79c688ab]] _______
+
+runner = <click.testing.CliRunner object at 0xffffa8470d10>, args = []
+expect = 'U:[ba122011-349f-423b-873b-9d6a79c688ab]'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "U:[ba122011-349f-423b-873b-9d6a79c688ab]"),
+            (
+                ["--u=821592c1-c50e-4971-9cd6-e89dc6832f86"],
+                "U:[821592c1-c50e-4971-9cd6-e89dc6832f86]",
+            ),
+            (["--u=x"], "Error: Invalid value for '--u': 'x' is not a valid UUID."),
+        ],
+    )
+    def test_uuid_option(runner, args, expect):
+        @click.command()
+        @click.option(
+            "--u", default="ba122011-349f-423b-873b-9d6a79c688ab", type=click.UUID
+        )
+        def cli(u):
+            click.echo(f"U:[{u}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert 'U:[ba122011-349f-423b-873b-9d6a79c688ab]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:174: AssertionError
+_______ test_uuid_option[args1-U:[821592c1-c50e-4971-9cd6-e89dc6832f86]] _______
+
+runner = <click.testing.CliRunner object at 0xffffa8468e10>
+args = ['--u=821592c1-c50e-4971-9cd6-e89dc6832f86']
+expect = 'U:[821592c1-c50e-4971-9cd6-e89dc6832f86]'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "U:[ba122011-349f-423b-873b-9d6a79c688ab]"),
+            (
+                ["--u=821592c1-c50e-4971-9cd6-e89dc6832f86"],
+                "U:[821592c1-c50e-4971-9cd6-e89dc6832f86]",
+            ),
+            (["--u=x"], "Error: Invalid value for '--u': 'x' is not a valid UUID."),
+        ],
+    )
+    def test_uuid_option(runner, args, expect):
+        @click.command()
+        @click.option(
+            "--u", default="ba122011-349f-423b-873b-9d6a79c688ab", type=click.UUID
+        )
+        def cli(u):
+            click.echo(f"U:[{u}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert 'U:[821592c1-c50e-4971-9cd6-e89dc6832f86]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:174: AssertionError
+_ test_uuid_option[args2-Error: Invalid value for '--u': 'x' is not a valid UUID.] _
+
+runner = <click.testing.CliRunner object at 0xffffa8495c50>, args = ['--u=x']
+expect = "Error: Invalid value for '--u': 'x' is not a valid UUID."
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "U:[ba122011-349f-423b-873b-9d6a79c688ab]"),
+            (
+                ["--u=821592c1-c50e-4971-9cd6-e89dc6832f86"],
+                "U:[821592c1-c50e-4971-9cd6-e89dc6832f86]",
+            ),
+            (["--u=x"], "Error: Invalid value for '--u': 'x' is not a valid UUID."),
+        ],
+    )
+    def test_uuid_option(runner, args, expect):
+        @click.command()
+        @click.option(
+            "--u", default="ba122011-349f-423b-873b-9d6a79c688ab", type=click.UUID
+        )
+        def cli(u):
+            click.echo(f"U:[{u}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert "Error: Invalid value for '--u': 'x' is not a valid UUID." in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:174: AssertionError
+______________________ test_float_option[args0-F:[42.0]] _______________________
+
+runner = <click.testing.CliRunner object at 0xffffa854bc90>, args = []
+expect = 'F:[42.0]'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "F:[42.0]"),
+            ("--f=23.5", "F:[23.5]"),
+            ("--f=x", "Error: Invalid value for '--f': 'x' is not a valid float."),
+        ],
+    )
+    def test_float_option(runner, args, expect):
+        @click.command()
+        @click.option("--f", default=42.0)
+        def cli(f):
+            click.echo(f"F:[{f}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert 'F:[42.0]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:197: AssertionError
+_____________________ test_float_option[--f=23.5-F:[23.5]] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa8458110>, args = '--f=23.5'
+expect = 'F:[23.5]'
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "F:[42.0]"),
+            ("--f=23.5", "F:[23.5]"),
+            ("--f=x", "Error: Invalid value for '--f': 'x' is not a valid float."),
+        ],
+    )
+    def test_float_option(runner, args, expect):
+        @click.command()
+        @click.option("--f", default=42.0)
+        def cli(f):
+            click.echo(f"F:[{f}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert 'F:[23.5]' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:197: AssertionError
+_ test_float_option[--f=x-Error: Invalid value for '--f': 'x' is not a valid float.] _
+
+runner = <click.testing.CliRunner object at 0xffffa88b9a90>, args = '--f=x'
+expect = "Error: Invalid value for '--f': 'x' is not a valid float."
+
+    @pytest.mark.parametrize(
+        ("args", "expect"),
+        [
+            ([], "F:[42.0]"),
+            ("--f=23.5", "F:[23.5]"),
+            ("--f=x", "Error: Invalid value for '--f': 'x' is not a valid float."),
+        ],
+    )
+    def test_float_option(runner, args, expect):
+        @click.command()
+        @click.option("--f", default=42.0)
+        def cli(f):
+            click.echo(f"F:[{f}]")
+    
+        result = runner.invoke(cli, args)
+>       assert expect in result.output
+E       assert "Error: Invalid value for '--f': 'x' is not a valid float." in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:197: AssertionError
+_____________________ test_boolean_switch[args0-True-True] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa848f4d0>, default = True
+args = ['--on'], expect = True
+
+    @pytest.mark.parametrize("default", [True, False])
+    @pytest.mark.parametrize(
+        ("args", "expect"), [(["--on"], True), (["--off"], False), ([], None)]
+    )
+    def test_boolean_switch(runner, default, args, expect):
+        @click.command()
+        @click.option("--on/--off", default=default)
+        def cli(on):
+            return on
+    
+        if expect is None:
+            expect = default
+    
+        result = runner.invoke(cli, args, standalone_mode=False)
+>       assert result.return_value is expect
+E       assert None is True
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_basic.py:219: AssertionError
+____________________ test_boolean_switch[args0-True-False] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa85bb290>, default = False
+args = ['--on'], expect = True
+
+    @pytest.mark.parametrize("default", [True, False])
+    @pytest.mark.parametrize(
+        ("args", "expect"), [(["--on"], True), (["--off"], False), ([], None)]
+    )
+    def test_boolean_switch(runner, default, args, expect):
+        @click.command()
+        @click.option("--on/--off", default=default)
+        def cli(on):
+            return on
+    
+        if expect is None:
+            expect = default
+    
+        result = runner.invoke(cli, args, standalone_mode=False)
+>       assert result.return_value is expect
+E       assert None is True
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_basic.py:219: AssertionError
+____________________ test_boolean_switch[args1-False-True] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa845fdd0>, default = True
+args = ['--off'], expect = False
+
+    @pytest.mark.parametrize("default", [True, False])
+    @pytest.mark.parametrize(
+        ("args", "expect"), [(["--on"], True), (["--off"], False), ([], None)]
+    )
+    def test_boolean_switch(runner, default, args, expect):
+        @click.command()
+        @click.option("--on/--off", default=default)
+        def cli(on):
+            return on
+    
+        if expect is None:
+            expect = default
+    
+        result = runner.invoke(cli, args, standalone_mode=False)
+>       assert result.return_value is expect
+E       assert None is False
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_basic.py:219: AssertionError
+____________________ test_boolean_switch[args1-False-False] ____________________
+
+runner = <click.testing.CliRunner object at 0xffffa85b8e50>, default = False
+args = ['--off'], expect = False
+
+    @pytest.mark.parametrize("default", [True, False])
+    @pytest.mark.parametrize(
+        ("args", "expect"), [(["--on"], True), (["--off"], False), ([], None)]
+    )
+    def test_boolean_switch(runner, default, args, expect):
+        @click.command()
+        @click.option("--on/--off", default=default)
+        def cli(on):
+            return on
+    
+        if expect is None:
+            expect = default
+    
+        result = runner.invoke(cli, args, standalone_mode=False)
+>       assert result.return_value is expect
+E       assert None is False
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_basic.py:219: AssertionError
+_____________________ test_boolean_switch[args2-None-True] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa85b9150>, default = True
+args = [], expect = True
+
+    @pytest.mark.parametrize("default", [True, False])
+    @pytest.mark.parametrize(
+        ("args", "expect"), [(["--on"], True), (["--off"], False), ([], None)]
+    )
+    def test_boolean_switch(runner, default, args, expect):
+        @click.command()
+        @click.option("--on/--off", default=default)
+        def cli(on):
+            return on
+    
+        if expect is None:
+            expect = default
+    
+        result = runner.invoke(cli, args, standalone_mode=False)
+>       assert result.return_value is expect
+E       assert None is True
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_basic.py:219: AssertionError
+____________________ test_boolean_switch[args2-None-False] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa8618bd0>, default = False
+args = [], expect = False
+
+    @pytest.mark.parametrize("default", [True, False])
+    @pytest.mark.parametrize(
+        ("args", "expect"), [(["--on"], True), (["--off"], False), ([], None)]
+    )
+    def test_boolean_switch(runner, default, args, expect):
+        @click.command()
+        @click.option("--on/--off", default=default)
+        def cli(on):
+            return on
+    
+        if expect is None:
+            expect = default
+    
+        result = runner.invoke(cli, args, standalone_mode=False)
+>       assert result.return_value is expect
+E       assert None is False
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_basic.py:219: AssertionError
+______________________ test_boolean_flag[args0-True-True] ______________________
+
+runner = <click.testing.CliRunner object at 0xffffa88a1c10>, default = True
+args = ['--f'], expect = False
+
+    @pytest.mark.parametrize("default", [True, False])
+    @pytest.mark.parametrize(("args", "expect"), [(["--f"], True), ([], False)])
+    def test_boolean_flag(runner, default, args, expect):
+        @click.command()
+        @click.option("--f", is_flag=True, default=default)
+        def cli(f):
+            return f
+    
+        if default:
+            expect = not expect
+    
+        result = runner.invoke(cli, args, standalone_mode=False)
+>       assert result.return_value is expect
+E       assert None is False
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_basic.py:234: AssertionError
+_____________________ test_boolean_flag[args0-True-False] ______________________
+
+runner = <click.testing.CliRunner object at 0xffffa85284d0>, default = False
+args = ['--f'], expect = True
+
+    @pytest.mark.parametrize("default", [True, False])
+    @pytest.mark.parametrize(("args", "expect"), [(["--f"], True), ([], False)])
+    def test_boolean_flag(runner, default, args, expect):
+        @click.command()
+        @click.option("--f", is_flag=True, default=default)
+        def cli(f):
+            return f
+    
+        if default:
+            expect = not expect
+    
+        result = runner.invoke(cli, args, standalone_mode=False)
+>       assert result.return_value is expect
+E       assert None is True
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_basic.py:234: AssertionError
+_____________________ test_boolean_flag[args1-False-True] ______________________
+
+runner = <click.testing.CliRunner object at 0xffffa845ddd0>, default = True
+args = [], expect = True
+
+    @pytest.mark.parametrize("default", [True, False])
+    @pytest.mark.parametrize(("args", "expect"), [(["--f"], True), ([], False)])
+    def test_boolean_flag(runner, default, args, expect):
+        @click.command()
+        @click.option("--f", is_flag=True, default=default)
+        def cli(f):
+            return f
+    
+        if default:
+            expect = not expect
+    
+        result = runner.invoke(cli, args, standalone_mode=False)
+>       assert result.return_value is expect
+E       assert None is True
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_basic.py:234: AssertionError
+_____________________ test_boolean_flag[args1-False-False] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa845f950>, default = False
+args = [], expect = False
+
+    @pytest.mark.parametrize("default", [True, False])
+    @pytest.mark.parametrize(("args", "expect"), [(["--f"], True), ([], False)])
+    def test_boolean_flag(runner, default, args, expect):
+        @click.command()
+        @click.option("--f", is_flag=True, default=default)
+        def cli(f):
+            return f
+    
+        if default:
+            expect = not expect
+    
+        result = runner.invoke(cli, args, standalone_mode=False)
+>       assert result.return_value is expect
+E       assert None is False
+E        +  where None = <Result TypeError("argument of type 'NoneType' is not iterable")>.return_value
+
+tests/test_basic.py:234: AssertionError
+_______________________ test_boolean_conversion[1-True] ________________________
+
+runner = <click.testing.CliRunner object at 0xffffa861b910>, value = '1'
+expect = 'True'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'True'
+E         
+E         - True
+
+tests/test_basic.py:251: AssertionError
+______________________ test_boolean_conversion[true-True] ______________________
+
+runner = <click.testing.CliRunner object at 0xffffa8529150>, value = 'true'
+expect = 'True'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'True'
+E         
+E         - True
+
+tests/test_basic.py:251: AssertionError
+_______________________ test_boolean_conversion[t-True] ________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8556910>, value = 't'
+expect = 'True'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'True'
+E         
+E         - True
+
+tests/test_basic.py:251: AssertionError
+______________________ test_boolean_conversion[yes-True] _______________________
+
+runner = <click.testing.CliRunner object at 0xffffa8511990>, value = 'yes'
+expect = 'True'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'True'
+E         
+E         - True
+
+tests/test_basic.py:251: AssertionError
+_______________________ test_boolean_conversion[y-True] ________________________
+
+runner = <click.testing.CliRunner object at 0xffffa846bfd0>, value = 'y'
+expect = 'True'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'True'
+E         
+E         - True
+
+tests/test_basic.py:251: AssertionError
+_______________________ test_boolean_conversion[on-True] _______________________
+
+runner = <click.testing.CliRunner object at 0xffffa8422110>, value = 'on'
+expect = 'True'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'True'
+E         
+E         - True
+
+tests/test_basic.py:251: AssertionError
+_______________________ test_boolean_conversion[0-False] _______________________
+
+runner = <click.testing.CliRunner object at 0xffffa8665890>, value = '0'
+expect = 'False'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'False'
+E         
+E         - False
+
+tests/test_basic.py:251: AssertionError
+_____________________ test_boolean_conversion[false-False] _____________________
+
+runner = <click.testing.CliRunner object at 0xffffa83a09d0>, value = 'false'
+expect = 'False'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'False'
+E         
+E         - False
+
+tests/test_basic.py:251: AssertionError
+_______________________ test_boolean_conversion[f-False] _______________________
+
+runner = <click.testing.CliRunner object at 0xffffa85bb710>, value = 'f'
+expect = 'False'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'False'
+E         
+E         - False
+
+tests/test_basic.py:251: AssertionError
+______________________ test_boolean_conversion[no-False] _______________________
+
+runner = <click.testing.CliRunner object at 0xffffa854bd50>, value = 'no'
+expect = 'False'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'False'
+E         
+E         - False
+
+tests/test_basic.py:251: AssertionError
+_______________________ test_boolean_conversion[n-False] _______________________
+
+runner = <click.testing.CliRunner object at 0xffffa8613d50>, value = 'n'
+expect = 'False'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'False'
+E         
+E         - False
+
+tests/test_basic.py:251: AssertionError
+______________________ test_boolean_conversion[off-False] ______________________
+
+runner = <click.testing.CliRunner object at 0xffffa8472ed0>, value = 'off'
+expect = 'False'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        chain(
+            ((x, "True") for x in ("1", "true", "t", "yes", "y", "on")),
+            ((x, "False") for x in ("0", "false", "f", "no", "n", "off")),
+        ),
+    )
+    def test_boolean_conversion(runner, value, expect):
+        @click.command()
+        @click.option("--flag", type=bool)
+        def cli(flag):
+            click.echo(flag, nl=False)
+    
+        result = runner.invoke(cli, ["--flag", value])
+>       assert result.output == expect
+E       AssertionError: assert '' == 'False'
+E         
+E         - False
+
+tests/test_basic.py:251: AssertionError
+_______________________________ test_file_option _______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa88a85d0>
+
+    def test_file_option(runner):
+        @click.command()
+        @click.option("--file", type=click.File("w"))
+        def input(file):
+            file.write("Hello World!\n")
+    
+        @click.command()
+        @click.option("--file", type=click.File("r"))
+        def output(file):
+            click.echo(file.read())
+    
+        with runner.isolated_filesystem():
+            result_in = runner.invoke(input, ["--file=example.txt"])
+            result_out = runner.invoke(output, ["--file=example.txt"])
+    
+>       assert not result_in.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_basic.py:272: AssertionError
+_____________________________ test_file_lazy_mode ______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8554e10>
+
+    def test_file_lazy_mode(runner):
+        do_io = False
+    
+        @click.command()
+        @click.option("--file", type=click.File("w"))
+        def input(file):
+            if do_io:
+                file.write("Hello World!\n")
+    
+        @click.command()
+        @click.option("--file", type=click.File("r"))
+        def output(file):
+            pass
+    
+        with runner.isolated_filesystem():
+            os.mkdir("example.txt")
+    
+            do_io = True
+            result_in = runner.invoke(input, ["--file=example.txt"])
+            assert result_in.exit_code == 1
+    
+            do_io = False
+            result_in = runner.invoke(input, ["--file=example.txt"])
+>           assert result_in.exit_code == 0
+E           assert 1 == 0
+E            +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_basic.py:301: AssertionError
+_______________________________ test_path_option _______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa843f410>
+
+    def test_path_option(runner):
+        @click.command()
+        @click.option("-O", type=click.Path(file_okay=False, exists=True, writable=True))
+        def write_to_dir(o):
+            with open(os.path.join(o, "foo.txt"), "wb") as f:
+                f.write(b"meh\n")
+    
+        with runner.isolated_filesystem():
+            os.mkdir("test")
+    
+            result = runner.invoke(write_to_dir, ["-O", "test"])
+>           assert not result.exception
+E           assert not TypeError("argument of type 'NoneType' is not iterable")
+E            +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_basic.py:329: AssertionError
+______________________________ test_choice_option ______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8588950>
+
+    def test_choice_option(runner):
+        @click.command()
+        @click.option("--method", type=click.Choice(["foo", "bar", "baz"]))
+        def cli(method):
+            click.echo(method)
+    
+        result = runner.invoke(cli, ["--method=foo"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_basic.py:371: AssertionError
+_____________________________ test_choice_argument _____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa85a4c50>
+
+    def test_choice_argument(runner):
+        @click.command()
+        @click.argument("method", type=click.Choice(["foo", "bar", "baz"]))
+        def cli(method):
+            click.echo(method)
+    
+        result = runner.invoke(cli, ["foo"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_basic.py:392: AssertionError
+_________________________ test_datetime_option_default _________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8471090>
+
+    def test_datetime_option_default(runner):
+        @click.command()
+        @click.option("--start_date", type=click.DateTime())
+        def cli(start_date):
+            click.echo(start_date.strftime("%Y-%m-%dT%H:%M:%S"))
+    
+        result = runner.invoke(cli, ["--start_date=2015-09-29"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_basic.py:413: AssertionError
+_________________________ test_datetime_option_custom __________________________
+
+runner = <click.testing.CliRunner object at 0xffffa846b8d0>
+
+    def test_datetime_option_custom(runner):
+        @click.command()
+        @click.option("--start_date", type=click.DateTime(formats=["%A %B %d, %Y"]))
+        def cli(start_date):
+            click.echo(start_date.strftime("%Y-%m-%dT%H:%M:%S"))
+    
+        result = runner.invoke(cli, ["--start_date=Wednesday June 05, 2010"])
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_basic.py:440: AssertionError
+_____________________________ test_required_option _____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa845d790>
+
+    def test_required_option(runner):
+        @click.command()
+        @click.option("--foo", required=True)
+        def cli(foo):
+            click.echo(foo)
+    
+        result = runner.invoke(cli, [])
+>       assert result.exit_code == 2
+E       assert 1 == 2
+E        +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_basic.py:451: AssertionError
+____________________________ test_evaluation_order _____________________________
+
+runner = <click.testing.CliRunner object at 0xffffa845f950>
+
+    def test_evaluation_order(runner):
+        called = []
+    
+        def memo(ctx, param, value):
+            called.append(value)
+            return value
+    
+        @click.command()
+        @click.option("--missing", default="missing", is_eager=False, callback=memo)
+        @click.option("--eager-flag1", flag_value="eager1", is_eager=True, callback=memo)
+        @click.option("--eager-flag2", flag_value="eager2", is_eager=True, callback=memo)
+        @click.option("--eager-flag3", flag_value="eager3", is_eager=True, callback=memo)
+        @click.option("--normal-flag1", flag_value="normal1", is_eager=False, callback=memo)
+        @click.option("--normal-flag2", flag_value="normal2", is_eager=False, callback=memo)
+        @click.option("--normal-flag3", flag_value="normal3", is_eager=False, callback=memo)
+        def cli(**x):
+            pass
+    
+        result = runner.invoke(
+            cli,
+            [
+                "--eager-flag2",
+                "--eager-flag1",
+                "--normal-flag2",
+                "--eager-flag3",
+                "--normal-flag3",
+                "--normal-flag3",
+                "--normal-flag1",
+                "--normal-flag1",
+            ],
+        )
+>       assert not result.exception
+E       assert not TypeError("argument of type 'NoneType' is not iterable")
+E        +  where TypeError("argument of type 'NoneType' is not iterable") = <Result TypeError("argument of type 'NoneType' is not iterable")>.exception
+
+tests/test_basic.py:486: AssertionError
+______________________________ test_hidden_option ______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa856c510>
+
+    def test_hidden_option(runner):
+        @click.command()
+        @click.option("--nope", hidden=True)
+        def cli(nope):
+            click.echo(nope)
+    
+        result = runner.invoke(cli, ["--help"])
+>       assert result.exit_code == 0
+E       assert 1 == 0
+E        +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_basic.py:505: AssertionError
+_____________________________ test_hidden_command ______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8667810>
+
+    def test_hidden_command(runner):
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command(hidden=True)
+        def nope():
+            pass
+    
+        result = runner.invoke(cli, ["--help"])
+>       assert result.exit_code == 0
+E       assert 1 == 0
+E        +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_basic.py:519: AssertionError
+______________________________ test_hidden_group _______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8548d10>
+
+    def test_hidden_group(runner):
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.group(hidden=True)
+        def subgroup():
+            pass
+    
+        @subgroup.command()
+        def nope():
+            pass
+    
+        result = runner.invoke(cli, ["--help"])
+>       assert result.exit_code == 0
+E       assert 1 == 0
+E        +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_basic.py:537: AssertionError
+______________________________ test_summary_line _______________________________
+
+runner = <click.testing.CliRunner object at 0xffffa86674d0>
+
+    def test_summary_line(runner):
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command()
+        def cmd():
+            """
+            Summary line without period
+    
+            Here is a sentence. And here too.
+            """
+            pass
+    
+        result = runner.invoke(cli, ["--help"])
+>       assert "Summary line without period" in result.output
+E       assert 'Summary line without period' in ''
+E        +  where '' = <Result TypeError("argument of type 'NoneType' is not iterable")>.output
+
+tests/test_basic.py:557: AssertionError
+__________________________ test_help_invalid_default ___________________________
+
+runner = <click.testing.CliRunner object at 0xffffa8667950>
+
+    def test_help_invalid_default(runner):
+        cli = click.Command(
+            "cli",
+            params=[
+                click.Option(
+                    ["-a"],
+                    type=click.Path(exists=True),
+                    default="not found",
+                    show_default=True,
+                ),
+            ],
+        )
+        result = runner.invoke(cli, ["--help"])
+>       assert result.exit_code == 0
+E       assert 1 == 0
+E        +  where 1 = <Result TypeError("argument of type 'NoneType' is not iterable")>.exit_code
+
+tests/test_basic.py:574: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_context_lookup_default_hierarchy.py::test_context_lookup_default_hierarchical
+FAILED tests/test_context.py::test_ensure_context_objects - assert not TypeEr...
+FAILED tests/test_context.py::test_get_context_objects - assert not TypeError...
+FAILED tests/test_context.py::test_get_context_objects_no_ensuring - assert n...
+FAILED tests/test_context.py::test_get_context_objects_missing - assert False
+FAILED tests/test_context.py::test_multi_enter - assert TypeError("argument o...
+FAILED tests/test_context.py::test_global_context_object - TypeError: argumen...
+FAILED tests/test_context.py::test_context_meta - TypeError: argument of type...
+FAILED tests/test_context.py::test_make_pass_meta_decorator - assert None == ...
+FAILED tests/test_context.py::test_pass_obj - assert not TypeError("argument ...
+FAILED tests/test_context.py::test_close_before_pop - assert not TypeError("a...
+FAILED tests/test_context.py::test_make_pass_decorator_args - assert not Type...
+FAILED tests/test_context.py::test_propagate_show_default_setting - assert '[...
+FAILED tests/test_context.py::test_exit_not_standalone - TypeError: argument ...
+FAILED tests/test_context.py::test_parameter_source[default] - assert None ==...
+FAILED tests/test_context.py::test_parameter_source[default_map] - assert <Pa...
+FAILED tests/test_context.py::test_parameter_source[commandline short] - asse...
+FAILED tests/test_context.py::test_parameter_source[commandline long] - asser...
+FAILED tests/test_context.py::test_parameter_source[environment auto] - asser...
+FAILED tests/test_context.py::test_parameter_source[environment manual] - ass...
+FAILED tests/test_commands.py::test_other_command_invoke - assert not TypeErr...
+FAILED tests/test_commands.py::test_other_command_forward - assert not TypeEr...
+FAILED tests/test_commands.py::test_forwarded_params_consistency - assert not...
+FAILED tests/test_commands.py::test_auto_shorthelp - assert None is not None
+FAILED tests/test_commands.py::test_no_args_is_help - assert 1 == 0
+FAILED tests/test_commands.py::test_default_maps - AssertionError: assert 'no...
+FAILED tests/test_commands.py::test_group_with_args[args0-2-Error: Missing command.]
+FAILED tests/test_commands.py::test_group_with_args[args1-0-Show this message and exit.]
+FAILED tests/test_commands.py::test_group_with_args[args2-0-obj=obj1\nmove\n]
+FAILED tests/test_commands.py::test_group_with_args[args3-0-Show this message and exit.]
+FAILED tests/test_commands.py::test_base_command - assert TypeError("argument...
+FAILED tests/test_commands.py::test_object_propagation - assert TypeError("ar...
+FAILED tests/test_commands.py::test_other_command_invoke_with_defaults - asse...
+FAILED tests/test_commands.py::test_invoked_subcommand - assert not TypeError...
+FAILED tests/test_commands.py::test_aliased_command_canonical_name - assert n...
+FAILED tests/test_commands.py::test_group_add_command_name - assert 2 == 0
+FAILED tests/test_commands.py::test_unprocessed_options - assert not TypeErro...
+FAILED tests/test_commands.py::test_deprecated_in_help_messages[CLI HELP] - a...
+FAILED tests/test_commands.py::test_deprecated_in_help_messages[None] - asser...
+FAILED tests/test_commands.py::test_deprecated_in_invocation - assert 'Deprec...
+FAILED tests/test_commands.py::test_command_parse_args_collects_option_prefixes
+FAILED tests/test_commands.py::test_group_parse_args_collects_base_option_prefixes
+FAILED tests/test_commands.py::test_group_invoke_collects_used_option_prefixes
+FAILED tests/test_commands.py::test_abort_exceptions_with_disabled_standalone_mode[EOFError]
+FAILED tests/test_commands.py::test_abort_exceptions_with_disabled_standalone_mode[KeyboardInterrupt]
+FAILED tests/test_chain.py::test_basic_chaining - assert not TypeError("argum...
+FAILED tests/test_chain.py::test_chaining_help[args0-COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]...]
+FAILED tests/test_chain.py::test_chaining_help[args1-ROOT HELP] - assert not ...
+FAILED tests/test_chain.py::test_chaining_help[args2-SDIST HELP] - assert not...
+FAILED tests/test_chain.py::test_chaining_help[args3-BDIST HELP] - assert not...
+FAILED tests/test_chain.py::test_chaining_help[args4-SDIST HELP] - assert not...
+FAILED tests/test_chain.py::test_chaining_with_options - assert not TypeError...
+FAILED tests/test_chain.py::test_no_command_result_callback[False-1] - Assert...
+FAILED tests/test_chain.py::test_no_command_result_callback[True-[]] - Assert...
+FAILED tests/test_chain.py::test_chaining_with_arguments - assert not TypeErr...
+FAILED tests/test_chain.py::test_pipeline[args0-foo\nbar-expect0] - assert no...
+FAILED tests/test_chain.py::test_pipeline[args1-foo \n bar-expect1] - assert ...
+FAILED tests/test_chain.py::test_pipeline[args2-foo \n bar-expect2] - assert ...
+FAILED tests/test_chain.py::test_args_and_chain - assert not TypeError("argum...
+FAILED tests/test_chain.py::test_multicommand_arg_behavior - assert not TypeE...
+FAILED tests/test_command_decorators.py::test_command_no_parens - assert Type...
+FAILED tests/test_command_decorators.py::test_custom_command_no_parens - asse...
+FAILED tests/test_command_decorators.py::test_group_no_parens - assert TypeEr...
+FAILED tests/test_command_decorators.py::test_params_argument - AssertionErro...
+FAILED tests/test_basic.py::test_basic_functionality - assert not TypeError("...
+FAILED tests/test_basic.py::test_return_values - TypeError: argument of type ...
+FAILED tests/test_basic.py::test_basic_group - assert not TypeError("argument...
+FAILED tests/test_basic.py::test_group_commands_dict - AssertionError: assert...
+FAILED tests/test_basic.py::test_group_from_list - AssertionError: assert '' ...
+FAILED tests/test_basic.py::test_string_option[args0-S:[no value]] - assert '...
+FAILED tests/test_basic.py::test_string_option[args1-S:[42]] - assert 'S:[42]...
+FAILED tests/test_basic.py::test_string_option[args3-S:[]] - assert 'S:[]' in ''
+FAILED tests/test_basic.py::test_string_option[args4-S:[\u2603]] - assert 'S:...
+FAILED tests/test_basic.py::test_int_option[args0-I:[84]] - assert 'I:[84]' i...
+FAILED tests/test_basic.py::test_int_option[args1-I:[46]] - assert 'I:[46]' i...
+FAILED tests/test_basic.py::test_int_option[args2-Error: Invalid value for '--i': 'x' is not a valid integer.]
+FAILED tests/test_basic.py::test_uuid_option[args0-U:[ba122011-349f-423b-873b-9d6a79c688ab]]
+FAILED tests/test_basic.py::test_uuid_option[args1-U:[821592c1-c50e-4971-9cd6-e89dc6832f86]]
+FAILED tests/test_basic.py::test_uuid_option[args2-Error: Invalid value for '--u': 'x' is not a valid UUID.]
+FAILED tests/test_basic.py::test_float_option[args0-F:[42.0]] - assert 'F:[42...
+FAILED tests/test_basic.py::test_float_option[--f=23.5-F:[23.5]] - assert 'F:...
+FAILED tests/test_basic.py::test_float_option[--f=x-Error: Invalid value for '--f': 'x' is not a valid float.]
+FAILED tests/test_basic.py::test_boolean_switch[args0-True-True] - assert Non...
+FAILED tests/test_basic.py::test_boolean_switch[args0-True-False] - assert No...
+FAILED tests/test_basic.py::test_boolean_switch[args1-False-True] - assert No...
+FAILED tests/test_basic.py::test_boolean_switch[args1-False-False] - assert N...
+FAILED tests/test_basic.py::test_boolean_switch[args2-None-True] - assert Non...
+FAILED tests/test_basic.py::test_boolean_switch[args2-None-False] - assert No...
+FAILED tests/test_basic.py::test_boolean_flag[args0-True-True] - assert None ...
+FAILED tests/test_basic.py::test_boolean_flag[args0-True-False] - assert None...
+FAILED tests/test_basic.py::test_boolean_flag[args1-False-True] - assert None...
+FAILED tests/test_basic.py::test_boolean_flag[args1-False-False] - assert Non...
+FAILED tests/test_basic.py::test_boolean_conversion[1-True] - AssertionError:...
+FAILED tests/test_basic.py::test_boolean_conversion[true-True] - AssertionErr...
+FAILED tests/test_basic.py::test_boolean_conversion[t-True] - AssertionError:...
+FAILED tests/test_basic.py::test_boolean_conversion[yes-True] - AssertionErro...
+FAILED tests/test_basic.py::test_boolean_conversion[y-True] - AssertionError:...
+FAILED tests/test_basic.py::test_boolean_conversion[on-True] - AssertionError...
+FAILED tests/test_basic.py::test_boolean_conversion[0-False] - AssertionError...
+FAILED tests/test_basic.py::test_boolean_conversion[false-False] - AssertionE...
+FAILED tests/test_basic.py::test_boolean_conversion[f-False] - AssertionError...
+FAILED tests/test_basic.py::test_boolean_conversion[no-False] - AssertionErro...
+FAILED tests/test_basic.py::test_boolean_conversion[n-False] - AssertionError...
+FAILED tests/test_basic.py::test_boolean_conversion[off-False] - AssertionErr...
+FAILED tests/test_basic.py::test_file_option - assert not TypeError("argument...
+FAILED tests/test_basic.py::test_file_lazy_mode - assert 1 == 0
+FAILED tests/test_basic.py::test_path_option - assert not TypeError("argument...
+FAILED tests/test_basic.py::test_choice_option - assert not TypeError("argume...
+FAILED tests/test_basic.py::test_choice_argument - assert not TypeError("argu...
+FAILED tests/test_basic.py::test_datetime_option_default - assert not TypeErr...
+FAILED tests/test_basic.py::test_datetime_option_custom - assert not TypeErro...
+FAILED tests/test_basic.py::test_required_option - assert 1 == 2
+FAILED tests/test_basic.py::test_evaluation_order - assert not TypeError("arg...
+FAILED tests/test_basic.py::test_hidden_option - assert 1 == 0
+FAILED tests/test_basic.py::test_hidden_command - assert 1 == 0
+FAILED tests/test_basic.py::test_hidden_group - assert 1 == 0
+FAILED tests/test_basic.py::test_summary_line - assert 'Summary line without ...
+FAILED tests/test_basic.py::test_help_invalid_default - assert 1 == 0
+118 failed, 28 passed, 1 xfailed in 0.46s

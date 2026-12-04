@@ -3,25 +3,35 @@
   "archetype": "context_passing",
   "difficulty": "tier_1_easy",
   "passed_all_gates": true,
-  "harbor_nop_reward": 0.0,
-  "harbor_oracle_reward": 1.0,
   "gate1_nop_reward": 0.0,
   "gate2_oracle_reward": 1.0,
-  "gate3_mutated_oracle_reward": 0.0,
-  "reward_drop": 1.0,
-  "nop_job_dir": "artifacts/harbor_runs/task_004/nop/2026-12-04__05-16-08/task_004__RJXgnev",
-  "oracle_job_dir": "artifacts/harbor_runs/task_004/oracle/2026-12-04__05-16-20/task_004__HMVHA5N",
-  "nop_log_path": "artifacts/harbor_runs/task_004/nop_stdout.log",
-  "oracle_log_path": "artifacts/harbor_runs/task_004/oracle_stdout.log",
-  "executed_at": "2026-12-03T23:46:29.354984+00:00",
+  "gate3_mutated_oracle_reward": null,
+  "reward_drop": null,
   "gate_0_security": {
     "passed": true,
     "violations": []
+  },
+  "gate_1_fail_to_pass": {
+    "passed": false,
+    "baseline_tests_failed": false
+  },
+  "gate_2_solvability_regression": {
+    "passed": false,
+    "solution_tests_passed": false,
+    "regression_tests_passed": false
+  },
+  "gate_3_mutation_kill": {
+    "passed": false,
+    "mutant_tests_failed": false,
+    "mutants_total": 0,
+    "mutants_killed": 0,
+    "kill_rate": 0.0
   },
   "gate_1": {
     "gate_name": "Gate 1: Harbor NOP Baseline",
     "passed": true,
     "exit_code": 0,
+    "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:11 0:00:00\nadhoc • nop\n┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓\n┃ Trials ┃ Exceptions ┃  Mean ┃\n┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩\n│      1 │          0 │ 0.000 │\n└────────┴────────────┴───────┘\n\n┏━━━━━━━━┳━━━━━━━┓\n┃ Reward ┃ Count ┃\n┡━━━━━━━━╇━━━━━━━┩\n│ 0.0    │     1 │\n└────────┴───────┘\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
     "details": {
       "harbor_reward": 0.0,
       "agent": "nop"
@@ -31,6 +41,7 @@
     "gate_name": "Gate 2: Harbor Oracle Solution",
     "passed": true,
     "exit_code": 0,
+    "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:11 0:00:00\nadhoc • oracle\n┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓\n┃ Trials ┃ Exceptions ┃  Mean ┃\n┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩\n│      1 │          0 │ 1.000 │\n└────────┴────────────┴───────┘\n\n┏━━━━━━━━┳━━━━━━━┓\n┃ Reward ┃ Count ┃\n┡━━━━━━━━╇━━━━━━━┩\n│ 1.0    │     1 │\n└────────┴───────┘\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/fo",
     "details": {
       "harbor_reward": 1.0,
       "agent": "oracle"
@@ -40,27 +51,16 @@
     "gate_name": "Gate 3: AST Mutation Kill",
     "passed": true,
     "exit_code": 0,
+    "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'\n1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:11 0:00:00\nadhoc • oracle\n┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓\n┃ Trials ┃ Exceptions ┃  Mean ┃\n┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩\n│      1 │          0 │ 0.000 │\n└────────┴────────────┴───────┘\n\n┏━━━━━━━━┳━━━━━━━┓\n┃ Reward ┃ Count ┃\n┡━━━━━━━━╇━━━",
     "details": {
-      "task_id": "task_004",
-      "total_mutants": 21,
-      "killed_mutants": 21,
-      "survived_mutants": 0,
-      "kill_rate": 1.0,
-      "kill_rate_pct": 100.0,
-      "survived_descriptions": []
+      "mutant_desc": "Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'",
+      "harbor_reward": 0.0,
+      "reward_drop": 1.0,
+      "total_mutants": 1,
+      "killed_mutants": 1,
+      "kill_rate_pct": 100.0
     }
   },
-  "gate_1_fail_to_pass": {
-    "passed": true,
-    "baseline_tests_failed": true
-  },
-  "gate_2_solvability_regression": {
-    "passed": true
-  },
-  "gate_3_mutation_kill": {
-    "passed": true,
-    "kill_rate": 1.0,
-    "total_mutants": 21,
-    "killed_mutants": 21
-  }
+  "mutant_diff": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -118,7 +118,7 @@\n     def decorator(f: \"t.Callable[te.Concatenate[t.Any, P], R]\") -> \"t.Callable[P, R]\":\n         def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n             ctx = get_current_context()\n-            if key not in ctx.meta:\n+            if key in ctx.meta:\n                 if required:\n                     raise RuntimeError(f\"Required context.meta key {key!r} is not set.\")\n                 obj = default\n",
+  "failure_reason": null
 }

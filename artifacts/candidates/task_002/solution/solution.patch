@@ -1,44 +1,42 @@
 --- a/src/click/types.py
 +++ b/src/click/types.py
-@@ -242,14 +242,21 @@
+@@ -1087,3 +1087,39 @@
  
-     name = "choice"
- 
--    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:
-+    def __init__(
-+        self,
-+        choices: t.Sequence[str],
-+        case_sensitive: bool = True,
-+        prefix_match: bool = False,
-+    ) -> None:
-         self.choices = choices
-         self.case_sensitive = case_sensitive
-+        self.prefix_match = prefix_match
- 
-     def to_info_dict(self) -> t.Dict[str, t.Any]:
-         info_dict = super().to_info_dict()
-         info_dict["choices"] = self.choices
-         info_dict["case_sensitive"] = self.case_sensitive
-+        info_dict["prefix_match"] = self.prefix_match
-         return info_dict
- 
-     def get_metavar(self, param: "Parameter") -> str:
-@@ -291,6 +298,18 @@
- 
-         if normed_value in normed_choices:
-             return normed_choices[normed_value]
+ #: A UUID parameter.
+ UUID = UUIDParameterType()
 +
-+        if self.prefix_match and isinstance(normed_value, str) and normed_value:
-+            matches = [
-+                original
-+                for key, original in normed_choices.items()
-+                if isinstance(key, str) and key.startswith(normed_value)
-+            ]
-+            if len(matches) == 1:
-+                return matches[0]
-+            if matches:
-+                ambiguous = ', '.join(map(repr, matches))
-+                self.fail(f"Ambiguous prefix {value!r}; matches {ambiguous}.", param, ctx)
- 
-         choices_str = ", ".join(map(repr, self.choices))
-         self.fail(
++
++class KeyValueParamType(ParamType):
++    """Convert ``key=value`` strings into ``(key, value)`` tuples."""
++
++    name = "key_value"
++
++    def __init__(self, sep: str = "=", allow_empty_value: bool = False) -> None:
++        if not sep:
++            raise ValueError("sep must be a non-empty string.")
++        self.sep = sep
++        self.allow_empty_value = allow_empty_value
++
++    def to_info_dict(self) -> t.Dict[str, t.Any]:
++        info_dict = super().to_info_dict()
++        info_dict["sep"] = self.sep
++        info_dict["allow_empty_value"] = self.allow_empty_value
++        return info_dict
++
++    def convert(
++        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
++    ) -> t.Tuple[str, str]:
++        if isinstance(value, tuple) and len(value) == 2:
++            k, v = str(value[0]).strip(), str(value[1])
++            if not k or (not v and not self.allow_empty_value):
++                self.fail(f"{value!r} is not a valid key{self.sep}value pair.", param, ctx)
++            return (k, v)
++        if not isinstance(value, str) or self.sep not in value:
++            self.fail(f"{value!r} must contain separator {self.sep!r}.", param, ctx)
++        key, _, val = value.partition(self.sep)
++        key = key.strip()
++        if not key:
++            self.fail(f"Key cannot be empty in {value!r}.", param, ctx)
++        if not val and not self.allow_empty_value:
++            self.fail(f"Value cannot be empty in {value!r}.", param, ctx)
++        return (key, val)

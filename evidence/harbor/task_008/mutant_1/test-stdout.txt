@@ -1,0 +1,26 @@
+patching file tests/test_bash_complete_escaping.py
+F....................................................................... [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+.............................................................            [100%]
+=================================== FAILURES ===================================
+_____________________ test_bash_format_completion_escaping _____________________
+
+    def test_bash_format_completion_escaping():
+        @click.command()
+        def cli():
+            pass
+    
+        bc = BashComplete(cli, {}, "cli", "_CLI_COMPLETE")
+        assert bc.format_completion(CompletionItem("simple")) == "plain,simple"
+>       assert bc.format_completion(CompletionItem("hello world")) == r"plain,hello\ world"
+E       AssertionError: assert 'plain,hello world' == 'plain,hello\\ world'
+E         
+E         - plain,hello\ world
+E         ?            -
+E         + plain,hello world
+
+tests/test_bash_complete_escaping.py:12: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_bash_complete_escaping.py::test_bash_format_completion_escaping
+1 failed, 276 passed in 0.17s

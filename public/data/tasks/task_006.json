@@ -1,43 +1,53 @@
 {
   "task_id": "task_006",
-  "title": "pass_meta_key: FC-Typed Decorator & Missing-Key RuntimeError Guard",
+  "title": "Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook",
   "archetype": "context_passing",
   "difficulty": "tier_3_hard",
   "target_files": [
-    "src/click/decorators.py"
+    "src/click/core.py"
   ],
   "target_symbols": [
-    "pass_meta_key"
+    "Context"
   ],
-  "test_file_path": "tests/test_pass_meta_key_guard.py",
-  "specification": "# Task: Missing-Key Guard & Default Fallback in `click.pass_meta_key`\n\nEnhance `click.decorators.pass_meta_key` (`src/click/decorators.py`) using Click's `FC` / callable typing conventions (without undefined `F` TypeVars).\n\n## Behavioral Contract\n- Add optional `required: bool = True` and `default: t.Any = None` keyword arguments to `pass_meta_key(key, *, doc_description=None, required=True, default=None)`.\n- When `key` is missing from `ctx.meta`:\n  - If `required=True` (default), raise `RuntimeError` with a clear message naming `key` (instead of a raw `KeyError`).\n  - If `required=False`, pass `default` as the first argument to the wrapped function.\n- When `key` is present in `ctx.meta`, pass `ctx.meta[key]` even if its value is `None` or `False`.\n",
-  "solution_patch": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -97,7 +97,11 @@\n \n \n def pass_meta_key(\n-    key: str, *, doc_description: t.Optional[str] = None\n+    key: str,\n+    *,\n+    doc_description: t.Optional[str] = None,\n+    required: bool = True,\n+    default: t.Any = None,\n ) -> \"t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]\":\n     \"\"\"Create a decorator that passes a key from\n     :attr:`click.Context.meta` as the first argument to the decorated\n@@ -114,7 +118,12 @@\n     def decorator(f: \"t.Callable[te.Concatenate[t.Any, P], R]\") -> \"t.Callable[P, R]\":\n         def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n             ctx = get_current_context()\n-            obj = ctx.meta[key]\n+            if key not in ctx.meta:\n+                if required:\n+                    raise RuntimeError(f\"Required context.meta key {key!r} is not set.\")\n+                obj = default\n+            else:\n+                obj = ctx.meta[key]\n             return ctx.invoke(f, obj, *args, **kwargs)\n \n         return update_wrapper(new_func, f)\n",
-  "test_patch": "--- a/tests/test_pass_meta_key_guard.py\n+++ b/tests/test_pass_meta_key_guard.py\n@@ -0,0 +1,30 @@\n+import pytest\n+import click\n+from click.decorators import pass_meta_key\n+\n+\n+def test_pass_meta_key_missing_and_default():\n+    @click.command()\n+    @pass_meta_key(\"trace_id\")\n+    def strict_cmd(trace_id):\n+        return trace_id\n+\n+    @click.command()\n+    @pass_meta_key(\"trace_id\", required=False, default=\"none\")\n+    def optional_cmd(trace_id):\n+        return trace_id\n+\n+    ctx_empty = click.Context(strict_cmd)\n+    with ctx_empty:\n+        with pytest.raises(RuntimeError) as exc:\n+            strict_cmd.callback()\n+        assert \"trace_id\" in str(exc.value)\n+\n+    ctx_opt = click.Context(optional_cmd)\n+    with ctx_opt:\n+        assert optional_cmd.callback() == \"none\"\n+\n+    ctx_false = click.Context(optional_cmd)\n+    ctx_false.meta[\"trace_id\"] = False\n+    with ctx_false:\n+        assert optional_cmd.callback() is False\n",
-  "mutant_patch": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -100,7 +100,7 @@\n     key: str,\n     *,\n     doc_description: t.Optional[str] = None,\n-    required: bool = True,\n+    required: bool = False,\n     default: t.Any = None,\n ) -> \"t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]\":\n     \"\"\"Create a decorator that passes a key from\n",
+  "test_file_path": "tests/test_context_with_resource_hook.py",
+  "specification": "# Task: Context-Manager Protocol Guard & `on_exit` Hook in `Context.with_resource`\n\nEnhance `Context.with_resource` (`src/click/core.py`).\n\n## Behavioral Contract\n- Accept an optional keyword-only `on_exit: t.Optional[t.Callable[[], t.Any]] = None` parameter.\n- Validate that `context_manager` implements both `__enter__` and `__exit__`; raise `TypeError` with a descriptive message if not.\n- If `on_exit` is provided, validate that it is callable (raise `TypeError` otherwise) and register it on `self._exit_stack` BEFORE entering `context_manager`, so teardown executes `context_manager.__exit__` first and `on_exit()` second (LIFO).\n- Return the value from `context_manager.__enter__()`.\n",
+  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -546,7 +546,12 @@\n             width=self.terminal_width, max_width=self.max_content_width\n         )\n \n-    def with_resource(self, context_manager: t.ContextManager[V]) -> V:\n+    def with_resource(\n+        self,\n+        context_manager: t.ContextManager[V],\n+        *,\n+        on_exit: t.Optional[t.Callable[[], t.Any]] = None,\n+    ) -> V:\n         \"\"\"Register a resource as if it were used in a ``with``\n         statement. The resource will be cleaned up when the context is\n         popped.\n@@ -573,6 +578,12 @@\n \n         .. versionadded:: 8.0\n         \"\"\"\n+        if not (hasattr(context_manager, \"__enter__\") and hasattr(context_manager, \"__exit__\")):\n+            raise TypeError(\"context_manager must implement __enter__ and __exit__.\")\n+        if on_exit is not None:\n+            if not callable(on_exit):\n+                raise TypeError(\"on_exit must be callable.\")\n+            self._exit_stack.callback(on_exit)\n         return self._exit_stack.enter_context(context_manager)\n \n     def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:\n",
+  "test_patch": "--- a/tests/test_context_with_resource_hook.py\n+++ b/tests/test_context_with_resource_hook.py\n@@ -0,0 +1,35 @@\n+import pytest\n+import click\n+\n+\n+def test_context_with_resource_validation_and_lifo():\n+    events = []\n+\n+    class DummyRes:\n+        def __enter__(self):\n+            events.append(\"enter\")\n+            return \"handle\"\n+\n+        def __exit__(self, exc_type, exc, tb):\n+            events.append(\"exit\")\n+\n+    ctx = click.Context(click.Command(\"run\"))\n+    with ctx:\n+        res = ctx.with_resource(DummyRes(), on_exit=lambda: events.append(\"on_exit\"))\n+        assert res == \"handle\"\n+        assert events == [\"enter\"]\n+\n+    assert events == [\"enter\", \"exit\", \"on_exit\"]\n+\n+    class EnterOnly:\n+        def __enter__(self):\n+            return \"bad\"\n+\n+    ctx2 = click.Context(click.Command(\"run2\"))\n+    with pytest.raises(TypeError):\n+        ctx2.with_resource(\"not_a_cm\")  # type: ignore[arg-type]\n+    with pytest.raises(TypeError):\n+        ctx2.with_resource(EnterOnly())  # type: ignore[arg-type]\n+    with pytest.raises(TypeError):\n+        ctx2.with_resource(DummyRes(), on_exit=\"not_callable\")  # type: ignore[arg-type]\n+    ctx2.close()\n",
+  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -578,7 +578,7 @@\n \n         .. versionadded:: 8.0\n         \"\"\"\n-        if not (hasattr(context_manager, \"__enter__\") and hasattr(context_manager, \"__exit__\")):\n+        if hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'):\n             raise TypeError(\"context_manager must implement __enter__ and __exit__.\")\n         if on_exit is not None:\n             if not callable(on_exit):\n",
   "validation_record": {
     "task_id": "task_006",
     "archetype": "context_passing",
     "difficulty": "tier_3_hard",
     "passed_all_gates": true,
-    "harbor_nop_reward": 0.0,
-    "harbor_oracle_reward": 1.0,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": 0.0,
-    "reward_drop": 1.0,
-    "nop_job_dir": "artifacts/harbor_runs/task_006/nop/2026-12-04__05-16-29/task_006__ktDPRGf",
-    "oracle_job_dir": "artifacts/harbor_runs/task_006/oracle/2026-12-04__05-16-38/task_006__bKUebWN",
-    "nop_log_path": "artifacts/harbor_runs/task_006/nop_stdout.log",
-    "oracle_log_path": "artifacts/harbor_runs/task_006/oracle_stdout.log",
-    "executed_at": "2026-12-03T23:46:47.039282+00:00",
+    "gate3_mutated_oracle_reward": null,
+    "reward_drop": null,
     "gate_0_security": {
       "passed": true,
       "violations": []
+    },
+    "gate_1_fail_to_pass": {
+      "passed": false,
+      "baseline_tests_failed": false
+    },
+    "gate_2_solvability_regression": {
+      "passed": false,
+      "solution_tests_passed": false,
+      "regression_tests_passed": false
+    },
+    "gate_3_mutation_kill": {
+      "passed": false,
+      "mutant_tests_failed": false,
+      "mutants_total": 0,
+      "mutants_killed": 0,
+      "kill_rate": 0.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -47,6 +57,7 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/fo",
       "details": {
         "harbor_reward": 1.0,
         "agent": "oracle"
@@ -56,40 +67,38 @@
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 581: not (hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'))\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "task_id": "task_006",
-        "total_mutants": 6,
-        "killed_mutants": 6,
-        "survived_mutants": 0,
-        "kill_rate": 1.0,
-        "kill_rate_pct": 100.0,
-        "survived_descriptions": []
+        "mutant_desc": "Inverted conditional at line 581: not (hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'))",
+        "harbor_reward": 0.0,
+        "reward_drop": 1.0,
+        "total_mutants": 1,
+        "killed_mutants": 1,
+        "kill_rate_pct": 100.0
       }
     },
-    "gate_1_fail_to_pass": {
-      "passed": true,
-      "baseline_tests_failed": true
-    },
-    "gate_2_solvability_regression": {
-      "passed": true
-    },
-    "gate_3_mutation_kill": {
-      "passed": true,
-      "kill_rate": 1.0,
-      "total_mutants": 6,
-      "killed_mutants": 6
-    }
+    "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -578,7 +578,7 @@\n \n         .. versionadded:: 8.0\n         \"\"\"\n-        if not (hasattr(context_manager, \"__enter__\") and hasattr(context_manager, \"__exit__\")):\n+        if hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'):\n             raise TypeError(\"context_manager must implement __enter__ and __exit__.\")\n         if on_exit is not None:\n             if not callable(on_exit):\n",
+    "failure_reason": null
   },
-  "prompt_context": "# Task Specification: pass_meta_key: FC-Typed Decorator & Missing-Key RuntimeError Guard\n\n# Task: Missing-Key Guard & Default Fallback in `click.pass_meta_key`\n\nEnhance `click.decorators.pass_meta_key` (`src/click/decorators.py`) using Click's `FC` / callable typing conventions (without undefined `F` TypeVars).\n\n## Behavioral Contract\n- Add optional `required: bool = True` and `default: t.Any = None` keyword arguments to `pass_meta_key(key, *, doc_description=None, required=True, default=None)`.\n- When `key` is missing from `ctx.meta`:\n  - If `required=True` (default), raise `RuntimeError` with a clear message naming `key` (instead of a raw `KeyError`).\n  - If `required=False`, pass `default` as the first argument to the wrapped function.\n- When `key` is present in `ctx.meta`, pass `ctx.meta[key]` even if its value is `None` or `False`.\n",
+  "prompt_context": "# Task Specification: Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook\n\n# Task: Context-Manager Protocol Guard & `on_exit` Hook in `Context.with_resource`\n\nEnhance `Context.with_resource` (`src/click/core.py`).\n\n## Behavioral Contract\n- Accept an optional keyword-only `on_exit: t.Optional[t.Callable[[], t.Any]] = None` parameter.\n- Validate that `context_manager` implements both `__enter__` and `__exit__`; raise `TypeError` with a descriptive message if not.\n- If `on_exit` is provided, validate that it is callable (raise `TypeError` otherwise) and register it on `self._exit_stack` BEFORE entering `context_manager`, so teardown executes `context_manager.__exit__` first and `on_exit()` second (LIFO).\n- Return the value from `context_manager.__enter__()`.\n",
   "model_evaluations": {
-    "gemini-3.5-flash-lite": {
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 12.205544166999971,
+      "tokens_used": 797,
+      "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -345,15 +345,35 @@\n         self._exit_stack.close()\n \n     def with_resource(\n-        self, context_manager: t.ContextManager[T]\n-    ) -> T:\n-        \"\"\"Register a context manager to be automatically cleaned up when\n-        the context is popped.\n+        self,\n+        context_manager: t.ContextManager[T],\n+        *,\n+        on_exit: t.Optional[t.Callable[[], t.Any]] = None,\n+    ) -> T:\n+        \"\"\"Register a context manager to be automatically cleaned up when\n+        the context is popped. Optionally, an ``on_exit`` callback can be\n+        provided which will be executed after the context manager exits.\n \n         .. versionadded:: 8.2\n         \"\"\"\n+        if not (\n+            hasattr(context_manager, \"__enter__\")\n+            and hasattr(context_manager, \"__exit__\")\n+        ):\n+            raise TypeError(\n+                f\"Object {context_manager!r} does not implement the context manager protocol (__enter__ and __exit__).\"\n+            )\n+\n+        if on_exit is not None:\n+            if not callable(on_exit):\n+                raise TypeError(f\"on_exit callback {on_exit!r} is not callable.\")\n+            # Register on_exit first (so it executes after the context manager exits, LIFO)\n+            self._exit_stack.callback(on_exit)\n+\n         # Enter the context manager through our exit stack so its __exit__\n         # is called when the context stack unwinds.\n+        # Since on_exit was pushed first, the exit stack will pop on_exit last,\n+        # making context_manager.__exit__ execute first and on_exit() second.\n         return self._exit_stack.enter_context(context_manager)\n \n     @property"
+    },
+    "gemini:gemini-3.8-flash": {
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 2.405,
+      "execution_time_seconds": 28.512263667000298,
       "tokens_used": 0,
-      "error_message": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
-      "generated_patch": ""
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
     }
   }
 }

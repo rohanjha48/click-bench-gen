@@ -1,0 +1,13 @@
+{
+  "task_id": "task_008",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "shell_completion",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 4.087119083000289,
+  "tokens_used": 567,
+  "error_message": "Syntax error in modified file src/click/shell_completion.py: unexpected indent (<unknown>, line 1)",
+  "generated_patch": "diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py\nindex a5355601..8d8102eb 100644\n--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -370,7 +370,18 @@ class BashComplete(ShellComplete):\n         \"\"\"Format a completion item for bash/zsh.\"\"\"\n         # TODO: zsh supports descriptions, but bash doesn't.\n         # So we only return the value for now.\n-        return f\"{item.type},{item.value}\"\n+        value = str(item.value)\n+        \n+        if not getattr(item, \"raw\", False):\n+            # Escape backslashes, spaces, tabs, and colons for shell safety\n+            value = (\n+                value.replace(\"\\\\\", \"\\\\\\\\\")\n+                .replace(\" \", \"\\\\ \")\n+                .replace(\"\\t\", \"\\\\\\t\")\n+                .replace(\":\", \"\\\\:\")\n+            )\n+\n+        return f\"{item.type},{value}\"\n \n     def source(self) -> str:\n         \"\"\"Produce the source code for the completion script.\"\"\""
+}

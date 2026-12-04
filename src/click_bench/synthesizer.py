@@ -1483,7 +1483,7 @@ class LLMTaskGenerator:
 
     def is_available(self) -> Tuple[bool, str]:
         if self.gemini_api_key:
-            return True, "gemini-2.5-flash"
+            return True, "gemini-3.5-flash-lite"
         try:
             import urllib.request
             with urllib.request.urlopen(f"{self.ollama_url}/api/tags", timeout=1.5) as resp:
@@ -1499,7 +1499,7 @@ class LLMTaskGenerator:
             try:
                 from google import genai
                 client = genai.Client(api_key=self.gemini_api_key)
-                resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+                resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
                 return getattr(resp, "text", None)
             except Exception:
                 return None
@@ -1528,6 +1528,7 @@ def write_harbor_task_package(
     (task_dir / "instruction.md").write_text(candidate.specification, encoding="utf-8")
 
     task_toml = f'''schema_version = "1.4"
+artifacts = ["/app/src"]
 
 [metadata]
 task_id = {json.dumps(candidate.task_id)}
@@ -1540,6 +1541,7 @@ base_commit = {json.dumps(base_commit)}
 license = "BSD-3-Clause"
 target_files = {json.dumps(candidate.target_files)}
 target_symbols = {json.dumps(candidate.target_symbols)}
+ast_anchor = {json.dumps(f"{candidate.target_files[0]}:{candidate.target_symbols[0]}" if candidate.target_files and candidate.target_symbols else "")}
 test_file_path = {json.dumps(candidate.test_file_path)}
 
 [verifier]
@@ -1584,7 +1586,17 @@ patch -p1 --batch --no-backup-if-mismatch -i /solution/solution.patch
     test_sh = '''#!/bin/bash
 set -u
 mkdir -p /logs/verifier
+if [ -d /logs/artifacts/app/src ]; then
+    cp -a /logs/artifacts/app/src/. /app/src/
+elif [ -d /logs/artifacts/src ]; then
+    cp -a /logs/artifacts/src/. /app/src/
+fi
 cd /app
+if ! python3 -c "import click" >/dev/null 2>&1; then
+    echo "import click failed" >&2
+    echo 0 > /logs/verifier/reward.txt
+    exit 1
+fi
 if ! patch -p1 --batch --no-backup-if-mismatch -i /tests/test.patch; then
     echo 0 > /logs/verifier/reward.txt
     exit 1

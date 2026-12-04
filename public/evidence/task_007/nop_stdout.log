@@ -1,22 +1,29 @@
-  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:06 0:00:00
-adhoc • nop
-┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
-┃ Trials ┃ Exceptions ┃  Mean ┃
-┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
-│      1 │          0 │ 0.000 │
-└────────┴────────────┴───────┘
+patching file tests/test_shell_completion_hidden_filter.py
+F....................................................................... [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+.............................................................            [100%]
+=================================== FAILURES ===================================
+____________ test_shell_complete_excludes_hidden_unless_double_dash ____________
 
-┏━━━━━━━━┳━━━━━━━┓
-┃ Reward ┃ Count ┃
-┡━━━━━━━━╇━━━━━━━┩
-│ 0.0    │     1 │
-└────────┴───────┘
+    def test_shell_complete_excludes_hidden_unless_double_dash():
+        @click.command()
+        @click.option("--visible", help="Normal opt")
+        @click.option("--secret-flag", hidden=True, help="Hidden opt")
+        def cli(visible, secret_flag):
+            pass
+    
+        sc = ShellComplete(cli, {}, "cli", "_CLI_COMPLETE")
+        no_prefix = [i.value for i in sc.get_completions([], "-")]
+        assert "--visible" in no_prefix
+        assert "--secret-flag" not in no_prefix
+    
+        with_prefix = [i.value for i in sc.get_completions([], "--")]
+        assert "--visible" in with_prefix
+>       assert "--secret-flag" in with_prefix
+E       AssertionError: assert '--secret-flag' in ['--visible', '--help']
 
-Job Info
-Total runtime: 6s
-Results written to 
-artifacts/harbor_runs/task_007/nop/2026-12-04__05-16-29/result.json
-Inspect results by running `harbor view artifacts/harbor_runs/task_007/nop`
-Share results by running `harbor upload 
-artifacts/harbor_runs/task_007/nop/2026-12-04__05-16-29`
-
+tests/test_shell_completion_hidden_filter.py:19: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_shell_completion_hidden_filter.py::test_shell_complete_excludes_hidden_unless_double_dash
+1 failed, 276 passed in 0.17s

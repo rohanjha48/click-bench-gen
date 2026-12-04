@@ -1,17 +1,19 @@
 schema_version = "1.4"
+artifacts = ["/app/src"]
 
 [metadata]
 task_id = "task_009"
-title = "Parameter.shell_complete: Forward Parsed Sibling ctx.params"
+title = "ShellComplete._resolve_incomplete: Respect -- End-of-Options Marker"
 archetype = "shell_completion"
 difficulty = "tier_3_hard"
-seed = 842
+seed = 42
 repo_url = "https://github.com/pallets/click.git"
 base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
 license = "BSD-3-Clause"
-target_files = ["src/click/core.py"]
-target_symbols = ["Parameter"]
-test_file_path = "tests/test_parameter_shell_complete_siblings.py"
+target_files = ["src/click/shell_completion.py"]
+target_symbols = ["_resolve_incomplete"]
+ast_anchor = "src/click/shell_completion.py:_resolve_incomplete"
+test_file_path = "tests/test_resolve_incomplete_double_dash.py"
 
 [verifier]
 timeout_sec = 900.0

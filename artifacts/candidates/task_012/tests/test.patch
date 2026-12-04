@@ -1,16 +1,16 @@
---- a/tests/test_no_such_option_sorting.py
-+++ b/tests/test_no_such_option_sorting.py
+--- a/tests/test_missing_parameter_envvar_hint.py
++++ b/tests/test_missing_parameter_envvar_hint.py
 @@ -0,0 +1,13 @@
-+from click.exceptions import NoSuchOption
++import click
++from click.exceptions import MissingParameter
 +
 +
-+def test_no_such_option_case_insensitive_dedupe():
-+    plain = NoSuchOption("--foo")
-+    assert plain.format_message() == "No such option: --foo"
++def test_missing_parameter_envvar_hint():
++    opt_plain = click.Option(["--token"], required=True)
++    assert MissingParameter(param=opt_plain).format_message() == "Missing option '--token'."
 +
-+    dup = NoSuchOption("--foo", possibilities=["--for", "--for"])
-+    assert "Did you mean --for?" in dup.format_message()
++    opt_env = click.Option(["--token"], required=True, envvar="API_TOKEN")
++    assert MissingParameter(param=opt_env).format_message() == "Missing option '--token'. (or set API_TOKEN)"
 +
-+    mixed = NoSuchOption("--v", possibilities=["--zeta", "--Beta", "--alpha"])
-+    msg = mixed.format_message()
-+    assert "(Possible options: --alpha, --Beta, --zeta)" in msg
++    opt_multi = click.Option(["--token"], required=True, envvar=["PRIMARY_TOKEN", "ALT_TOKEN"])
++    assert "(or set PRIMARY_TOKEN, ALT_TOKEN)" in MissingParameter(param=opt_multi).format_message()

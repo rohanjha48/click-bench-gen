@@ -1,0 +1,7 @@
+```json
+{
+  "title": "Add uppercase=False option to HelpFormatter.write_heading",
+  "solution_patch": "--- src/click/formatting.py\n+++ src/click/formatting.py\n@@ -103,8 +103,9 @@\n         with self.section(heading):\n             pass\n \n-    def write_heading(self, heading: str) -> None:\n-        \"\"\"Write a heading into the buffer.\"\"\"\n+    def write_heading(self, heading: str, uppercase: bool = False) -> None:\n+        \"\"\"Write a heading into the buffer. If ``uppercase`` is True, the heading\n+        will be converted to uppercase.\"\"\"\n         with self.indent():\n-            self.write(f\"{heading.upper()}\\n\")\n+            val = heading.upper() if uppercase else heading\n+            self.write(f\"{val}\\n\")\n",
+  "test_patch": "--- tests/test_formatting.py\n+++ tests/test_formatting.py\n@@ -1,3 +1,11 @@\n import click\n \n+def test_write_heading_uppercase_option():\n+    formatter = click.HelpFormatter()\n+    formatter.write_heading(\"my options\", uppercase=False)\n+    formatter.write_heading(\"my commands\", uppercase=True)\n+    result = formatter.getvalue()\n+    assert \"my options\\n\" in result\n+    assert \"MY COMMANDS\\n\" in result\n+\n # Additional existing tests would be here\n"
+}
+```

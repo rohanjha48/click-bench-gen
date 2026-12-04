@@ -1,331 +1,626 @@
 {
   "has_benchmark": true,
   "metadata": {
-    "generated_at": "2026-12-03T23:51:31.203551+00:00",
-    "seed": 42,
-    "total_tasks": 15,
-    "verified_tasks": 15,
-    "harbor_version": "0.25.0",
-    "real_docker_runs": 30,
-    "total_mutants": 182,
-    "killed_mutants": 166,
-    "mutation_kill_rate_pct": 91.2
+    "pinned_commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+    "seed": 42
   },
   "models": [
-    "gemini-3.5-flash-lite"
+    "gemini:gemini-3.5-flash-lite",
+    "gemini:gemini-3.8-flash"
   ],
   "models_benchmark": {
-    "gemini-3.5-flash-lite": {
-      "model_id": "gemini-3.5-flash-lite",
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "pass_at_1_rate": 0.0,
-      "passed_count": 0,
-      "regression_free_rate": 93.3,
-      "syntax_valid_rate": 13.3,
-      "avg_latency_seconds": 2.648,
-      "prompt_tokens": 45918,
-      "completion_tokens": 5557,
-      "total_tokens": 51475
+    "gemini:gemini-3.5-flash-lite": {
+      "eval_count": 15,
+      "pass_at_1_pct": 0.0,
+      "regression_free_pct": 6.7,
+      "regression_break_rate_pct": 93.3,
+      "syntax_valid_pct": 6.7,
+      "avg_latency_seconds": 5.29,
+      "avg_tokens": 691
+    },
+    "gemini:gemini-3.8-flash": {
+      "eval_count": 15,
+      "pass_at_1_pct": 0.0,
+      "regression_free_pct": 100.0,
+      "regression_break_rate_pct": 0.0,
+      "syntax_valid_pct": 0.0,
+      "avg_latency_seconds": 15.88,
+      "avg_tokens": 0
     }
   },
-  "archetype_pass_matrix": {},
-  "difficulty_pass_matrix": {},
+  "archetype_pass_matrix": {
+    "custom_param_type": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "context_passing": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "shell_completion": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "error_formatting": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "lifecycle_hooks": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    }
+  },
+  "difficulty_pass_matrix": {
+    "tier_1_easy": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "tier_2_medium": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "tier_3_hard": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    }
+  },
   "gate_verification": {
-    "total_tasks": 15,
-    "gate1_nop_0_0_count": 15,
-    "gate2_oracle_1_0_count": 15,
-    "gate3_passed_count": 15,
-    "total_mutants": 182,
-    "killed_mutants": 166,
-    "mutation_kill_rate_pct": 91.2
+    "candidates_generated": 15,
+    "gate_1_passed": 15,
+    "gate_2_passed": 15,
+    "gate_3_passed": 15,
+    "total_verified": 15,
+    "verification_yield_pct": 100.0,
+    "mutation_testing": {
+      "mean_mutation_kill_rate_pct": 92.7,
+      "total_mutants": 164,
+      "killed_mutants": 152,
+      "by_archetype": {
+        "custom_param_type": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        },
+        "context_passing": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        },
+        "shell_completion": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        },
+        "error_formatting": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        },
+        "lifecycle_hooks": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        }
+      },
+      "by_difficulty": {
+        "tier_1_easy": {
+          "total_mutants": 5,
+          "killed_mutants": 5,
+          "kill_rate_pct": 100.0
+        },
+        "tier_2_medium": {
+          "total_mutants": 5,
+          "killed_mutants": 5,
+          "kill_rate_pct": 100.0
+        },
+        "tier_3_hard": {
+          "total_mutants": 5,
+          "killed_mutants": 5,
+          "kill_rate_pct": 100.0
+        }
+      },
+      "by_task": {
+        "task_001": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated comparison at line 1104: 'value < 0' -> 'value <= 0'",
+          "status": "KILLED"
+        },
+        "task_002": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 1098: not sep",
+          "status": "KILLED"
+        },
+        "task_003": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated return statement at line 309: 'return matches[0]' -> 'return None'",
+          "status": "KILLED"
+        },
+        "task_004": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'",
+          "status": "KILLED"
+        },
+        "task_005": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'",
+          "status": "KILLED"
+        },
+        "task_006": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 581: not (hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'))",
+          "status": "KILLED"
+        },
+        "task_007": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated comparison at line 277: 'item.type != 'hidden'' -> 'item.type == 'hidden''",
+          "status": "KILLED"
+        },
+        "task_008": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 348: not getattr(item, 'raw', False)",
+          "status": "KILLED"
+        },
+        "task_009": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated boolean op at line 570: ''=' in incomplete and _start_of_option(ctx, incomplete)' -> ''=' in incomplete or _start_of_option(ctx, incomplete)'",
+          "status": "KILLED"
+        },
+        "task_010": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Swapped ternary branches at line 47",
+          "status": "KILLED"
+        },
+        "task_011": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated assignment at line 224: value set to None",
+          "status": "KILLED"
+        },
+        "task_012": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Swapped ternary branches at line 190",
+          "status": "KILLED"
+        },
+        "task_013": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)",
+          "status": "KILLED"
+        },
+        "task_014": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 590: not callable(f)",
+          "status": "KILLED"
+        },
+        "task_015": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 1657: self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')",
+          "status": "KILLED"
+        }
+      }
+    },
+    "total_mutants": 164,
+    "killed_mutants": 152,
+    "mean_mutation_kill_rate_pct": 92.7
   },
   "records": [
     {
       "task_id": "task_001",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
+      "model_name": "gemini:gemini-3.5-flash-lite",
       "archetype": "custom_param_type",
       "difficulty": "tier_1_easy",
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 4.784,
-      "prompt_tokens": 3503,
-      "completion_tokens": 1677,
-      "tokens_used": 5180,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: patch fragment without header at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmpv5gzmllg/repo/gen.patch:35: @@ -835,27 +846,75 @@",
-      "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -796,11 +796,22 @@\n         min: t.Optional[float] = None,\n         max: t.Optional[float] = None,\n         min_open: bool = False,\n         max_open: bool = False,\n         clamp: bool = False,\n+        step: int = 1,\n     ) -> None:\n+        if step <= 0:\n+            raise ValueError(\"step must be greater than 0\")\n+\n         self.min = min\n         self.max = max\n         self.min_open = min_open\n         self.max_open = max_open\n         self.clamp = clamp\n+        self.step = step\n+\n+    def to_info_dict(self) -> t.Dict[str, t.Any]:\n+        info_dict = super().to_info_dict()\n+        info_dict.update(\n+            min=self.min,\n+            max=self.max,\n+            min_open=self.min_open,\n+            max_open=self.max_open,\n+            clamp=self.clamp,\n+            step=self.step,\n+        )\n+        return info_dict\n \n     def _format_range(self) -> str:\n         if self.min is None:\n@@ -835,27 +846,75 @@\n         return _(\"{name} {range}\").format(name=self.name, range=self._format_range())\n \n     def _clamp(\n         self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n     ) -> t.Any:\n+        rv = self._number_class(value)\n+        \n+        if self.step > 1 and self.min is not None:\n+            if (rv - self.min) % self.step != 0:\n+                self.fail(\n+                    _(\"{value} is not in the range {range} (step {step}).\").format(\n+                        value=value, range=self._format_range(), step=self.step\n+                    ),\n+                    param,\n+                    ctx,\n+                )\n+\n         if self.min is not None:\n             if self.min_open and rv <= self.min:\n-                return self.min\n+                if not self.clamp:\n+                    self.fail(\n+                        _(\"{value} is not in the valid range {range}.\").format(\n+                            value=value, range=self._format_range()\n+                        "
+      "execution_time_seconds": 11.13695645900043,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
     },
     {
       "task_id": "task_002",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
+      "model_name": "gemini:gemini-3.5-flash-lite",
       "archetype": "custom_param_type",
       "difficulty": "tier_2_medium",
       "pass_at_1": false,
-      "regression_free": true,
+      "regression_free": false,
       "syntax_valid": false,
-      "execution_time_seconds": 2.965,
-      "prompt_tokens": 3445,
-      "completion_tokens": 578,
-      "tokens_used": 4023,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: patch fragment without header at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmpemgq6iys/repo/gen.patch:31: @@ -226,6 +233,26 @@",
-      "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -176,14 +176,21 @@\n \n     :param case_sensitive: Set to false to make choices case\n         insensitive. Defaults to true.\n+    :param prefix_match: Set to true to allow unambiguous prefix\n+        matching for choices. Defaults to false.\n+\n+        .. versionadded:: 8.2\n     \"\"\"\n \n     name = \"choice\"\n \n-    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:\n+    def __init__(\n+        self, choices: t.Sequence[str], case_sensitive: bool = True, prefix_match: bool = False\n+    ) -> None:\n         self.choices = choices\n         self.case_sensitive = case_sensitive\n+        self.prefix_match = prefix_match\n \n     def to_info_dict(self) -> t.Dict[str, t.Any]:\n         info_dict = super().to_info_dict()\n         info_dict[\"choices\"] = self.choices\n         info_dict[\"case_sensitive\"] = self.case_sensitive\n+        info_dict[\"prefix_match\"] = self.prefix_match\n         return info_dict\n \n     def get_metavar(self, param: \"Parameter\") -> str:\n@@ -226,6 +233,26 @@\n         if normed_value in normed_choices:\n             return normed_choices[normed_value]\n \n+        if self.prefix_match and normed_value:\n+            matching_choices = [\n+                original\n+                for normed_choice, original in normed_choices.items()\n+                if normed_choice.startswith(normed_value)\n+            ]\n+            if len(matching_choices) == 1:\n+                return matching_choices[0]\n+            elif len(matching_choices) > 1:\n+                choices_str = \", \".join(map(repr, matching_choices))\n+                self.fail(\n+                    _(\"{value!r} is ambiguous and matches {choices}.\").format(\n+                        value=value, choices=choices_str\n+                    ),\n+                    param,\n+                    ctx,\n+                )\n+\n         choices_str = \", \".join(map(repr, self.choices))\n         self.fail(\n             ngettext(\n"
+      "execution_time_seconds": 2.9830796660007763,
+      "tokens_used": 1159,
+      "error_message": "Syntax error in modified file src/click/types.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/types.py b/src/click/types.py\nindex e60d3c00..389868be 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1071,6 +1071,78 @@ class Tuple(ParamType):\n         return rv\n \n \n+class KeyValueParamType(ParamType):\n+    \"\"\"The `KeyValueParamType` parses key-value pairs separated by a string\n+    (default is ``=``). The return value is a 2-tuple of ``(key, value)``.\n+\n+    The key is stripped of leading and trailing whitespace.\n+\n+    :param sep: The separator between the key and the value.\n+    :param allow_empty_value: Whether to allow empty values (e.g. ``key=``).\n+\n+    .. versionadded:: 8.2\n+    \"\"\"\n+\n+    name = \"key_value\"\n+\n+    def __init__(self, sep: str = \"=\", allow_empty_value: bool = False) -> None:\n+        self.sep = sep\n+        self.allow_empty_value = allow_empty_value\n+\n+    def to_info_dict(self) -> t.Dict[str, t.Any]:\n+        info = super().to_info_dict()\n+        info.update(sep=self.sep, allow_empty_value=self.allow_empty_value)\n+        return info\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[Parameter],\n+        ctx: t.Optional[Context],\n+    ) -> t.Tuple[str, str]:\n+        if isinstance(value, tuple) and len(value) == 2:\n+            k, v = value\n+            if isinstance(k, str) and isinstance(v, str):\n+                k = k.strip()\n+                if not k:\n+                    self.fail(\n+                        f\"Key '{value[0]}' is empty.\",\n+                        param,\n+                        ctx,\n+                    )\n+                if not v and not self.allow_empty_value:\n+                    self.fail(\n+                        f\"Value for key '{k}' is empty.\",\n+                        param,\n+                        ctx,\n+                    )\n+                return k, v\n+\n+        if not isinstance(value, str):\n+            self.fail(f\"Invalid value type, expected string or 2-tuple, got {type(value).__name__}\", param, ctx)\n+\n+        if self.sep not in value:\n+            self.fail(\n+                f\"Key-value pair '{value}' is missing separator '{self.sep}'.\",\n+                param,\n+                ctx,\n+            )\n+\n+        k, _, v = value.partition(self.sep)\n+        k = k.strip()\n+\n+        if not k:\n+            self.fail(f\"Key in '{value}' is empty.\", param, ctx)\n+\n+        if not v and not self.allow_empty_value:\n+            self.fail(\n+                f\"Value for key '{k}' is empty.\",\n+                param,\n+                ctx,\n+            )\n+\n+        return k, v\n+\n+\n class LazyFile(object):\n     \"\"\"A lazy file is a pseudo-file that opens itself on demand.  All\n     standard file operations are supported.  The primary use-case is to"
     },
     {
       "task_id": "task_003",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
+      "model_name": "gemini:gemini-3.5-flash-lite",
       "archetype": "custom_param_type",
       "difficulty": "tier_3_hard",
       "pass_at_1": false,
-      "regression_free": true,
+      "regression_free": false,
       "syntax_valid": false,
-      "execution_time_seconds": 2.283,
-      "prompt_tokens": 3433,
-      "completion_tokens": 585,
-      "tokens_used": 4018,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: corrupt patch at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmpjnhfyw2y/repo/gen.patch:30",
-      "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -345,7 +345,26 @@\n     def convert(\n         self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n     ) -> t.Any:\n-        if len(value) != len(self.types):\n+        if not isinstance(value, t.Iterable) or (\n+            isinstance(value, (str, bytes)) and len(self.types) != 1\n+        ):\n+            self.fail(\n+                ngettext(\n+                    \"{value!r} is not a valid sequence.\",\n+                    \"{value!r} is not a valid sequence.\",\n+                    len(self.types),\n+                ).format(value=value),\n+                param,\n+                ctx,\n+            )\n+\n+        try:\n+            value_len = len(value)\n+        except (TypeError, AttributeError):\n+            value_len = None\n+\n+        if value_len is not None and value_len != len(self.types):\n             self.fail(\n                 ngettext(\n                     \"{value!r} does not have 1 item.\",\n@@ -355,7 +374,27 @@\n                 param,\n                 ctx,\n             )\n-        return tuple(ty(x, param, ctx) for ty, x in zip(self.types, value))\n+\n+        converted = []\n+        for i, (ty, item) in enumerate(zip(self.types, value), 1):\n+            try:\n+                converted.append(ty(item, param, ctx))\n+            except BadParameter as e:\n+                message = str(e)\n+                if e.message:\n+                    message = e.message\n+                raise BadParameter(\n+                    f\"Element {i}: {message}\",\n+                    param=param,\n+                    ctx=ctx,\n+                )\n+\n+        if len(converted) != len(self.types):\n+            self.fail(\n+                _(\"{value!r} does not have {len} items.\").format(value=value, len=len(self.types)),\n+                param,\n+                ctx,\n+            )\n+        return tuple(converted)\n \n     def __repr__(self) -> str:\n         return f\"Tuple({[repr(x) for x in self.types]})\"\n"
+      "execution_time_seconds": 18.46860904099958,
+      "tokens_used": 1340,
+      "error_message": "Syntax error in modified file src/click/types.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/types.py b/src/click/types.py\nindex a535091b..43431f9e 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -387,6 +387,7 @@ class Choice(ParamType):\n     def __init__(\n         self,\n         choices: t.Sequence[str],\n+        prefix_match: bool = False,\n         case_sensitive: bool = True,\n     ) -> None:\n         self.choices = choices\n@@ -394,6 +395,7 @@ class Choice(ParamType):\n         self.case_sensitive = case_sensitive\n         self._lower_to_original = {\n             choice.lower(): choice for choice in choices\n         }\n+        self.prefix_match = prefix_match\n \n     def to_info_dict(self) -> t.Dict[str, t.Any]:\n         info_dict = super().to_info_dict()\n@@ -401,6 +403,7 @@ class Choice(ParamType):\n         info_dict[\"choices\"] = list(self.choices)\n         info_dict[\"case_sensitive\"] = self.case_sensitive\n+        info_dict[\"prefix_match\"] = self.prefix_match\n         return info_dict\n \n     @property\n@@ -428,21 +431,45 @@ class Choice(ParamType):\n         if not self.case_sensitive:\n             value = value.lower()\n             choices = {c.lower(): c for c in self.choices}\n+            match_value = value\n         else:\n             choices = {c: c for c in self.choices}\n+            match_value = value\n+\n+        if ctx is not None and ctx.token_normalize_func is not None:\n+            match_value = ctx.token_normalize_func(match_value)\n+            if not self.case_sensitive:\n+                # Re-normalize/lower mapping if needed, but token_normalize_func\n+                # typically handles case or we should apply it consistently.\n+                # Let's apply normalization to choices as well if case_sensitive is False\n+                # or normalize the choices keys accordingly.\n+                pass\n \n-        if value in choices:\n-            return choices[value]\n+        # If case_sensitive is False, choices keys are already lowercase.\n+        # If token_normalize_func is used, we should also normalize the choice keys for comparison.\n+        def _get_normalized_choices() -> t.Dict[str, str]:\n+            if ctx is not None and ctx.token_normalize_func is not None:\n+                return {\n+                    ctx.token_normalize_func(k if self.case_sensitive else k.lower()): orig\n+                    for k, orig in (\n+                        self._lower_to_original.items() if not self.case_sensitive\n+                        else {c: c for c in self.choices}.items()\n+                    )\n+                }\n+            return choices\n+\n+        norm_choices = _get_normalized_choices()\n+\n+        if match_value in norm_choices:\n+            return norm_choices[match_value]\n \n-        if not self.case_sensitive:\n-            # Check if case-insensitive match was already handled above by lower()\n-            # Wait, self._lower_to_original maps lowercase to original.\n-            # If case_sensitive=False, choices was {c.lower(): c for c in self.choices}.\n-            # So value in choices checks lower already.\n-            pass\n+        if self.prefix_match and match_value:\n+            matches = [orig for k, orig in norm_choices.items() if k.startswith(match_value)]\n+            if len(matches) == 1:\n+                return matches[0]\n+            elif len(matches) > 1:\n+                fail_choices = \", \".join(repr(c) for c in sorted(matches))\n+                self.fail(\n+                    f\"too many matches for {value!r}: {fail_choices}\",\n+                    param,\n+                    ctx,\n+                )\n \n         choices_repr = \", \".join(repr(c) for c in self.choices)\n         self.fail("
     },
     {
       "task_id": "task_004",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
+      "model_name": "gemini:gemini-3.5-flash-lite",
       "archetype": "context_passing",
-      "difficulty": "tier_1_easy",
-      "pass_at_1": false,
-      "regression_free": true,
-      "syntax_valid": false,
-      "execution_time_seconds": 2.052,
-      "prompt_tokens": 3294,
-      "completion_tokens": 418,
-      "tokens_used": 3712,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: patch failed: src/click/core.py:522\nerror: src/click/core.py: patch does not apply",
-      "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -522,6 +522,35 @@\n         else:\n             return self.meta.get(key, default)\n \n+    def find_object(\n+        self,\n+        object_type: t.Type[V],\n+        max_depth: t.Optional[int] = None,\n+        respect_resilient: bool = False,\n+    ) -> t.Optional[V]:\n+        \"\"\"Finds the first object of a given type in the context hierarchy.\n+\n+        :param object_type: The type of the object to find.\n+        :param max_depth: The maximum number of parent levels to traverse.\n+                          If negative, raises ValueError.\n+        :param respect_resilient: If True, skip contexts where\n+                                  ``resilient_parsing`` is True.\n+        \"\"\"\n+        if max_depth is not None and max_depth < 0:\n+            raise ValueError(\"max_depth cannot be negative.\")\n+\n+        node: t.Optional[Context] = self\n+        depth = 0\n+\n+        while node is not None:\n+            if max_depth is not None and depth > max_depth:\n+                break\n+            if not (respect_resilient and node.resilient_parsing) and isinstance(node.obj, object_type):\n+                return node.obj\n+            node = node.parent\n+            depth += 1\n+        return None\n+\n     def lookup_default(self, name: str) -> t.Any:\n         \"\"\"Look up a default value for a parameter from :attr:`default_map`.\n         If the original value was a sub dictionary, this will return the\n"
-    },
-    {
-      "task_id": "task_005",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
-      "archetype": "context_passing",
-      "difficulty": "tier_2_medium",
-      "pass_at_1": false,
-      "regression_free": true,
-      "syntax_valid": false,
-      "execution_time_seconds": 2.179,
-      "prompt_tokens": 3306,
-      "completion_tokens": 209,
-      "tokens_used": 3515,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: corrupt patch at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmpm_bgq6c0/repo/gen.patch:25",
-      "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -482,7 +482,21 @@\n         \"\"\"\n         if self.default_map is not None and name in self.default_map:\n             value = self.default_map[name]\n-            return value() if call and callable(value) else value\n+            if call and callable(value):\n+                return value()\n+            return value\n+\n+        current = self.parent\n+        while current is not None:\n+            if current.default_map is not None and name in current.default_map:\n+                value = current.default_map[name]\n+                if call and callable(value):\n+                    return value()\n+                return value\n+            current = current.parent\n+\n+        return None\n \n     def invoke(\n         self,\n"
-    },
-    {
-      "task_id": "task_006",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
-      "archetype": "context_passing",
-      "difficulty": "tier_3_hard",
-      "pass_at_1": false,
-      "regression_free": true,
-      "syntax_valid": false,
-      "execution_time_seconds": 2.405,
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "tokens_used": 0,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
-      "generated_patch": ""
-    },
-    {
-      "task_id": "task_007",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
-      "archetype": "shell_completion",
-      "difficulty": "tier_1_easy",
-      "pass_at_1": false,
-      "regression_free": true,
-      "syntax_valid": false,
-      "execution_time_seconds": 1.046,
-      "prompt_tokens": 3504,
-      "completion_tokens": 26,
-      "tokens_used": 3530,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: No valid patches in input (allow with \"--allow-empty\")",
-      "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n"
-    },
-    {
-      "task_id": "task_008",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
-      "archetype": "shell_completion",
-      "difficulty": "tier_2_medium",
-      "pass_at_1": false,
-      "regression_free": true,
-      "syntax_valid": true,
-      "execution_time_seconds": 2.064,
-      "prompt_tokens": 3520,
-      "completion_tokens": 200,
-      "tokens_used": 3720,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "............ [ 52%]\n........................................................................ [ 78%]\n............................................................             [100%]\n276 passed in 0.15s",
-      "generated_patch": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -325,7 +325,16 @@\n         return args, incomplete\n \n     def format_completion(self, item: CompletionItem) -> str:\n-        return f\"{item.type},{item.value}\"\n+        value = str(item.value)\n+\n+        if (\n+            not getattr(item, \"raw\", False)\n+            and item.type == \"plain\"\n+            or any(char in value for char in (\" \", \"\\t\", \":\"))\n+        ):\n+            value = value.replace(\"\\\\\", \"\\\\\\\\\").replace(\" \", \"\\\\ \").replace(\":\", \"\\\\:\")\n+\n+        return f\"{item.type},{value}\"\n \n \n class ZshComplete(ShellComplete):\n"
-    },
-    {
-      "task_id": "task_009",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
-      "archetype": "shell_completion",
-      "difficulty": "tier_3_hard",
-      "pass_at_1": false,
-      "regression_free": true,
-      "syntax_valid": false,
-      "execution_time_seconds": 1.695,
-      "prompt_tokens": 3280,
-      "completion_tokens": 274,
-      "tokens_used": 3554,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: corrupt patch at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmp335kkvzk/repo/gen.patch:26",
-      "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -535,7 +535,17 @@\n         if self.shell_complete is not self._custom_shell_complete:\n             results = self._custom_shell_complete(ctx, self, incomplete)\n         else:\n             results = self.shell_complete(ctx, incomplete)\n \n-        return [\n-            item if isinstance(item, CompletionItem) else CompletionItem(item)\n-            for item in results\n-        ]\n+        if ctx.command is not None:\n+            for p in ctx.command.get_params(ctx):\n+                if p.name and p.name not in ctx.params:\n+                    val = p.get_default(ctx, call=True)\n+                    if val is not None:\n+                        ctx.params.setdefault(p.name, val)\n+\n+        results = self._custom_shell_complete(ctx, self, incomplete)\n+\n+        return [\n+            item if isinstance(item, CompletionItem) else CompletionItem(item)\n+            for item in results\n+        ]\n"
-    },
-    {
-      "task_id": "task_010",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
-      "archetype": "error_formatting",
       "difficulty": "tier_1_easy",
       "pass_at_1": false,
       "regression_free": false,
       "syntax_valid": true,
-      "execution_time_seconds": 4.748,
-      "prompt_tokens": 2763,
-      "completion_tokens": 375,
-      "tokens_used": 3138,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "tests/test_formatting.py::test_formatting_usage_custom_help - assert [...\nFAILED tests/test_basic.py::test_string_option[args2-Error: Option '--s' requires an argument.]\n7 failed, 322 passed in 0.25s",
-      "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -1,3 +1,4 @@\n+import os\n import typing as t\n from gettext import gettext as _\n from gettext import ngettext\n@@ -43,7 +44,14 @@\n         if file is None:\n             file = get_text_stderr()\n \n-        echo(_(\"Error: {message}\").format(message=self.format_message()), file=file)\n+        if os.environ.get(\"NO_COLOR\", \"\") != \"\":\n+            color = False\n+        elif getattr(self, \"ctx\", None) is not None:\n+            color = self.ctx.color\n+        else:\n+            color = None\n+\n+        echo(_(\"Error: {message}\").format(message=self.format_message()), file=file, color=color)\n \n \n class UsageError(ClickException):\n@@ -69,6 +77,11 @@\n             hint = f\"{hint}\\n\"\n         if self.ctx is not None:\n             color = self.ctx.color\n+        if os.environ.get(\"NO_COLOR\", \"\") != \"\":\n+            color = False\n+        elif getattr(self, \"ctx\", None) is not None:\n+            color = self.ctx.color\n+        else:\n             echo(f\"{self.ctx.get_usage()}\\n{hint}\", file=file, color=color)\n         echo(\n             _(\"Error: {message}\").format(message=self.format_message()),\n"
+      "execution_time_seconds": 4.433720749999338,
+      "tokens_used": 877,
+      "error_message": "Feature tests failed (exit code 4).",
+      "generated_patch": "diff --git a/src/click/decorators.py b/src/click/decorators.py\nindex a53554b3..8626f286 10064S\n--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -194,15 +194,39 @@ def pass_context(f: FC) -> FC:\n \n \n def pass_meta_key(\n-    key: str, *, doc_description: t.Optional[str] = None\n+    key: str,\n+    *,\n+    doc_description: t.Optional[str] = None,\n+    required: bool = True,\n+    default: t.Any = None,\n ) -> t.Callable[[FC], FC]:\n-    \"\"\"A decorator that passes a key from :attr:`Context.meta` to the first\n-    argument of the decorated function.\n+    \"\"\"A decorator that passes a key from :attr:`Context.meta` to the\n+    first argument of the decorated function.\n \n     :param key: The key in ``ctx.meta`` to pass.\n     :param doc_description: Description of the meta key for documentation.\n+    :param required: If True, raise a RuntimeError if the key is missing.\n+        If False, pass ``default`` instead.\n+    :param default: The value to pass if the key is missing and\n+        ``required`` is False.\n \n     .. versionadded:: 8.2\n+        Added the ``required`` and ``default`` parameters.\n     \"\"\"\n+    sentinel = object()\n+\n     def decorator(f: FC) -> FC:\n         @pass_context\n         def new_func(ctx: Context, *args: t.Any, **kwargs: t.Any) -> t.Any:\n-            return ctx.invoke(f, ctx.meta[key], *args, **kwargs)\n+            val = ctx.meta.get(key, sentinel)\n+            if val is sentinel:\n+                if required:\n+                    raise RuntimeError(\n+                        f\"The meta key {key!r} is required but was not found in context meta.\"\n+                    )\n+                val = default\n+            return ctx.invoke(f, val, *args, **kwargs)\n \n         return update_wrapper(t.cast(FC, new_func), f)"
+    },
+    {
+      "task_id": "task_005",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "context_passing",
+      "difficulty": "tier_2_medium",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 5.367948125000112,
+      "tokens_used": 592,
+      "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1114,14 +1114,29 @@\n         return rv\n \n     def lookup_default(self, name: str, call: bool = True) -> t.Any:\n-        if self.default_map is not None:\n-            try:\n-                rv = self.default_map[name]\n-            except KeyError:\n-                pass\n-            else:\n-                return rv() if call and callable(rv) else rv\n-        return None\n+        ctx: t.Optional[Context] = self\n+        while ctx is not None:\n+            if ctx.default_map is not None:\n+                try:\n+                    rv = ctx.default_map[name]\n+                except KeyError:\n+                    pass\n+                else:\n+                    return rv() if call and callable(rv) else rv\n+            ctx = ctx.parent\n+        return None\n \n     def find_root(self) -> Context:\n         ctx = self"
+    },
+    {
+      "task_id": "task_006",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "context_passing",
+      "difficulty": "tier_3_hard",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 12.205544166999971,
+      "tokens_used": 797,
+      "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -345,15 +345,35 @@\n         self._exit_stack.close()\n \n     def with_resource(\n-        self, context_manager: t.ContextManager[T]\n-    ) -> T:\n-        \"\"\"Register a context manager to be automatically cleaned up when\n-        the context is popped.\n+        self,\n+        context_manager: t.ContextManager[T],\n+        *,\n+        on_exit: t.Optional[t.Callable[[], t.Any]] = None,\n+    ) -> T:\n+        \"\"\"Register a context manager to be automatically cleaned up when\n+        the context is popped. Optionally, an ``on_exit`` callback can be\n+        provided which will be executed after the context manager exits.\n \n         .. versionadded:: 8.2\n         \"\"\"\n+        if not (\n+            hasattr(context_manager, \"__enter__\")\n+            and hasattr(context_manager, \"__exit__\")\n+        ):\n+            raise TypeError(\n+                f\"Object {context_manager!r} does not implement the context manager protocol (__enter__ and __exit__).\"\n+            )\n+\n+        if on_exit is not None:\n+            if not callable(on_exit):\n+                raise TypeError(f\"on_exit callback {on_exit!r} is not callable.\")\n+            # Register on_exit first (so it executes after the context manager exits, LIFO)\n+            self._exit_stack.callback(on_exit)\n+\n         # Enter the context manager through our exit stack so its __exit__\n         # is called when the context stack unwinds.\n+        # Since on_exit was pushed first, the exit stack will pop on_exit last,\n+        # making context_manager.__exit__ execute first and on_exit() second.\n         return self._exit_stack.enter_context(context_manager)\n \n     @property"
+    },
+    {
+      "task_id": "task_007",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "shell_completion",
+      "difficulty": "tier_1_easy",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 3.2035780000005616,
+      "tokens_used": 625,
+      "error_message": "Syntax error in modified file src/click/shell_completion.py: unexpected indent (<unknown>, line 2)",
+      "generated_patch": "diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py\nindex a53556df..f128e67a 100644\n--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -395,6 +395,13 @@ class ShellComplete:\n         # Get completions for the current context and instruction.\n         completions = self.get_completions(ctx, args, incomplete)\n \n+        # Filter out hidden options if the user didn't explicitly type '--'\n+        if not incomplete.startswith(\"--\"):\n+            completions = [\n+                c for c in completions\n+                if c.type != \"hidden\"\n+            ]\n+\n         # Format the completions for the shell.\n         return [c.format(self.complete_var) for c in completions]\n \n@@ -519,6 +526,11 @@ class ShellComplete:\n             elif isinstance(param, Option):\n                 for name in param.opts + param.secondary_opts:\n                     if name.startswith(incomplete):\n+                        # If the option is hidden and the incomplete prefix doesn't start with '--', skip it\n+                        if param.hidden and not incomplete.startswith(\"--\"):\n+                            continue\n+\n                         item_type = \"hidden\" if param.hidden else \"option\"\n                         completions.append(CompletionItem(name, type=item_type, help=param.help))"
+    },
+    {
+      "task_id": "task_008",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "shell_completion",
+      "difficulty": "tier_2_medium",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 4.087119083000289,
+      "tokens_used": 567,
+      "error_message": "Syntax error in modified file src/click/shell_completion.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py\nindex a5355601..8d8102eb 100644\n--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -370,7 +370,18 @@ class BashComplete(ShellComplete):\n         \"\"\"Format a completion item for bash/zsh.\"\"\"\n         # TODO: zsh supports descriptions, but bash doesn't.\n         # So we only return the value for now.\n-        return f\"{item.type},{item.value}\"\n+        value = str(item.value)\n+        \n+        if not getattr(item, \"raw\", False):\n+            # Escape backslashes, spaces, tabs, and colons for shell safety\n+            value = (\n+                value.replace(\"\\\\\", \"\\\\\\\\\")\n+                .replace(\" \", \"\\\\ \")\n+                .replace(\"\\t\", \"\\\\\\t\")\n+                .replace(\":\", \"\\\\:\")\n+            )\n+\n+        return f\"{item.type},{value}\"\n \n     def source(self) -> str:\n         \"\"\"Produce the source code for the completion script.\"\"\""
+    },
+    {
+      "task_id": "task_009",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "shell_completion",
+      "difficulty": "tier_3_hard",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 4.926260457999888,
+      "tokens_used": 610,
+      "error_message": "Syntax error in modified file src/click/shell_completion.py: unexpected indent (<unknown>, line 4)",
+      "generated_patch": "diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py\nindex xxxxxxx..xxxxxxx 100644\n--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -194,14 +194,15 @@ def _resolve_incomplete(\n     # If the last argument starts with an option prefix, we need to check if\n     # it's an option that takes a value, and if the user is currently completing\n     # that value (e.g. `--option=...` or `--option ...`).\n-    if \"=\" in incomplete:\n+    if \"--\" not in args and \"=\" in incomplete:\n         # The user is completing an option value with the `=` syntax, like\n         # `--option=incomplete`. We split the option name and the incomplete value.\n         name, incomplete = incomplete.split(\"=\", 1)\n         args.append(name)\n         ctx = _resolve_context(parser, 0, args)\n-    elif _start_of_option(ctx, incomplete):\n-        # The user is typing an option name.\n+    elif \"--\" not in args and _start_of_option(ctx, incomplete):\n+        # The user is typing an option name, and we haven't hit the end-of-options\n+        # marker `--`.\n         ctx = _resolve_context(parser, 1, args)\n     else:\n         # The user is completing a positional argument or a value separated by a space."
+    },
+    {
+      "task_id": "task_010",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "error_formatting",
+      "difficulty": "tier_1_easy",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 2.7155205420003767,
+      "tokens_used": 969,
+      "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 7)",
+      "generated_patch": "diff --git a/src/click/exceptions.py b/src/click/exceptions.py\n--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -1,5 +1,6 @@\n import os\n import sys\n+from typing import Any\n from typing import Dict\n from typing import Optional\n from typing import TextIO\n@@ -156,7 +157,17 @@\n         if file is None:\n             file = sys.stderr\n \n-        echo(f\"Error: {self.format_message()}\", file=file)\n+        color: Optional[bool]\n+        if os.environ.get(\"NO_COLOR\", \"\") != \"\":\n+            color = False\n+        elif getattr(self, \"ctx\", None) is not None:\n+            # self.ctx is typed as Context, accessing .color\n+            color = self.ctx.color  # type: ignore[union-attr]\n+        else:\n+            color = None\n+\n+        echo(f\"Error: {self.format_message()}\", file=file, color=color)\n+\n \n class UsageError(ClickException):\n     \"\"\"An internal exception that is raised in case of usage errors.  This\n@@ -198,7 +209,17 @@\n         if file is None:\n             file = sys.stderr\n \n-        echo(f\"Error: {self.format_message()}\", file=file)\n+        color: Optional[bool]\n+        if os.environ.get(\"NO_COLOR\", \"\") != \"\":\n+            color = False\n+        elif getattr(self, \"ctx\", None) is not None:\n+            # self.ctx is typed as Context, accessing .color\n+            color = self.ctx.color  # type: ignore[union-attr]\n+        else:\n+            color = None\n+\n+        echo(f\"Error: {self.format_message()}\", file=file, color=color)\n+\n \n class BadParameter(UsageError):\n     \"\"\"Raised if a parameter could not be parsed.  This is typically raised\n@@ -232,7 +253,17 @@\n             if file is None:\n                 file = sys.stderr\n \n-            echo(f\"Error: {self.format_message()}\", file=file)\n+            color: Optional[bool]\n+            if os.environ.get(\"NO_COLOR\", \"\") != \"\":\n+                color = False\n+            elif getattr(self, \"ctx\", None) is not None:\n+                # self.ctx is typed as Context, accessing .color\n+                color = self.ctx.color  # type: ignore[union-attr]\n+            else:\n+                color = None\n+\n+            echo(f\"Error: {self.format_message()}\", file=file, color=color)\n+\n \n class Abort(RuntimeError):\n     \"\"\"An exception that is raised to abort the program abruptly.\"\"\""
     },
     {
       "task_id": "task_011",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "error_formatting",
+      "difficulty": "tier_2_medium",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 1.299930499999391,
+      "tokens_used": 462,
+      "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/exceptions.py b/src/click/exceptions.py\nindex a5d1e285..9ea57eb8 100644\n--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -155,7 +155,8 @@ class NoSuchOption(BadParameter):\n         msg = [super().format_message()]\n \n         if self.possibilities:\n-            possibilities = sorted(self.possibilities)\n+            # Deduplicate while preserving order, then sort case-insensitively and deterministically\n+            possibilities = sorted(dict.fromkeys(self.possibilities), key=lambda p: (p.lower(), p))\n \n             if len(possibilities) == 1:\n                 msg.append(f\"Did you mean {possibilities[0]}?\")"
+    },
+    {
+      "task_id": "task_012",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "error_formatting",
+      "difficulty": "tier_3_hard",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 2.410804000001008,
+      "tokens_used": 485,
+      "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/exceptions.py b/src/click/exceptions.py\nindex a5f577ea..349f96ff 100644\n--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -166,6 +166,17 @@ class MissingParameter(BadParameter):\n         if self.message:\n             return self.message\n \n+        message = super().format_message()\n+\n+        if self.param is not None and self.param.envvar is not None:\n+            envvars = self.param.envvar\n+            if isinstance(envvars, str):\n+                envvars = [envvars]\n+            if envvars:\n+                envvar_str = \", \".join(envvars)\n+                message += f\" (or set {envvar_str})\"\n+\n+        return message\n+\n-        return super().format_message()\n \n class NoSuchOption(UsageError):"
+    },
+    {
+      "task_id": "task_013",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "lifecycle_hooks",
+      "difficulty": "tier_1_easy",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 2.175887082999907,
+      "tokens_used": 532,
+      "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3194,6 +3194,11 @@\n         if self.callback is not None and not ctx.resilient_parsing:\n             with ctx.scope(self):\n                 value = self.callback(ctx, self, value)\n+\n+        if ctx.meta.get(\"click.track_callbacks\") and self.callback is not None and not ctx.resilient_parsing:\n+            trace = ctx.meta.setdefault(\"click.callback_trace\", [])\n+            trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n+\n         if self.expose_value:\n             if self.name is not None:\n                 ctx.params[self.name] = value"
+    },
+    {
+      "task_id": "task_014",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "lifecycle_hooks",
+      "difficulty": "tier_2_medium",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 2.2952409999998054,
+      "tokens_used": 753,
+      "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex a1a95447..27352358 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -351,14 +351,33 @@ class Context:\n         self.protected_args = []\n         self.params = {}\n         self._close_callbacks = []\n         self._exit_stack = contextlib.ExitStack()\n \n-    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:\n-        \"\"\"This function schedules a callback to be called when the context\n-        is closed.\n+    def call_on_close(\n+        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any\n+    ) -> t.Callable[..., t.Any]:\n+        \"\"\"Schedule a callback to be called when the context is closed.\n+\n+        :param f: The callback function to invoke.\n+        :param args: Positional arguments to pass to the callback.\n+        :param kwargs: Keyword arguments to pass to the callback.\n+\n+        .. versionchanged:: 8.2\n+            Added support for `*args` and `**kwargs`, and added a callable\n+            guard that raises :exc:`TypeError`.\n+        \n+        .. versionchanged:: 8.0\n+            The context manager's exit stack is used under the hood.\n         \"\"\"\n+        if not callable(f):\n+            raise TypeError(f\"Object {f!r} is not callable.\")\n+\n+        self._exit_stack.callback(f, *args, **kwargs)\n+        # For backwards compatibility with any code inspecting _close_callbacks\n+        # directly (though undocumented), we still append the function or a wrapper.\n         self._close_callbacks.append(f)\n         return f\n \n     @property\n     def command_path(self) -> str:"
+    },
+    {
+      "task_id": "task_015",
+      "model_name": "gemini:gemini-3.5-flash-lite",
+      "archetype": "lifecycle_hooks",
+      "difficulty": "tier_3_hard",
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 1.582672917000309,
+      "tokens_used": 601,
+      "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex a5d34208..12d7b56a 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1659,7 +1659,19 @@ class Group(Command):\n             def _process_result(value: t.Any) -> t.Any:\n                 if self.chain and self._result_callback is not None:\n                     with c:\n+                        if (\n+                            isinstance(value, list)\n+                            and c.meta.get(\"click.filter_none_results\")\n+                        ):\n+                            value = [x for x in value if x is not None]\n+\n+                        if isinstance(value, list):\n+                            c.meta[\"click.last_result_count\"] = len(value)\n+                        elif value is not None:\n+                            c.meta[\"click.last_result_count\"] = 1\n+                        else:\n+                            c.meta[\"click.last_result_count\"] = 0\n+\n                         return self._result_callback(value, **c.params)\n                 return value\n \n             c.result_callback = _process_result"
+    },
+    {
+      "task_id": "task_001",
+      "model_name": "gemini:gemini-3.8-flash",
+      "archetype": "custom_param_type",
+      "difficulty": "tier_1_easy",
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": false,
+      "execution_time_seconds": 28.159080958999766,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+    },
+    {
+      "task_id": "task_002",
+      "model_name": "gemini:gemini-3.8-flash",
+      "archetype": "custom_param_type",
+      "difficulty": "tier_2_medium",
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": false,
+      "execution_time_seconds": 3.0726358749998326,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+    },
+    {
+      "task_id": "task_003",
+      "model_name": "gemini:gemini-3.8-flash",
+      "archetype": "custom_param_type",
+      "difficulty": "tier_3_hard",
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": false,
+      "execution_time_seconds": 28.41021274999912,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+    },
+    {
+      "task_id": "task_004",
+      "model_name": "gemini:gemini-3.8-flash",
+      "archetype": "context_passing",
+      "difficulty": "tier_1_easy",
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": false,
+      "execution_time_seconds": 28.38208083400059,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+    },
+    {
+      "task_id": "task_005",
+      "model_name": "gemini:gemini-3.8-flash",
+      "archetype": "context_passing",
+      "difficulty": "tier_2_medium",
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": false,
+      "execution_time_seconds": 4.325653707999663,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+    },
+    {
+      "task_id": "task_006",
+      "model_name": "gemini:gemini-3.8-flash",
+      "archetype": "context_passing",
+      "difficulty": "tier_3_hard",
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": false,
+      "execution_time_seconds": 28.512263667000298,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+    },
+    {
+      "task_id": "task_007",
+      "model_name": "gemini:gemini-3.8-flash",
+      "archetype": "shell_completion",
+      "difficulty": "tier_1_easy",
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": false,
+      "execution_time_seconds": 2.722092750000229,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+    },
+    {
+      "task_id": "task_008",
+      "model_name": "gemini:gemini-3.8-flash",
+      "archetype": "shell_completion",
+      "difficulty": "tier_2_medium",
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": false,
+      "execution_time_seconds": 25.95889949999946,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+    },
+    {
+      "task_id": "task_009",
+      "model_name": "gemini:gemini-3.8-flash",
+      "archetype": "shell_completion",
+      "difficulty": "tier_3_hard",
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": false,
+      "execution_time_seconds": 22.16857604100005,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+    },
+    {
+      "task_id": "task_010",
+      "model_name": "gemini:gemini-3.8-flash",
+      "archetype": "error_formatting",
+      "difficulty": "tier_1_easy",
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": false,
+      "execution_time_seconds": 10.824507041001198,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+    },
+    {
+      "task_id": "task_011",
+      "model_name": "gemini:gemini-3.8-flash",
       "archetype": "error_formatting",
       "difficulty": "tier_2_medium",
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 2.038,
-      "prompt_tokens": 2878,
-      "completion_tokens": 384,
-      "tokens_used": 3262,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: corrupt patch at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmpm98g_8bp/repo/gen.patch:30",
-      "generated_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -242,16 +242,18 @@\n                 self.write(\"\\n\")\n                 self.write(\" \" * (first_col + self.current_indent))\n \n-            text_width = max(self.width - first_col - 2, 10)\n+            text_width = max(self.width - first_col - self.current_indent - 2, 10)\n             wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)\n-            lines = wrapped_text.splitlines()\n+            paragraphs = wrapped_text.split(\"\\n\\n\")\n \n-            if lines:\n-                self.write(f\"{lines[0]}\\n\")\n-\n-                for line in lines[1:]:\n-                    self.write(f\"{'':>{first_col + self.current_indent}}{line}\\n\")\n-            else:\n-                self.write(\"\\n\")\n+            for i, paragraph in enumerate(paragraphs):\n+                if i > 0:\n+                    self.write(\"\\n\\n\" + \" \" * (first_col + self.current_indent))\n+                lines = paragraph.splitlines()\n+                if lines:\n+                    self.write(f\"{lines[0]}\\n\")\n+                    for line in lines[1:]:\n+                        self.write(f\"{'':>{first_col + self.current_indent}}{line}\\n\")\n+            if not paragraphs or not second:\n                 self.write(\"\\n\")\n"
+      "execution_time_seconds": 26.55123795899999,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
     },
     {
       "task_id": "task_012",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
+      "model_name": "gemini:gemini-3.8-flash",
       "archetype": "error_formatting",
       "difficulty": "tier_3_hard",
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 0.876,
-      "prompt_tokens": 2743,
-      "completion_tokens": 22,
-      "tokens_used": 2765,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: No valid patches in input (allow with \"--allow-empty\")",
-      "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n"
+      "execution_time_seconds": 5.5835942499998055,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
     },
     {
       "task_id": "task_013",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
+      "model_name": "gemini:gemini-3.8-flash",
       "archetype": "lifecycle_hooks",
       "difficulty": "tier_1_easy",
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 1.796,
-      "prompt_tokens": 3309,
-      "completion_tokens": 188,
-      "tokens_used": 3497,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: patch failed: src/click/core.py:2620\nerror: src/click/core.py: patch does not apply",
-      "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2620,6 +2620,11 @@\n         if self.callback is not None:\n             with augment_usage_errors(ctx, param=self):\n                 value = self.callback(ctx, self, value)\n+\n+        if ctx.meta.get(\"click.track_callbacks\") and self.callback is not None and not ctx.resilient_parsing:\n+            ctx.meta.setdefault(\"click.callback_trace\", []).append(\n+                (self.name, bool(self.is_eager), bool(self.expose_value))\n+            )\n \n         if self.expose_value:\n             ctx.params[self.name] = value\n"
+      "execution_time_seconds": 4.210976583999582,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
     },
     {
       "task_id": "task_014",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
+      "model_name": "gemini:gemini-3.8-flash",
       "archetype": "lifecycle_hooks",
       "difficulty": "tier_2_medium",
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 6.774,
-      "prompt_tokens": 3655,
-      "completion_tokens": 353,
-      "tokens_used": 4008,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: corrupt patch at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmpiqr0rw_y/repo/gen.patch:29",
-      "generated_patch": "--- a/src/click/parser.py\n+++ b/src/click/parser.py\n@@ -345,9 +345,21 @@\n     ) -> None:\n         if opt not in self._long_opt:\n             from difflib import get_close_matches\n \n-            possibilities = get_close_matches(opt, self._long_opt)\n-            raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)\n+            if self.ctx is not None and self.ctx.meta.get(\"click.allow_long_prefix\"):\n+                prefix_matches = [\n+                    key for key in self._long_opt if key.startswith(opt)\n+                ]\n+                if len(prefix_matches) == 1:\n+                    opt = prefix_matches[0]\n+                elif len(prefix_matches) > 1:\n+                    raise NoSuchOption(\n+                        opt, possibilities=sorted(prefix_matches), ctx=self.ctx\n+                    )\n+                else:\n+                    possibilities = get_close_matches(opt, self._long_opt)\n+                    raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)\n+            else:\n+                possibilities = get_close_matches(opt, self._long_opt)\n+                raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)\n \n         option = self._long_opt[opt]\n         if option.takes_value:\n"
+      "execution_time_seconds": 14.909945207999044,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
     },
     {
       "task_id": "task_015",
-      "model_name": "gemini-3.5-flash-lite",
-      "model_id": "gemini-3.5-flash-lite",
+      "model_name": "gemini:gemini-3.8-flash",
       "archetype": "lifecycle_hooks",
       "difficulty": "tier_3_hard",
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 2.008,
-      "prompt_tokens": 3285,
-      "completion_tokens": 268,
-      "tokens_used": 3553,
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "error_message": "git apply failed: error: corrupt patch at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmpvepuk07d/repo/gen.patch:25",
-      "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1347,7 +1347,19 @@\n             if self.chain and self._result_callback is not None:\n \n                 def _process_result(value: t.Any) -> t.Any:\n-                    assert self._result_callback is not None\n+                    if self.chain and self._result_callback is not None:\n+                        if (\n+                            ctx.meta.get(\"click.filter_none_results\")\n+                            and isinstance(value, list)\n+                        ):\n+                            value = [x for x in value if x is not None]\n+                        \n+                        if isinstance(value, list):\n+                            ctx.meta[\"click.last_result_count\"] = len(value)\n+                        elif value is not None:\n+                            ctx.meta[\"click.last_result_count\"] = 1\n+                        else:\n+                            ctx.meta[\"click.last_result_count\"] = 0\n+\n                     return self._result_callback(value)\n \n             return with_resource(\n"
+      "execution_time_seconds": 4.429632625000522,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
     }
   ]
 }

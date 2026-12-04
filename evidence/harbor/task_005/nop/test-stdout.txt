@@ -1,0 +1,26 @@
+patching file tests/test_context_lookup_default_hierarchy.py
+F...............................................................x....... [ 48%]
+........................................................................ [ 97%]
+...                                                                      [100%]
+=================================== FAILURES ===================================
+___________________ test_context_lookup_default_hierarchical ___________________
+
+    def test_context_lookup_default_hierarchical():
+        root = click.Context(
+            click.Command("root"),
+            default_map={"retries": 3, "token": lambda: "dyn-tok", "timeout": 30},
+        )
+        mid = click.Context(click.Command("mid"), parent=root, default_map={"timeout": None})
+        leaf = click.Context(click.Command("leaf"), parent=mid, default_map={"retries": 5})
+    
+        assert leaf.lookup_default("retries") == 5
+        assert leaf.lookup_default("timeout") is None
+>       assert leaf.lookup_default("token") == "dyn-tok"
+E       AssertionError: assert None == 'dyn-tok'
+E        +  where None = lookup_default('token')
+E        +    where lookup_default = <click.core.Context object at 0xffff89187790>.lookup_default
+
+tests/test_context_lookup_default_hierarchy.py:14: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_context_lookup_default_hierarchy.py::test_context_lookup_default_hierarchical
+1 failed, 145 passed, 1 xfailed in 0.10s

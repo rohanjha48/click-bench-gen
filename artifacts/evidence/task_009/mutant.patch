@@ -1,11 +1,11 @@
---- a/src/click/core.py
-+++ b/src/click/core.py
-@@ -2434,7 +2434,7 @@
-         .. versionadded:: 8.0
-         """
-         if self._custom_shell_complete is not None:
--            if ctx.command is not None and hasattr(ctx.command, "get_params"):
-+            if not (ctx.command is not None and hasattr(ctx.command, 'get_params')):
-                 for sibling in ctx.command.get_params(ctx):
-                     if sibling is self or sibling.name is None or sibling.name in ctx.params:
-                         continue
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -567,7 +567,7 @@
+     if "--" not in args:
+         if incomplete == "=":
+             incomplete = ""
+-        elif "=" in incomplete and _start_of_option(ctx, incomplete):
++        elif ('=' in incomplete or _start_of_option(ctx, incomplete)):
+             name, _, incomplete = incomplete.partition("=")
+             args.append(name)
+ 

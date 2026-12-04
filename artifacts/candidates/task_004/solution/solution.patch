@@ -1,34 +1,29 @@
---- a/src/click/core.py
-+++ b/src/click/core.py
-@@ -622,15 +622,26 @@
-             node = node.parent
-         return node
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -97,7 +97,11 @@
  
--    def find_object(self, object_type: t.Type[V]) -> t.Optional[V]:
--        """Finds the closest object of a given type."""
-+    def find_object(
-+        self,
-+        object_type: t.Type[V],
-+        max_depth: t.Optional[int] = None,
-+        respect_resilient: bool = False,
-+    ) -> t.Optional[V]:
-+        """Finds the closest object of a given type within optional depth/resilient bounds."""
-+        if max_depth is not None and max_depth < 0:
-+            raise ValueError("max_depth must be non-negative.")
-         node: t.Optional["Context"] = self
-+        depth = 0
  
-         while node is not None:
--            if isinstance(node.obj, object_type):
--                return node.obj
--
-+            if max_depth is not None and depth > max_depth:
-+                break
-+            if not (respect_resilient and node.resilient_parsing):
-+                if isinstance(node.obj, object_type):
-+                    return node.obj
-             node = node.parent
-+            depth += 1
+ def pass_meta_key(
+-    key: str, *, doc_description: t.Optional[str] = None
++    key: str,
++    *,
++    doc_description: t.Optional[str] = None,
++    required: bool = True,
++    default: t.Any = None,
+ ) -> "t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]":
+     """Create a decorator that passes a key from
+     :attr:`click.Context.meta` as the first argument to the decorated
+@@ -114,7 +118,12 @@
+     def decorator(f: "t.Callable[te.Concatenate[t.Any, P], R]") -> "t.Callable[P, R]":
+         def new_func(*args: "P.args", **kwargs: "P.kwargs") -> R:
+             ctx = get_current_context()
+-            obj = ctx.meta[key]
++            if key not in ctx.meta:
++                if required:
++                    raise RuntimeError(f"Required context.meta key {key!r} is not set.")
++                obj = default
++            else:
++                obj = ctx.meta[key]
+             return ctx.invoke(f, obj, *args, **kwargs)
  
-         return None
- 
+         return update_wrapper(new_func, f)

@@ -1,0 +1,26 @@
+schema_version = "1.4"
+artifacts = ["/app/src"]
+
+[metadata]
+task_id = "feat_7b60a5"
+title = "DurationParamType: Human-Readable Duration Parsing"
+archetype = "custom_param_type"
+difficulty = "tier_1_easy"
+seed = 42
+repo_url = "https://github.com/pallets/click.git"
+base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
+license = "BSD-3-Clause"
+target_files = ["src/click/types.py"]
+target_symbols = ["DurationParamType"]
+ast_anchor = "src/click/types.py:DurationParamType"
+test_file_path = "tests/test_duration_param_type.py"
+
+[verifier]
+timeout_sec = 900.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 900.0
+
+[environment]
+build_timeout_sec = 600.0

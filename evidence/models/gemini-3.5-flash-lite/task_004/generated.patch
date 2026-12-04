@@ -1,0 +1,46 @@
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index a53554b3..8626f286 10064S
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -194,15 +194,39 @@ def pass_context(f: FC) -> FC:
+ 
+ 
+ def pass_meta_key(
+-    key: str, *, doc_description: t.Optional[str] = None
++    key: str,
++    *,
++    doc_description: t.Optional[str] = None,
++    required: bool = True,
++    default: t.Any = None,
+ ) -> t.Callable[[FC], FC]:
+-    """A decorator that passes a key from :attr:`Context.meta` to the first
+-    argument of the decorated function.
++    """A decorator that passes a key from :attr:`Context.meta` to the
++    first argument of the decorated function.
+ 
+     :param key: The key in ``ctx.meta`` to pass.
+     :param doc_description: Description of the meta key for documentation.
++    :param required: If True, raise a RuntimeError if the key is missing.
++        If False, pass ``default`` instead.
++    :param default: The value to pass if the key is missing and
++        ``required`` is False.
+ 
+     .. versionadded:: 8.2
++        Added the ``required`` and ``default`` parameters.
+     """
++    sentinel = object()
++
+     def decorator(f: FC) -> FC:
+         @pass_context
+         def new_func(ctx: Context, *args: t.Any, **kwargs: t.Any) -> t.Any:
+-            return ctx.invoke(f, ctx.meta[key], *args, **kwargs)
++            val = ctx.meta.get(key, sentinel)
++            if val is sentinel:
++                if required:
++                    raise RuntimeError(
++                        f"The meta key {key!r} is required but was not found in context meta."
++                    )
++                val = default
++            return ctx.invoke(f, val, *args, **kwargs)
+ 
+         return update_wrapper(t.cast(FC, new_func), f)

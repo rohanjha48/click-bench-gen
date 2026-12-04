@@ -1,5 +1,5 @@
 # Feature-Task Synthesis & 3-Gate Verification Report
-*Generated: 2026-12-03T22:28:26.558893+00:00 | Seed: `42` | Pinned Commit: `874ca2b`*
+*Seed: `42` | Pinned Commit: `874ca2b`*
 
 ## 1. Verification Yield Funnel
 
@@ -36,28 +36,26 @@
 
 | Model Family | Pass@1 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |
 |---|---|---|---|---|---|---|
-| **gemini-2.5-pro** | **86.7%** | 100.0% | 0.0% | 100.0% | 2.64s | 813 |
-| **claude-3-5-sonnet** | **80.0%** | 93.3% | 6.7% | 93.3% | 2.04s | 825 |
-| **gpt-4o** | **80.0%** | 86.7% | 13.3% | 86.7% | 2.33s | 836 |
-| **gpt-4o-mini** | **73.3%** | 100.0% | 0.0% | 100.0% | 1.25s | 724 |
+| **gemini:gemini-3.5-flash-lite** | **0.0%** | 6.7% | 93.3% | 6.7% | 5.29s | 691 |
+| **gemini:gemini-3.8-flash** | **0.0%** | 100.0% | 0.0% | 0.0% | 15.88s | 0 |
 
 ## 4. Breakdown by Behavioral Archetype (Pass@1 %)
 
-| Behavioral Archetype | claude-3-5-sonnet | gpt-4o | gemini-2.5-pro | gpt-4o-mini |
-|---|---|---|---|---|
-| **custom_param_type** | 100.0% | 100.0% | 66.7% | 33.3% |
-| **context_passing** | 100.0% | 100.0% | 100.0% | 66.7% |
-| **shell_completion** | 66.7% | 100.0% | 66.7% | 100.0% |
-| **error_formatting** | 100.0% | 66.7% | 100.0% | 66.7% |
-| **lifecycle_hooks** | 33.3% | 33.3% | 100.0% | 100.0% |
+| Behavioral Archetype | gemini:gemini-3.5-flash-lite | gemini:gemini-3.8-flash |
+|---|---|---|
+| **custom_param_type** | 0.0% | 0.0% |
+| **context_passing** | 0.0% | 0.0% |
+| **shell_completion** | 0.0% | 0.0% |
+| **error_formatting** | 0.0% | 0.0% |
+| **lifecycle_hooks** | 0.0% | 0.0% |
 
 ## 5. Breakdown by Difficulty Tier (Pass@1 %)
 
-| Difficulty Tier | claude-3-5-sonnet | gpt-4o | gemini-2.5-pro | gpt-4o-mini |
-|---|---|---|---|---|
-| **tier_1_easy** | 100.0% | 80.0% | 80.0% | 80.0% |
-| **tier_2_medium** | 80.0% | 80.0% | 100.0% | 100.0% |
-| **tier_3_hard** | 60.0% | 80.0% | 80.0% | 40.0% |
+| Difficulty Tier | gemini:gemini-3.5-flash-lite | gemini:gemini-3.8-flash |
+|---|---|---|
+| **tier_1_easy** | 0.0% | 0.0% |
+| **tier_2_medium** | 0.0% | 0.0% |
+| **tier_3_hard** | 0.0% | 0.0% |
 
 ## 6. System Limitations
 

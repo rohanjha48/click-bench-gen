@@ -2,10 +2,32 @@
   "task_id": "task_008",
   "total_mutants": 5,
   "killed_mutants": 4,
-  "survived_mutants": 1,
   "kill_rate": 0.8,
-  "kill_rate_pct": 80.0,
-  "survived_descriptions": [
-    "Flipped boolean constant at line 348: False -> True"
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Mutated assignment at line 347: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Inverted conditional at line 348: not getattr(item, 'raw', False)",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Flipped boolean constant at line 348: False -> True",
+      "killed": false
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Mutated assignment at line 349: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Mutated return statement at line 350: 'return f'{item.type},{val}'' -> 'return None'",
+      "killed": true
+    }
   ]
 }

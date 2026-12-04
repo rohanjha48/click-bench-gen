@@ -1,0 +1,13 @@
+{
+  "task_id": "task_015",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "lifecycle_hooks",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 1.582672917000309,
+  "tokens_used": 601,
+  "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+  "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex a5d34208..12d7b56a 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1659,7 +1659,19 @@ class Group(Command):\n             def _process_result(value: t.Any) -> t.Any:\n                 if self.chain and self._result_callback is not None:\n                     with c:\n+                        if (\n+                            isinstance(value, list)\n+                            and c.meta.get(\"click.filter_none_results\")\n+                        ):\n+                            value = [x for x in value if x is not None]\n+\n+                        if isinstance(value, list):\n+                            c.meta[\"click.last_result_count\"] = len(value)\n+                        elif value is not None:\n+                            c.meta[\"click.last_result_count\"] = 1\n+                        else:\n+                            c.meta[\"click.last_result_count\"] = 0\n+\n                         return self._result_callback(value, **c.params)\n                 return value\n \n             c.result_callback = _process_result"
+}

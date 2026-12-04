@@ -154,20 +154,25 @@ def test_stratified_task_synthesis_15_tasks(config, tmp_path):
         ]
 
 
-def test_benchmark_deterministic_seed_and_profiles(config):
-    """Verify task-aware hash seed and model profiles."""
+def test_benchmark_deterministic_seed_and_profiles(config, monkeypatch):
+    """Verify task-aware hash seed and that simulated models are disabled."""
     from click_bench.benchmark import ModelSolver, _get_task_seed
 
-    s1 = _get_task_seed("gpt-4o", "task_001", 42)
-    s2 = _get_task_seed("gpt-4o", "task_002", 42)
-    s3 = _get_task_seed("gpt-4o", "task_001", 42)
+    s1 = _get_task_seed("gemini:gemini-3.5-flash-lite", "task_001", 42)
+    s2 = _get_task_seed("gemini:gemini-3.5-flash-lite", "task_002", 42)
+    s3 = _get_task_seed("gemini:gemini-3.5-flash-lite", "task_001", 42)
     assert s1 == s3
     assert s1 != s2
 
-    solver = ModelSolver("gpt-4o", config)
-    profile = solver._get_model_profile()
-    assert profile["base_pass_rate"] == 0.91
-    assert profile["latency_base"] > 1.0
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    synth = TaskSynthesizer(config)
+    cand = synth.generate_task("task_001", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
+    solver = ModelSolver("gemini:gemini-3.5-flash-lite", config)
+    with pytest.raises(RuntimeError, match="Simulated model evaluation has been removed"):
+        solver.solve(cand, 42)
 
 
 def test_metrics_aggregator_mutation_and_regr_rates(config):
@@ -276,13 +281,13 @@ def test_web_server_endpoints(config):
     assert "test.patch" not in t_detail["prompt_context"]
     assert "mutant.patch" not in t_detail["prompt_context"]
     assert "model_evaluations" in t_detail
-    assert "gemini-3.5-flash-lite" in t_detail["model_evaluations"]
+    assert any("gemini-3.5-flash-lite" in k for k in t_detail["model_evaluations"])
 
     res_bench = client.get("/api/benchmark")
     assert res_bench.status_code == 200
     bench_data = res_bench.json()
     assert "models_benchmark" in bench_data
-    assert "gemini-3.5-flash-lite" in bench_data["models_benchmark"]
+    assert any("gemini-3.5-flash-lite" in k for k in bench_data["models_benchmark"])
     assert "records" in bench_data
     assert len(bench_data["records"]) >= 15
 

@@ -1,0 +1,16 @@
+patching file tests/test_key_value_param_type.py
+F....................................................................... [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 86%]
+..................................                                       [100%]
+=================================== FAILURES ===================================
+_______________ test_key_value_param_type_parsing_and_validation _______________
+
+    def test_key_value_param_type_parsing_and_validation():
+>       from click.types import KeyValueParamType
+E       ImportError: cannot import name 'KeyValueParamType' from 'click.types' (/app/src/click/types.py)
+
+tests/test_key_value_param_type.py:6: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_key_value_param_type.py::test_key_value_param_type_parsing_and_validation
+1 failed, 249 passed in 0.15s

@@ -1,0 +1,44 @@
+patching file tests/test_duration_param_type.py
+F....................................................................... [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 86%]
+..................................                                       [100%]
+=================================== FAILURES ===================================
+__________________ test_duration_param_type_units_and_errors ___________________
+
+    def test_duration_param_type_units_and_errors():
+        from click.types import DurationParamType
+    
+        dt = DurationParamType()
+        assert dt.name == "duration"
+        assert dt.convert("500ms", None, None) == pytest.approx(0.5)
+        assert dt.convert("30s", None, None) == pytest.approx(30.0)
+        assert dt.convert("2m", None, None) == pytest.approx(120.0)
+        assert dt.convert("1.5h", None, None) == pytest.approx(5400.0)
+        assert dt.convert("1d", None, None) == pytest.approx(86400.0)
+        assert dt.convert("15", None, None) == pytest.approx(15.0)
+>       assert dt.convert(0, None, None) == pytest.approx(0.0)
+
+tests/test_duration_param_type.py:16: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/click/types.py:1105: in convert
+    self.fail(f"Duration {value!r} must be non-negative.", param, ctx)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.types.DurationParamType object at 0xffff84e9dfd0>
+message = 'Duration 0 must be non-negative.', param = None, ctx = None
+
+    def fail(
+        self,
+        message: str,
+        param: t.Optional["Parameter"] = None,
+        ctx: t.Optional["Context"] = None,
+    ) -> "t.NoReturn":
+        """Helper method to fail with an invalid value message."""
+>       raise BadParameter(message, ctx=ctx, param=param)
+E       click.exceptions.BadParameter: Duration 0 must be non-negative.
+
+src/click/types.py:136: BadParameter
+=========================== short test summary info ============================
+FAILED tests/test_duration_param_type.py::test_duration_param_type_units_and_errors
+1 failed, 249 passed in 0.14s

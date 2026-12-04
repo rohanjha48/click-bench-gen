@@ -1,0 +1,43 @@
+diff --git a/src/click/core.py b/src/click/core.py
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -345,15 +345,35 @@
+         self._exit_stack.close()
+ 
+     def with_resource(
+-        self, context_manager: t.ContextManager[T]
+-    ) -> T:
+-        """Register a context manager to be automatically cleaned up when
+-        the context is popped.
++        self,
++        context_manager: t.ContextManager[T],
++        *,
++        on_exit: t.Optional[t.Callable[[], t.Any]] = None,
++    ) -> T:
++        """Register a context manager to be automatically cleaned up when
++        the context is popped. Optionally, an ``on_exit`` callback can be
++        provided which will be executed after the context manager exits.
+ 
+         .. versionadded:: 8.2
+         """
++        if not (
++            hasattr(context_manager, "__enter__")
++            and hasattr(context_manager, "__exit__")
++        ):
++            raise TypeError(
++                f"Object {context_manager!r} does not implement the context manager protocol (__enter__ and __exit__)."
++            )
++
++        if on_exit is not None:
++            if not callable(on_exit):
++                raise TypeError(f"on_exit callback {on_exit!r} is not callable.")
++            # Register on_exit first (so it executes after the context manager exits, LIFO)
++            self._exit_stack.callback(on_exit)
++
+         # Enter the context manager through our exit stack so its __exit__
+         # is called when the context stack unwinds.
++        # Since on_exit was pushed first, the exit stack will pop on_exit last,
++        # making context_manager.__exit__ execute first and on_exit() second.
+         return self._exit_stack.enter_context(context_manager)
+ 
+     @property

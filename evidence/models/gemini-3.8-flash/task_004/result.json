@@ -1,0 +1,13 @@
+{
+  "task_id": "task_004",
+  "model_name": "gemini:gemini-3.8-flash",
+  "archetype": "context_passing",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": false,
+  "execution_time_seconds": 28.38208083400059,
+  "tokens_used": 0,
+  "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+  "generated_patch": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+}

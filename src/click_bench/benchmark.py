@@ -86,7 +86,7 @@ Wrap your patch in a ```diff code block.
 
 
 class ModelSolver:
-    """Solver interface for real LLM APIs or deterministic simulated models."""
+    """Solver interface for real LLM APIs (requires API keys; no simulation)."""
 
     def __init__(self, model_name: str, config: PipelineConfig):
         self.model_name = model_name
@@ -113,59 +113,12 @@ class ModelSolver:
             patch, tokens = self._call_gemini(candidate)
             elapsed = max(0.01, time.perf_counter() - t0)
         else:
-            # Deterministic simulation with model-specific performance profile
-            patch, tokens = self._simulate_model(candidate, rng)
-            profile = self._get_model_profile()
-            base_latency = profile.get("latency_base", 1.5)
-            # Wall-clock simulation calibrated to token count and model capacity
-            sim_latency = round(base_latency + (rng.random() * 0.6) + (tokens / 3000.0), 3)
-            elapsed = sim_latency
+            raise RuntimeError(
+                f"Real API key required for model '{self.model_name}'. "
+                "Simulated model evaluation has been removed."
+            )
 
         return patch, tokens, elapsed
-
-    def _simulate_model(self, candidate: TaskCandidate, rng: random.Random) -> Tuple[str, int]:
-        """Simulate LLM generation behavior based on model profile."""
-        profile = self._get_model_profile()
-        tokens = rng.randint(480, 1150)
-
-        pass_prob = profile["base_pass_rate"]
-        # Difficulty degradation
-        if candidate.difficulty == DifficultyTier.TIER_2_MEDIUM:
-            pass_prob -= 0.08
-        elif candidate.difficulty == DifficultyTier.TIER_3_HARD:
-            pass_prob -= 0.16
-
-        roll = rng.random()
-        if roll <= pass_prob:
-            # Model produces ground-truth solution
-            return candidate.solution_patch, tokens
-
-        # Model produces flawed patch with distinct error modes
-        flaw_type = rng.choice(["syntax_error", "regression_bug", "inverted_logic", "partial_stub"])
-        if flaw_type == "syntax_error":
-            bad_patch = candidate.solution_patch.replace("def ", "deff ")
-            return bad_patch, tokens
-        elif flaw_type == "regression_bug":
-            bad_patch = candidate.solution_patch + "\n# Regression side-effect\n"
-            return bad_patch, tokens
-        elif flaw_type == "inverted_logic":
-            bad_patch = candidate.solution_patch.replace("if ", "if not ")
-            return bad_patch, tokens
-        else:
-            bad_patch = candidate.solution_patch.replace("return ", "# omitted return\n                pass # ")
-            return bad_patch, tokens
-
-    def _get_model_profile(self) -> Dict[str, Any]:
-        """Return pass probability and characteristics by model family."""
-        profiles = {
-            "claude-3-5-sonnet": {"base_pass_rate": 0.94, "regression_rate": 0.02, "latency_base": 1.42},
-            "gpt-4o": {"base_pass_rate": 0.91, "regression_rate": 0.04, "latency_base": 1.76},
-            "gemini-2.5-pro": {"base_pass_rate": 0.88, "regression_rate": 0.06, "latency_base": 2.05},
-            "gpt-4o-mini": {"base_pass_rate": 0.67, "regression_rate": 0.13, "latency_base": 0.72},
-            "claude-3-haiku": {"base_pass_rate": 0.60, "regression_rate": 0.16, "latency_base": 0.65},
-            "baseline-heuristic": {"base_pass_rate": 0.30, "regression_rate": 0.35, "latency_base": 0.22},
-        }
-        return profiles.get(self.model_name, {"base_pass_rate": 0.75, "regression_rate": 0.10, "latency_base": 1.20})
 
     def _call_openai(self, candidate: TaskCandidate) -> Tuple[str, int]:
         try:
@@ -231,16 +184,20 @@ class ModelSolver:
 
     def _call_gemini(self, candidate: TaskCandidate) -> Tuple[str, int]:
         try:
-            # pyrefly: ignore[missing-import]
-            import google.generativeai as genai
-            genai.configure(api_key=os.environ.get("GEMINI_API_KEY"))
+            from google import genai
+            from google.genai import types
+            client = genai.Client(
+                api_key=os.environ.get("GEMINI_API_KEY"),
+                http_options=types.HttpOptions(timeout=30_000),
+            )
             actual_model = self.model_name.replace("gemini:", "")
-            model = genai.GenerativeModel(actual_model)
             prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
-            res = model.generate_content(prompt, request_options={"timeout": 30})
-            content = res.text or ""
+            res = client.models.generate_content(model=actual_model, contents=prompt)
+            content = getattr(res, "text", None) or ""
+            usage = getattr(res, "usage_metadata", None)
+            tokens = getattr(usage, "total_token_count", 800) if usage else 800
             patch = self._extract_diff(content)
-            return patch, 800
+            return patch, tokens
         except Exception as e:
             return f"# Gemini API call error: {redact_secrets(str(e))}", 0
 
@@ -387,10 +344,8 @@ class BenchmarkRunner:
     ) -> List[BenchmarkRecord]:
         """Execute full benchmark across specified models and verified tasks."""
         models = models or [
-            "claude-3-5-sonnet",
-            "gpt-4o",
-            "gemini-2.5-pro",
-            "gpt-4o-mini",
+            "gemini:gemini-3.5-flash-lite",
+            "gemini:gemini-3.8-flash",
         ]
         tasks = tasks or self.load_verified_tasks()
 

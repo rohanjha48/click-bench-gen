@@ -2,8 +2,32 @@
   "task_id": "task_010",
   "total_mutants": 5,
   "killed_mutants": 5,
-  "survived_mutants": 0,
   "kill_rate": 1.0,
-  "kill_rate_pct": 100.0,
-  "survived_descriptions": []
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Swapped ternary branches at line 47",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Mutated comparison at line 48: 'utils.os.environ.get('NO_COLOR', '') != ''' -> 'utils.os.environ.get('NO_COLOR', '') == '''",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Flipped boolean constant at line 47: False -> True",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Swapped ternary branches at line 49",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Mutated comparison at line 49: 'getattr(self, 'ctx', None) is not None' -> 'getattr(self, 'ctx', None) is None'",
+      "killed": true
+    }
+  ]
 }

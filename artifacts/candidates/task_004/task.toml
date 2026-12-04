@@ -1,17 +1,19 @@
 schema_version = "1.4"
+artifacts = ["/app/src"]
 
 [metadata]
 task_id = "task_004"
-title = "Context.find_object: Nested Parent-Scope Lookup & Resilient Parsing Isolation"
+title = "pass_meta_key: FC-Typed ctx.meta Injection & Missing-Key RuntimeError Guard"
 archetype = "context_passing"
 difficulty = "tier_1_easy"
-seed = 342
+seed = 42
 repo_url = "https://github.com/pallets/click.git"
 base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
 license = "BSD-3-Clause"
-target_files = ["src/click/core.py"]
-target_symbols = ["Context"]
-test_file_path = "tests/test_context_find_object_bounds.py"
+target_files = ["src/click/decorators.py"]
+target_symbols = ["pass_meta_key"]
+ast_anchor = "src/click/decorators.py:pass_meta_key"
+test_file_path = "tests/test_pass_meta_key_guard.py"
 
 [verifier]
 timeout_sec = 900.0

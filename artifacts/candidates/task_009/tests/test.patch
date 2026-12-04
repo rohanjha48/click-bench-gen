@@ -1,28 +1,34 @@
---- a/tests/test_parameter_shell_complete_siblings.py
-+++ b/tests/test_parameter_shell_complete_siblings.py
-@@ -0,0 +1,25 @@
+--- a/tests/test_resolve_incomplete_double_dash.py
++++ b/tests/test_resolve_incomplete_double_dash.py
+@@ -0,0 +1,31 @@
 +import click
-+from click.shell_completion import CompletionItem, ShellComplete
++from click.shell_completion import _resolve_context, _resolve_incomplete
 +
 +
-+def test_parameter_shell_complete_receives_sibling_params():
-+    def complete_env(ctx, param, incomplete):
-+        region = ctx.params.get("region")
-+        return [CompletionItem(f"{region}-{s}") for s in ("dev", "prod") if s.startswith(incomplete)]
-+
++def test_resolve_incomplete_after_double_dash():
 +    @click.command()
-+    @click.option("--region", default="us-east")
-+    @click.option("--no-def")
-+    @click.option("--env", shell_complete=complete_env)
-+    def cli(region, no_def, env):
++    @click.option("--mode")
++    @click.argument("items", nargs=-1)
++    def cli(mode, items):
 +        pass
 +
-+    env_param = [p for p in cli.params if p.name == "env"][0]
-+    ctx = click.Context(cli)
-+    items = [i.value for i in env_param.shell_complete(ctx, "")]
-+    assert items == ["us-east-dev", "us-east-prod"]
-+    assert "no_def" not in ctx.params
++    ctx = _resolve_context(cli, {}, "cli", [])
++    args_before = []
++    obj1, inc1 = _resolve_incomplete(ctx, args_before, "--mode=slow")
++    assert getattr(obj1, "name", None) == "mode"
++    assert inc1 == "slow"
 +
-+    ctx_over = click.Context(cli)
-+    ctx_over.params["region"] = "eu-west"
-+    assert [i.value for i in env_param.shell_complete(ctx_over, "p")] == ["eu-west-prod"]
++    args_pos = []
++    obj_pos, inc_pos = _resolve_incomplete(ctx, args_pos, "foo=bar")
++    assert getattr(obj_pos, "name", None) == "items"
++    assert inc_pos == "foo=bar"
++    assert args_pos == []
++
++    _, inc_eq = _resolve_incomplete(ctx, [], "=")
++    assert inc_eq == ""
++
++    args_after_dash = ["--"]
++    obj2, inc2 = _resolve_incomplete(ctx, args_after_dash, "--foo=bar")
++    assert getattr(obj2, "name", None) == "items"
++    assert inc2 == "--foo=bar"
++    assert args_after_dash == ["--"]

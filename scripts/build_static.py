@@ -234,8 +234,8 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
                     "gate_1": val_record.get("gate_1", {}).get("passed", False),
                     "gate_2": val_record.get("gate_2", {}).get("passed", False),
                     "gate_3": val_record.get("gate_3", {}).get("passed", False),
-                    "harbor_nop_reward": val_record.get("harbor_nop_reward"),
-                    "harbor_oracle_reward": val_record.get("harbor_oracle_reward"),
+                    "harbor_nop_reward": val_record.get("gate1_nop_reward") if val_record.get("gate1_nop_reward") is not None else val_record.get("harbor_nop_reward"),
+                    "harbor_oracle_reward": val_record.get("gate2_oracle_reward") if val_record.get("gate2_oracle_reward") is not None else val_record.get("harbor_oracle_reward"),
                     "total_mutants": total_muts,
                     "killed_mutants": killed_muts,
                     "kill_rate_pct": kill_pct,
@@ -293,10 +293,24 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     if metrics_file.exists():
         try:
             metrics_data = json.loads(metrics_file.read_text(encoding="utf-8"))
-            shutil.copy2(metrics_file, data_dir / "metrics.json")
-            logger.info("Exported public/data/metrics.json")
         except Exception as e:
             logger.warning("Could not read metrics.json: %s", e)
+
+    agg_total_muts = sum(int(t.get("total_mutants", 0)) for t in tasks_summary)
+    agg_killed_muts = sum(int(t.get("killed_mutants", 0)) for t in tasks_summary)
+    agg_kill_pct = round((agg_killed_muts / agg_total_muts) * 100.0, 1) if agg_total_muts else 0.0
+    gv = metrics_data.setdefault("gate_verification", {})
+    gv["total_mutants"] = agg_total_muts
+    gv["killed_mutants"] = agg_killed_muts
+    gv["mean_mutation_kill_rate_pct"] = agg_kill_pct
+    mut_blk = gv.setdefault("mutation_testing", {})
+    mut_blk["total_mutants"] = agg_total_muts
+    mut_blk["killed_mutants"] = agg_killed_muts
+    mut_blk["mean_mutation_kill_rate_pct"] = agg_kill_pct
+    (data_dir / "metrics.json").write_text(json.dumps(metrics_data, indent=2), encoding="utf-8")
+    if metrics_file.exists():
+        metrics_file.write_text(json.dumps(metrics_data, indent=2), encoding="utf-8")
+    logger.info("Exported public/data/metrics.json")
 
     models_bench = metrics_data.get("models_benchmark", {})
     benchmark_payload = {

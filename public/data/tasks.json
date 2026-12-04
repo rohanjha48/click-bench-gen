@@ -1,31 +1,53 @@
 [
   {
     "task_id": "task_001",
-    "title": "IntRange._clamp: Open-Ended Boundary Clamping & Step Alignment",
+    "title": "DurationParamType: Human-Readable Duration Parsing",
     "archetype": "custom_param_type",
     "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/types.py"
     ],
     "target_symbols": [
-      "IntRange"
+      "DurationParamType"
     ],
-    "failure_mode": "Open-ended range clamping & step-aligned boundary rejection",
+    "failure_mode": "Unit-suffixed duration parsing & negative/empty input rejection",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
     "harbor_nop_reward": 0.0,
     "harbor_oracle_reward": 1.0,
-    "total_mutants": 35,
-    "killed_mutants": 29,
-    "kill_rate_pct": 82.9
+    "total_mutants": 30,
+    "killed_mutants": 27,
+    "kill_rate_pct": 90.0
   },
   {
     "task_id": "task_002",
-    "title": "Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision",
+    "title": "KeyValueParamType: Structured Key-Value Pair Parsing",
     "archetype": "custom_param_type",
     "difficulty": "tier_2_medium",
+    "target_files": [
+      "src/click/types.py"
+    ],
+    "target_symbols": [
+      "KeyValueParamType"
+    ],
+    "failure_mode": "Separator splitting, empty-key rejection & whitespace stripping",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 30,
+    "killed_mutants": 28,
+    "kill_rate_pct": 93.3
+  },
+  {
+    "task_id": "task_003",
+    "title": "Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision",
+    "archetype": "custom_param_type",
+    "difficulty": "tier_3_hard",
     "target_files": [
       "src/click/types.py"
     ],
@@ -44,47 +66,25 @@
     "kill_rate_pct": 93.8
   },
   {
-    "task_id": "task_003",
-    "title": "Tuple.convert: Composite Arity Mismatch & Per-Element BadParameter Context",
-    "archetype": "custom_param_type",
-    "difficulty": "tier_3_hard",
-    "target_files": [
-      "src/click/types.py"
-    ],
-    "target_symbols": [
-      "Tuple"
-    ],
-    "failure_mode": "Composite arity mismatch & per-element BadParameter index",
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "harbor_nop_reward": 0.0,
-    "harbor_oracle_reward": 1.0,
-    "total_mutants": 7,
-    "killed_mutants": 7,
-    "kill_rate_pct": 100.0
-  },
-  {
     "task_id": "task_004",
-    "title": "Context.find_object: Nested Parent-Scope Lookup & Resilient Parsing Isolation",
+    "title": "pass_meta_key: FC-Typed ctx.meta Injection & Missing-Key RuntimeError Guard",
     "archetype": "context_passing",
     "difficulty": "tier_1_easy",
     "target_files": [
-      "src/click/core.py"
+      "src/click/decorators.py"
     ],
     "target_symbols": [
-      "Context"
+      "pass_meta_key"
     ],
-    "failure_mode": "Nested subcommand parent-scope lookup & resilient_parsing isolation",
+    "failure_mode": "FC-typed ctx.meta injection & missing-key RuntimeError guard",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
     "harbor_nop_reward": 0.0,
     "harbor_oracle_reward": 1.0,
-    "total_mutants": 21,
-    "killed_mutants": 21,
+    "total_mutants": 6,
+    "killed_mutants": 6,
     "kill_rate_pct": 100.0
   },
   {
@@ -111,25 +111,25 @@
   },
   {
     "task_id": "task_006",
-    "title": "pass_meta_key: FC-Typed Decorator & Missing-Key RuntimeError Guard",
+    "title": "Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook",
     "archetype": "context_passing",
     "difficulty": "tier_3_hard",
     "target_files": [
-      "src/click/decorators.py"
+      "src/click/core.py"
     ],
     "target_symbols": [
-      "pass_meta_key"
+      "Context"
     ],
-    "failure_mode": "FC-typed ctx.meta injection & missing-key RuntimeError guard",
+    "failure_mode": "Context-manager protocol guard & LIFO on_exit teardown hook",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
     "harbor_nop_reward": 0.0,
     "harbor_oracle_reward": 1.0,
-    "total_mutants": 6,
-    "killed_mutants": 6,
-    "kill_rate_pct": 100.0
+    "total_mutants": 5,
+    "killed_mutants": 4,
+    "kill_rate_pct": 80.0
   },
   {
     "task_id": "task_007",
@@ -177,25 +177,25 @@
   },
   {
     "task_id": "task_009",
-    "title": "Parameter.shell_complete: Forward Parsed Sibling ctx.params",
+    "title": "ShellComplete._resolve_incomplete: Respect -- End-of-Options Marker",
     "archetype": "shell_completion",
     "difficulty": "tier_3_hard",
     "target_files": [
-      "src/click/core.py"
+      "src/click/shell_completion.py"
     ],
     "target_symbols": [
-      "Parameter"
+      "_resolve_incomplete"
     ],
-    "failure_mode": "Forwarding parsed sibling ctx.params into completion callbacks",
+    "failure_mode": "Respecting -- end-of-options marker when splitting --opt=val",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
     "harbor_nop_reward": 0.0,
     "harbor_oracle_reward": 1.0,
-    "total_mutants": 13,
-    "killed_mutants": 12,
-    "kill_rate_pct": 92.3
+    "total_mutants": 9,
+    "killed_mutants": 9,
+    "kill_rate_pct": 100.0
   },
   {
     "task_id": "task_010",
@@ -221,31 +221,9 @@
   },
   {
     "task_id": "task_011",
-    "title": "HelpFormatter.write_dl: Narrow Width Multi-Paragraph Wrapping",
-    "archetype": "error_formatting",
-    "difficulty": "tier_2_medium",
-    "target_files": [
-      "src/click/formatting.py"
-    ],
-    "target_symbols": [
-      "HelpFormatter"
-    ],
-    "failure_mode": "Multi-paragraph definition wrapping under narrow max_width",
-    "verified": true,
-    "gate_1": true,
-    "gate_2": true,
-    "gate_3": true,
-    "harbor_nop_reward": 0.0,
-    "harbor_oracle_reward": 1.0,
-    "total_mutants": 15,
-    "killed_mutants": 13,
-    "kill_rate_pct": 86.7
-  },
-  {
-    "task_id": "task_012",
     "title": "NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting",
     "archetype": "error_formatting",
-    "difficulty": "tier_3_hard",
+    "difficulty": "tier_2_medium",
     "target_files": [
       "src/click/exceptions.py"
     ],
@@ -261,6 +239,28 @@
     "harbor_oracle_reward": 1.0,
     "total_mutants": 3,
     "killed_mutants": 3,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_012",
+    "title": "MissingParameter.format_message: Envvar Fallback Hint Formatting",
+    "archetype": "error_formatting",
+    "difficulty": "tier_3_hard",
+    "target_files": [
+      "src/click/exceptions.py"
+    ],
+    "target_symbols": [
+      "MissingParameter"
+    ],
+    "failure_mode": "Appending envvar fallback hints when param.envvar is configured",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 10,
+    "killed_mutants": 10,
     "kill_rate_pct": 100.0
   },
   {
@@ -287,24 +287,24 @@
   },
   {
     "task_id": "task_014",
-    "title": "_OptionParser._match_long_opt: Secondary --no-<flag> Ambiguous Prefix Guard",
+    "title": "Context.call_on_close: Callable Validation & Argument Forwarding",
     "archetype": "lifecycle_hooks",
     "difficulty": "tier_2_medium",
     "target_files": [
-      "src/click/parser.py"
+      "src/click/core.py"
     ],
     "target_symbols": [
-      "_OptionParser"
+      "Context"
     ],
-    "failure_mode": "Secondary --no-<flag> prefix collision & ambiguous match error",
+    "failure_mode": "Callable validation & *args/**kwargs forwarding on context close",
     "verified": true,
     "gate_1": true,
     "gate_2": true,
     "gate_3": true,
     "harbor_nop_reward": 0.0,
     "harbor_oracle_reward": 1.0,
-    "total_mutants": 13,
-    "killed_mutants": 13,
+    "total_mutants": 2,
+    "killed_mutants": 2,
     "kill_rate_pct": 100.0
   },
   {
@@ -326,7 +326,7 @@
     "harbor_nop_reward": 0.0,
     "harbor_oracle_reward": 1.0,
     "total_mutants": 12,
-    "killed_mutants": 10,
-    "kill_rate_pct": 83.3
+    "killed_mutants": 11,
+    "kill_rate_pct": 91.7
   }
 ]

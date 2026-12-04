@@ -13,31 +13,41 @@
   "specification": "# Task: Hierarchical `default_map` Precedence in `Context.lookup_default`\n\nEnhance `Context.lookup_default(self, name: str, call: bool = True)` (`src/click/core.py`) to support parent `default_map` fallback when a child context does not define `name`.\n\n## Behavioral Contract\n- If `self.default_map` contains `name`, return it (calling it if `call=True` and `callable(value)`), preserving exact local precedence even if the mapped value is `None` or falsy.\n- If `name` is not in `self.default_map` (or `self.default_map is None`), walk `self.parent` up the context chain and check each ancestor's `default_map` for `name` (applying `call` if callable).\n- Return `None` if no context in the chain defines `name` in `default_map`.\n",
   "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -665,13 +665,14 @@\n         .. versionchanged:: 8.0\n             Added the ``call`` parameter.\n         \"\"\"\n-        if self.default_map is not None:\n-            value = self.default_map.get(name)\n-\n-            if call and callable(value):\n-                return value()\n-\n-            return value\n+        node: t.Optional[\"Context\"] = self\n+        while node is not None:\n+            if node.default_map is not None and name in node.default_map:\n+                value = node.default_map[name]\n+                if call and callable(value):\n+                    return value()\n+                return value\n+            node = node.parent\n \n         return None\n \n",
   "test_patch": "--- a/tests/test_context_lookup_default_hierarchy.py\n+++ b/tests/test_context_lookup_default_hierarchy.py\n@@ -0,0 +1,16 @@\n+import click\n+\n+\n+def test_context_lookup_default_hierarchical():\n+    root = click.Context(\n+        click.Command(\"root\"),\n+        default_map={\"retries\": 3, \"token\": lambda: \"dyn-tok\", \"timeout\": 30},\n+    )\n+    mid = click.Context(click.Command(\"mid\"), parent=root, default_map={\"timeout\": None})\n+    leaf = click.Context(click.Command(\"leaf\"), parent=mid, default_map={\"retries\": 5})\n+\n+    assert leaf.lookup_default(\"retries\") == 5\n+    assert leaf.lookup_default(\"timeout\") is None\n+    assert leaf.lookup_default(\"token\") == \"dyn-tok\"\n+    assert callable(leaf.lookup_default(\"token\", call=False))\n+    assert leaf.lookup_default(\"missing\") is None\n",
-  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -666,7 +666,7 @@\n             Added the ``call`` parameter.\n         \"\"\"\n         node: t.Optional[\"Context\"] = self\n-        while node is not None:\n+        while node is None:\n             if node.default_map is not None and name in node.default_map:\n                 value = node.default_map[name]\n                 if call and callable(value):\n",
+  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -667,7 +667,7 @@\n         \"\"\"\n         node: t.Optional[\"Context\"] = self\n         while node is not None:\n-            if node.default_map is not None and name in node.default_map:\n+            if node.default_map is None and name in node.default_map:\n                 value = node.default_map[name]\n                 if call and callable(value):\n                     return value()\n",
   "validation_record": {
     "task_id": "task_005",
     "archetype": "context_passing",
     "difficulty": "tier_2_medium",
     "passed_all_gates": true,
-    "harbor_nop_reward": 0.0,
-    "harbor_oracle_reward": 1.0,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": 0.0,
-    "reward_drop": 1.0,
-    "nop_job_dir": "artifacts/harbor_runs/task_005/nop/2026-12-04__05-16-29/task_005__uQDEKWd",
-    "oracle_job_dir": "artifacts/harbor_runs/task_005/oracle/2026-12-04__05-16-38/task_005__CaouLdQ",
-    "nop_log_path": "artifacts/harbor_runs/task_005/nop_stdout.log",
-    "oracle_log_path": "artifacts/harbor_runs/task_005/oracle_stdout.log",
-    "executed_at": "2026-12-03T23:46:47.138885+00:00",
+    "gate3_mutated_oracle_reward": null,
+    "reward_drop": null,
     "gate_0_security": {
       "passed": true,
       "violations": []
+    },
+    "gate_1_fail_to_pass": {
+      "passed": false,
+      "baseline_tests_failed": false
+    },
+    "gate_2_solvability_regression": {
+      "passed": false,
+      "solution_tests_passed": false,
+      "regression_tests_passed": false
+    },
+    "gate_3_mutation_kill": {
+      "passed": false,
+      "mutant_tests_failed": false,
+      "mutants_total": 0,
+      "mutants_killed": 0,
+      "kill_rate": 0.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -47,6 +57,7 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/fo",
       "details": {
         "harbor_reward": 1.0,
         "agent": "oracle"
@@ -56,40 +67,38 @@
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "task_id": "task_005",
-        "total_mutants": 11,
-        "killed_mutants": 11,
-        "survived_mutants": 0,
-        "kill_rate": 1.0,
-        "kill_rate_pct": 100.0,
-        "survived_descriptions": []
+        "mutant_desc": "Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'",
+        "harbor_reward": 0.0,
+        "reward_drop": 1.0,
+        "total_mutants": 1,
+        "killed_mutants": 1,
+        "kill_rate_pct": 100.0
       }
     },
-    "gate_1_fail_to_pass": {
-      "passed": true,
-      "baseline_tests_failed": true
-    },
-    "gate_2_solvability_regression": {
-      "passed": true
-    },
-    "gate_3_mutation_kill": {
-      "passed": true,
-      "kill_rate": 1.0,
-      "total_mutants": 11,
-      "killed_mutants": 11
-    }
+    "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -667,7 +667,7 @@\n         \"\"\"\n         node: t.Optional[\"Context\"] = self\n         while node is not None:\n-            if node.default_map is not None and name in node.default_map:\n+            if node.default_map is None and name in node.default_map:\n                 value = node.default_map[name]\n                 if call and callable(value):\n                     return value()\n",
+    "failure_reason": null
   },
   "prompt_context": "# Task Specification: Context.lookup_default: Hierarchical default_map Precedence\n\n# Task: Hierarchical `default_map` Precedence in `Context.lookup_default`\n\nEnhance `Context.lookup_default(self, name: str, call: bool = True)` (`src/click/core.py`) to support parent `default_map` fallback when a child context does not define `name`.\n\n## Behavioral Contract\n- If `self.default_map` contains `name`, return it (calling it if `call=True` and `callable(value)`), preserving exact local precedence even if the mapped value is `None` or falsy.\n- If `name` is not in `self.default_map` (or `self.default_map is None`), walk `self.parent` up the context chain and check each ancestor's `default_map` for `name` (applying `call` if callable).\n- Return `None` if no context in the chain defines `name` in `default_map`.\n",
   "model_evaluations": {
-    "gemini-3.5-flash-lite": {
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 5.367948125000112,
+      "tokens_used": 592,
+      "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1114,14 +1114,29 @@\n         return rv\n \n     def lookup_default(self, name: str, call: bool = True) -> t.Any:\n-        if self.default_map is not None:\n-            try:\n-                rv = self.default_map[name]\n-            except KeyError:\n-                pass\n-            else:\n-                return rv() if call and callable(rv) else rv\n-        return None\n+        ctx: t.Optional[Context] = self\n+        while ctx is not None:\n+            if ctx.default_map is not None:\n+                try:\n+                    rv = ctx.default_map[name]\n+                except KeyError:\n+                    pass\n+                else:\n+                    return rv() if call and callable(rv) else rv\n+            ctx = ctx.parent\n+        return None\n \n     def find_root(self) -> Context:\n         ctx = self"
+    },
+    "gemini:gemini-3.8-flash": {
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 2.179,
-      "tokens_used": 3515,
-      "error_message": "git apply failed: error: corrupt patch at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmpm_bgq6c0/repo/gen.patch:25",
-      "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -482,7 +482,21 @@\n         \"\"\"\n         if self.default_map is not None and name in self.default_map:\n             value = self.default_map[name]\n-            return value() if call and callable(value) else value\n+            if call and callable(value):\n+                return value()\n+            return value\n+\n+        current = self.parent\n+        while current is not None:\n+            if current.default_map is not None and name in current.default_map:\n+                value = current.default_map[name]\n+                if call and callable(value):\n+                    return value()\n+                return value\n+            current = current.parent\n+\n+        return None\n \n     def invoke(\n         self,\n"
+      "execution_time_seconds": 4.325653707999663,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
     }
   }
 }

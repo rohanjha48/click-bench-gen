@@ -1,11 +1,11 @@
 --- a/src/click/shell_completion.py
 +++ b/src/click/shell_completion.py
-@@ -272,7 +272,7 @@
-         """
-         ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+@@ -274,7 +274,7 @@
          obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
--        items = obj.shell_complete(ctx, incomplete)
-+        items = None
+         items = obj.shell_complete(ctx, incomplete)
          if not incomplete.startswith("--"):
-             return [item for item in items if item.type != "hidden"]
+-            return [item for item in items if item.type != "hidden"]
++            return [item for item in items if item.type == 'hidden']
          if hasattr(ctx.command, "get_params"):
+             seen = {i.value for i in items}
+             for p in ctx.command.get_params(ctx):

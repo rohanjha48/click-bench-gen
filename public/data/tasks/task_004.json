@@ -1,43 +1,53 @@
 {
   "task_id": "task_004",
-  "title": "Context.find_object: Nested Parent-Scope Lookup & Resilient Parsing Isolation",
+  "title": "pass_meta_key: FC-Typed ctx.meta Injection & Missing-Key RuntimeError Guard",
   "archetype": "context_passing",
   "difficulty": "tier_1_easy",
   "target_files": [
-    "src/click/core.py"
+    "src/click/decorators.py"
   ],
   "target_symbols": [
-    "Context"
+    "pass_meta_key"
   ],
-  "test_file_path": "tests/test_context_find_object_bounds.py",
-  "specification": "# Task: Parent-Scope Depth & `resilient_parsing` Isolation in `Context.find_object`\n\nExtend `Context.find_object` (`src/click/core.py`) with optional `max_depth: t.Optional[int] = None` and `respect_resilient: bool = False` parameters.\n\n## Behavioral Contract\n- If `max_depth is not None` and `max_depth < 0`, raise `ValueError`.\n- Walk from `self` upward through `parent`, stopping if `depth > max_depth`.\n- When `respect_resilient=True` and `node.resilient_parsing` is `True`, skip `node` and continue to its parent (isolating completion/resilient contexts from mutating parent state).\n- Return the closest matching `node.obj` of `object_type`, or `None` if not found.\n",
-  "solution_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -622,15 +622,26 @@\n             node = node.parent\n         return node\n \n-    def find_object(self, object_type: t.Type[V]) -> t.Optional[V]:\n-        \"\"\"Finds the closest object of a given type.\"\"\"\n+    def find_object(\n+        self,\n+        object_type: t.Type[V],\n+        max_depth: t.Optional[int] = None,\n+        respect_resilient: bool = False,\n+    ) -> t.Optional[V]:\n+        \"\"\"Finds the closest object of a given type within optional depth/resilient bounds.\"\"\"\n+        if max_depth is not None and max_depth < 0:\n+            raise ValueError(\"max_depth must be non-negative.\")\n         node: t.Optional[\"Context\"] = self\n+        depth = 0\n \n         while node is not None:\n-            if isinstance(node.obj, object_type):\n-                return node.obj\n-\n+            if max_depth is not None and depth > max_depth:\n+                break\n+            if not (respect_resilient and node.resilient_parsing):\n+                if isinstance(node.obj, object_type):\n+                    return node.obj\n             node = node.parent\n+            depth += 1\n \n         return None\n \n",
-  "test_patch": "--- a/tests/test_context_find_object_bounds.py\n+++ b/tests/test_context_find_object_bounds.py\n@@ -0,0 +1,22 @@\n+import pytest\n+import click\n+\n+\n+class ConfigBox:\n+    def __init__(self, tag):\n+        self.tag = tag\n+\n+\n+def test_context_find_object_depth_and_resilient():\n+    root = click.Context(click.Command(\"root\"), obj=ConfigBox(\"root\"))\n+    mid = click.Context(click.Command(\"mid\"), parent=root, obj=\"ignored\")\n+    leaf = click.Context(click.Command(\"leaf\"), parent=mid, obj=ConfigBox(\"leaf\"), resilient_parsing=True)\n+\n+    assert leaf.find_object(ConfigBox).tag == \"leaf\"\n+    assert leaf.find_object(ConfigBox, respect_resilient=True).tag == \"root\"\n+    assert leaf.find_object(ConfigBox, max_depth=0).tag == \"leaf\"\n+    assert leaf.find_object(ConfigBox, max_depth=1, respect_resilient=True) is None\n+    assert leaf.find_object(ConfigBox, max_depth=2, respect_resilient=True).tag == \"root\"\n+\n+    with pytest.raises(ValueError):\n+        leaf.find_object(ConfigBox, max_depth=-1)\n",
-  "mutant_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -626,7 +626,7 @@\n         self,\n         object_type: t.Type[V],\n         max_depth: t.Optional[int] = None,\n-        respect_resilient: bool = False,\n+        respect_resilient: bool = True,\n     ) -> t.Optional[V]:\n         \"\"\"Finds the closest object of a given type within optional depth/resilient bounds.\"\"\"\n         if max_depth is not None and max_depth < 0:\n",
+  "test_file_path": "tests/test_pass_meta_key_guard.py",
+  "specification": "# Task: Default & Missing-Key Guard in `click.decorators.pass_meta_key`\n\nExtend `pass_meta_key` (`src/click/decorators.py`) while preserving `FC` generic decorator typing.\n\n## Behavioral Contract\n- Add optional `required: bool = True` and `default: t.Any = None` keyword arguments to `pass_meta_key(key, *, doc_description=None, required=True, default=None)`.\n- When `key` is missing from `ctx.meta`:\n  - If `required=True` (default), raise `RuntimeError` with a clear message naming `key` (instead of a raw `KeyError`).\n  - If `required=False`, pass `default` as the first argument to the wrapped function.\n- When `key` is present in `ctx.meta`, pass `ctx.meta[key]` even if its value is `None` or `False`.\n",
+  "solution_patch": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -97,7 +97,11 @@\n \n \n def pass_meta_key(\n-    key: str, *, doc_description: t.Optional[str] = None\n+    key: str,\n+    *,\n+    doc_description: t.Optional[str] = None,\n+    required: bool = True,\n+    default: t.Any = None,\n ) -> \"t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]\":\n     \"\"\"Create a decorator that passes a key from\n     :attr:`click.Context.meta` as the first argument to the decorated\n@@ -114,7 +118,12 @@\n     def decorator(f: \"t.Callable[te.Concatenate[t.Any, P], R]\") -> \"t.Callable[P, R]\":\n         def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n             ctx = get_current_context()\n-            obj = ctx.meta[key]\n+            if key not in ctx.meta:\n+                if required:\n+                    raise RuntimeError(f\"Required context.meta key {key!r} is not set.\")\n+                obj = default\n+            else:\n+                obj = ctx.meta[key]\n             return ctx.invoke(f, obj, *args, **kwargs)\n \n         return update_wrapper(new_func, f)\n",
+  "test_patch": "--- a/tests/test_pass_meta_key_guard.py\n+++ b/tests/test_pass_meta_key_guard.py\n@@ -0,0 +1,30 @@\n+import pytest\n+import click\n+from click.decorators import pass_meta_key\n+\n+\n+def test_pass_meta_key_missing_and_default():\n+    @click.command()\n+    @pass_meta_key(\"trace_id\")\n+    def strict_cmd(trace_id):\n+        return trace_id\n+\n+    @click.command()\n+    @pass_meta_key(\"trace_id\", required=False, default=\"none\")\n+    def optional_cmd(trace_id):\n+        return trace_id\n+\n+    ctx_empty = click.Context(strict_cmd)\n+    with ctx_empty:\n+        with pytest.raises(RuntimeError) as exc:\n+            strict_cmd.callback()\n+        assert \"trace_id\" in str(exc.value)\n+\n+    ctx_opt = click.Context(optional_cmd)\n+    with ctx_opt:\n+        assert optional_cmd.callback() == \"none\"\n+\n+    ctx_false = click.Context(optional_cmd)\n+    ctx_false.meta[\"trace_id\"] = False\n+    with ctx_false:\n+        assert optional_cmd.callback() is False\n",
+  "mutant_patch": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -118,7 +118,7 @@\n     def decorator(f: \"t.Callable[te.Concatenate[t.Any, P], R]\") -> \"t.Callable[P, R]\":\n         def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n             ctx = get_current_context()\n-            if key not in ctx.meta:\n+            if key in ctx.meta:\n                 if required:\n                     raise RuntimeError(f\"Required context.meta key {key!r} is not set.\")\n                 obj = default\n",
   "validation_record": {
     "task_id": "task_004",
     "archetype": "context_passing",
     "difficulty": "tier_1_easy",
     "passed_all_gates": true,
-    "harbor_nop_reward": 0.0,
-    "harbor_oracle_reward": 1.0,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": 0.0,
-    "reward_drop": 1.0,
-    "nop_job_dir": "artifacts/harbor_runs/task_004/nop/2026-12-04__05-16-08/task_004__RJXgnev",
-    "oracle_job_dir": "artifacts/harbor_runs/task_004/oracle/2026-12-04__05-16-20/task_004__HMVHA5N",
-    "nop_log_path": "artifacts/harbor_runs/task_004/nop_stdout.log",
-    "oracle_log_path": "artifacts/harbor_runs/task_004/oracle_stdout.log",
-    "executed_at": "2026-12-03T23:46:29.354984+00:00",
+    "gate3_mutated_oracle_reward": null,
+    "reward_drop": null,
     "gate_0_security": {
       "passed": true,
       "violations": []
+    },
+    "gate_1_fail_to_pass": {
+      "passed": false,
+      "baseline_tests_failed": false
+    },
+    "gate_2_solvability_regression": {
+      "passed": false,
+      "solution_tests_passed": false,
+      "regression_tests_passed": false
+    },
+    "gate_3_mutation_kill": {
+      "passed": false,
+      "mutant_tests_failed": false,
+      "mutants_total": 0,
+      "mutants_killed": 0,
+      "kill_rate": 0.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -47,6 +57,7 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/fo",
       "details": {
         "harbor_reward": 1.0,
         "agent": "oracle"
@@ -56,40 +67,38 @@
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "task_id": "task_004",
-        "total_mutants": 21,
-        "killed_mutants": 21,
-        "survived_mutants": 0,
-        "kill_rate": 1.0,
-        "kill_rate_pct": 100.0,
-        "survived_descriptions": []
+        "mutant_desc": "Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'",
+        "harbor_reward": 0.0,
+        "reward_drop": 1.0,
+        "total_mutants": 1,
+        "killed_mutants": 1,
+        "kill_rate_pct": 100.0
       }
     },
-    "gate_1_fail_to_pass": {
-      "passed": true,
-      "baseline_tests_failed": true
-    },
-    "gate_2_solvability_regression": {
-      "passed": true
-    },
-    "gate_3_mutation_kill": {
-      "passed": true,
-      "kill_rate": 1.0,
-      "total_mutants": 21,
-      "killed_mutants": 21
-    }
+    "mutant_diff": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -118,7 +118,7 @@\n     def decorator(f: \"t.Callable[te.Concatenate[t.Any, P], R]\") -> \"t.Callable[P, R]\":\n         def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n             ctx = get_current_context()\n-            if key not in ctx.meta:\n+            if key in ctx.meta:\n                 if required:\n                     raise RuntimeError(f\"Required context.meta key {key!r} is not set.\")\n                 obj = default\n",
+    "failure_reason": null
   },
-  "prompt_context": "# Task Specification: Context.find_object: Nested Parent-Scope Lookup & Resilient Parsing Isolation\n\n# Task: Parent-Scope Depth & `resilient_parsing` Isolation in `Context.find_object`\n\nExtend `Context.find_object` (`src/click/core.py`) with optional `max_depth: t.Optional[int] = None` and `respect_resilient: bool = False` parameters.\n\n## Behavioral Contract\n- If `max_depth is not None` and `max_depth < 0`, raise `ValueError`.\n- Walk from `self` upward through `parent`, stopping if `depth > max_depth`.\n- When `respect_resilient=True` and `node.resilient_parsing` is `True`, skip `node` and continue to its parent (isolating completion/resilient contexts from mutating parent state).\n- Return the closest matching `node.obj` of `object_type`, or `None` if not found.\n",
+  "prompt_context": "# Task Specification: pass_meta_key: FC-Typed ctx.meta Injection & Missing-Key RuntimeError Guard\n\n# Task: Default & Missing-Key Guard in `click.decorators.pass_meta_key`\n\nExtend `pass_meta_key` (`src/click/decorators.py`) while preserving `FC` generic decorator typing.\n\n## Behavioral Contract\n- Add optional `required: bool = True` and `default: t.Any = None` keyword arguments to `pass_meta_key(key, *, doc_description=None, required=True, default=None)`.\n- When `key` is missing from `ctx.meta`:\n  - If `required=True` (default), raise `RuntimeError` with a clear message naming `key` (instead of a raw `KeyError`).\n  - If `required=False`, pass `default` as the first argument to the wrapped function.\n- When `key` is present in `ctx.meta`, pass `ctx.meta[key]` even if its value is `None` or `False`.\n",
   "model_evaluations": {
-    "gemini-3.5-flash-lite": {
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": true,
+      "execution_time_seconds": 4.433720749999338,
+      "tokens_used": 877,
+      "error_message": "Feature tests failed (exit code 4).",
+      "generated_patch": "diff --git a/src/click/decorators.py b/src/click/decorators.py\nindex a53554b3..8626f286 10064S\n--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -194,15 +194,39 @@ def pass_context(f: FC) -> FC:\n \n \n def pass_meta_key(\n-    key: str, *, doc_description: t.Optional[str] = None\n+    key: str,\n+    *,\n+    doc_description: t.Optional[str] = None,\n+    required: bool = True,\n+    default: t.Any = None,\n ) -> t.Callable[[FC], FC]:\n-    \"\"\"A decorator that passes a key from :attr:`Context.meta` to the first\n-    argument of the decorated function.\n+    \"\"\"A decorator that passes a key from :attr:`Context.meta` to the\n+    first argument of the decorated function.\n \n     :param key: The key in ``ctx.meta`` to pass.\n     :param doc_description: Description of the meta key for documentation.\n+    :param required: If True, raise a RuntimeError if the key is missing.\n+        If False, pass ``default`` instead.\n+    :param default: The value to pass if the key is missing and\n+        ``required`` is False.\n \n     .. versionadded:: 8.2\n+        Added the ``required`` and ``default`` parameters.\n     \"\"\"\n+    sentinel = object()\n+\n     def decorator(f: FC) -> FC:\n         @pass_context\n         def new_func(ctx: Context, *args: t.Any, **kwargs: t.Any) -> t.Any:\n-            return ctx.invoke(f, ctx.meta[key], *args, **kwargs)\n+            val = ctx.meta.get(key, sentinel)\n+            if val is sentinel:\n+                if required:\n+                    raise RuntimeError(\n+                        f\"The meta key {key!r} is required but was not found in context meta.\"\n+                    )\n+                val = default\n+            return ctx.invoke(f, val, *args, **kwargs)\n \n         return update_wrapper(t.cast(FC, new_func), f)"
+    },
+    "gemini:gemini-3.8-flash": {
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 2.052,
-      "tokens_used": 3712,
-      "error_message": "git apply failed: error: patch failed: src/click/core.py:522\nerror: src/click/core.py: patch does not apply",
-      "generated_patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -522,6 +522,35 @@\n         else:\n             return self.meta.get(key, default)\n \n+    def find_object(\n+        self,\n+        object_type: t.Type[V],\n+        max_depth: t.Optional[int] = None,\n+        respect_resilient: bool = False,\n+    ) -> t.Optional[V]:\n+        \"\"\"Finds the first object of a given type in the context hierarchy.\n+\n+        :param object_type: The type of the object to find.\n+        :param max_depth: The maximum number of parent levels to traverse.\n+                          If negative, raises ValueError.\n+        :param respect_resilient: If True, skip contexts where\n+                                  ``resilient_parsing`` is True.\n+        \"\"\"\n+        if max_depth is not None and max_depth < 0:\n+            raise ValueError(\"max_depth cannot be negative.\")\n+\n+        node: t.Optional[Context] = self\n+        depth = 0\n+\n+        while node is not None:\n+            if max_depth is not None and depth > max_depth:\n+                break\n+            if not (respect_resilient and node.resilient_parsing) and isinstance(node.obj, object_type):\n+                return node.obj\n+            node = node.parent\n+            depth += 1\n+        return None\n+\n     def lookup_default(self, name: str) -> t.Any:\n         \"\"\"Look up a default value for a parameter from :attr:`default_map`.\n         If the original value was a sub dictionary, this will return the\n"
+      "execution_time_seconds": 28.38208083400059,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
     }
   }
 }

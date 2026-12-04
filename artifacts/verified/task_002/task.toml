@@ -1,17 +1,19 @@
 schema_version = "1.4"
+artifacts = ["/app/src"]
 
 [metadata]
 task_id = "task_002"
-title = "Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision"
+title = "KeyValueParamType: Structured Key-Value Pair Parsing"
 archetype = "custom_param_type"
 difficulty = "tier_2_medium"
-seed = 142
+seed = 42
 repo_url = "https://github.com/pallets/click.git"
 base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
 license = "BSD-3-Clause"
 target_files = ["src/click/types.py"]
-target_symbols = ["Choice"]
-test_file_path = "tests/test_choice_prefix_match.py"
+target_symbols = ["KeyValueParamType"]
+ast_anchor = "src/click/types.py:KeyValueParamType"
+test_file_path = "tests/test_key_value_param_type.py"
 
 [verifier]
 timeout_sec = 900.0

@@ -1,28 +1,24 @@
---- a/src/click/parser.py
-+++ b/src/click/parser.py
-@@ -392,10 +392,21 @@
-         self, opt: str, explicit_value: t.Optional[str], state: ParsingState
-     ) -> None:
-         if opt not in self._long_opt:
--            from difflib import get_close_matches
--
--            possibilities = get_close_matches(opt, self._long_opt)
--            raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)
-+            if self.ctx is not None and self.ctx.meta.get("click.allow_long_prefix"):
-+                prefix_matches = sorted(k for k in self._long_opt if k.startswith(opt))
-+                if len(prefix_matches) == 1:
-+                    opt = prefix_matches[0]
-+                elif prefix_matches:
-+                    raise NoSuchOption(opt, possibilities=prefix_matches, ctx=self.ctx)
-+                else:
-+                    from difflib import get_close_matches
-+                    possibilities = get_close_matches(opt, self._long_opt)
-+                    raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)
-+            else:
-+                from difflib import get_close_matches
-+
-+                possibilities = get_close_matches(opt, self._long_opt)
-+                raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -575,7 +575,9 @@
+         """
+         return self._exit_stack.enter_context(context_manager)
  
-         option = self._long_opt[opt]
-         if option.takes_value:
+-    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
++    def call_on_close(
++        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any
++    ) -> t.Callable[..., t.Any]:
+         """Register a function to be called when the context tears down.
+ 
+         This can be used to close resources opened during the script
+@@ -585,7 +587,9 @@
+ 
+         :param f: The function to execute on teardown.
+         """
+-        return self._exit_stack.callback(f)
++        if not callable(f):
++            raise TypeError("call_on_close requires a callable.")
++        return self._exit_stack.callback(f, *args, **kwargs)
+ 
+     def close(self) -> None:
+         """Invoke all close callbacks registered with

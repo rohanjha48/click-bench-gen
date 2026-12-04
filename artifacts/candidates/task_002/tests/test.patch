@@ -1,36 +1,25 @@
---- a/tests/test_choice_prefix_match.py
-+++ b/tests/test_choice_prefix_match.py
-@@ -0,0 +1,33 @@
+--- a/tests/test_key_value_param_type.py
++++ b/tests/test_key_value_param_type.py
+@@ -0,0 +1,22 @@
 +import pytest
 +import click
-+from click.testing import CliRunner
 +
 +
-+def test_choice_prefix_collision():
-+    runner = CliRunner()
++def test_key_value_param_type_parsing_and_validation():
++    from click.types import KeyValueParamType
 +
-+    @click.command()
-+    @click.option("--mode", type=click.Choice(["deploy", "describe", "status"], case_sensitive=False, prefix_match=True))
-+    def cli(mode):
-+        click.echo(f"mode={mode}")
++    kv = KeyValueParamType()
++    assert kv.name == "key_value"
++    assert kv.convert("env=prod", None, None) == ("env", "prod")
++    assert kv.convert(" url = https://x.test?a=1 ", None, None) == ("url", " https://x.test?a=1 ")
++    assert kv.convert(("host", "localhost"), None, None) == ("host", "localhost")
++    assert kv.to_info_dict()["sep"] == "="
++    assert kv.to_info_dict()["allow_empty_value"] is False
 +
-+    assert runner.invoke(cli, ["--mode", "s"]).output.strip() == "mode=status"
-+    assert runner.invoke(cli, ["--mode", "ST"]).output.strip() == "mode=status"
++    for bad in ("no_sep", "=val", "   =val", "key=", ("", "v"), ("k", "")):
++        with pytest.raises(click.BadParameter):
++            kv.convert(bad, None, None)
 +
-+    amb = runner.invoke(cli, ["--mode", "de"])
-+    assert amb.exit_code != 0 and "Ambiguous prefix" in amb.output
-+
-+    assert runner.invoke(cli, ["--mode", ""]).exit_code != 0
-+    assert runner.invoke(cli, ["--mode", "xyz"]).exit_code != 0
-+
-+    c_pre = click.Choice(["deploy", "describe", "status"], prefix_match=True)
-+    assert c_pre.convert("deploy", None, None) == "deploy"
-+    assert c_pre.convert("st", None, None) == "status"
-+
-+    c_def = click.Choice(["Alpha", "Beta"])
-+    assert c_def.to_info_dict()["prefix_match"] is False
-+    assert c_def.to_info_dict()["case_sensitive"] is True
-+    with pytest.raises(click.BadParameter):
-+        c_def.convert("Al", None, None)
-+    with pytest.raises(click.BadParameter):
-+        c_def.convert("alpha", None, None)
++    kv_colon = KeyValueParamType(sep=":", allow_empty_value=True)
++    assert kv_colon.convert("flag:", None, None) == ("flag", "")
++    assert kv_colon.convert("k:a:b", None, None) == ("k", "a:b")

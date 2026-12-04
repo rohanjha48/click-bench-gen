@@ -1,11 +1,8 @@
-# Task: Ambiguous Long-Option Prefix & `--no-` Collision Detection in `_OptionParser._match_long_opt`
+# Task: Callable Guard & `*args/**kwargs` Forwarding in `Context.call_on_close`
 
-Enhance `_OptionParser._match_long_opt` (`src/click/parser.py`).
+Enhance `Context.call_on_close` (`src/click/core.py`).
 
 ## Behavioral Contract
-- When `opt` is not an exact key in `self._long_opt`:
-  - Check if `self.ctx is not None` and `self.ctx.meta.get("click.allow_long_prefix")` is truthy:
-    - Find all keys in `self._long_opt` starting with `opt`.
-    - If **exactly one** key matches, resolve `opt` to that unique key and continue option processing.
-    - If **multiple** keys match (e.g., `--no-` matching both `--no-cache` and `--no-color`), raise `NoSuchOption(opt, possibilities=sorted(prefix_matches), ctx=self.ctx)`.
-  - Otherwise fall back to standard `get_close_matches` + `NoSuchOption`.
+- Accept `f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any`.
+- Validate that `f` is callable; raise `TypeError` immediately if not.
+- Register `f(*args, **kwargs)` with `self._exit_stack.callback(f, *args, **kwargs)` so teardown invokes `f` with the provided positional and keyword arguments in LIFO order, and return `f`.

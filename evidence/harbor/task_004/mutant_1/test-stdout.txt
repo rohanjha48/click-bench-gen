@@ -1,0 +1,64 @@
+patching file tests/test_pass_meta_key_guard.py
+F.......F.......................................................x....... [ 48%]
+........................................................................ [ 97%]
+...                                                                      [100%]
+=================================== FAILURES ===================================
+____________________ test_pass_meta_key_missing_and_default ____________________
+
+    def test_pass_meta_key_missing_and_default():
+        @click.command()
+        @pass_meta_key("trace_id")
+        def strict_cmd(trace_id):
+            return trace_id
+    
+        @click.command()
+        @pass_meta_key("trace_id", required=False, default="none")
+        def optional_cmd(trace_id):
+            return trace_id
+    
+        ctx_empty = click.Context(strict_cmd)
+        with ctx_empty:
+            with pytest.raises(RuntimeError) as exc:
+>               strict_cmd.callback()
+
+tests/test_pass_meta_key_guard.py:20: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+args = (), kwargs = {}, ctx = <click.core.Context object at 0xffffb70fa810>
+
+    def new_func(*args: "P.args", **kwargs: "P.kwargs") -> R:
+        ctx = get_current_context()
+        if key in ctx.meta:
+            if required:
+                raise RuntimeError(f"Required context.meta key {key!r} is not set.")
+            obj = default
+        else:
+>           obj = ctx.meta[key]
+E           KeyError: 'trace_id'
+
+src/click/decorators.py:126: KeyError
+________________________ test_make_pass_meta_decorator _________________________
+
+runner = <click.testing.CliRunner object at 0xffffb7108690>
+
+    def test_make_pass_meta_decorator(runner):
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.meta["value"] = "good"
+    
+        @cli.command()
+        @pass_meta_key("value")
+        def show(value):
+            return value
+    
+        result = runner.invoke(cli, ["show"], standalone_mode=False)
+>       assert result.return_value == "good"
+E       assert None == 'good'
+E        +  where None = <Result RuntimeError("Required context.meta key 'value' is not set.")>.return_value
+
+tests/test_context.py:167: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_pass_meta_key_guard.py::test_pass_meta_key_missing_and_default
+FAILED tests/test_context.py::test_make_pass_meta_decorator - assert None == ...
+2 failed, 144 passed, 1 xfailed in 0.11s

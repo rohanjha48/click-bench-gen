@@ -1,9 +1,33 @@
 {
   "task_id": "task_006",
-  "total_mutants": 6,
-  "killed_mutants": 6,
-  "survived_mutants": 0,
-  "kill_rate": 1.0,
-  "kill_rate_pct": 100.0,
-  "survived_descriptions": []
+  "total_mutants": 5,
+  "killed_mutants": 4,
+  "kill_rate": 0.8,
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Inverted conditional at line 581: not (hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'))",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Mutated boolean op at line 581: 'hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__')' -> 'hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__')'",
+      "killed": false
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Inverted conditional at line 583: on_exit is not None",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Mutated comparison at line 583: 'on_exit is not None' -> 'on_exit is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Inverted conditional at line 584: not callable(on_exit)",
+      "killed": true
+    }
+  ]
 }

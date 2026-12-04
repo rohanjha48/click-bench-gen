@@ -1,0 +1,220 @@
+patching file tests/test_resolve_incomplete_double_dash.py
+FFFF.F....FFF....F.F..FF................................................ [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+.............................................................            [100%]
+=================================== FAILURES ===================================
+__________________ test_resolve_incomplete_after_double_dash ___________________
+
+    def test_resolve_incomplete_after_double_dash():
+        @click.command()
+        @click.option("--mode")
+        @click.argument("items", nargs=-1)
+        def cli(mode, items):
+            pass
+    
+        ctx = _resolve_context(cli, {}, "cli", [])
+        args_before = []
+        obj1, inc1 = _resolve_incomplete(ctx, args_before, "--mode=slow")
+        assert getattr(obj1, "name", None) == "mode"
+        assert inc1 == "slow"
+    
+        args_pos = []
+        obj_pos, inc_pos = _resolve_incomplete(ctx, args_pos, "foo=bar")
+        assert getattr(obj_pos, "name", None) == "items"
+>       assert inc_pos == "foo=bar"
+E       AssertionError: assert 'bar' == 'foo=bar'
+E         
+E         - foo=bar
+E         + bar
+
+tests/test_resolve_incomplete_double_dash.py:21: AssertionError
+_________________________________ test_command _________________________________
+
+    def test_command():
+        cli = Command("cli", params=[Option(["-t", "--test"])])
+        assert _get_words(cli, [], "") == []
+>       assert _get_words(cli, [], "-") == ["-t", "--test", "--help"]
+E       AssertionError: assert [] == ['-t', '--test', '--help']
+E         
+E         Right contains 3 more items, first extra item: '-t'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:28: AssertionError
+__________________________________ test_group __________________________________
+
+    def test_group():
+        cli = Group("cli", params=[Option(["-a"])], commands=[Command("x"), Command("y")])
+        assert _get_words(cli, [], "") == ["x", "y"]
+>       assert _get_words(cli, [], "-") == ["-a", "--help"]
+E       AssertionError: assert ['x', 'y'] == ['-a', '--help']
+E         
+E         At index 0 diff: 'x' != '-a'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:38: AssertionError
+________________________ test_group_command_same_option ________________________
+
+    def test_group_command_same_option():
+        cli = Group(
+            "cli", params=[Option(["-a"])], commands=[Command("x", params=[Option(["-a"])])]
+        )
+>       assert _get_words(cli, [], "-") == ["-a", "--help"]
+E       AssertionError: assert ['x'] == ['-a', '--help']
+E         
+E         At index 0 diff: 'x' != '-a'
+E         Right contains one more item: '--help'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:45: AssertionError
+_______________________________ test_help_option _______________________________
+
+    def test_help_option():
+        cli = Group("cli", commands=[Command("with"), Command("no", add_help_option=False)])
+>       assert _get_words(cli, ["with"], "--") == ["--help"]
+E       AssertionError: assert [] == ['--help']
+E         
+E         Right contains one more item: '--help'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:72: AssertionError
+________________________ test_choice_conflicting_prefix ________________________
+
+    def test_choice_conflicting_prefix():
+        cli = Command(
+            "cli",
+            params=[
+                Option(["-c"], type=Choice(["!1", "!2", "+3"])),
+                Option(["+p"], is_flag=True),
+            ],
+        )
+        assert _get_words(cli, ["-c"], "") == ["!1", "!2", "+3"]
+>       assert _get_words(cli, ["-c"], "+") == ["+p"]
+E       AssertionError: assert [] == ['+p']
+E         
+E         Right contains one more item: '+p'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:131: AssertionError
+______________________________ test_option_count _______________________________
+
+    def test_option_count():
+        cli = Command("cli", params=[Option(["-c"], count=True)])
+        assert _get_words(cli, ["-c"], "") == []
+>       assert _get_words(cli, ["-c"], "-") == ["--help"]
+E       AssertionError: assert [] == ['--help']
+E         
+E         Right contains one more item: '--help'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:137: AssertionError
+_____________________________ test_option_optional _____________________________
+
+    def test_option_optional():
+        cli = Command(
+            "cli",
+            add_help_option=False,
+            params=[
+                Option(["--name"], is_flag=False, flag_value="value"),
+                Option(["--flag"], is_flag=True),
+            ],
+        )
+        assert _get_words(cli, ["--name"], "") == []
+>       assert _get_words(cli, ["--name"], "-") == ["--flag"]
+E       AssertionError: assert [] == ['--flag']
+E         
+E         Right contains one more item: '--flag'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:150: AssertionError
+_______________________________ test_option_flag _______________________________
+
+    def test_option_flag():
+        cli = Command(
+            "cli",
+            add_help_option=False,
+            params=[
+                Option(["--on/--off"]),
+                Argument(["a"], type=Choice(["a1", "a2", "b"])),
+            ],
+        )
+>       assert _get_words(cli, [], "--") == ["--on", "--off"]
+E       AssertionError: assert ['a1', 'a2', 'b'] == ['--on', '--off']
+E         
+E         At index 0 diff: 'a1' != '--on'
+E         Left contains one more item: 'b'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:184: AssertionError
+_____________________________ test_option_multiple _____________________________
+
+    def test_option_multiple():
+        cli = Command(
+            "type",
+            params=[Option(["-m"], type=Choice(["a", "b"]), multiple=True), Option(["-f"])],
+        )
+        assert _get_words(cli, ["-m"], "") == ["a", "b"]
+>       assert "-m" in _get_words(cli, ["-m", "a"], "-")
+E       AssertionError: assert '-m' in []
+E        +  where [] = _get_words(<Command type>, ['-m', 'a', '-'], '-')
+
+tests/test_shell_completion.py:211: AssertionError
+_______________________________ test_double_dash _______________________________
+
+    def test_double_dash():
+        cli = Command(
+            "cli",
+            add_help_option=False,
+            params=[
+                Option(["--opt"]),
+                Argument(["name"], type=Choice(["name", "--", "-o", "--opt"])),
+            ],
+        )
+>       assert _get_words(cli, [], "-") == ["--opt"]
+E       AssertionError: assert ['name', '--', '-o', '--opt'] == ['--opt']
+E         
+E         At index 0 diff: 'name' != '--opt'
+E         Left contains 3 more items, first extra item: '--'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:251: AssertionError
+_________________________________ test_hidden __________________________________
+
+    def test_hidden():
+        cli = Group(
+            "cli",
+            commands=[
+                Command(
+                    "hidden",
+                    add_help_option=False,
+                    hidden=True,
+                    params=[
+                        Option(["-a"]),
+                        Option(["-b"], type=Choice(["a", "b"]), hidden=True),
+                    ],
+                )
+            ],
+        )
+        assert "hidden" not in _get_words(cli, [], "")
+        assert "hidden" not in _get_words(cli, [], "hidden")
+>       assert _get_words(cli, ["hidden"], "-") == ["-a"]
+E       AssertionError: assert [] == ['-a']
+E         
+E         Right contains one more item: '-a'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:274: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_resolve_incomplete_double_dash.py::test_resolve_incomplete_after_double_dash
+FAILED tests/test_shell_completion.py::test_command - AssertionError: assert ...
+FAILED tests/test_shell_completion.py::test_group - AssertionError: assert ['...
+FAILED tests/test_shell_completion.py::test_group_command_same_option - Asser...
+FAILED tests/test_shell_completion.py::test_help_option - AssertionError: ass...
+FAILED tests/test_shell_completion.py::test_choice_conflicting_prefix - Asser...
+FAILED tests/test_shell_completion.py::test_option_count - AssertionError: as...
+FAILED tests/test_shell_completion.py::test_option_optional - AssertionError:...
+FAILED tests/test_shell_completion.py::test_option_flag - AssertionError: ass...
+FAILED tests/test_shell_completion.py::test_option_multiple - AssertionError:...
+FAILED tests/test_shell_completion.py::test_double_dash - AssertionError: ass...
+FAILED tests/test_shell_completion.py::test_hidden - AssertionError: assert [...
+12 failed, 265 passed in 0.19s

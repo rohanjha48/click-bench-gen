@@ -1,0 +1,40 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index a1a95447..27352358 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -351,14 +351,33 @@ class Context:
+         self.protected_args = []
+         self.params = {}
+         self._close_callbacks = []
+         self._exit_stack = contextlib.ExitStack()
+ 
+-    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
+-        """This function schedules a callback to be called when the context
+-        is closed.
++    def call_on_close(
++        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any
++    ) -> t.Callable[..., t.Any]:
++        """Schedule a callback to be called when the context is closed.
++
++        :param f: The callback function to invoke.
++        :param args: Positional arguments to pass to the callback.
++        :param kwargs: Keyword arguments to pass to the callback.
++
++        .. versionchanged:: 8.2
++            Added support for `*args` and `**kwargs`, and added a callable
++            guard that raises :exc:`TypeError`.
++        
++        .. versionchanged:: 8.0
++            The context manager's exit stack is used under the hood.
+         """
++        if not callable(f):
++            raise TypeError(f"Object {f!r} is not callable.")
++
++        self._exit_stack.callback(f, *args, **kwargs)
++        # For backwards compatibility with any code inspecting _close_callbacks
++        # directly (though undocumented), we still append the function or a wrapper.
+         self._close_callbacks.append(f)
+         return f
+ 
+     @property
+     def command_path(self) -> str:

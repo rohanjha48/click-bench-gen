@@ -1,8 +1,12 @@
-# Task: Per-Element `BadParameter` Context Propagation in `click.Tuple.convert`
+# Task: Unambiguous Prefix Matching in `click.Choice.convert`
 
-Enhance `click.Tuple.convert` (`src/click/types.py`) to validate iterable inputs safely and attach 1-based element position context on element conversion failures.
+Extend `click.Choice` (`src/click/types.py`) with an optional `prefix_match: bool = False` parameter.
 
 ## Behavioral Contract
-- If `value` is not an iterable (or is a bare `str`/`bytes` when `len(self.types) != 1`), fail with `BadParameter`.
-- When `len(value) != len(self.types)`, preserve the standard arity mismatch `BadParameter`.
-- Convert each `(ty, item)` element in order. If an element raises `BadParameter`, re-raise a `BadParameter` whose message includes the 1-based element index (e.g., `"Element 2: ..."`) and preserves `param` and `ctx`.
+- When `prefix_match=False` (default), exact choice matching behavior is unchanged.
+- When `prefix_match=True` and input does not match a choice exactly:
+  - Apply `ctx.token_normalize_func` (if set) and `case_sensitive` folding before prefix comparison.
+  - Non-empty inputs matching **exactly one** choice prefix resolve to the original canonical choice string.
+  - Inputs matching **multiple** choices fail with `BadParameter` reporting an ambiguous prefix and listing the matching candidates.
+  - Empty inputs or inputs matching zero choices fail with `BadParameter`.
+- Expose `prefix_match` in `Choice.to_info_dict()`.

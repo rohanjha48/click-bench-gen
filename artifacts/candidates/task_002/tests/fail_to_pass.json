@@ -1,3 +1,3 @@
 [
-  "tests/test_choice_prefix_match.py"
+  "tests/test_key_value_param_type.py"
 ]

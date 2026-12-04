@@ -1,0 +1,24 @@
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index a5355601..8d8102eb 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -370,7 +370,18 @@ class BashComplete(ShellComplete):
+         """Format a completion item for bash/zsh."""
+         # TODO: zsh supports descriptions, but bash doesn't.
+         # So we only return the value for now.
+-        return f"{item.type},{item.value}"
++        value = str(item.value)
++        
++        if not getattr(item, "raw", False):
++            # Escape backslashes, spaces, tabs, and colons for shell safety
++            value = (
++                value.replace("\\", "\\\\")
++                .replace(" ", "\\ ")
++                .replace("\t", "\\\t")
++                .replace(":", "\\:")
++            )
++
++        return f"{item.type},{value}"
+ 
+     def source(self) -> str:
+         """Produce the source code for the completion script."""

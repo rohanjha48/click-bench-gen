@@ -1,12 +1,10 @@
-# Task: Unambiguous Prefix Matching in `click.Choice.convert`
+# Task: Implement `KeyValueParamType` in `click.types`
 
-Extend `click.Choice` (`src/click/types.py`) with an optional `prefix_match: bool = False` parameter.
+Add `KeyValueParamType(ParamType)` to `src/click/types.py` (with `name = "key_value"`).
 
 ## Behavioral Contract
-- When `prefix_match=False` (default), exact choice matching behavior is unchanged.
-- When `prefix_match=True` and input does not match a choice exactly:
-  - Apply `ctx.token_normalize_func` (if set) and `case_sensitive` folding before prefix comparison.
-  - Non-empty inputs matching **exactly one** choice prefix resolve to the original canonical choice string.
-  - Inputs matching **multiple** choices fail with `BadParameter` reporting an ambiguous prefix and listing the matching candidates.
-  - Empty inputs or inputs matching zero choices fail with `BadParameter`.
-- Expose `prefix_match` in `Choice.to_info_dict()`.
+- Accept `sep: str = "="` and `allow_empty_value: bool = False` in `__init__`.
+- Pass through an existing 2-tuple `(str, str)` when the key is non-empty (and value is non-empty unless `allow_empty_value=True`).
+- Split string inputs on the first occurrence of `self.sep`, stripping whitespace from the key.
+- Fail with `BadParameter` if `self.sep` is missing, the key is empty, or the value is empty when `allow_empty_value=False`.
+- Expose `"sep"` and `"allow_empty_value"` in `to_info_dict()`.

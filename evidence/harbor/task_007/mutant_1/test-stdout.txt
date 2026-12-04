@@ -1,0 +1,655 @@
+patching file tests/test_shell_completion_hidden_filter.py
+FFFFF.FFFFFFFFFFFFFFFFFFF....FFFFFFFFF.................................. [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+.............................................................            [100%]
+=================================== FAILURES ===================================
+____________ test_shell_complete_excludes_hidden_unless_double_dash ____________
+
+    def test_shell_complete_excludes_hidden_unless_double_dash():
+        @click.command()
+        @click.option("--visible", help="Normal opt")
+        @click.option("--secret-flag", hidden=True, help="Hidden opt")
+        def cli(visible, secret_flag):
+            pass
+    
+        sc = ShellComplete(cli, {}, "cli", "_CLI_COMPLETE")
+        no_prefix = [i.value for i in sc.get_completions([], "-")]
+>       assert "--visible" in no_prefix
+E       AssertionError: assert '--visible' in []
+
+tests/test_shell_completion_hidden_filter.py:14: AssertionError
+_________________________________ test_command _________________________________
+
+    def test_command():
+        cli = Command("cli", params=[Option(["-t", "--test"])])
+        assert _get_words(cli, [], "") == []
+>       assert _get_words(cli, [], "-") == ["-t", "--test", "--help"]
+E       AssertionError: assert [] == ['-t', '--test', '--help']
+E         
+E         Right contains 3 more items, first extra item: '-t'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:28: AssertionError
+__________________________________ test_group __________________________________
+
+    def test_group():
+        cli = Group("cli", params=[Option(["-a"])], commands=[Command("x"), Command("y")])
+>       assert _get_words(cli, [], "") == ["x", "y"]
+E       AssertionError: assert [] == ['x', 'y']
+E         
+E         Right contains 2 more items, first extra item: 'x'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:37: AssertionError
+________________________ test_group_command_same_option ________________________
+
+    def test_group_command_same_option():
+        cli = Group(
+            "cli", params=[Option(["-a"])], commands=[Command("x", params=[Option(["-a"])])]
+        )
+>       assert _get_words(cli, [], "-") == ["-a", "--help"]
+E       AssertionError: assert [] == ['-a', '--help']
+E         
+E         Right contains 2 more items, first extra item: '-a'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:45: AssertionError
+_________________________________ test_chained _________________________________
+
+    def test_chained():
+        cli = Group(
+            "cli",
+            chain=True,
+            commands=[
+                Command("set", params=[Option(["-y"])]),
+                Command("start"),
+                Group("get", commands=[Command("full")]),
+            ],
+        )
+>       assert _get_words(cli, [], "") == ["get", "set", "start"]
+E       AssertionError: assert [] == ['get', 'set', 'start']
+E         
+E         Right contains 3 more items, first extra item: 'get'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:61: AssertionError
+_____________________________ test_argument_order ______________________________
+
+    def test_argument_order():
+        cli = Command(
+            "cli",
+            params=[
+                Argument(["plain"]),
+                Argument(["c1"], type=Choice(["a1", "a2", "b"])),
+                Argument(["c2"], type=Choice(["c1", "c2", "d"])),
+            ],
+        )
+        # first argument has no completions
+        assert _get_words(cli, [], "") == []
+        assert _get_words(cli, [], "a") == []
+        # first argument filled, now completion can happen
+>       assert _get_words(cli, ["x"], "a") == ["a1", "a2"]
+E       AssertionError: assert [] == ['a1', 'a2']
+E         
+E         Right contains 2 more items, first extra item: 'a1'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:89: AssertionError
+____________________________ test_argument_default _____________________________
+
+    def test_argument_default():
+        cli = Command(
+            "cli",
+            add_help_option=False,
+            params=[
+                Argument(["a"], type=Choice(["a"]), default="a"),
+                Argument(["b"], type=Choice(["b"]), default="b"),
+            ],
+        )
+>       assert _get_words(cli, [], "") == ["a"]
+E       AssertionError: assert [] == ['a']
+E         
+E         Right contains one more item: 'a'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:102: AssertionError
+_______________________________ test_type_choice _______________________________
+
+    def test_type_choice():
+        cli = Command("cli", params=[Option(["-c"], type=Choice(["a1", "a2", "b"]))])
+>       assert _get_words(cli, ["-c"], "") == ["a1", "a2", "b"]
+E       AssertionError: assert [] == ['a1', 'a2', 'b']
+E         
+E         Right contains 3 more items, first extra item: 'a1'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:110: AssertionError
+________________________ test_choice_special_characters ________________________
+
+    def test_choice_special_characters():
+        cli = Command("cli", params=[Option(["-c"], type=Choice(["!1", "!2", "+3"]))])
+>       assert _get_words(cli, ["-c"], "") == ["!1", "!2", "+3"]
+E       AssertionError: assert [] == ['!1', '!2', '+3']
+E         
+E         Right contains 3 more items, first extra item: '!1'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:117: AssertionError
+________________________ test_choice_conflicting_prefix ________________________
+
+    def test_choice_conflicting_prefix():
+        cli = Command(
+            "cli",
+            params=[
+                Option(["-c"], type=Choice(["!1", "!2", "+3"])),
+                Option(["+p"], is_flag=True),
+            ],
+        )
+>       assert _get_words(cli, ["-c"], "") == ["!1", "!2", "+3"]
+E       AssertionError: assert [] == ['!1', '!2', '+3']
+E         
+E         Right contains 3 more items, first extra item: '!1'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:130: AssertionError
+______________________________ test_option_count _______________________________
+
+    def test_option_count():
+        cli = Command("cli", params=[Option(["-c"], count=True)])
+        assert _get_words(cli, ["-c"], "") == []
+>       assert _get_words(cli, ["-c"], "-") == ["--help"]
+E       AssertionError: assert [] == ['--help']
+E         
+E         Right contains one more item: '--help'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:137: AssertionError
+_____________________________ test_option_optional _____________________________
+
+    def test_option_optional():
+        cli = Command(
+            "cli",
+            add_help_option=False,
+            params=[
+                Option(["--name"], is_flag=False, flag_value="value"),
+                Option(["--flag"], is_flag=True),
+            ],
+        )
+        assert _get_words(cli, ["--name"], "") == []
+>       assert _get_words(cli, ["--name"], "-") == ["--flag"]
+E       AssertionError: assert [] == ['--flag']
+E         
+E         Right contains one more item: '--flag'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:150: AssertionError
+_________________________ test_path_types[type0-file] __________________________
+
+type = <click.types.File object at 0xffff9cb5fb50>, expect = 'file'
+
+    @pytest.mark.parametrize(
+        ("type", "expect"),
+        [(File(), "file"), (Path(), "file"), (Path(file_okay=False), "dir")],
+    )
+    def test_path_types(type, expect):
+        cli = Command("cli", params=[Option(["-f"], type=type)])
+        out = _get_completions(cli, ["-f"], "ab")
+>       assert len(out) == 1
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests/test_shell_completion.py:161: AssertionError
+_________________________ test_path_types[type1-file] __________________________
+
+type = <click.types.Path object at 0xffff9c534450>, expect = 'file'
+
+    @pytest.mark.parametrize(
+        ("type", "expect"),
+        [(File(), "file"), (Path(), "file"), (Path(file_okay=False), "dir")],
+    )
+    def test_path_types(type, expect):
+        cli = Command("cli", params=[Option(["-f"], type=type)])
+        out = _get_completions(cli, ["-f"], "ab")
+>       assert len(out) == 1
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests/test_shell_completion.py:161: AssertionError
+__________________________ test_path_types[type2-dir] __________________________
+
+type = <click.types.Path object at 0xffff9c534110>, expect = 'dir'
+
+    @pytest.mark.parametrize(
+        ("type", "expect"),
+        [(File(), "file"), (Path(), "file"), (Path(file_okay=False), "dir")],
+    )
+    def test_path_types(type, expect):
+        cli = Command("cli", params=[Option(["-f"], type=type)])
+        out = _get_completions(cli, ["-f"], "ab")
+>       assert len(out) == 1
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests/test_shell_completion.py:161: AssertionError
+______________________________ test_absolute_path ______________________________
+
+    def test_absolute_path():
+        cli = Command("cli", params=[Option(["-f"], type=Path())])
+        out = _get_completions(cli, ["-f"], "/ab")
+>       assert len(out) == 1
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests/test_shell_completion.py:170: AssertionError
+_______________________________ test_option_flag _______________________________
+
+    def test_option_flag():
+        cli = Command(
+            "cli",
+            add_help_option=False,
+            params=[
+                Option(["--on/--off"]),
+                Argument(["a"], type=Choice(["a1", "a2", "b"])),
+            ],
+        )
+        assert _get_words(cli, [], "--") == ["--on", "--off"]
+        # flag option doesn't take value, use choice argument
+>       assert _get_words(cli, ["--on"], "a") == ["a1", "a2"]
+E       AssertionError: assert [] == ['a1', 'a2']
+E         
+E         Right contains 2 more items, first extra item: 'a1'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:186: AssertionError
+______________________________ test_option_custom ______________________________
+
+    def test_option_custom():
+        def custom(ctx, param, incomplete):
+            return [incomplete.upper()]
+    
+        cli = Command(
+            "cli",
+            params=[
+                Argument(["x"]),
+                Argument(["y"]),
+                Argument(["z"], shell_complete=custom),
+            ],
+        )
+>       assert _get_words(cli, ["a", "b"], "") == [""]
+E       AssertionError: assert [] == ['']
+E         
+E         Right contains one more item: ''
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:201: AssertionError
+_____________________________ test_option_multiple _____________________________
+
+    def test_option_multiple():
+        cli = Command(
+            "type",
+            params=[Option(["-m"], type=Choice(["a", "b"]), multiple=True), Option(["-f"])],
+        )
+>       assert _get_words(cli, ["-m"], "") == ["a", "b"]
+E       AssertionError: assert [] == ['a', 'b']
+E         
+E         Right contains 2 more items, first extra item: 'a'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:210: AssertionError
+______________________________ test_option_nargs _______________________________
+
+    def test_option_nargs():
+        cli = Command("cli", params=[Option(["-c"], type=Choice(["a", "b"]), nargs=2)])
+>       assert _get_words(cli, ["-c"], "") == ["a", "b"]
+E       AssertionError: assert [] == ['a', 'b']
+E         
+E         Right contains 2 more items, first extra item: 'a'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:219: AssertionError
+_____________________________ test_argument_nargs ______________________________
+
+    def test_argument_nargs():
+        cli = Command(
+            "cli",
+            params=[
+                Argument(["x"], type=Choice(["a", "b"]), nargs=2),
+                Argument(["y"], type=Choice(["c", "d"]), nargs=-1),
+                Option(["-z"]),
+            ],
+        )
+>       assert _get_words(cli, [], "") == ["a", "b"]
+E       AssertionError: assert [] == ['a', 'b']
+E         
+E         Right contains 2 more items, first extra item: 'a'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:233: AssertionError
+_______________________________ test_double_dash _______________________________
+
+    def test_double_dash():
+        cli = Command(
+            "cli",
+            add_help_option=False,
+            params=[
+                Option(["--opt"]),
+                Argument(["name"], type=Choice(["name", "--", "-o", "--opt"])),
+            ],
+        )
+>       assert _get_words(cli, [], "-") == ["--opt"]
+E       AssertionError: assert [] == ['--opt']
+E         
+E         Right contains one more item: '--opt'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:251: AssertionError
+_________________________________ test_hidden __________________________________
+
+    def test_hidden():
+        cli = Group(
+            "cli",
+            commands=[
+                Command(
+                    "hidden",
+                    add_help_option=False,
+                    hidden=True,
+                    params=[
+                        Option(["-a"]),
+                        Option(["-b"], type=Choice(["a", "b"]), hidden=True),
+                    ],
+                )
+            ],
+        )
+        assert "hidden" not in _get_words(cli, [], "")
+        assert "hidden" not in _get_words(cli, [], "hidden")
+>       assert _get_words(cli, ["hidden"], "-") == ["-a"]
+E       AssertionError: assert [] == ['-a']
+E         
+E         Right contains one more item: '-a'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:274: AssertionError
+___________________________ test_add_different_name ____________________________
+
+    def test_add_different_name():
+        cli = Group("cli", commands={"renamed": Command("original")})
+        words = _get_words(cli, [], "")
+>       assert "renamed" in words
+E       AssertionError: assert 'renamed' in []
+
+tests/test_shell_completion.py:281: AssertionError
+_______________ test_full_complete[bash-env0-plain,a\nplain,b\n] _______________
+
+runner = <click.testing.CliRunner object at 0xffff9c783c50>, shell = 'bash'
+env = {'COMP_CWORD': '0', 'COMP_WORDS': '', '_CLI_COMPLETE': 'bash_complete'}
+expect = 'plain,a\nplain,b\n'
+
+    @pytest.mark.parametrize(
+        ("shell", "env", "expect"),
+        [
+            ("bash", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain,a\nplain,b\n"),
+            ("bash", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain,b\n"),
+            ("zsh", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain\na\n_\nplain\nb\nbee\n"),
+            ("zsh", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain\nb\nbee\n"),
+            ("fish", {"COMP_WORDS": "", "COMP_CWORD": ""}, "plain,a\nplain,b\tbee\n"),
+            ("fish", {"COMP_WORDS": "a b", "COMP_CWORD": "b"}, "plain,b\tbee\n"),
+        ],
+    )
+    @pytest.mark.usefixtures("_patch_for_completion")
+    def test_full_complete(runner, shell, env, expect):
+        cli = Group("cli", commands=[Command("a"), Command("b", help="bee")])
+        env["_CLI_COMPLETE"] = f"{shell}_complete"
+        result = runner.invoke(cli, env=env)
+>       assert result.output == expect
+E       AssertionError: assert '\n' == 'plain,a\nplain,b\n'
+E         
+E         Strings contain only whitespace, escaping them using repr()
+E         - 'plain,a\nplain,b\n'
+E         + '\n'
+
+tests/test_shell_completion.py:322: AssertionError
+___________________ test_full_complete[bash-env1-plain,b\n] ____________________
+
+runner = <click.testing.CliRunner object at 0xffff9c85af90>, shell = 'bash'
+env = {'COMP_CWORD': '1', 'COMP_WORDS': 'a b', '_CLI_COMPLETE': 'bash_complete'}
+expect = 'plain,b\n'
+
+    @pytest.mark.parametrize(
+        ("shell", "env", "expect"),
+        [
+            ("bash", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain,a\nplain,b\n"),
+            ("bash", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain,b\n"),
+            ("zsh", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain\na\n_\nplain\nb\nbee\n"),
+            ("zsh", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain\nb\nbee\n"),
+            ("fish", {"COMP_WORDS": "", "COMP_CWORD": ""}, "plain,a\nplain,b\tbee\n"),
+            ("fish", {"COMP_WORDS": "a b", "COMP_CWORD": "b"}, "plain,b\tbee\n"),
+        ],
+    )
+    @pytest.mark.usefixtures("_patch_for_completion")
+    def test_full_complete(runner, shell, env, expect):
+        cli = Group("cli", commands=[Command("a"), Command("b", help="bee")])
+        env["_CLI_COMPLETE"] = f"{shell}_complete"
+        result = runner.invoke(cli, env=env)
+>       assert result.output == expect
+E       AssertionError: assert '\n' == 'plain,b\n'
+E         
+E         Strings contain only whitespace, escaping them using repr()
+E         - 'plain,b\n'
+E         + '\n'
+
+tests/test_shell_completion.py:322: AssertionError
+__________ test_full_complete[zsh-env2-plain\na\n_\nplain\nb\nbee\n] ___________
+
+runner = <click.testing.CliRunner object at 0xffff9c73b450>, shell = 'zsh'
+env = {'COMP_CWORD': '0', 'COMP_WORDS': '', '_CLI_COMPLETE': 'zsh_complete'}
+expect = 'plain\na\n_\nplain\nb\nbee\n'
+
+    @pytest.mark.parametrize(
+        ("shell", "env", "expect"),
+        [
+            ("bash", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain,a\nplain,b\n"),
+            ("bash", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain,b\n"),
+            ("zsh", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain\na\n_\nplain\nb\nbee\n"),
+            ("zsh", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain\nb\nbee\n"),
+            ("fish", {"COMP_WORDS": "", "COMP_CWORD": ""}, "plain,a\nplain,b\tbee\n"),
+            ("fish", {"COMP_WORDS": "a b", "COMP_CWORD": "b"}, "plain,b\tbee\n"),
+        ],
+    )
+    @pytest.mark.usefixtures("_patch_for_completion")
+    def test_full_complete(runner, shell, env, expect):
+        cli = Group("cli", commands=[Command("a"), Command("b", help="bee")])
+        env["_CLI_COMPLETE"] = f"{shell}_complete"
+        result = runner.invoke(cli, env=env)
+>       assert result.output == expect
+E       AssertionError: assert '\n' == 'plain\na\n_\nplain\nb\nbee\n'
+E         
+E         Strings contain only whitespace, escaping them using repr()
+E         - 'plain\na\n_\nplain\nb\nbee\n'
+E         + '\n'
+
+tests/test_shell_completion.py:322: AssertionError
+_________________ test_full_complete[zsh-env3-plain\nb\nbee\n] _________________
+
+runner = <click.testing.CliRunner object at 0xffff9c6246d0>, shell = 'zsh'
+env = {'COMP_CWORD': '1', 'COMP_WORDS': 'a b', '_CLI_COMPLETE': 'zsh_complete'}
+expect = 'plain\nb\nbee\n'
+
+    @pytest.mark.parametrize(
+        ("shell", "env", "expect"),
+        [
+            ("bash", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain,a\nplain,b\n"),
+            ("bash", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain,b\n"),
+            ("zsh", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain\na\n_\nplain\nb\nbee\n"),
+            ("zsh", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain\nb\nbee\n"),
+            ("fish", {"COMP_WORDS": "", "COMP_CWORD": ""}, "plain,a\nplain,b\tbee\n"),
+            ("fish", {"COMP_WORDS": "a b", "COMP_CWORD": "b"}, "plain,b\tbee\n"),
+        ],
+    )
+    @pytest.mark.usefixtures("_patch_for_completion")
+    def test_full_complete(runner, shell, env, expect):
+        cli = Group("cli", commands=[Command("a"), Command("b", help="bee")])
+        env["_CLI_COMPLETE"] = f"{shell}_complete"
+        result = runner.invoke(cli, env=env)
+>       assert result.output == expect
+E       AssertionError: assert '\n' == 'plain\nb\nbee\n'
+E         
+E         Strings contain only whitespace, escaping them using repr()
+E         - 'plain\nb\nbee\n'
+E         + '\n'
+
+tests/test_shell_completion.py:322: AssertionError
+____________ test_full_complete[fish-env4-plain,a\nplain,b\tbee\n] _____________
+
+runner = <click.testing.CliRunner object at 0xffff9c7adb10>, shell = 'fish'
+env = {'COMP_CWORD': '', 'COMP_WORDS': '', '_CLI_COMPLETE': 'fish_complete'}
+expect = 'plain,a\nplain,b\tbee\n'
+
+    @pytest.mark.parametrize(
+        ("shell", "env", "expect"),
+        [
+            ("bash", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain,a\nplain,b\n"),
+            ("bash", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain,b\n"),
+            ("zsh", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain\na\n_\nplain\nb\nbee\n"),
+            ("zsh", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain\nb\nbee\n"),
+            ("fish", {"COMP_WORDS": "", "COMP_CWORD": ""}, "plain,a\nplain,b\tbee\n"),
+            ("fish", {"COMP_WORDS": "a b", "COMP_CWORD": "b"}, "plain,b\tbee\n"),
+        ],
+    )
+    @pytest.mark.usefixtures("_patch_for_completion")
+    def test_full_complete(runner, shell, env, expect):
+        cli = Group("cli", commands=[Command("a"), Command("b", help="bee")])
+        env["_CLI_COMPLETE"] = f"{shell}_complete"
+        result = runner.invoke(cli, env=env)
+>       assert result.output == expect
+E       AssertionError: assert '\n' == 'plain,a\nplain,b\tbee\n'
+E         
+E         Strings contain only whitespace, escaping them using repr()
+E         - 'plain,a\nplain,b\tbee\n'
+E         + '\n'
+
+tests/test_shell_completion.py:322: AssertionError
+_________________ test_full_complete[fish-env5-plain,b\tbee\n] _________________
+
+runner = <click.testing.CliRunner object at 0xffff9c8ad0d0>, shell = 'fish'
+env = {'COMP_CWORD': 'b', 'COMP_WORDS': 'a b', '_CLI_COMPLETE': 'fish_complete'}
+expect = 'plain,b\tbee\n'
+
+    @pytest.mark.parametrize(
+        ("shell", "env", "expect"),
+        [
+            ("bash", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain,a\nplain,b\n"),
+            ("bash", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain,b\n"),
+            ("zsh", {"COMP_WORDS": "", "COMP_CWORD": "0"}, "plain\na\n_\nplain\nb\nbee\n"),
+            ("zsh", {"COMP_WORDS": "a b", "COMP_CWORD": "1"}, "plain\nb\nbee\n"),
+            ("fish", {"COMP_WORDS": "", "COMP_CWORD": ""}, "plain,a\nplain,b\tbee\n"),
+            ("fish", {"COMP_WORDS": "a b", "COMP_CWORD": "b"}, "plain,b\tbee\n"),
+        ],
+    )
+    @pytest.mark.usefixtures("_patch_for_completion")
+    def test_full_complete(runner, shell, env, expect):
+        cli = Group("cli", commands=[Command("a"), Command("b", help="bee")])
+        env["_CLI_COMPLETE"] = f"{shell}_complete"
+        result = runner.invoke(cli, env=env)
+>       assert result.output == expect
+E       AssertionError: assert '\n' == 'plain,b\tbee\n'
+E         
+E         Strings contain only whitespace, escaping them using repr()
+E         - 'plain,b\tbee\n'
+E         + '\n'
+
+tests/test_shell_completion.py:322: AssertionError
+____________________________ test_context_settings _____________________________
+
+runner = <click.testing.CliRunner object at 0xffff9c657d90>
+
+    @pytest.mark.usefixtures("_patch_for_completion")
+    def test_context_settings(runner):
+        def complete(ctx, param, incomplete):
+            return ctx.obj["choices"]
+    
+        cli = Command("cli", params=[Argument("x", shell_complete=complete)])
+        result = runner.invoke(
+            cli,
+            obj={"choices": ["a", "b"]},
+            env={"COMP_WORDS": "", "COMP_CWORD": "0", "_CLI_COMPLETE": "bash_complete"},
+        )
+>       assert result.output == "plain,a\nplain,b\n"
+E       AssertionError: assert '\n' == 'plain,a\nplain,b\n'
+E         
+E         Strings contain only whitespace, escaping them using repr()
+E         - 'plain,a\nplain,b\n'
+E         + '\n'
+
+tests/test_shell_completion.py:336: AssertionError
+__________________ test_choice_case_sensitive[False-expect0] ___________________
+
+value = False, expect = ['Au', 'al']
+
+    @pytest.mark.parametrize(("value", "expect"), [(False, ["Au", "al"]), (True, ["al"])])
+    def test_choice_case_sensitive(value, expect):
+        cli = Command(
+            "cli",
+            params=[Option(["-a"], type=Choice(["Au", "al", "Bc"], case_sensitive=value))],
+        )
+        completions = _get_words(cli, ["-a"], "a")
+>       assert completions == expect
+E       AssertionError: assert [] == ['Au', 'al']
+E         
+E         Right contains 2 more items, first extra item: 'Au'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:346: AssertionError
+___________________ test_choice_case_sensitive[True-expect1] ___________________
+
+value = True, expect = ['al']
+
+    @pytest.mark.parametrize(("value", "expect"), [(False, ["Au", "al"]), (True, ["al"])])
+    def test_choice_case_sensitive(value, expect):
+        cli = Command(
+            "cli",
+            params=[Option(["-a"], type=Choice(["Au", "al", "Bc"], case_sensitive=value))],
+        )
+        completions = _get_words(cli, ["-a"], "a")
+>       assert completions == expect
+E       AssertionError: assert [] == ['al']
+E         
+E         Right contains one more item: 'al'
+E         Use -v to get more diff
+
+tests/test_shell_completion.py:346: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_shell_completion_hidden_filter.py::test_shell_complete_excludes_hidden_unless_double_dash
+FAILED tests/test_shell_completion.py::test_command - AssertionError: assert ...
+FAILED tests/test_shell_completion.py::test_group - AssertionError: assert []...
+FAILED tests/test_shell_completion.py::test_group_command_same_option - Asser...
+FAILED tests/test_shell_completion.py::test_chained - AssertionError: assert ...
+FAILED tests/test_shell_completion.py::test_argument_order - AssertionError: ...
+FAILED tests/test_shell_completion.py::test_argument_default - AssertionError...
+FAILED tests/test_shell_completion.py::test_type_choice - AssertionError: ass...
+FAILED tests/test_shell_completion.py::test_choice_special_characters - Asser...
+FAILED tests/test_shell_completion.py::test_choice_conflicting_prefix - Asser...
+FAILED tests/test_shell_completion.py::test_option_count - AssertionError: as...
+FAILED tests/test_shell_completion.py::test_option_optional - AssertionError:...
+FAILED tests/test_shell_completion.py::test_path_types[type0-file] - assert 0...
+FAILED tests/test_shell_completion.py::test_path_types[type1-file] - assert 0...
+FAILED tests/test_shell_completion.py::test_path_types[type2-dir] - assert 0 ...
+FAILED tests/test_shell_completion.py::test_absolute_path - assert 0 == 1
+FAILED tests/test_shell_completion.py::test_option_flag - AssertionError: ass...
+FAILED tests/test_shell_completion.py::test_option_custom - AssertionError: a...
+FAILED tests/test_shell_completion.py::test_option_multiple - AssertionError:...
+FAILED tests/test_shell_completion.py::test_option_nargs - AssertionError: as...
+FAILED tests/test_shell_completion.py::test_argument_nargs - AssertionError: ...
+FAILED tests/test_shell_completion.py::test_double_dash - AssertionError: ass...
+FAILED tests/test_shell_completion.py::test_hidden - AssertionError: assert [...
+FAILED tests/test_shell_completion.py::test_add_different_name - AssertionErr...
+FAILED tests/test_shell_completion.py::test_full_complete[bash-env0-plain,a\nplain,b\n]
+FAILED tests/test_shell_completion.py::test_full_complete[bash-env1-plain,b\n]
+FAILED tests/test_shell_completion.py::test_full_complete[zsh-env2-plain\na\n_\nplain\nb\nbee\n]
+FAILED tests/test_shell_completion.py::test_full_complete[zsh-env3-plain\nb\nbee\n]
+FAILED tests/test_shell_completion.py::test_full_complete[fish-env4-plain,a\nplain,b\tbee\n]
+FAILED tests/test_shell_completion.py::test_full_complete[fish-env5-plain,b\tbee\n]
+FAILED tests/test_shell_completion.py::test_context_settings - AssertionError...
+FAILED tests/test_shell_completion.py::test_choice_case_sensitive[False-expect0]
+FAILED tests/test_shell_completion.py::test_choice_case_sensitive[True-expect1]
+33 failed, 244 passed in 0.24s

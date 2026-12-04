@@ -1,0 +1,45 @@
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1087,3 +1087,42 @@
+ 
+ #: A UUID parameter.
+ UUID = UUIDParameterType()
++
++
++class DurationParamType(ParamType):
++    """Convert human-readable duration strings (e.g. ``500ms``, ``30s``, ``5m``) into seconds."""
++
++    name = "duration"
++    _UNITS = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0, "d": 86400.0}
++
++    def convert(
++        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
++    ) -> float:
++        if isinstance(value, bool):
++            self.fail(f"{value!r} is not a valid duration.", param, ctx)
++        if isinstance(value, (int, float)):
++            if value < 0:
++                self.fail(f"Duration {value!r} must be non-negative.", param, ctx)
++            return float(value)
++        if not isinstance(value, str) or not value.strip():
++            self.fail(f"{value!r} is not a valid duration.", param, ctx)
++        raw = value.strip().lower()
++        for unit in ("ms", "s", "m", "h", "d"):
++            if raw.endswith(unit):
++                num_part = raw[: -len(unit)].strip()
++                if not num_part:
++                    self.fail(f"{value!r} is missing a numeric magnitude.", param, ctx)
++                try:
++                    num = float(num_part)
++                except ValueError:
++                    self.fail(f"{value!r} is not a valid duration.", param, ctx)
++                if num < 0:
++                    self.fail(f"Duration {value!r} must be non-negative.", param, ctx)
++                return num * self._UNITS[unit]
++        try:
++            num = float(raw)
++        except ValueError:
++            self.fail(f"{value!r} has an unsupported duration unit.", param, ctx)
++        if num < 0:
++            self.fail(f"Duration {value!r} must be non-negative.", param, ctx)
++        return num

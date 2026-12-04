@@ -1,16 +1,18 @@
 schema_version = "1.4"
+artifacts = ["/app/src"]
 
 [metadata]
 task_id = "task_005"
 title = "Context.lookup_default: Hierarchical default_map Precedence"
 archetype = "context_passing"
 difficulty = "tier_2_medium"
-seed = 442
+seed = 42
 repo_url = "https://github.com/pallets/click.git"
 base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
 license = "BSD-3-Clause"
 target_files = ["src/click/core.py"]
 target_symbols = ["Context"]
+ast_anchor = "src/click/core.py:Context"
 test_file_path = "tests/test_context_lookup_default_hierarchy.py"
 
 [verifier]

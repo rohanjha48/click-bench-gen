@@ -1,17 +1,17 @@
 --- a/src/click/exceptions.py
 +++ b/src/click/exceptions.py
-@@ -219,11 +219,12 @@
-         if not self.possibilities:
-             return self.message
+@@ -184,7 +184,13 @@
+         else:
+             missing = _("Missing {param_type}").format(param_type=param_type)
  
--        possibility_str = ", ".join(sorted(self.possibilities))
-+        unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))
-+        possibility_str = ", ".join(unique_sorted)
-         suggest = ngettext(
-             "Did you mean {possibility}?",
-             "(Possible options: {possibilities})",
--            len(self.possibilities),
-+            len(unique_sorted),
-         ).format(possibility=possibility_str, possibilities=possibility_str)
-         return f"{self.message} {suggest}"
+-        return f"{missing}{param_hint}.{msg}"
++        out = f"{missing}{param_hint}.{msg}"
++        envvar = getattr(self.param, "envvar", None) if self.param is not None else None
++        if envvar:
++            env_str = envvar if isinstance(envvar, str) else ", ".join(str(e) for e in envvar)
++            if env_str:
++                out = f"{out} (or set {env_str})"
++        return out
  
+     def __str__(self) -> str:
+         if not self.message:

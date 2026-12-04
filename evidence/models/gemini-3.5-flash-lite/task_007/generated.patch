@@ -1,0 +1,28 @@
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index a53556df..f128e67a 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -395,6 +395,13 @@ class ShellComplete:
+         # Get completions for the current context and instruction.
+         completions = self.get_completions(ctx, args, incomplete)
+ 
++        # Filter out hidden options if the user didn't explicitly type '--'
++        if not incomplete.startswith("--"):
++            completions = [
++                c for c in completions
++                if c.type != "hidden"
++            ]
++
+         # Format the completions for the shell.
+         return [c.format(self.complete_var) for c in completions]
+ 
+@@ -519,6 +526,11 @@ class ShellComplete:
+             elif isinstance(param, Option):
+                 for name in param.opts + param.secondary_opts:
+                     if name.startswith(incomplete):
++                        # If the option is hidden and the incomplete prefix doesn't start with '--', skip it
++                        if param.hidden and not incomplete.startswith("--"):
++                            continue
++
+                         item_type = "hidden" if param.hidden else "option"
+                         completions.append(CompletionItem(name, type=item_type, help=param.help))

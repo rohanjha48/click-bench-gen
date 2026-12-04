@@ -1,6 +1,6 @@
 --- a/tests/test_group_invoke_result_callback.py
 +++ b/tests/test_group_invoke_result_callback.py
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,58 @@
 +import click
 +
 +
@@ -44,8 +44,18 @@
 +    def ping():
 +        return None
 +
++    @single.command()
++    def pong():
++        return "ok"
++
 +    ctx_s = click.Context(single)
 +    with ctx_s:
 +        single.parse_args(ctx_s, ["ping"])
 +        assert single.invoke(ctx_s) == "got:None"
 +        assert ctx_s.meta["click.last_result_count"] == 0
++
++    ctx_s2 = click.Context(single)
++    with ctx_s2:
++        single.parse_args(ctx_s2, ["pong"])
++        assert single.invoke(ctx_s2) == "got:ok"
++        assert ctx_s2.meta["click.last_result_count"] == 1

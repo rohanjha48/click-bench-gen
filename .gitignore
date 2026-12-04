@@ -58,6 +58,7 @@ ehthumbs.db
 Thumbs.db
 __MACOSX/
 
-# Temporary sandboxes and local worktrees
+# Temporary sandboxes, vendored target repo, and local worktrees
+target_repo/
 .git_worktrees/
 /tmp/click_bench_worktrees/

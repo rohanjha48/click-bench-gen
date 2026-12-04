@@ -1,0 +1,14 @@
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index a5d1e285..9ea57eb8 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -155,7 +155,8 @@ class NoSuchOption(BadParameter):
+         msg = [super().format_message()]
+ 
+         if self.possibilities:
+-            possibilities = sorted(self.possibilities)
++            # Deduplicate while preserving order, then sort case-insensitively and deterministically
++            possibilities = sorted(dict.fromkeys(self.possibilities), key=lambda p: (p.lower(), p))
+ 
+             if len(possibilities) == 1:
+                 msg.append(f"Did you mean {possibilities[0]}?")

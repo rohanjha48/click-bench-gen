@@ -1,6 +1,6 @@
 # click-bench-gen
 
-`click-bench-gen` is an AST-grounded feature-task benchmark and 4-gate verification pipeline for `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`). It produces **15 Harbor `v0.25.0`-compliant** task packages across 5 behavioral archetypes, validates every task inside isolated Docker containers (`nop` `0.0` → `oracle` `1.0`), evaluates line-scoped AST mutants (`166 / 182` mutants killed, `91.2%`), and publishes a strictly static DevTool viewer in `./public`.
+`click-bench-gen` is an AST-grounded feature-task benchmark and 4-gate verification pipeline for `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`). It produces **15 Harbor `v0.25.0`-compliant** task packages across 5 behavioral archetypes, validates every task inside isolated Docker containers (`nop` `0.0` → `oracle` `1.0`), evaluates line-scoped AST mutants (`152 / 164` mutants killed, `92.7%`), and publishes a strictly static DevTool viewer in `./public`.
 
 ---
 
@@ -12,7 +12,7 @@
    - Executes real Docker runs (`harbor run -a nop` and `harbor run -a oracle`) and archives raw `reward.txt` and stdout logs under `artifacts/harbor_runs/` and `public/evidence/`.
 2. **Cloudflare Workers Static DevTool Viewer (`./public`):**
    - Configured via `wrangler.jsonc` (`"assets": { "directory": "./public" }`) with strict `'self'`-only CSP (no `'unsafe-inline'`, no `'unsafe-eval'`, self-hosted `diff2html` in `public/vendor/`).
-   - Displays exact computed metrics (`15 Verified Tasks`, `166 / 182` mutants killed `91.2%`, `Harbor NOP 0.0 / Oracle 1.0`), the 15-task Variation Matrix, real `gemini-3.5-flash-lite` evaluation results (`N=15`), side-by-side `solution.patch` vs. minimal 3-line-context `mutant.patch` diffs, and clickable links to raw Harbor stdout logs and `reward.txt` proofs.
+   - Displays exact computed metrics (`15 Verified Tasks`, `152 / 164` mutants killed `92.7%`, `Harbor NOP 0.0 / Oracle 1.0`), the 15-task Variation Matrix, real `gemini-3.5-flash-lite` and `gemini-3.8-flash` evaluation results (`N=15`), side-by-side `solution.patch` vs. minimal 3-line-context `mutant.patch` diffs, and clickable links to raw Harbor stdout logs and `reward.txt` proofs.
 
 ---
 
@@ -20,29 +20,29 @@
 
 | Task ID | Archetype | Target File | Target Symbol | Failure Mode |
 |---------|-----------|-------------|---------------|--------------|
-| `task_001` | `custom_param_type` | `src/click/types.py` | `IntRange._clamp` | Open-ended range clamping & step-aligned boundary rejection |
-| `task_002` | `custom_param_type` | `src/click/types.py` | `Choice.convert` | Case-insensitive normalization & ambiguous prefix collision |
-| `task_003` | `custom_param_type` | `src/click/types.py` | `Tuple.convert` | Composite arity mismatch & per-element `BadParameter` index |
-| `task_004` | `context_passing` | `src/click/core.py` | `Context.find_object` | Nested subcommand parent-scope lookup & `resilient_parsing` isolation |
+| `task_001` | `custom_param_type` | `src/click/types.py` | `DurationParamType` | Unit-suffixed duration parsing & negative/empty input rejection |
+| `task_002` | `custom_param_type` | `src/click/types.py` | `KeyValueParamType` | Separator splitting, empty-key rejection & whitespace stripping |
+| `task_003` | `custom_param_type` | `src/click/types.py` | `Choice.convert` | Case-insensitive normalization & ambiguous prefix collision |
+| `task_004` | `context_passing` | `src/click/decorators.py` | `pass_meta_key` | `FC`-typed `ctx.meta` injection & missing-key `RuntimeError` guard |
 | `task_005` | `context_passing` | `src/click/core.py` | `Context.lookup_default` | `default_map` hierarchical precedence across nested `Group` levels |
-| `task_006` | `context_passing` | `src/click/decorators.py` | `pass_meta_key` | `FC`-typed `ctx.meta` injection & missing-key `RuntimeError` guard |
+| `task_006` | `context_passing` | `src/click/core.py` | `Context.with_resource` | Context-manager protocol guard & LIFO `on_exit` teardown hook |
 | `task_007` | `shell_completion` | `src/click/shell_completion.py` | `ShellComplete.get_completions` | Excluding `hidden=True` options unless `--` prefix is explicitly typed |
 | `task_008` | `shell_completion` | `src/click/shell_completion.py` | `BashComplete.format_completion` | Quoting/escaping whitespace and colons in `CompletionItem.value` |
-| `task_009` | `shell_completion` | `src/click/core.py` | `Parameter.shell_complete` | Forwarding parsed sibling `ctx.params` into completion callbacks |
+| `task_009` | `shell_completion` | `src/click/shell_completion.py` | `ShellComplete._resolve_incomplete` | Respecting `--` end-of-options marker when splitting `--opt=val` |
 | `task_010` | `error_formatting` | `src/click/exceptions.py` | `ClickException.show` | Suppressing ANSI styling when `ctx.color` is `False` or `NO_COLOR` set |
-| `task_011` | `error_formatting` | `src/click/formatting.py` | `HelpFormatter.write_dl` | Multi-paragraph definition wrapping under narrow `max_width` |
-| `task_012` | `error_formatting` | `src/click/exceptions.py` | `NoSuchOption.format_message` | Deterministic case-insensitive sorting & dedupe of `possibilities` |
-| `task_013` | `lifecycle_hooks` | `src/click/core.py` | `Parameter.handle_parse_result` | Eager vs non-eager callback order when `expose_value=False` |
-| `task_014` | `lifecycle_hooks` | `src/click/parser.py` | `_OptionParser._match_long_opt` | Secondary `--no-<flag>` prefix collision & ambiguous match error |
+| `task_011` | `error_formatting` | `src/click/exceptions.py` | `NoSuchOption.format_message` | Deterministic case-insensitive sorting & dedupe of `possibilities` |
+| `task_012` | `error_formatting` | `src/click/exceptions.py` | `MissingParameter.format_message` | Appending envvar fallback hints when `param.envvar` is configured |
+| `task_013` | `lifecycle_hooks` | `src/click/core.py` | `Option.handle_parse_result` | Eager vs non-eager callback order when `expose_value=False` |
+| `task_014` | `lifecycle_hooks` | `src/click/core.py` | `Context.call_on_close` | Callable validation & `*args`/`**kwargs` forwarding on context close |
 | `task_015` | `lifecycle_hooks` | `src/click/core.py` | `Group.invoke` | `result_callback` invocation with `chain=True` vs single subcommand |
 
 ---
 
-## Real Task Execution Walkthrough (`task_006`: `pass_meta_key`)
+## Real Task Execution Walkthrough (`task_004`: `pass_meta_key`)
 
 1. **Gate 0 (`ASTSecurityScanner`):** Verifies `solution/solution.patch` and `tests/test.patch` contain zero disallowed imports or unsafe builtins.
-2. **Gate 1 (`harbor run -p artifacts/verified/task_006 -a nop`):** Runs `tests/test_pass_meta_key_guard.py` + Click context/command regression modules against unpatched Click `8.1.7`. Fails on missing `required=True` `RuntimeError` guard (`reward = 0.0`, archived in `public/evidence/task_006/nop_stdout.log`).
-3. **Gate 2 (`harbor run -p artifacts/verified/task_006 -a oracle`):** Applies `solution/solution.patch` (`pass_meta_key` in `src/click/decorators.py`) and runs `tests/test_pass_meta_key_guard.py` + 6 full Click regression test modules. All tests pass (`reward = 1.0`, archived in `public/evidence/task_006/oracle_stdout.log`).
+2. **Gate 1 (`harbor run -p artifacts/verified/task_004 -a nop`):** Runs `tests/test_pass_meta_key_guard.py` + Click context/command regression modules against unpatched Click `8.1.7`. Fails on missing `required=True` `RuntimeError` guard (`reward = 0.0`, archived in `public/evidence/task_004/nop_stdout.log`).
+3. **Gate 2 (`harbor run -p artifacts/verified/task_004 -a oracle`):** Applies `solution/solution.patch` (`pass_meta_key` in `src/click/decorators.py`) and runs `tests/test_pass_meta_key_guard.py` + 6 full Click regression test modules. All tests pass (`reward = 1.0`, archived in `public/evidence/task_004/oracle_stdout.log`).
 4. **Gate 3 (`ASTMutator`):** Generates all line-scoped logical mutants on the modified lines of `decorators.py` (`if key not in ctx.meta` -> `if key in ctx.meta`, `if required:` -> `if not required:`, etc.) and executes `pytest` on each mutant (`6 / 6` killed, `100.0%`).
 
 ---
@@ -61,7 +61,7 @@ Evaluated all 15 tasks against `gemini-3.5-flash-lite` via `GEMINI_API_KEY` (zer
 
 - **Curated Scope (`N=15`):** The verified suite consists of 15 AST-targeted behavioral tasks on `pallets/click` `8.1.7`, rather than bulk uncurated multi-repo synthesis.
 - **Line-Scoped Single-File Mutation:** `ASTMutator` mutates AST nodes overlapping lines changed in `solution.patch` within the primary target file; cross-file semantic interactions are not mutated simultaneously.
-- **$\ge 80\%$ Kill Threshold:** Tasks require $\ge 80\%$ mutant kill rate (`166 / 182` = `91.2%` aggregate); surviving mutants (e.g., equivalent or defensive fallback branches) are logged in `mutant_breakdown.json`.
+- **$\ge 80\%$ Kill Threshold:** Tasks require $\ge 80\%$ mutant kill rate (`152 / 164` = `92.7%` aggregate); surviving mutants (e.g., equivalent or defensive fallback branches) are logged in `mutant_breakdown.json`.
 - **Execution Boundary:** Live Harbor Docker runs execute locally via `./run_factory.sh`; the Cloudflare Workers deployment (`./public`) is a strictly static read-only viewer.
 
 ---

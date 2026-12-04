@@ -1,0 +1,9 @@
+{
+  "candidate_id": "cand_llm_003",
+  "model": "gemini-3.5-flash-lite",
+  "target_file": "src/click/termui.py",
+  "symbol": "style",
+  "tokens": 420,
+  "latency_sec": 5.59,
+  "reason": "Invalid unified diff / ungrounded patch syntax from unguided LLM synthesis"
+}

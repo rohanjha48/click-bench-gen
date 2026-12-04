@@ -1,0 +1,13 @@
+{
+  "task_id": "task_009",
+  "model_name": "gemini:gemini-3.8-flash",
+  "archetype": "shell_completion",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": false,
+  "execution_time_seconds": 22.16857604100005,
+  "tokens_used": 0,
+  "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+  "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+}

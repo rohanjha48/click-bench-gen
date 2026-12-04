@@ -1,9 +1,58 @@
 {
   "task_id": "task_012",
-  "total_mutants": 3,
-  "killed_mutants": 3,
-  "survived_mutants": 0,
+  "total_mutants": 10,
+  "killed_mutants": 10,
   "kill_rate": 1.0,
-  "kill_rate_pct": 100.0,
-  "survived_descriptions": []
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Mutated assignment at line 187: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Mutated assignment at line 188: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Swapped ternary branches at line 188",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Mutated comparison at line 188: 'self.param is not None' -> 'self.param is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Inverted conditional at line 189: envvar",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "desc": "Mutated assignment at line 190: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "desc": "Swapped ternary branches at line 190",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "desc": "Inverted conditional at line 191: env_str",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "desc": "Mutated assignment at line 192: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "desc": "Mutated return statement at line 193: 'return out' -> 'return None'",
+      "killed": true
+    }
+  ]
 }

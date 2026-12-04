@@ -1,0 +1,13 @@
+{
+  "task_id": "task_011",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "error_formatting",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 1.299930499999391,
+  "tokens_used": 462,
+  "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 1)",
+  "generated_patch": "diff --git a/src/click/exceptions.py b/src/click/exceptions.py\nindex a5d1e285..9ea57eb8 100644\n--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -155,7 +155,8 @@ class NoSuchOption(BadParameter):\n         msg = [super().format_message()]\n \n         if self.possibilities:\n-            possibilities = sorted(self.possibilities)\n+            # Deduplicate while preserving order, then sort case-insensitively and deterministically\n+            possibilities = sorted(dict.fromkeys(self.possibilities), key=lambda p: (p.lower(), p))\n \n             if len(possibilities) == 1:\n                 msg.append(f\"Did you mean {possibilities[0]}?\")"
+}

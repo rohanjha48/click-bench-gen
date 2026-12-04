@@ -5,9 +5,9 @@
  
          color: t.Optional[bool] = (
 -            False
--            if os.environ.get("NO_COLOR", "") != ""
+-            if utils.os.environ.get("NO_COLOR", "") != ""
 -            else (self.ctx.color if getattr(self, "ctx", None) is not None else None)  # type: ignore[attr-defined]
-+            ((self.ctx.color if getattr(self, 'ctx', None) is not None else None) if os.environ.get('NO_COLOR', '') != '' else False)  # type: ignore[attr-defined]
++            ((self.ctx.color if getattr(self, 'ctx', None) is not None else None) if utils.os.environ.get('NO_COLOR', '') != '' else False)  # type: ignore[attr-defined]
          )
  
          echo(_("Error: {message}").format(message=self.format_message()), file=file, color=color)

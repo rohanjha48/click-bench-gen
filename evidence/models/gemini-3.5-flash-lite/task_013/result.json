@@ -1,0 +1,13 @@
+{
+  "task_id": "task_013",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "lifecycle_hooks",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 2.175887082999907,
+  "tokens_used": 532,
+  "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+  "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3194,6 +3194,11 @@\n         if self.callback is not None and not ctx.resilient_parsing:\n             with ctx.scope(self):\n                 value = self.callback(ctx, self, value)\n+\n+        if ctx.meta.get(\"click.track_callbacks\") and self.callback is not None and not ctx.resilient_parsing:\n+            trace = ctx.meta.setdefault(\"click.callback_trace\", [])\n+            trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n+\n         if self.expose_value:\n             if self.name is not None:\n                 ctx.params[self.name] = value"
+}

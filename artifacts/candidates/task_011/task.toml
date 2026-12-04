@@ -1,17 +1,19 @@
 schema_version = "1.4"
+artifacts = ["/app/src"]
 
 [metadata]
 task_id = "task_011"
-title = "HelpFormatter.write_dl: Narrow Width Multi-Paragraph Wrapping"
+title = "NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting"
 archetype = "error_formatting"
 difficulty = "tier_2_medium"
-seed = 1042
+seed = 42
 repo_url = "https://github.com/pallets/click.git"
 base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
 license = "BSD-3-Clause"
-target_files = ["src/click/formatting.py"]
-target_symbols = ["HelpFormatter"]
-test_file_path = "tests/test_formatting_write_dl_narrow.py"
+target_files = ["src/click/exceptions.py"]
+target_symbols = ["NoSuchOption"]
+ast_anchor = "src/click/exceptions.py:NoSuchOption"
+test_file_path = "tests/test_no_such_option_sorting.py"
 
 [verifier]
 timeout_sec = 900.0

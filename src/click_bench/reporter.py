@@ -194,7 +194,6 @@ class MetricsAggregator:
 
         return {
             "metadata": {
-                "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 "pinned_commit": self.config.pinned_commit,
                 "seed": self.config.seed,
             },
@@ -271,7 +270,7 @@ class BenchmarkReporter:
 
         lines = [
             "# Feature-Task Synthesis & 3-Gate Verification Report",
-            f"*Generated: {metrics['metadata']['generated_at']} | Seed: `{metrics['metadata']['seed']}` | Pinned Commit: `{metrics['metadata']['pinned_commit'][:7]}`*",
+            f"*Seed: `{metrics['metadata']['seed']}` | Pinned Commit: `{metrics['metadata']['pinned_commit'][:7]}`*",
             "",
             "## 1. Verification Yield Funnel",
             "",
@@ -742,7 +741,7 @@ class BenchmarkReporter:
             <div class="eyebrow">pallets/click Benchmark Report</div>
             <h1>Feature Task Synthesis &amp; 3-Gate Verification</h1>
             <div class="meta-strip">
-                <span>Date: {metrics['metadata']['generated_at'][:19]}Z</span>
+                <span>Deterministic Build (Seed {metrics['metadata']['seed']})</span>
                 <span>Seed: {metrics['metadata']['seed']}</span>
                 <span>Commit: {metrics['metadata']['pinned_commit'][:8]}</span>
             </div>

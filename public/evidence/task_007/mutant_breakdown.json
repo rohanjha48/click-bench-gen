@@ -2,11 +2,67 @@
   "task_id": "task_007",
   "total_mutants": 12,
   "killed_mutants": 10,
-  "survived_mutants": 2,
   "kill_rate": 0.8333,
-  "kill_rate_pct": 83.3,
-  "survived_descriptions": [
-    "Flipped boolean constant at line 281: False -> True",
-    "Mutated boolean op at line 283: 'opt.startswith(incomplete) and opt not in seen' -> 'opt.startswith(incomplete) or opt not in seen'"
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Mutated assignment at line 275: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Inverted conditional at line 276: not incomplete.startswith('--')",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Mutated return statement at line 277: 'return [item for item in items if item.type != 'hidden']' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Mutated comparison at line 277: 'item.type != 'hidden'' -> 'item.type == 'hidden''",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Inverted conditional at line 278: hasattr(ctx.command, 'get_params')",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "desc": "Mutated assignment at line 279: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "desc": "Inverted conditional at line 281: getattr(p, 'hidden', False)",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "desc": "Flipped boolean constant at line 281: False -> True",
+      "killed": false
+    },
+    {
+      "id": "mutant_09",
+      "desc": "Inverted conditional at line 283: opt.startswith(incomplete) and opt not in seen",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "desc": "Mutated boolean op at line 283: 'opt.startswith(incomplete) and opt not in seen' -> 'opt.startswith(incomplete) or opt not in seen'",
+      "killed": false
+    },
+    {
+      "id": "mutant_11",
+      "desc": "Mutated comparison at line 283: 'opt not in seen' -> 'opt in seen'",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "desc": "Mutated return statement at line 286: 'return items' -> 'return None'",
+      "killed": true
+    }
   ]
 }

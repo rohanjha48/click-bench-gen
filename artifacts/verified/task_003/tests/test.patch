@@ -1,26 +1,36 @@
---- a/tests/test_tuple_element_context.py
-+++ b/tests/test_tuple_element_context.py
-@@ -0,0 +1,23 @@
+--- a/tests/test_choice_prefix_match.py
++++ b/tests/test_choice_prefix_match.py
+@@ -0,0 +1,33 @@
 +import pytest
 +import click
++from click.testing import CliRunner
 +
 +
-+def test_tuple_arity_and_element_context():
-+    tup = click.Tuple([click.STRING, click.INT, click.FLOAT])
-+    assert tup.convert(["ok", "42", "3.5"], None, None) == ("ok", 42, 3.5)
++def test_choice_prefix_collision():
++    runner = CliRunner()
 +
-+    with pytest.raises(click.BadParameter) as exc_str:
-+        tup.convert("abc", None, None)
-+    assert "sized sequence" in exc_str.value.format_message()
++    @click.command()
++    @click.option("--mode", type=click.Choice(["deploy", "describe", "status"], case_sensitive=False, prefix_match=True))
++    def cli(mode):
++        click.echo(f"mode={mode}")
 +
-+    with pytest.raises(click.BadParameter) as exc_arity:
-+        tup.convert(["only_one"], None, None)
-+    assert "3 values are required" in exc_arity.value.format_message()
++    assert runner.invoke(cli, ["--mode", "s"]).output.strip() == "mode=status"
++    assert runner.invoke(cli, ["--mode", "ST"]).output.strip() == "mode=status"
 +
-+    ctx = click.Context(click.Command("run"), info_name="run")
-+    param = click.Option(["--pair"], type=tup)
-+    with pytest.raises(click.BadParameter) as exc_elem:
-+        tup.convert(["ok", "not_int", "1.0"], param, ctx)
-+    assert "Element 2:" in exc_elem.value.format_message()
-+    assert exc_elem.value.param is param
-+    assert exc_elem.value.ctx is ctx
++    amb = runner.invoke(cli, ["--mode", "de"])
++    assert amb.exit_code != 0 and "Ambiguous prefix" in amb.output
++
++    assert runner.invoke(cli, ["--mode", ""]).exit_code != 0
++    assert runner.invoke(cli, ["--mode", "xyz"]).exit_code != 0
++
++    c_pre = click.Choice(["deploy", "describe", "status"], prefix_match=True)
++    assert c_pre.convert("deploy", None, None) == "deploy"
++    assert c_pre.convert("st", None, None) == "status"
++
++    c_def = click.Choice(["Alpha", "Beta"])
++    assert c_def.to_info_dict()["prefix_match"] is False
++    assert c_def.to_info_dict()["case_sensitive"] is True
++    with pytest.raises(click.BadParameter):
++        c_def.convert("Al", None, None)
++    with pytest.raises(click.BadParameter):
++        c_def.convert("alpha", None, None)

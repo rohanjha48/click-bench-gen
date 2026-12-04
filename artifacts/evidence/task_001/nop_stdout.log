@@ -1,22 +1,16 @@
-  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:08 0:00:00
-adhoc • nop
-┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
-┃ Trials ┃ Exceptions ┃  Mean ┃
-┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
-│      1 │          0 │ 0.000 │
-└────────┴────────────┴───────┘
+patching file tests/test_duration_param_type.py
+F....................................................................... [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 86%]
+..................................                                       [100%]
+=================================== FAILURES ===================================
+__________________ test_duration_param_type_units_and_errors ___________________
 
-┏━━━━━━━━┳━━━━━━━┓
-┃ Reward ┃ Count ┃
-┡━━━━━━━━╇━━━━━━━┩
-│ 0.0    │     1 │
-└────────┴───────┘
+    def test_duration_param_type_units_and_errors():
+>       from click.types import DurationParamType
+E       ImportError: cannot import name 'DurationParamType' from 'click.types' (/app/src/click/types.py)
 
-Job Info
-Total runtime: 8s
-Results written to 
-artifacts/harbor_runs/task_001/nop/2026-12-04__05-16-08/result.json
-Inspect results by running `harbor view artifacts/harbor_runs/task_001/nop`
-Share results by running `harbor upload 
-artifacts/harbor_runs/task_001/nop/2026-12-04__05-16-08`
-
+tests/test_duration_param_type.py:6: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_duration_param_type.py::test_duration_param_type_units_and_errors
+1 failed, 249 passed in 0.14s

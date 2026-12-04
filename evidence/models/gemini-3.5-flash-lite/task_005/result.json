@@ -1,0 +1,13 @@
+{
+  "task_id": "task_005",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "context_passing",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 5.367948125000112,
+  "tokens_used": 592,
+  "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+  "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1114,14 +1114,29 @@\n         return rv\n \n     def lookup_default(self, name: str, call: bool = True) -> t.Any:\n-        if self.default_map is not None:\n-            try:\n-                rv = self.default_map[name]\n-            except KeyError:\n-                pass\n-            else:\n-                return rv() if call and callable(rv) else rv\n-        return None\n+        ctx: t.Optional[Context] = self\n+        while ctx is not None:\n+            if ctx.default_map is not None:\n+                try:\n+                    rv = ctx.default_map[name]\n+                except KeyError:\n+                    pass\n+                else:\n+                    return rv() if call and callable(rv) else rv\n+            ctx = ctx.parent\n+        return None\n \n     def find_root(self) -> Context:\n         ctx = self"
+}

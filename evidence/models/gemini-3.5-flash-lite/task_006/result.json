@@ -1,0 +1,13 @@
+{
+  "task_id": "task_006",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "context_passing",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 12.205544166999971,
+  "tokens_used": 797,
+  "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+  "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -345,15 +345,35 @@\n         self._exit_stack.close()\n \n     def with_resource(\n-        self, context_manager: t.ContextManager[T]\n-    ) -> T:\n-        \"\"\"Register a context manager to be automatically cleaned up when\n-        the context is popped.\n+        self,\n+        context_manager: t.ContextManager[T],\n+        *,\n+        on_exit: t.Optional[t.Callable[[], t.Any]] = None,\n+    ) -> T:\n+        \"\"\"Register a context manager to be automatically cleaned up when\n+        the context is popped. Optionally, an ``on_exit`` callback can be\n+        provided which will be executed after the context manager exits.\n \n         .. versionadded:: 8.2\n         \"\"\"\n+        if not (\n+            hasattr(context_manager, \"__enter__\")\n+            and hasattr(context_manager, \"__exit__\")\n+        ):\n+            raise TypeError(\n+                f\"Object {context_manager!r} does not implement the context manager protocol (__enter__ and __exit__).\"\n+            )\n+\n+        if on_exit is not None:\n+            if not callable(on_exit):\n+                raise TypeError(f\"on_exit callback {on_exit!r} is not callable.\")\n+            # Register on_exit first (so it executes after the context manager exits, LIFO)\n+            self._exit_stack.callback(on_exit)\n+\n         # Enter the context manager through our exit stack so its __exit__\n         # is called when the context stack unwinds.\n+        # Since on_exit was pushed first, the exit stack will pop on_exit last,\n+        # making context_manager.__exit__ execute first and on_exit() second.\n         return self._exit_stack.enter_context(context_manager)\n \n     @property"
+}

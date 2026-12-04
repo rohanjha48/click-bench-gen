@@ -10,20 +10,20 @@ from click_bench.config import BehavioralArchetype, DifficultyTier
 
 
 VARIATION_MATRIX: List[Dict[str, str]] = [
-    {"task_id": "task_001", "archetype": "custom_param_type", "difficulty": "tier_1_easy", "file": "src/click/types.py", "symbol": "IntRange._clamp", "failure_mode": "Open-ended range clamping & step-aligned boundary rejection"},
-    {"task_id": "task_002", "archetype": "custom_param_type", "difficulty": "tier_2_medium", "file": "src/click/types.py", "symbol": "Choice.convert", "failure_mode": "Case-insensitive normalization & ambiguous prefix collision"},
-    {"task_id": "task_003", "archetype": "custom_param_type", "difficulty": "tier_3_hard", "file": "src/click/types.py", "symbol": "Tuple.convert", "failure_mode": "Composite arity mismatch & per-element BadParameter index"},
-    {"task_id": "task_004", "archetype": "context_passing", "difficulty": "tier_1_easy", "file": "src/click/core.py", "symbol": "Context.find_object", "failure_mode": "Nested subcommand parent-scope lookup & resilient_parsing isolation"},
+    {"task_id": "task_001", "archetype": "custom_param_type", "difficulty": "tier_1_easy", "file": "src/click/types.py", "symbol": "DurationParamType", "failure_mode": "Unit-suffixed duration parsing & negative/empty input rejection"},
+    {"task_id": "task_002", "archetype": "custom_param_type", "difficulty": "tier_2_medium", "file": "src/click/types.py", "symbol": "KeyValueParamType", "failure_mode": "Separator splitting, empty-key rejection & whitespace stripping"},
+    {"task_id": "task_003", "archetype": "custom_param_type", "difficulty": "tier_3_hard", "file": "src/click/types.py", "symbol": "Choice.convert", "failure_mode": "Case-insensitive normalization & ambiguous prefix collision"},
+    {"task_id": "task_004", "archetype": "context_passing", "difficulty": "tier_1_easy", "file": "src/click/decorators.py", "symbol": "pass_meta_key", "failure_mode": "FC-typed ctx.meta injection & missing-key RuntimeError guard"},
     {"task_id": "task_005", "archetype": "context_passing", "difficulty": "tier_2_medium", "file": "src/click/core.py", "symbol": "Context.lookup_default", "failure_mode": "default_map hierarchical precedence across nested Group levels"},
-    {"task_id": "task_006", "archetype": "context_passing", "difficulty": "tier_3_hard", "file": "src/click/decorators.py", "symbol": "pass_meta_key", "failure_mode": "FC-typed ctx.meta injection & missing-key RuntimeError guard"},
+    {"task_id": "task_006", "archetype": "context_passing", "difficulty": "tier_3_hard", "file": "src/click/core.py", "symbol": "Context.with_resource", "failure_mode": "Context-manager protocol guard & LIFO on_exit teardown hook"},
     {"task_id": "task_007", "archetype": "shell_completion", "difficulty": "tier_1_easy", "file": "src/click/shell_completion.py", "symbol": "ShellComplete.get_completions", "failure_mode": "Excluding hidden=True options unless -- prefix is explicitly typed"},
     {"task_id": "task_008", "archetype": "shell_completion", "difficulty": "tier_2_medium", "file": "src/click/shell_completion.py", "symbol": "BashComplete.format_completion", "failure_mode": "Quoting/escaping whitespace and colons in CompletionItem.value"},
-    {"task_id": "task_009", "archetype": "shell_completion", "difficulty": "tier_3_hard", "file": "src/click/core.py", "symbol": "Parameter.shell_complete", "failure_mode": "Forwarding parsed sibling ctx.params into completion callbacks"},
+    {"task_id": "task_009", "archetype": "shell_completion", "difficulty": "tier_3_hard", "file": "src/click/shell_completion.py", "symbol": "ShellComplete._resolve_incomplete", "failure_mode": "Respecting -- end-of-options marker when splitting --opt=val"},
     {"task_id": "task_010", "archetype": "error_formatting", "difficulty": "tier_1_easy", "file": "src/click/exceptions.py", "symbol": "ClickException.show", "failure_mode": "Suppressing ANSI styling when ctx.color is False or NO_COLOR set"},
-    {"task_id": "task_011", "archetype": "error_formatting", "difficulty": "tier_2_medium", "file": "src/click/formatting.py", "symbol": "HelpFormatter.write_dl", "failure_mode": "Multi-paragraph definition wrapping under narrow max_width"},
-    {"task_id": "task_012", "archetype": "error_formatting", "difficulty": "tier_3_hard", "file": "src/click/exceptions.py", "symbol": "NoSuchOption.format_message", "failure_mode": "Deterministic case-insensitive sorting & dedupe of possibilities"},
-    {"task_id": "task_013", "archetype": "lifecycle_hooks", "difficulty": "tier_1_easy", "file": "src/click/core.py", "symbol": "Parameter.handle_parse_result", "failure_mode": "Eager vs non-eager callback order when expose_value=False"},
-    {"task_id": "task_014", "archetype": "lifecycle_hooks", "difficulty": "tier_2_medium", "file": "src/click/parser.py", "symbol": "_OptionParser._match_long_opt", "failure_mode": "Secondary --no-<flag> prefix collision & ambiguous match error"},
+    {"task_id": "task_011", "archetype": "error_formatting", "difficulty": "tier_2_medium", "file": "src/click/exceptions.py", "symbol": "NoSuchOption.format_message", "failure_mode": "Deterministic case-insensitive sorting & dedupe of possibilities"},
+    {"task_id": "task_012", "archetype": "error_formatting", "difficulty": "tier_3_hard", "file": "src/click/exceptions.py", "symbol": "MissingParameter.format_message", "failure_mode": "Appending envvar fallback hints when param.envvar is configured"},
+    {"task_id": "task_013", "archetype": "lifecycle_hooks", "difficulty": "tier_1_easy", "file": "src/click/core.py", "symbol": "Option.handle_parse_result", "failure_mode": "Eager vs non-eager callback order when expose_value=False"},
+    {"task_id": "task_014", "archetype": "lifecycle_hooks", "difficulty": "tier_2_medium", "file": "src/click/core.py", "symbol": "Context.call_on_close", "failure_mode": "Callable validation & *args/**kwargs forwarding on context close"},
     {"task_id": "task_015", "archetype": "lifecycle_hooks", "difficulty": "tier_3_hard", "file": "src/click/core.py", "symbol": "Group.invoke", "failure_mode": "result_callback invocation with chain=True vs single subcommand"},
 ]
 
@@ -64,96 +64,158 @@ def synthesize_upgraded_task(
         types_src = (target_repo / "src" / "click" / "types.py").read_text(encoding="utf-8")
 
         if difficulty == DifficultyTier.TIER_1_EASY:
-            title = "IntRange._clamp: Open-Ended Boundary Clamping & Step Alignment"
-            spec = """# Task: Open-Ended Range Clamping & Step Alignment in `click.IntRange`
+            title = "DurationParamType: Human-Readable Duration Parsing"
+            spec = """# Task: Implement `DurationParamType` in `click.types`
 
-Extend `click.IntRange` (`src/click/types.py`) with an optional `step: int = 1` parameter and strict boundary clamping.
+Add `DurationParamType(ParamType)` to `src/click/types.py` (with `name = "duration"`).
 
 ## Behavioral Contract
-- Passing `step <= 0` must raise `ValueError`.
-- When `clamp=True` and `min_open=True` or `max_open=True`, `_clamp` must shift the clamped value inward by `dir * step` (e.g., `bound + 1` when `step=1` and `dir=1`, `bound - 1` when `dir=-1`) so open bounds are never returned as clamped values.
-- If `min is not None` and `max is not None` and clamping across an open bound would cross the opposite bound (making `clamped > max` or `clamped < min`), fail with `BadParameter`.
-- When `step > 1` and `min is not None`, values where `(rv - min) % step != 0` must fail with `BadParameter`.
-- Include `"step"` in `IntRange.to_info_dict()`.
+- Accept numeric `int`/`float` inputs directly (must be `>= 0`, returned as `float`).
+- Parse string durations with optional whitespace and suffix units: `ms` (0.001s), `s` (1s), `m` (60s), `h` (3600s), `d` (86400s), or bare numeric strings (interpreted as seconds), returning `float` seconds.
+- Reject empty strings, negative durations, and unknown units via `self.fail(..., param, ctx)` (`BadParameter`).
 """
             mod = _replace_once(
                 types_src,
-                "    name = \"integer range\"\n\n"
-                "    def _clamp(  # type: ignore\n"
-                "        self, bound: int, dir: \"te.Literal[1, -1]\", open: bool\n"
-                "    ) -> int:\n"
-                "        if not open:\n"
-                "            return bound\n\n"
-                "        return bound + dir",
-                "    name = \"integer range\"\n\n"
-                "    def __init__(\n"
-                "        self,\n"
-                "        min: t.Optional[int] = None,\n"
-                "        max: t.Optional[int] = None,\n"
-                "        min_open: bool = False,\n"
-                "        max_open: bool = False,\n"
-                "        clamp: bool = False,\n"
-                "        step: int = 1,\n"
-                "    ) -> None:\n"
-                "        if step <= 0:\n"
-                '            raise ValueError("step must be a positive integer.")\n'
-                "        super().__init__(min=min, max=max, min_open=min_open, max_open=max_open, clamp=clamp)\n"
-                "        self.step = step\n\n"
-                "    def to_info_dict(self) -> t.Dict[str, t.Any]:\n"
-                "        info_dict = super().to_info_dict()\n"
-                '        info_dict["step"] = self.step\n'
-                "        return info_dict\n\n"
-                "    def convert(\n"
+                "UUID = UUIDParameterType()",
+                'UUID = UUIDParameterType()\n\n\n'
+                'class DurationParamType(ParamType):\n'
+                '    """Convert human-readable duration strings (e.g. ``500ms``, ``30s``, ``5m``) into seconds."""\n\n'
+                '    name = "duration"\n'
+                '    _UNITS = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0, "d": 86400.0}\n\n'
+                '    def convert(\n'
                 '        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]\n'
-                "    ) -> t.Any:\n"
-                "        rv = super().convert(value, param, ctx)\n"
-                "        if self.min is not None and self.max is not None and (rv < self.min or rv > self.max):\n"
-                '            self.fail(f"{rv} is outside clamped bounds.", param, ctx)\n'
-                "        if self.step > 1 and self.min is not None:\n"
-                "            if (rv - self.min) % self.step != 0:\n"
-                '                self.fail(f"{rv} is not aligned to step {self.step} from {self.min}.", param, ctx)\n'
-                "        return rv\n\n"
-                "    def _clamp(  # type: ignore\n"
-                "        self, bound: int, dir: \"te.Literal[1, -1]\", open: bool\n"
-                "    ) -> int:\n"
-                "        if not open:\n"
-                "            return bound\n"
-                "        step_val = getattr(self, \"step\", 1)\n"
-                "        return bound + (dir * step_val)",
+                '    ) -> float:\n'
+                '        if isinstance(value, bool):\n'
+                '            self.fail(f"{value!r} is not a valid duration.", param, ctx)\n'
+                '        if isinstance(value, (int, float)):\n'
+                '            if value < 0:\n'
+                '                self.fail(f"Duration {value!r} must be non-negative.", param, ctx)\n'
+                '            return float(value)\n'
+                '        if not isinstance(value, str) or not value.strip():\n'
+                '            self.fail(f"{value!r} is not a valid duration.", param, ctx)\n'
+                '        raw = value.strip().lower()\n'
+                '        for unit in ("ms", "s", "m", "h", "d"):\n'
+                '            if raw.endswith(unit):\n'
+                '                num_part = raw[: -len(unit)].strip()\n'
+                '                if not num_part:\n'
+                '                    self.fail(f"{value!r} is missing a numeric magnitude.", param, ctx)\n'
+                '                try:\n'
+                '                    num = float(num_part)\n'
+                '                except ValueError:\n'
+                '                    self.fail(f"{value!r} is not a valid duration.", param, ctx)\n'
+                '                if num < 0:\n'
+                '                    self.fail(f"Duration {value!r} must be non-negative.", param, ctx)\n'
+                '                return num * self._UNITS[unit]\n'
+                '        try:\n'
+                '            num = float(raw)\n'
+                '        except ValueError:\n'
+                '            self.fail(f"{value!r} has an unsupported duration unit.", param, ctx)\n'
+                '        if num < 0:\n'
+                '            self.fail(f"Duration {value!r} must be non-negative.", param, ctx)\n'
+                '        return num',
             )
-            test_file = "tests/test_intrange_clamp_step.py"
+            test_file = "tests/test_duration_param_type.py"
             test_content = '''import pytest
 import click
 
 
-def test_intrange_open_clamp_and_step():
-    with pytest.raises(ValueError):
-        click.IntRange(min=0, max=10, step=0)
-    with pytest.raises(ValueError):
-        click.IntRange(min=0, max=10, step=-1)
+def test_duration_param_type_units_and_errors():
+    from click.types import DurationParamType
 
-    r_open = click.IntRange(min=0, max=10, min_open=True, max_open=True, clamp=True, step=2)
-    assert r_open.convert("0", None, None) == 2
-    assert r_open.convert("10", None, None) == 8
-    assert r_open.convert("4", None, None) == 4
-    assert r_open.to_info_dict()["step"] == 2
+    dt = DurationParamType()
+    assert dt.name == "duration"
+    assert dt.convert("500ms", None, None) == pytest.approx(0.5)
+    assert dt.convert("30s", None, None) == pytest.approx(30.0)
+    assert dt.convert("2m", None, None) == pytest.approx(120.0)
+    assert dt.convert("1.5h", None, None) == pytest.approx(5400.0)
+    assert dt.convert("1d", None, None) == pytest.approx(86400.0)
+    assert dt.convert("15", None, None) == pytest.approx(15.0)
+    assert dt.convert(0, None, None) == pytest.approx(0.0)
+    assert dt.convert("0s", None, None) == pytest.approx(0.0)
+    assert dt.convert(42, None, None) == pytest.approx(42.0)
 
-    with pytest.raises(click.BadParameter):
-        r_open.convert("5", None, None)
-
-    r_closed = click.IntRange(min=0, max=10, clamp=True)
-    assert r_closed.convert("-5", None, None) == 0
-    assert r_closed.convert("99", None, None) == 10
-
-    r_impossible = click.IntRange(min=5, max=6, min_open=True, clamp=True, step=2)
-    with pytest.raises(click.BadParameter):
-        r_impossible.convert("1", None, None)
+    for bad in ("", "   ", "-5s", -1, "10w", "abc", "ms", True):
+        with pytest.raises(click.BadParameter):
+            dt.convert(bad, None, None)
 '''
-            return title, spec, ["src/click/types.py"], ["IntRange"], _diff(types_src, mod, "src/click/types.py"), _new_file_diff(test_file, test_content), test_file
+            return title, spec, ["src/click/types.py"], ["DurationParamType"], _diff(types_src, mod, "src/click/types.py"), _new_file_diff(test_file, test_content), test_file
 
         if difficulty == DifficultyTier.TIER_2_MEDIUM:
-            title = "Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision"
-            spec = """# Task: Unambiguous Prefix Matching in `click.Choice.convert`
+            title = "KeyValueParamType: Structured Key-Value Pair Parsing"
+            spec = """# Task: Implement `KeyValueParamType` in `click.types`
+
+Add `KeyValueParamType(ParamType)` to `src/click/types.py` (with `name = "key_value"`).
+
+## Behavioral Contract
+- Accept `sep: str = "="` and `allow_empty_value: bool = False` in `__init__`.
+- Pass through an existing 2-tuple `(str, str)` when the key is non-empty (and value is non-empty unless `allow_empty_value=True`).
+- Split string inputs on the first occurrence of `self.sep`, stripping whitespace from the key.
+- Fail with `BadParameter` if `self.sep` is missing, the key is empty, or the value is empty when `allow_empty_value=False`.
+- Expose `"sep"` and `"allow_empty_value"` in `to_info_dict()`.
+"""
+            mod = _replace_once(
+                types_src,
+                "UUID = UUIDParameterType()",
+                'UUID = UUIDParameterType()\n\n\n'
+                'class KeyValueParamType(ParamType):\n'
+                '    """Convert ``key=value`` strings into ``(key, value)`` tuples."""\n\n'
+                '    name = "key_value"\n\n'
+                '    def __init__(self, sep: str = "=", allow_empty_value: bool = False) -> None:\n'
+                '        if not sep:\n'
+                '            raise ValueError("sep must be a non-empty string.")\n'
+                '        self.sep = sep\n'
+                '        self.allow_empty_value = allow_empty_value\n\n'
+                '    def to_info_dict(self) -> t.Dict[str, t.Any]:\n'
+                '        info_dict = super().to_info_dict()\n'
+                '        info_dict["sep"] = self.sep\n'
+                '        info_dict["allow_empty_value"] = self.allow_empty_value\n'
+                '        return info_dict\n\n'
+                '    def convert(\n'
+                '        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]\n'
+                '    ) -> t.Tuple[str, str]:\n'
+                '        if isinstance(value, tuple) and len(value) == 2:\n'
+                '            k, v = str(value[0]).strip(), str(value[1])\n'
+                '            if not k or (not v and not self.allow_empty_value):\n'
+                '                self.fail(f"{value!r} is not a valid key{self.sep}value pair.", param, ctx)\n'
+                '            return (k, v)\n'
+                '        if not isinstance(value, str) or self.sep not in value:\n'
+                '            self.fail(f"{value!r} must contain separator {self.sep!r}.", param, ctx)\n'
+                '        key, _, val = value.partition(self.sep)\n'
+                '        key = key.strip()\n'
+                '        if not key:\n'
+                '            self.fail(f"Key cannot be empty in {value!r}.", param, ctx)\n'
+                '        if not val and not self.allow_empty_value:\n'
+                '            self.fail(f"Value cannot be empty in {value!r}.", param, ctx)\n'
+                '        return (key, val)',
+            )
+            test_file = "tests/test_key_value_param_type.py"
+            test_content = '''import pytest
+import click
+
+
+def test_key_value_param_type_parsing_and_validation():
+    from click.types import KeyValueParamType
+
+    kv = KeyValueParamType()
+    assert kv.name == "key_value"
+    assert kv.convert("env=prod", None, None) == ("env", "prod")
+    assert kv.convert(" url = https://x.test?a=1 ", None, None) == ("url", " https://x.test?a=1 ")
+    assert kv.convert(("host", "localhost"), None, None) == ("host", "localhost")
+    assert kv.to_info_dict()["sep"] == "="
+    assert kv.to_info_dict()["allow_empty_value"] is False
+
+    for bad in ("no_sep", "=val", "   =val", "key=", ("", "v"), ("k", "")):
+        with pytest.raises(click.BadParameter):
+            kv.convert(bad, None, None)
+
+    kv_colon = KeyValueParamType(sep=":", allow_empty_value=True)
+    assert kv_colon.convert("flag:", None, None) == ("flag", "")
+    assert kv_colon.convert("k:a:b", None, None) == ("k", "a:b")
+'''
+            return title, spec, ["src/click/types.py"], ["KeyValueParamType"], _diff(types_src, mod, "src/click/types.py"), _new_file_diff(test_file, test_content), test_file
+
+        title = "Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision"
+        spec = """# Task: Unambiguous Prefix Matching in `click.Choice.convert`
 
 Extend `click.Choice` (`src/click/types.py`) with an optional `prefix_match: bool = False` parameter.
 
@@ -166,48 +228,48 @@ Extend `click.Choice` (`src/click/types.py`) with an optional `prefix_match: boo
   - Empty inputs or inputs matching zero choices fail with `BadParameter`.
 - Expose `prefix_match` in `Choice.to_info_dict()`.
 """
-            mod = _replace_once(
-                types_src,
-                "    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:\n"
-                "        self.choices = choices\n"
-                "        self.case_sensitive = case_sensitive",
-                "    def __init__(\n"
-                "        self,\n"
-                "        choices: t.Sequence[str],\n"
-                "        case_sensitive: bool = True,\n"
-                "        prefix_match: bool = False,\n"
-                "    ) -> None:\n"
-                "        self.choices = choices\n"
-                "        self.case_sensitive = case_sensitive\n"
-                "        self.prefix_match = prefix_match",
-            )
-            mod = _replace_once(
-                mod,
-                '        info_dict["case_sensitive"] = self.case_sensitive\n        return info_dict',
-                '        info_dict["case_sensitive"] = self.case_sensitive\n'
-                '        info_dict["prefix_match"] = self.prefix_match\n'
-                "        return info_dict",
-            )
-            mod = _replace_once(
-                mod,
-                "        if normed_value in normed_choices:\n"
-                "            return normed_choices[normed_value]",
-                "        if normed_value in normed_choices:\n"
-                "            return normed_choices[normed_value]\n\n"
-                "        if self.prefix_match and isinstance(normed_value, str) and normed_value:\n"
-                "            matches = [\n"
-                "                original\n"
-                "                for key, original in normed_choices.items()\n"
-                "                if isinstance(key, str) and key.startswith(normed_value)\n"
-                "            ]\n"
-                "            if len(matches) == 1:\n"
-                "                return matches[0]\n"
-                "            if matches:\n"
-                "                ambiguous = ', '.join(map(repr, matches))\n"
-                '                self.fail(f"Ambiguous prefix {value!r}; matches {ambiguous}.", param, ctx)',
-            )
-            test_file = "tests/test_choice_prefix_match.py"
-            test_content = '''import pytest
+        mod = _replace_once(
+            types_src,
+            "    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:\n"
+            "        self.choices = choices\n"
+            "        self.case_sensitive = case_sensitive",
+            "    def __init__(\n"
+            "        self,\n"
+            "        choices: t.Sequence[str],\n"
+            "        case_sensitive: bool = True,\n"
+            "        prefix_match: bool = False,\n"
+            "    ) -> None:\n"
+            "        self.choices = choices\n"
+            "        self.case_sensitive = case_sensitive\n"
+            "        self.prefix_match = prefix_match",
+        )
+        mod = _replace_once(
+            mod,
+            '        info_dict["case_sensitive"] = self.case_sensitive\n        return info_dict',
+            '        info_dict["case_sensitive"] = self.case_sensitive\n'
+            '        info_dict["prefix_match"] = self.prefix_match\n'
+            "        return info_dict",
+        )
+        mod = _replace_once(
+            mod,
+            "        if normed_value in normed_choices:\n"
+            "            return normed_choices[normed_value]",
+            "        if normed_value in normed_choices:\n"
+            "            return normed_choices[normed_value]\n\n"
+            "        if self.prefix_match and isinstance(normed_value, str) and normed_value:\n"
+            "            matches = [\n"
+            "                original\n"
+            "                for key, original in normed_choices.items()\n"
+            "                if isinstance(key, str) and key.startswith(normed_value)\n"
+            "            ]\n"
+            "            if len(matches) == 1:\n"
+            "                return matches[0]\n"
+            "            if matches:\n"
+            "                ambiguous = ', '.join(map(repr, matches))\n"
+            '                self.fail(f"Ambiguous prefix {value!r}; matches {ambiguous}.", param, ctx)',
+        )
+        test_file = "tests/test_choice_prefix_match.py"
+        test_content = '''import pytest
 import click
 from click.testing import CliRunner
 
@@ -241,161 +303,88 @@ def test_choice_prefix_collision():
     with pytest.raises(click.BadParameter):
         c_def.convert("alpha", None, None)
 '''
-            return title, spec, ["src/click/types.py"], ["Choice"], _diff(types_src, mod, "src/click/types.py"), _new_file_diff(test_file, test_content), test_file
-
-        title = "Tuple.convert: Composite Arity Mismatch & Per-Element BadParameter Context"
-        spec = """# Task: Per-Element `BadParameter` Context Propagation in `click.Tuple.convert`
-
-Enhance `click.Tuple.convert` (`src/click/types.py`) to validate iterable inputs safely and attach 1-based element position context on element conversion failures.
-
-## Behavioral Contract
-- If `value` is not an iterable (or is a bare `str`/`bytes` when `len(self.types) != 1`), fail with `BadParameter`.
-- When `len(value) != len(self.types)`, preserve the standard arity mismatch `BadParameter`.
-- Convert each `(ty, item)` element in order. If an element raises `BadParameter`, re-raise a `BadParameter` whose message includes the 1-based element index (e.g., `"Element 2: ..."`) and preserves `param` and `ctx`.
-"""
-        mod = _replace_once(
-            types_src,
-            "    def convert(\n"
-            '        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]\n'
-            "    ) -> t.Any:\n"
-            "        len_type = len(self.types)\n"
-            "        len_value = len(value)\n\n"
-            "        if len_value != len_type:\n"
-            "            self.fail(\n"
-            "                ngettext(\n"
-            '                    "{len_type} values are required, but {len_value} was given.",\n'
-            '                    "{len_type} values are required, but {len_value} were given.",\n'
-            "                    len_value,\n"
-            "                ).format(len_type=len_type, len_value=len_value),\n"
-            "                param=param,\n"
-            "                ctx=ctx,\n"
-            "            )\n\n"
-            "        return tuple(ty(x, param, ctx) for ty, x in zip(self.types, value))",
-            "    def convert(\n"
-            '        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]\n'
-            "    ) -> t.Any:\n"
-            "        if isinstance(value, (str, bytes)) or not hasattr(value, \"__len__\"):\n"
-            '            self.fail("Value must be a sized sequence for Tuple.", param=param, ctx=ctx)\n'
-            "        len_type = len(self.types)\n"
-            "        len_value = len(value)\n\n"
-            "        if len_value != len_type:\n"
-            "            self.fail(\n"
-            "                ngettext(\n"
-            '                    "{len_type} values are required, but {len_value} was given.",\n'
-            '                    "{len_type} values are required, but {len_value} were given.",\n'
-            "                    len_value,\n"
-            "                ).format(len_type=len_type, len_value=len_value),\n"
-            "                param=param,\n"
-            "                ctx=ctx,\n"
-            "            )\n\n"
-            "        out = []\n"
-            "        for idx, (ty, x) in enumerate(zip(self.types, value), 1):\n"
-            "            try:\n"
-            "                out.append(ty(x, param, ctx))\n"
-            "            except BadParameter as exc:\n"
-            '                raise BadParameter(f"Element {idx}: {exc.format_message()}", ctx=ctx, param=param) from exc\n'
-            "        return tuple(out)",
-        )
-        test_file = "tests/test_tuple_element_context.py"
-        test_content = '''import pytest
-import click
-
-
-def test_tuple_arity_and_element_context():
-    tup = click.Tuple([click.STRING, click.INT, click.FLOAT])
-    assert tup.convert(["ok", "42", "3.5"], None, None) == ("ok", 42, 3.5)
-
-    with pytest.raises(click.BadParameter) as exc_str:
-        tup.convert("abc", None, None)
-    assert "sized sequence" in exc_str.value.format_message()
-
-    with pytest.raises(click.BadParameter) as exc_arity:
-        tup.convert(["only_one"], None, None)
-    assert "3 values are required" in exc_arity.value.format_message()
-
-    ctx = click.Context(click.Command("run"), info_name="run")
-    param = click.Option(["--pair"], type=tup)
-    with pytest.raises(click.BadParameter) as exc_elem:
-        tup.convert(["ok", "not_int", "1.0"], param, ctx)
-    assert "Element 2:" in exc_elem.value.format_message()
-    assert exc_elem.value.param is param
-    assert exc_elem.value.ctx is ctx
-'''
-        return title, spec, ["src/click/types.py"], ["Tuple"], _diff(types_src, mod, "src/click/types.py"), _new_file_diff(test_file, test_content), test_file
+        return title, spec, ["src/click/types.py"], ["Choice"], _diff(types_src, mod, "src/click/types.py"), _new_file_diff(test_file, test_content), test_file
 
     # ==================================================================
     # 2. CONTEXT_PASSING (core.py: find_object, lookup_default; decorators.py: pass_meta_key)
     # ==================================================================
     if archetype == BehavioralArchetype.CONTEXT_PASSING:
         if difficulty == DifficultyTier.TIER_1_EASY:
-            core_src = (target_repo / "src" / "click" / "core.py").read_text(encoding="utf-8")
-            title = "Context.find_object: Nested Parent-Scope Lookup & Resilient Parsing Isolation"
-            spec = """# Task: Parent-Scope Depth & `resilient_parsing` Isolation in `Context.find_object`
+            dec_src = (target_repo / "src" / "click" / "decorators.py").read_text(encoding="utf-8")
+            title = "pass_meta_key: FC-Typed ctx.meta Injection & Missing-Key RuntimeError Guard"
+            spec = """# Task: Default & Missing-Key Guard in `click.decorators.pass_meta_key`
 
-Extend `Context.find_object` (`src/click/core.py`) with optional `max_depth: t.Optional[int] = None` and `respect_resilient: bool = False` parameters.
+Extend `pass_meta_key` (`src/click/decorators.py`) while preserving `FC` generic decorator typing.
 
 ## Behavioral Contract
-- If `max_depth is not None` and `max_depth < 0`, raise `ValueError`.
-- Walk from `self` upward through `parent`, stopping if `depth > max_depth`.
-- When `respect_resilient=True` and `node.resilient_parsing` is `True`, skip `node` and continue to its parent (isolating completion/resilient contexts from mutating parent state).
-- Return the closest matching `node.obj` of `object_type`, or `None` if not found.
+- Add optional `required: bool = True` and `default: t.Any = None` keyword arguments to `pass_meta_key(key, *, doc_description=None, required=True, default=None)`.
+- When `key` is missing from `ctx.meta`:
+  - If `required=True` (default), raise `RuntimeError` with a clear message naming `key` (instead of a raw `KeyError`).
+  - If `required=False`, pass `default` as the first argument to the wrapped function.
+- When `key` is present in `ctx.meta`, pass `ctx.meta[key]` even if its value is `None` or `False`.
 """
             mod = _replace_once(
-                core_src,
-                "    def find_object(self, object_type: t.Type[V]) -> t.Optional[V]:\n"
-                '        """Finds the closest object of a given type."""\n'
-                '        node: t.Optional["Context"] = self\n\n'
-                "        while node is not None:\n"
-                "            if isinstance(node.obj, object_type):\n"
-                "                return node.obj\n\n"
-                "            node = node.parent\n\n"
-                "        return None",
-                "    def find_object(\n"
-                "        self,\n"
-                "        object_type: t.Type[V],\n"
-                "        max_depth: t.Optional[int] = None,\n"
-                "        respect_resilient: bool = False,\n"
-                "    ) -> t.Optional[V]:\n"
-                '        """Finds the closest object of a given type within optional depth/resilient bounds."""\n'
-                "        if max_depth is not None and max_depth < 0:\n"
-                '            raise ValueError("max_depth must be non-negative.")\n'
-                '        node: t.Optional["Context"] = self\n'
-                "        depth = 0\n\n"
-                "        while node is not None:\n"
-                "            if max_depth is not None and depth > max_depth:\n"
-                "                break\n"
-                "            if not (respect_resilient and node.resilient_parsing):\n"
-                "                if isinstance(node.obj, object_type):\n"
-                "                    return node.obj\n"
-                "            node = node.parent\n"
-                "            depth += 1\n\n"
-                "        return None",
+                dec_src,
+                "def pass_meta_key(\n"
+                "    key: str, *, doc_description: t.Optional[str] = None\n"
+                ') -> "t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]":',
+                "def pass_meta_key(\n"
+                "    key: str,\n"
+                "    *,\n"
+                "    doc_description: t.Optional[str] = None,\n"
+                "    required: bool = True,\n"
+                "    default: t.Any = None,\n"
+                ') -> "t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]":',
             )
-            test_file = "tests/test_context_find_object_bounds.py"
+            mod = _replace_once(
+                mod,
+                "        def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n"
+                "            ctx = get_current_context()\n"
+                "            obj = ctx.meta[key]\n"
+                "            return ctx.invoke(f, obj, *args, **kwargs)",
+                "        def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n"
+                "            ctx = get_current_context()\n"
+                "            if key not in ctx.meta:\n"
+                "                if required:\n"
+                '                    raise RuntimeError(f"Required context.meta key {key!r} is not set.")\n'
+                "                obj = default\n"
+                "            else:\n"
+                "                obj = ctx.meta[key]\n"
+                "            return ctx.invoke(f, obj, *args, **kwargs)",
+            )
+            test_file = "tests/test_pass_meta_key_guard.py"
             test_content = '''import pytest
 import click
+from click.decorators import pass_meta_key
 
 
-class ConfigBox:
-    def __init__(self, tag):
-        self.tag = tag
+def test_pass_meta_key_missing_and_default():
+    @click.command()
+    @pass_meta_key("trace_id")
+    def strict_cmd(trace_id):
+        return trace_id
 
+    @click.command()
+    @pass_meta_key("trace_id", required=False, default="none")
+    def optional_cmd(trace_id):
+        return trace_id
 
-def test_context_find_object_depth_and_resilient():
-    root = click.Context(click.Command("root"), obj=ConfigBox("root"))
-    mid = click.Context(click.Command("mid"), parent=root, obj="ignored")
-    leaf = click.Context(click.Command("leaf"), parent=mid, obj=ConfigBox("leaf"), resilient_parsing=True)
+    ctx_empty = click.Context(strict_cmd)
+    with ctx_empty:
+        with pytest.raises(RuntimeError) as exc:
+            strict_cmd.callback()
+        assert "trace_id" in str(exc.value)
 
-    assert leaf.find_object(ConfigBox).tag == "leaf"
-    assert leaf.find_object(ConfigBox, respect_resilient=True).tag == "root"
-    assert leaf.find_object(ConfigBox, max_depth=0).tag == "leaf"
-    assert leaf.find_object(ConfigBox, max_depth=1, respect_resilient=True) is None
-    assert leaf.find_object(ConfigBox, max_depth=2, respect_resilient=True).tag == "root"
+    ctx_opt = click.Context(optional_cmd)
+    with ctx_opt:
+        assert optional_cmd.callback() == "none"
 
-    with pytest.raises(ValueError):
-        leaf.find_object(ConfigBox, max_depth=-1)
+    ctx_false = click.Context(optional_cmd)
+    ctx_false.meta["trace_id"] = False
+    with ctx_false:
+        assert optional_cmd.callback() is False
 '''
-            return title, spec, ["src/click/core.py"], ["Context"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
+            return title, spec, ["src/click/decorators.py"], ["pass_meta_key"], _diff(dec_src, mod, "src/click/decorators.py"), _new_file_diff(test_file, test_content), test_file
 
         if difficulty == DifficultyTier.TIER_2_MEDIUM:
             core_src = (target_repo / "src" / "click" / "core.py").read_text(encoding="utf-8")
@@ -447,81 +436,77 @@ def test_context_lookup_default_hierarchical():
 '''
             return title, spec, ["src/click/core.py"], ["Context"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
 
-        dec_src = (target_repo / "src" / "click" / "decorators.py").read_text(encoding="utf-8")
-        title = "pass_meta_key: FC-Typed Decorator & Missing-Key RuntimeError Guard"
-        spec = """# Task: Missing-Key Guard & Default Fallback in `click.pass_meta_key`
+        core_src = (target_repo / "src" / "click" / "core.py").read_text(encoding="utf-8")
+        title = "Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook"
+        spec = """# Task: Context-Manager Protocol Guard & `on_exit` Hook in `Context.with_resource`
 
-Enhance `click.decorators.pass_meta_key` (`src/click/decorators.py`) using Click's `FC` / callable typing conventions (without undefined `F` TypeVars).
+Enhance `Context.with_resource` (`src/click/core.py`).
 
 ## Behavioral Contract
-- Add optional `required: bool = True` and `default: t.Any = None` keyword arguments to `pass_meta_key(key, *, doc_description=None, required=True, default=None)`.
-- When `key` is missing from `ctx.meta`:
-  - If `required=True` (default), raise `RuntimeError` with a clear message naming `key` (instead of a raw `KeyError`).
-  - If `required=False`, pass `default` as the first argument to the wrapped function.
-- When `key` is present in `ctx.meta`, pass `ctx.meta[key]` even if its value is `None` or `False`.
+- Accept an optional keyword-only `on_exit: t.Optional[t.Callable[[], t.Any]] = None` parameter.
+- Validate that `context_manager` implements both `__enter__` and `__exit__`; raise `TypeError` with a descriptive message if not.
+- If `on_exit` is provided, validate that it is callable (raise `TypeError` otherwise) and register it on `self._exit_stack` BEFORE entering `context_manager`, so teardown executes `context_manager.__exit__` first and `on_exit()` second (LIFO).
+- Return the value from `context_manager.__enter__()`.
 """
         mod = _replace_once(
-            dec_src,
-            "def pass_meta_key(\n"
-            "    key: str, *, doc_description: t.Optional[str] = None\n"
-            ') -> "t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]":',
-            "def pass_meta_key(\n"
-            "    key: str,\n"
-            "    *,\n"
-            "    doc_description: t.Optional[str] = None,\n"
-            "    required: bool = True,\n"
-            "    default: t.Any = None,\n"
-            ') -> "t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]":',
+            core_src,
+            "    def with_resource(self, context_manager: t.ContextManager[V]) -> V:",
+            "    def with_resource(\n"
+            "        self,\n"
+            "        context_manager: t.ContextManager[V],\n"
+            "        *,\n"
+            "        on_exit: t.Optional[t.Callable[[], t.Any]] = None,\n"
+            "    ) -> V:",
         )
         mod = _replace_once(
             mod,
-            "        def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n"
-            "            ctx = get_current_context()\n"
-            "            obj = ctx.meta[key]\n"
-            "            return ctx.invoke(f, obj, *args, **kwargs)",
-            "        def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n"
-            "            ctx = get_current_context()\n"
-            "            if key not in ctx.meta:\n"
-            "                if required:\n"
-            '                    raise RuntimeError(f"Required context.meta key {key!r} is not set.")\n'
-            "                obj = default\n"
-            "            else:\n"
-            "                obj = ctx.meta[key]\n"
-            "            return ctx.invoke(f, obj, *args, **kwargs)",
+            "        return self._exit_stack.enter_context(context_manager)",
+            '        if not (hasattr(context_manager, "__enter__") and hasattr(context_manager, "__exit__")):\n'
+            '            raise TypeError("context_manager must implement __enter__ and __exit__.")\n'
+            "        if on_exit is not None:\n"
+            "            if not callable(on_exit):\n"
+            '                raise TypeError("on_exit must be callable.")\n'
+            "            self._exit_stack.callback(on_exit)\n"
+            "        return self._exit_stack.enter_context(context_manager)",
         )
-        test_file = "tests/test_pass_meta_key_guard.py"
+        test_file = "tests/test_context_with_resource_hook.py"
         test_content = '''import pytest
 import click
-from click.decorators import pass_meta_key
 
 
-def test_pass_meta_key_missing_and_default():
-    @click.command()
-    @pass_meta_key("trace_id")
-    def strict_cmd(trace_id):
-        return trace_id
+def test_context_with_resource_validation_and_lifo():
+    events = []
 
-    @click.command()
-    @pass_meta_key("trace_id", required=False, default="none")
-    def optional_cmd(trace_id):
-        return trace_id
+    class DummyRes:
+        def __enter__(self):
+            events.append("enter")
+            return "handle"
 
-    ctx_empty = click.Context(strict_cmd)
-    with ctx_empty:
-        with pytest.raises(RuntimeError) as exc:
-            strict_cmd.callback()
-        assert "trace_id" in str(exc.value)
+        def __exit__(self, exc_type, exc, tb):
+            events.append("exit")
 
-    ctx_opt = click.Context(optional_cmd)
-    with ctx_opt:
-        assert optional_cmd.callback() == "none"
+    ctx = click.Context(click.Command("run"))
+    with ctx:
+        res = ctx.with_resource(DummyRes(), on_exit=lambda: events.append("on_exit"))
+        assert res == "handle"
+        assert events == ["enter"]
 
-    ctx_false = click.Context(optional_cmd)
-    ctx_false.meta["trace_id"] = False
-    with ctx_false:
-        assert optional_cmd.callback() is False
+    assert events == ["enter", "exit", "on_exit"]
+
+    class EnterOnly:
+        def __enter__(self):
+            return "bad"
+
+    ctx2 = click.Context(click.Command("run2"))
+    with pytest.raises(TypeError):
+        ctx2.with_resource("not_a_cm")  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        ctx2.with_resource(EnterOnly())  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        ctx2.with_resource(DummyRes(), on_exit="not_callable")  # type: ignore[arg-type]
+    ctx2.close()
 '''
-        return title, spec, ["src/click/decorators.py"], ["pass_meta_key"], _diff(dec_src, mod, "src/click/decorators.py"), _new_file_diff(test_file, test_content), test_file
+        return title, spec, ["src/click/core.py"], ["Context"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
 
     # ==================================================================
     # 3. SHELL_COMPLETION (shell_completion.py & core.py)
@@ -625,59 +610,64 @@ def test_bash_format_completion_escaping():
 '''
             return title, spec, ["src/click/shell_completion.py"], ["BashComplete"], _diff(sc_src, mod, "src/click/shell_completion.py"), _new_file_diff(test_file, test_content), test_file
 
-        core_src = (target_repo / "src" / "click" / "core.py").read_text(encoding="utf-8")
-        title = "Parameter.shell_complete: Forward Parsed Sibling ctx.params"
-        spec = """# Task: Sibling `ctx.params` Forwarding in `Parameter.shell_complete`
+        sc_src = (target_repo / "src" / "click" / "shell_completion.py").read_text(encoding="utf-8")
+        title = "ShellComplete._resolve_incomplete: Respect -- End-of-Options Marker"
+        spec = """# Task: Respect `--` End-of-Options Marker in `_resolve_incomplete`
 
-Update `Parameter.shell_complete(self, ctx, incomplete)` (`src/click/core.py`) so custom `shell_complete` callbacks receive sibling parameter values already parsed on the command line.
+Update `_resolve_incomplete` (`src/click/shell_completion.py`).
 
 ## Behavioral Contract
-- Before invoking `self._custom_shell_complete(ctx, self, incomplete)`:
-  - For each sibling parameter in `ctx.command.get_params(ctx)` whose `name` is not already in `ctx.params` and has a non-`None` default (when `ctx.command` is available), populate `ctx.params.setdefault(p.name, default_val)` (calling callable defaults if needed).
-- Preserve string-to-`CompletionItem` coercion for custom callback results.
+- When `"--"` is already present in `args`, do NOT split `incomplete` on `"="` or treat `incomplete == "="` as an option-value boundary; treat `incomplete` as a positional/argument value for the command.
+- When `"--"` is NOT in `args`, preserve existing `=` splitting for `--opt=val` and option-name completion when `_start_of_option(ctx, incomplete)` is true.
 """
         mod = _replace_once(
-            core_src,
-            "        if self._custom_shell_complete is not None:\n"
-            "            results = self._custom_shell_complete(ctx, self, incomplete)",
-            "        if self._custom_shell_complete is not None:\n"
-            '            if ctx.command is not None and hasattr(ctx.command, "get_params"):\n'
-            "                for sibling in ctx.command.get_params(ctx):\n"
-            "                    if sibling is self or sibling.name is None or sibling.name in ctx.params:\n"
-            "                        continue\n"
-            "                    s_def = sibling.get_default(ctx)\n"
-            "                    if s_def is not None:\n"
-            "                        ctx.params[sibling.name] = s_def\n"
-            "            results = self._custom_shell_complete(ctx, self, incomplete)",
+            sc_src,
+            '    if incomplete == "=":\n'
+            '        incomplete = ""\n'
+            '    elif "=" in incomplete and _start_of_option(ctx, incomplete):\n'
+            '        name, _, incomplete = incomplete.partition("=")\n'
+            "        args.append(name)",
+            '    if "--" not in args:\n'
+            '        if incomplete == "=":\n'
+            '            incomplete = ""\n'
+            '        elif "=" in incomplete and _start_of_option(ctx, incomplete):\n'
+            '            name, _, incomplete = incomplete.partition("=")\n'
+            "            args.append(name)",
         )
-        test_file = "tests/test_parameter_shell_complete_siblings.py"
+        test_file = "tests/test_resolve_incomplete_double_dash.py"
         test_content = '''import click
-from click.shell_completion import CompletionItem, ShellComplete
+from click.shell_completion import _resolve_context, _resolve_incomplete
 
 
-def test_parameter_shell_complete_receives_sibling_params():
-    def complete_env(ctx, param, incomplete):
-        region = ctx.params.get("region")
-        return [CompletionItem(f"{region}-{s}") for s in ("dev", "prod") if s.startswith(incomplete)]
-
+def test_resolve_incomplete_after_double_dash():
     @click.command()
-    @click.option("--region", default="us-east")
-    @click.option("--no-def")
-    @click.option("--env", shell_complete=complete_env)
-    def cli(region, no_def, env):
+    @click.option("--mode")
+    @click.argument("items", nargs=-1)
+    def cli(mode, items):
         pass
 
-    env_param = [p for p in cli.params if p.name == "env"][0]
-    ctx = click.Context(cli)
-    items = [i.value for i in env_param.shell_complete(ctx, "")]
-    assert items == ["us-east-dev", "us-east-prod"]
-    assert "no_def" not in ctx.params
+    ctx = _resolve_context(cli, {}, "cli", [])
+    args_before = []
+    obj1, inc1 = _resolve_incomplete(ctx, args_before, "--mode=slow")
+    assert getattr(obj1, "name", None) == "mode"
+    assert inc1 == "slow"
 
-    ctx_over = click.Context(cli)
-    ctx_over.params["region"] = "eu-west"
-    assert [i.value for i in env_param.shell_complete(ctx_over, "p")] == ["eu-west-prod"]
+    args_pos = []
+    obj_pos, inc_pos = _resolve_incomplete(ctx, args_pos, "foo=bar")
+    assert getattr(obj_pos, "name", None) == "items"
+    assert inc_pos == "foo=bar"
+    assert args_pos == []
+
+    _, inc_eq = _resolve_incomplete(ctx, [], "=")
+    assert inc_eq == ""
+
+    args_after_dash = ["--"]
+    obj2, inc2 = _resolve_incomplete(ctx, args_after_dash, "--foo=bar")
+    assert getattr(obj2, "name", None) == "items"
+    assert inc2 == "--foo=bar"
+    assert args_after_dash == ["--"]
 '''
-        return title, spec, ["src/click/core.py"], ["Parameter"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
+        return title, spec, ["src/click/shell_completion.py"], ["_resolve_incomplete"], _diff(sc_src, mod, "src/click/shell_completion.py"), _new_file_diff(test_file, test_content), test_file
 
     # ==================================================================
     # 4. ERROR_FORMATTING (exceptions.py & formatting.py)
@@ -704,12 +694,12 @@ Update `ClickException.show(self, file=None)` (`src/click/exceptions.py`) to sup
                 "            file = get_text_stderr()\n\n"
                 '        echo(_("Error: {message}").format(message=self.format_message()), file=file)',
                 "    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n"
-                "        import os\n\n"
+                "        from . import utils\n\n"
                 "        if file is None:\n"
                 "            file = get_text_stderr()\n\n"
                 "        color: t.Optional[bool] = (\n"
                 "            False\n"
-                '            if os.environ.get("NO_COLOR", "") != ""\n'
+                '            if utils.os.environ.get("NO_COLOR", "") != ""\n'
                 '            else (self.ctx.color if getattr(self, "ctx", None) is not None else None)  # type: ignore[attr-defined]\n'
                 "        )\n\n"
                 '        echo(_("Error: {message}").format(message=self.format_message()), file=file, color=color)',
@@ -755,78 +745,9 @@ def test_click_exception_show_respects_no_color(monkeypatch):
             return title, spec, ["src/click/exceptions.py"], ["ClickException"], _diff(exc_src, mod, "src/click/exceptions.py"), _new_file_diff(test_file, test_content), test_file
 
         if difficulty == DifficultyTier.TIER_2_MEDIUM:
-            fmt_src = (target_repo / "src" / "click" / "formatting.py").read_text(encoding="utf-8")
-            title = "HelpFormatter.write_dl: Narrow Width Multi-Paragraph Wrapping"
-            spec = """# Task: Multi-Paragraph Definition Wrapping in `HelpFormatter.write_dl`
-
-Update `HelpFormatter.write_dl` (`src/click/formatting.py`) so narrow terminal widths (`self.width` / `col_max`) wrap multi-paragraph definitions cleanly without overflowing or collapsing blank paragraph separators.
-
-## Behavioral Contract
-- Compute `text_width = max(self.width - first_col - self.current_indent - 2, 10)` so nested indentation is accounted for.
-- When `wrap_text` produces multi-line or multi-paragraph text, preserve paragraph separators and indent wrapped lines consistently.
-- Preserve existing behavior for single-line and empty-second-column rows.
-"""
-            mod = _replace_once(
-                fmt_src,
-                "            text_width = max(self.width - first_col - 2, 10)\n"
-                "            wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)\n"
-                "            lines = wrapped_text.splitlines()\n\n"
-                "            if lines:\n"
-                '                self.write(f"{lines[0]}\\n")\n\n'
-                "                for line in lines[1:]:\n"
-                '                    self.write(f"{\'\':>{first_col + self.current_indent}}{line}\\n")',
-                "            indent_adj = self.current_indent if self.width < 60 else 0\n"
-                "            text_width = max(self.width - first_col - indent_adj - 2, 10)\n"
-                "            wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)\n"
-                "            lines = wrapped_text.splitlines()\n\n"
-                "            if lines:\n"
-                '                self.write(f"{lines[0]}\\n")\n\n'
-                "                for line in lines[1:]:\n"
-                '                    self.write(f"{\'\':>{first_col + self.current_indent}}{line}\\n")',
-            )
-            test_file = "tests/test_formatting_write_dl_narrow.py"
-            test_content = '''from click.formatting import HelpFormatter
-
-
-def test_write_dl_narrow_multi_paragraph():
-    fmt2 = HelpFormatter(indent_increment=4, width=20)
-    fmt2.indent()
-    fmt2.write_dl([("--opt", "12345 12345 12345")])
-    assert len(fmt2.getvalue().splitlines()) == 3
-
-    fmt3 = HelpFormatter(indent_increment=4, width=28)
-    fmt3.indent()
-    fmt3.write_dl([("--a", "12345678 12345678")])
-    assert len(fmt3.getvalue().splitlines()) == 1
-
-    fmt4 = HelpFormatter(indent_increment=4, width=60)
-    fmt4.indent()
-    fmt4.write_dl([("--a", "a" * 25 + " " + "b" * 25)])
-    assert len(fmt4.getvalue().splitlines()) == 1
-
-    fmt5 = HelpFormatter(indent_increment=4, width=59)
-    fmt5.indent()
-    fmt5.write_dl([("--a", "a" * 25 + " " + "b" * 25)])
-    assert len(fmt5.getvalue().splitlines()) == 2
-
-    fmt = HelpFormatter(indent_increment=4, width=44)
-    fmt.indent()
-    fmt.write_dl([
-        ("--empty", ""),
-        ("--opt", "First paragraph with enough words to wrap cleanly.\\n\\nSecond paragraph also wraps cleanly."),
-    ])
-    out = fmt.getvalue()
-    lines = out.splitlines()
-    assert len(lines) >= 4
-    assert lines[-1].startswith(" " * 13)
-    for ln in lines:
-        assert len(ln) <= 44
-'''
-            return title, spec, ["src/click/formatting.py"], ["HelpFormatter"], _diff(fmt_src, mod, "src/click/formatting.py"), _new_file_diff(test_file, test_content), test_file
-
-        exc_src = (target_repo / "src" / "click" / "exceptions.py").read_text(encoding="utf-8")
-        title = "NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting"
-        spec = """# Task: Deterministic Case-Insensitive Sorting & Deduplication in `NoSuchOption.format_message`
+            exc_src = (target_repo / "src" / "click" / "exceptions.py").read_text(encoding="utf-8")
+            title = "NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting"
+            spec = """# Task: Deterministic Case-Insensitive Sorting & Deduplication in `NoSuchOption.format_message`
 
 Update `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).
 
@@ -836,32 +757,32 @@ Update `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).
   - Sort possibilities using `(p.lower(), p)` so mixed-case options (e.g., `--Alpha` and `--beta`) are ordered case-insensitively and deterministically.
   - Format singular (`"Did you mean ...?"`) vs plural (`"(Possible options: ...)"`) using the deduplicated count.
 """
-        mod = _replace_once(
-            exc_src,
-            "    def format_message(self) -> str:\n"
-            "        if not self.possibilities:\n"
-            "            return self.message\n\n"
-            '        possibility_str = ", ".join(sorted(self.possibilities))\n'
-            "        suggest = ngettext(\n"
-            '            "Did you mean {possibility}?",\n'
-            '            "(Possible options: {possibilities})",\n'
-            "            len(self.possibilities),\n"
-            "        ).format(possibility=possibility_str, possibilities=possibility_str)\n"
-            '        return f"{self.message} {suggest}"',
-            "    def format_message(self) -> str:\n"
-            "        if not self.possibilities:\n"
-            "            return self.message\n\n"
-            "        unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n"
-            '        possibility_str = ", ".join(unique_sorted)\n'
-            "        suggest = ngettext(\n"
-            '            "Did you mean {possibility}?",\n'
-            '            "(Possible options: {possibilities})",\n'
-            "            len(unique_sorted),\n"
-            "        ).format(possibility=possibility_str, possibilities=possibility_str)\n"
-            '        return f"{self.message} {suggest}"',
-        )
-        test_file = "tests/test_no_such_option_sorting.py"
-        test_content = '''from click.exceptions import NoSuchOption
+            mod = _replace_once(
+                exc_src,
+                "    def format_message(self) -> str:\n"
+                "        if not self.possibilities:\n"
+                "            return self.message\n\n"
+                '        possibility_str = ", ".join(sorted(self.possibilities))\n'
+                "        suggest = ngettext(\n"
+                '            "Did you mean {possibility}?",\n'
+                '            "(Possible options: {possibilities})",\n'
+                "            len(self.possibilities),\n"
+                "        ).format(possibility=possibility_str, possibilities=possibility_str)\n"
+                '        return f"{self.message} {suggest}"',
+                "    def format_message(self) -> str:\n"
+                "        if not self.possibilities:\n"
+                "            return self.message\n\n"
+                "        unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n"
+                '        possibility_str = ", ".join(unique_sorted)\n'
+                "        suggest = ngettext(\n"
+                '            "Did you mean {possibility}?",\n'
+                '            "(Possible options: {possibilities})",\n'
+                "            len(unique_sorted),\n"
+                "        ).format(possibility=possibility_str, possibilities=possibility_str)\n"
+                '        return f"{self.message} {suggest}"',
+            )
+            test_file = "tests/test_no_such_option_sorting.py"
+            test_content = '''from click.exceptions import NoSuchOption
 
 
 def test_no_such_option_case_insensitive_dedupe():
@@ -875,7 +796,46 @@ def test_no_such_option_case_insensitive_dedupe():
     msg = mixed.format_message()
     assert "(Possible options: --alpha, --Beta, --zeta)" in msg
 '''
-        return title, spec, ["src/click/exceptions.py"], ["NoSuchOption"], _diff(exc_src, mod, "src/click/exceptions.py"), _new_file_diff(test_file, test_content), test_file
+            return title, spec, ["src/click/exceptions.py"], ["NoSuchOption"], _diff(exc_src, mod, "src/click/exceptions.py"), _new_file_diff(test_file, test_content), test_file
+
+        exc_src = (target_repo / "src" / "click" / "exceptions.py").read_text(encoding="utf-8")
+        title = "MissingParameter.format_message: Envvar Fallback Hint Formatting"
+        spec = """# Task: Surface Environment Variable Hints in `MissingParameter.format_message`
+
+Update `MissingParameter.format_message(self)` (`src/click/exceptions.py`).
+
+## Behavioral Contract
+- Preserve all existing formatting when `self.param` is `None` or `self.param.envvar` is `None`.
+- When `self.param` has a non-empty `envvar` (either a `str` or sequence of `str`):
+  - Append ` (or set <ENVVAR>)` (joining multiple envvar names with `", "`) to the formatted missing-parameter message.
+"""
+        mod = _replace_once(
+            exc_src,
+            '        return f"{missing}{param_hint}.{msg}"',
+            '        out = f"{missing}{param_hint}.{msg}"\n'
+            '        envvar = getattr(self.param, "envvar", None) if self.param is not None else None\n'
+            "        if envvar:\n"
+            "            env_str = envvar if isinstance(envvar, str) else \", \".join(str(e) for e in envvar)\n"
+            "            if env_str:\n"
+            '                out = f"{out} (or set {env_str})"\n'
+            "        return out",
+        )
+        test_file = "tests/test_missing_parameter_envvar_hint.py"
+        test_content = '''import click
+from click.exceptions import MissingParameter
+
+
+def test_missing_parameter_envvar_hint():
+    opt_plain = click.Option(["--token"], required=True)
+    assert MissingParameter(param=opt_plain).format_message() == "Missing option '--token'."
+
+    opt_env = click.Option(["--token"], required=True, envvar="API_TOKEN")
+    assert MissingParameter(param=opt_env).format_message() == "Missing option '--token'. (or set API_TOKEN)"
+
+    opt_multi = click.Option(["--token"], required=True, envvar=["PRIMARY_TOKEN", "ALT_TOKEN"])
+    assert "(or set PRIMARY_TOKEN, ALT_TOKEN)" in MissingParameter(param=opt_multi).format_message()
+'''
+        return title, spec, ["src/click/exceptions.py"], ["MissingParameter"], _diff(exc_src, mod, "src/click/exceptions.py"), _new_file_diff(test_file, test_content), test_file
 
     # ==================================================================
     # 5. LIFECYCLE_HOOKS (core.py & parser.py)
@@ -945,80 +905,56 @@ def test_eager_and_non_eager_callback_trace_with_expose_false():
         return title, spec, ["src/click/core.py"], ["Parameter"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
 
     if difficulty == DifficultyTier.TIER_2_MEDIUM:
-        parser_src = (target_repo / "src" / "click" / "parser.py").read_text(encoding="utf-8")
-        title = "_OptionParser._match_long_opt: Secondary --no-<flag> Ambiguous Prefix Guard"
-        spec = """# Task: Ambiguous Long-Option Prefix & `--no-` Collision Detection in `_OptionParser._match_long_opt`
+        core_src = (target_repo / "src" / "click" / "core.py").read_text(encoding="utf-8")
+        title = "Context.call_on_close: Callable Validation & Argument Forwarding"
+        spec = """# Task: Callable Guard & `*args/**kwargs` Forwarding in `Context.call_on_close`
 
-Enhance `_OptionParser._match_long_opt` (`src/click/parser.py`).
+Enhance `Context.call_on_close` (`src/click/core.py`).
 
 ## Behavioral Contract
-- When `opt` is not an exact key in `self._long_opt`:
-  - Check if `self.ctx is not None` and `self.ctx.meta.get("click.allow_long_prefix")` is truthy:
-    - Find all keys in `self._long_opt` starting with `opt`.
-    - If **exactly one** key matches, resolve `opt` to that unique key and continue option processing.
-    - If **multiple** keys match (e.g., `--no-` matching both `--no-cache` and `--no-color`), raise `NoSuchOption(opt, possibilities=sorted(prefix_matches), ctx=self.ctx)`.
-  - Otherwise fall back to standard `get_close_matches` + `NoSuchOption`.
+- Accept `f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any`.
+- Validate that `f` is callable; raise `TypeError` immediately if not.
+- Register `f(*args, **kwargs)` with `self._exit_stack.callback(f, *args, **kwargs)` so teardown invokes `f` with the provided positional and keyword arguments in LIFO order, and return `f`.
 """
         mod = _replace_once(
-            parser_src,
-            "        if opt not in self._long_opt:\n"
-            "            from difflib import get_close_matches\n\n"
-            "            possibilities = get_close_matches(opt, self._long_opt)\n"
-            "            raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)",
-            "        if opt not in self._long_opt:\n"
-            '            if self.ctx is not None and self.ctx.meta.get("click.allow_long_prefix"):\n'
-            "                prefix_matches = sorted(k for k in self._long_opt if k.startswith(opt))\n"
-            "                if len(prefix_matches) == 1:\n"
-            "                    opt = prefix_matches[0]\n"
-            "                elif prefix_matches:\n"
-            "                    raise NoSuchOption(opt, possibilities=prefix_matches, ctx=self.ctx)\n"
-            "                else:\n"
-            "                    from difflib import get_close_matches\n"
-            "                    possibilities = get_close_matches(opt, self._long_opt)\n"
-            "                    raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)\n"
-            "            else:\n"
-            "                from difflib import get_close_matches\n\n"
-            "                possibilities = get_close_matches(opt, self._long_opt)\n"
-            "                raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)",
+            core_src,
+            "    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:",
+            "    def call_on_close(\n"
+            "        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any\n"
+            "    ) -> t.Callable[..., t.Any]:",
         )
-        test_file = "tests/test_parser_long_prefix_collision.py"
+        mod = _replace_once(
+            mod,
+            "        return self._exit_stack.callback(f)",
+            "        if not callable(f):\n"
+            '            raise TypeError("call_on_close requires a callable.")\n'
+            "        return self._exit_stack.callback(f, *args, **kwargs)",
+        )
+        test_file = "tests/test_context_call_on_close_args.py"
         test_content = '''import pytest
 import click
-from click.exceptions import NoSuchOption
 
 
-def test_long_opt_prefix_and_no_flag_collision():
-    @click.command()
-    @click.option("--cache/--no-cache", default=True)
-    @click.option("--color/--no-color", default=True)
-    @click.option("--verbose", is_flag=True)
-    def cli(cache, color, verbose):
-        return cache, color, verbose
+def test_call_on_close_validation_and_args():
+    closed = []
 
-    ctx = click.Context(cli)
-    ctx.meta["click.allow_long_prefix"] = True
-    parser = cli.make_parser(ctx)
-    opts, args, order = parser.parse_args(["--verb", "--no-ca"])
-    assert opts["verbose"] is True
-    assert opts["cache"] is False
+    def cleanup(name, *, force=False):
+        closed.append((name, force))
 
-    with pytest.raises(NoSuchOption) as exc:
-        parser.parse_args(["--no-c"])
-    assert exc.value.possibilities == ["--no-cache", "--no-color"]
+    ctx = click.Context(click.Command("run"))
+    with ctx:
+        ret = ctx.call_on_close(cleanup, "db", force=True)
+        assert ret is cleanup
+        ctx.call_on_close(cleanup, "cache")
+        assert closed == []
 
-    with pytest.raises(NoSuchOption) as exc_miss:
-        parser.parse_args(["--zzz"])
-    assert exc_miss.value.option_name == "--zzz"
-    assert exc_miss.value.possibilities == []
+    assert closed == [("cache", False), ("db", True)]
 
-    ctx_strict = click.Context(cli)
-    parser_strict = cli.make_parser(ctx_strict)
-    with pytest.raises(NoSuchOption) as exc_strict:
-        parser_strict.parse_args(["--verb"])
-    assert exc_strict.value.option_name == "--verb"
-    assert "--verbose" in exc_strict.value.possibilities
+    ctx2 = click.Context(click.Command("run2"))
+    with pytest.raises(TypeError):
+        ctx2.call_on_close("not_callable")  # type: ignore[arg-type]
 '''
-        return title, spec, ["src/click/parser.py"], ["_OptionParser"], _diff(parser_src, mod, "src/click/parser.py"), _new_file_diff(test_file, test_content), test_file
+        return title, spec, ["src/click/core.py"], ["Context"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
 
     core_src = (target_repo / "src" / "click" / "core.py").read_text(encoding="utf-8")
     title = "Group.invoke: result_callback Chain Aggregation & Empty List Guard"
@@ -1093,10 +1029,20 @@ def test_group_invoke_chain_and_single_result_callback():
     def ping():
         return None
 
+    @single.command()
+    def pong():
+        return "ok"
+
     ctx_s = click.Context(single)
     with ctx_s:
         single.parse_args(ctx_s, ["ping"])
         assert single.invoke(ctx_s) == "got:None"
         assert ctx_s.meta["click.last_result_count"] == 0
+
+    ctx_s2 = click.Context(single)
+    with ctx_s2:
+        single.parse_args(ctx_s2, ["pong"])
+        assert single.invoke(ctx_s2) == "got:ok"
+        assert ctx_s2.meta["click.last_result_count"] == 1
 '''
     return title, spec, ["src/click/core.py"], ["Group"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file

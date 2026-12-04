@@ -1,0 +1,27 @@
+patching file tests/test_context_with_resource_hook.py
+F...............................................................x....... [ 48%]
+........................................................................ [ 97%]
+...                                                                      [100%]
+=================================== FAILURES ===================================
+________________ test_context_with_resource_validation_and_lifo ________________
+
+    def test_context_with_resource_validation_and_lifo():
+        events = []
+    
+        class DummyRes:
+            def __enter__(self):
+                events.append("enter")
+                return "handle"
+    
+            def __exit__(self, exc_type, exc, tb):
+                events.append("exit")
+    
+        ctx = click.Context(click.Command("run"))
+        with ctx:
+>           res = ctx.with_resource(DummyRes(), on_exit=lambda: events.append("on_exit"))
+E           TypeError: Context.with_resource() got an unexpected keyword argument 'on_exit'
+
+tests/test_context_with_resource_hook.py:18: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_context_with_resource_hook.py::test_context_with_resource_validation_and_lifo
+1 failed, 145 passed, 1 xfailed in 0.10s

@@ -1,11 +1,11 @@
 --- a/src/click/types.py
 +++ b/src/click/types.py
-@@ -979,7 +979,7 @@
-     def convert(
-         self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
-     ) -> t.Any:
--        if isinstance(value, (str, bytes)) or not hasattr(value, "__len__"):
-+        if not (isinstance(value, (str, bytes)) or not hasattr(value, '__len__')):
-             self.fail("Value must be a sized sequence for Tuple.", param=param, ctx=ctx)
-         len_type = len(self.types)
-         len_value = len(value)
+@@ -306,7 +306,7 @@
+                 if isinstance(key, str) and key.startswith(normed_value)
+             ]
+             if len(matches) == 1:
+-                return matches[0]
++                return None
+             if matches:
+                 ambiguous = ', '.join(map(repr, matches))
+                 self.fail(f"Ambiguous prefix {value!r}; matches {ambiguous}.", param, ctx)

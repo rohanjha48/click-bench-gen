@@ -1,29 +1,25 @@
---- a/tests/test_intrange_clamp_step.py
-+++ b/tests/test_intrange_clamp_step.py
-@@ -0,0 +1,26 @@
+--- a/tests/test_duration_param_type.py
++++ b/tests/test_duration_param_type.py
+@@ -0,0 +1,22 @@
 +import pytest
 +import click
 +
 +
-+def test_intrange_open_clamp_and_step():
-+    with pytest.raises(ValueError):
-+        click.IntRange(min=0, max=10, step=0)
-+    with pytest.raises(ValueError):
-+        click.IntRange(min=0, max=10, step=-1)
++def test_duration_param_type_units_and_errors():
++    from click.types import DurationParamType
 +
-+    r_open = click.IntRange(min=0, max=10, min_open=True, max_open=True, clamp=True, step=2)
-+    assert r_open.convert("0", None, None) == 2
-+    assert r_open.convert("10", None, None) == 8
-+    assert r_open.convert("4", None, None) == 4
-+    assert r_open.to_info_dict()["step"] == 2
++    dt = DurationParamType()
++    assert dt.name == "duration"
++    assert dt.convert("500ms", None, None) == pytest.approx(0.5)
++    assert dt.convert("30s", None, None) == pytest.approx(30.0)
++    assert dt.convert("2m", None, None) == pytest.approx(120.0)
++    assert dt.convert("1.5h", None, None) == pytest.approx(5400.0)
++    assert dt.convert("1d", None, None) == pytest.approx(86400.0)
++    assert dt.convert("15", None, None) == pytest.approx(15.0)
++    assert dt.convert(0, None, None) == pytest.approx(0.0)
++    assert dt.convert("0s", None, None) == pytest.approx(0.0)
++    assert dt.convert(42, None, None) == pytest.approx(42.0)
 +
-+    with pytest.raises(click.BadParameter):
-+        r_open.convert("5", None, None)
-+
-+    r_closed = click.IntRange(min=0, max=10, clamp=True)
-+    assert r_closed.convert("-5", None, None) == 0
-+    assert r_closed.convert("99", None, None) == 10
-+
-+    r_impossible = click.IntRange(min=5, max=6, min_open=True, clamp=True, step=2)
-+    with pytest.raises(click.BadParameter):
-+        r_impossible.convert("1", None, None)
++    for bad in ("", "   ", "-5s", -1, "10w", "abc", "ms", True):
++        with pytest.raises(click.BadParameter):
++            dt.convert(bad, None, None)

@@ -1,0 +1,29 @@
+diff --git a/src/click/core.py b/src/click/core.py
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1114,14 +1114,29 @@
+         return rv
+ 
+     def lookup_default(self, name: str, call: bool = True) -> t.Any:
+-        if self.default_map is not None:
+-            try:
+-                rv = self.default_map[name]
+-            except KeyError:
+-                pass
+-            else:
+-                return rv() if call and callable(rv) else rv
+-        return None
++        ctx: t.Optional[Context] = self
++        while ctx is not None:
++            if ctx.default_map is not None:
++                try:
++                    rv = ctx.default_map[name]
++                except KeyError:
++                    pass
++                else:
++                    return rv() if call and callable(rv) else rv
++            ctx = ctx.parent
++        return None
+ 
+     def find_root(self) -> Context:
+         ctx = self

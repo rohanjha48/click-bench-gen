@@ -1,0 +1,23 @@
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index a5f577ea..349f96ff 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -166,6 +166,17 @@ class MissingParameter(BadParameter):
+         if self.message:
+             return self.message
+ 
++        message = super().format_message()
++
++        if self.param is not None and self.param.envvar is not None:
++            envvars = self.param.envvar
++            if isinstance(envvars, str):
++                envvars = [envvars]
++            if envvars:
++                envvar_str = ", ".join(envvars)
++                message += f" (or set {envvar_str})"
++
++        return message
++
+-        return super().format_message()
+ 
+ class NoSuchOption(UsageError):

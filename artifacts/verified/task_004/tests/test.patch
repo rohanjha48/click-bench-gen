@@ -1,25 +1,33 @@
---- a/tests/test_context_find_object_bounds.py
-+++ b/tests/test_context_find_object_bounds.py
-@@ -0,0 +1,22 @@
+--- a/tests/test_pass_meta_key_guard.py
++++ b/tests/test_pass_meta_key_guard.py
+@@ -0,0 +1,30 @@
 +import pytest
 +import click
++from click.decorators import pass_meta_key
 +
 +
-+class ConfigBox:
-+    def __init__(self, tag):
-+        self.tag = tag
++def test_pass_meta_key_missing_and_default():
++    @click.command()
++    @pass_meta_key("trace_id")
++    def strict_cmd(trace_id):
++        return trace_id
 +
++    @click.command()
++    @pass_meta_key("trace_id", required=False, default="none")
++    def optional_cmd(trace_id):
++        return trace_id
 +
-+def test_context_find_object_depth_and_resilient():
-+    root = click.Context(click.Command("root"), obj=ConfigBox("root"))
-+    mid = click.Context(click.Command("mid"), parent=root, obj="ignored")
-+    leaf = click.Context(click.Command("leaf"), parent=mid, obj=ConfigBox("leaf"), resilient_parsing=True)
++    ctx_empty = click.Context(strict_cmd)
++    with ctx_empty:
++        with pytest.raises(RuntimeError) as exc:
++            strict_cmd.callback()
++        assert "trace_id" in str(exc.value)
 +
-+    assert leaf.find_object(ConfigBox).tag == "leaf"
-+    assert leaf.find_object(ConfigBox, respect_resilient=True).tag == "root"
-+    assert leaf.find_object(ConfigBox, max_depth=0).tag == "leaf"
-+    assert leaf.find_object(ConfigBox, max_depth=1, respect_resilient=True) is None
-+    assert leaf.find_object(ConfigBox, max_depth=2, respect_resilient=True).tag == "root"
++    ctx_opt = click.Context(optional_cmd)
++    with ctx_opt:
++        assert optional_cmd.callback() == "none"
 +
-+    with pytest.raises(ValueError):
-+        leaf.find_object(ConfigBox, max_depth=-1)
++    ctx_false = click.Context(optional_cmd)
++    ctx_false.meta["trace_id"] = False
++    with ctx_false:
++        assert optional_cmd.callback() is False

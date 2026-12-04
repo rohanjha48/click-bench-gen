@@ -1,22 +1,21 @@
-  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:08 0:00:00
-adhoc • nop
-┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
-┃ Trials ┃ Exceptions ┃  Mean ┃
-┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
-│      1 │          0 │ 0.000 │
-└────────┴────────────┴───────┘
+patching file tests/test_pass_meta_key_guard.py
+F...............................................................x....... [ 48%]
+........................................................................ [ 97%]
+...                                                                      [100%]
+=================================== FAILURES ===================================
+____________________ test_pass_meta_key_missing_and_default ____________________
 
-┏━━━━━━━━┳━━━━━━━┓
-┃ Reward ┃ Count ┃
-┡━━━━━━━━╇━━━━━━━┩
-│ 0.0    │     1 │
-└────────┴───────┘
+    def test_pass_meta_key_missing_and_default():
+        @click.command()
+        @pass_meta_key("trace_id")
+        def strict_cmd(trace_id):
+            return trace_id
+    
+        @click.command()
+>       @pass_meta_key("trace_id", required=False, default="none")
+E       TypeError: pass_meta_key() got an unexpected keyword argument 'required'
 
-Job Info
-Total runtime: 8s
-Results written to 
-artifacts/harbor_runs/task_004/nop/2026-12-04__05-16-08/result.json
-Inspect results by running `harbor view artifacts/harbor_runs/task_004/nop`
-Share results by running `harbor upload 
-artifacts/harbor_runs/task_004/nop/2026-12-04__05-16-08`
-
+tests/test_pass_meta_key_guard.py:13: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_pass_meta_key_guard.py::test_pass_meta_key_missing_and_default
+1 failed, 145 passed, 1 xfailed in 0.10s

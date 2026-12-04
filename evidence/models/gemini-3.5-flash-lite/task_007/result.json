@@ -1,0 +1,13 @@
+{
+  "task_id": "task_007",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "shell_completion",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 3.2035780000005616,
+  "tokens_used": 625,
+  "error_message": "Syntax error in modified file src/click/shell_completion.py: unexpected indent (<unknown>, line 2)",
+  "generated_patch": "diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py\nindex a53556df..f128e67a 100644\n--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -395,6 +395,13 @@ class ShellComplete:\n         # Get completions for the current context and instruction.\n         completions = self.get_completions(ctx, args, incomplete)\n \n+        # Filter out hidden options if the user didn't explicitly type '--'\n+        if not incomplete.startswith(\"--\"):\n+            completions = [\n+                c for c in completions\n+                if c.type != \"hidden\"\n+            ]\n+\n         # Format the completions for the shell.\n         return [c.format(self.complete_var) for c in completions]\n \n@@ -519,6 +526,11 @@ class ShellComplete:\n             elif isinstance(param, Option):\n                 for name in param.opts + param.secondary_opts:\n                     if name.startswith(incomplete):\n+                        # If the option is hidden and the incomplete prefix doesn't start with '--', skip it\n+                        if param.hidden and not incomplete.startswith(\"--\"):\n+                            continue\n+\n                         item_type = \"hidden\" if param.hidden else \"option\"\n                         completions.append(CompletionItem(name, type=item_type, help=param.help))"
+}

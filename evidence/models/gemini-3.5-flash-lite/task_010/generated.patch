@@ -1,0 +1,67 @@
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -1,5 +1,6 @@
+ import os
+ import sys
++from typing import Any
+ from typing import Dict
+ from typing import Optional
+ from typing import TextIO
+@@ -156,7 +157,17 @@
+         if file is None:
+             file = sys.stderr
+ 
+-        echo(f"Error: {self.format_message()}", file=file)
++        color: Optional[bool]
++        if os.environ.get("NO_COLOR", "") != "":
++            color = False
++        elif getattr(self, "ctx", None) is not None:
++            # self.ctx is typed as Context, accessing .color
++            color = self.ctx.color  # type: ignore[union-attr]
++        else:
++            color = None
++
++        echo(f"Error: {self.format_message()}", file=file, color=color)
++
+ 
+ class UsageError(ClickException):
+     """An internal exception that is raised in case of usage errors.  This
+@@ -198,7 +209,17 @@
+         if file is None:
+             file = sys.stderr
+ 
+-        echo(f"Error: {self.format_message()}", file=file)
++        color: Optional[bool]
++        if os.environ.get("NO_COLOR", "") != "":
++            color = False
++        elif getattr(self, "ctx", None) is not None:
++            # self.ctx is typed as Context, accessing .color
++            color = self.ctx.color  # type: ignore[union-attr]
++        else:
++            color = None
++
++        echo(f"Error: {self.format_message()}", file=file, color=color)
++
+ 
+ class BadParameter(UsageError):
+     """Raised if a parameter could not be parsed.  This is typically raised
+@@ -232,7 +253,17 @@
+             if file is None:
+                 file = sys.stderr
+ 
+-            echo(f"Error: {self.format_message()}", file=file)
++            color: Optional[bool]
++            if os.environ.get("NO_COLOR", "") != "":
++                color = False
++            elif getattr(self, "ctx", None) is not None:
++                # self.ctx is typed as Context, accessing .color
++                color = self.ctx.color  # type: ignore[union-attr]
++            else:
++                color = None
++
++            echo(f"Error: {self.format_message()}", file=file, color=color)
++
+ 
+ class Abort(RuntimeError):
+     """An exception that is raised to abort the program abruptly."""

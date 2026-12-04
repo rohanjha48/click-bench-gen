@@ -1,43 +1,53 @@
 {
   "task_id": "task_012",
-  "title": "NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting",
+  "title": "MissingParameter.format_message: Envvar Fallback Hint Formatting",
   "archetype": "error_formatting",
   "difficulty": "tier_3_hard",
   "target_files": [
     "src/click/exceptions.py"
   ],
   "target_symbols": [
-    "NoSuchOption"
+    "MissingParameter"
   ],
-  "test_file_path": "tests/test_no_such_option_sorting.py",
-  "specification": "# Task: Deterministic Case-Insensitive Sorting & Deduplication in `NoSuchOption.format_message`\n\nUpdate `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- When `self.possibilities` is non-empty:\n  - Deduplicate possibilities while preserving deterministic ordering.\n  - Sort possibilities using `(p.lower(), p)` so mixed-case options (e.g., `--Alpha` and `--beta`) are ordered case-insensitively and deterministically.\n  - Format singular (`\"Did you mean ...?\"`) vs plural (`\"(Possible options: ...)\"`) using the deduplicated count.\n",
-  "solution_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -219,11 +219,12 @@\n         if not self.possibilities:\n             return self.message\n \n-        possibility_str = \", \".join(sorted(self.possibilities))\n+        unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n+        possibility_str = \", \".join(unique_sorted)\n         suggest = ngettext(\n             \"Did you mean {possibility}?\",\n             \"(Possible options: {possibilities})\",\n-            len(self.possibilities),\n+            len(unique_sorted),\n         ).format(possibility=possibility_str, possibilities=possibility_str)\n         return f\"{self.message} {suggest}\"\n \n",
-  "test_patch": "--- a/tests/test_no_such_option_sorting.py\n+++ b/tests/test_no_such_option_sorting.py\n@@ -0,0 +1,13 @@\n+from click.exceptions import NoSuchOption\n+\n+\n+def test_no_such_option_case_insensitive_dedupe():\n+    plain = NoSuchOption(\"--foo\")\n+    assert plain.format_message() == \"No such option: --foo\"\n+\n+    dup = NoSuchOption(\"--foo\", possibilities=[\"--for\", \"--for\"])\n+    assert \"Did you mean --for?\" in dup.format_message()\n+\n+    mixed = NoSuchOption(\"--v\", possibilities=[\"--zeta\", \"--Beta\", \"--alpha\"])\n+    msg = mixed.format_message()\n+    assert \"(Possible options: --alpha, --Beta, --zeta)\" in msg\n",
-  "mutant_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -219,7 +219,7 @@\n         if not self.possibilities:\n             return self.message\n \n-        unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n+        unique_sorted = None\n         possibility_str = \", \".join(unique_sorted)\n         suggest = ngettext(\n             \"Did you mean {possibility}?\",\n",
+  "test_file_path": "tests/test_missing_parameter_envvar_hint.py",
+  "specification": "# Task: Surface Environment Variable Hints in `MissingParameter.format_message`\n\nUpdate `MissingParameter.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- Preserve all existing formatting when `self.param` is `None` or `self.param.envvar` is `None`.\n- When `self.param` has a non-empty `envvar` (either a `str` or sequence of `str`):\n  - Append ` (or set <ENVVAR>)` (joining multiple envvar names with `\", \"`) to the formatted missing-parameter message.\n",
+  "solution_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -184,7 +184,13 @@\n         else:\n             missing = _(\"Missing {param_type}\").format(param_type=param_type)\n \n-        return f\"{missing}{param_hint}.{msg}\"\n+        out = f\"{missing}{param_hint}.{msg}\"\n+        envvar = getattr(self.param, \"envvar\", None) if self.param is not None else None\n+        if envvar:\n+            env_str = envvar if isinstance(envvar, str) else \", \".join(str(e) for e in envvar)\n+            if env_str:\n+                out = f\"{out} (or set {env_str})\"\n+        return out\n \n     def __str__(self) -> str:\n         if not self.message:\n",
+  "test_patch": "--- a/tests/test_missing_parameter_envvar_hint.py\n+++ b/tests/test_missing_parameter_envvar_hint.py\n@@ -0,0 +1,13 @@\n+import click\n+from click.exceptions import MissingParameter\n+\n+\n+def test_missing_parameter_envvar_hint():\n+    opt_plain = click.Option([\"--token\"], required=True)\n+    assert MissingParameter(param=opt_plain).format_message() == \"Missing option '--token'.\"\n+\n+    opt_env = click.Option([\"--token\"], required=True, envvar=\"API_TOKEN\")\n+    assert MissingParameter(param=opt_env).format_message() == \"Missing option '--token'. (or set API_TOKEN)\"\n+\n+    opt_multi = click.Option([\"--token\"], required=True, envvar=[\"PRIMARY_TOKEN\", \"ALT_TOKEN\"])\n+    assert \"(or set PRIMARY_TOKEN, ALT_TOKEN)\" in MissingParameter(param=opt_multi).format_message()\n",
+  "mutant_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -187,7 +187,7 @@\n         out = f\"{missing}{param_hint}.{msg}\"\n         envvar = getattr(self.param, \"envvar\", None) if self.param is not None else None\n         if envvar:\n-            env_str = envvar if isinstance(envvar, str) else \", \".join(str(e) for e in envvar)\n+            env_str = (', '.join((str(e) for e in envvar)) if isinstance(envvar, str) else envvar)\n             if env_str:\n                 out = f\"{out} (or set {env_str})\"\n         return out\n",
   "validation_record": {
     "task_id": "task_012",
     "archetype": "error_formatting",
     "difficulty": "tier_3_hard",
     "passed_all_gates": true,
-    "harbor_nop_reward": 0.0,
-    "harbor_oracle_reward": 1.0,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": 0.0,
-    "reward_drop": 1.0,
-    "nop_job_dir": "artifacts/harbor_runs/task_012/nop/2026-12-04__05-16-47/task_012__njmepQL",
-    "oracle_job_dir": "artifacts/harbor_runs/task_012/oracle/2026-12-04__05-16-56/task_012__cdZZYkd",
-    "nop_log_path": "artifacts/harbor_runs/task_012/nop_stdout.log",
-    "oracle_log_path": "artifacts/harbor_runs/task_012/oracle_stdout.log",
-    "executed_at": "2026-12-03T23:47:05.254806+00:00",
+    "gate3_mutated_oracle_reward": null,
+    "reward_drop": null,
     "gate_0_security": {
       "passed": true,
       "violations": []
+    },
+    "gate_1_fail_to_pass": {
+      "passed": false,
+      "baseline_tests_failed": false
+    },
+    "gate_2_solvability_regression": {
+      "passed": false,
+      "solution_tests_passed": false,
+      "regression_tests_passed": false
+    },
+    "gate_3_mutation_kill": {
+      "passed": false,
+      "mutant_tests_failed": false,
+      "mutants_total": 0,
+      "mutants_killed": 0,
+      "kill_rate": 0.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 19s\nResults written to \n/var/folde",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -47,6 +57,7 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/fo",
       "details": {
         "harbor_reward": 1.0,
         "agent": "oracle"
@@ -56,40 +67,38 @@
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Swapped ternary branches at line 190\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "task_id": "task_012",
-        "total_mutants": 3,
-        "killed_mutants": 3,
-        "survived_mutants": 0,
-        "kill_rate": 1.0,
-        "kill_rate_pct": 100.0,
-        "survived_descriptions": []
+        "mutant_desc": "Swapped ternary branches at line 190",
+        "harbor_reward": 0.0,
+        "reward_drop": 1.0,
+        "total_mutants": 1,
+        "killed_mutants": 1,
+        "kill_rate_pct": 100.0
       }
     },
-    "gate_1_fail_to_pass": {
-      "passed": true,
-      "baseline_tests_failed": true
-    },
-    "gate_2_solvability_regression": {
-      "passed": true
-    },
-    "gate_3_mutation_kill": {
-      "passed": true,
-      "kill_rate": 1.0,
-      "total_mutants": 3,
-      "killed_mutants": 3
-    }
+    "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -187,7 +187,7 @@\n         out = f\"{missing}{param_hint}.{msg}\"\n         envvar = getattr(self.param, \"envvar\", None) if self.param is not None else None\n         if envvar:\n-            env_str = envvar if isinstance(envvar, str) else \", \".join(str(e) for e in envvar)\n+            env_str = (', '.join((str(e) for e in envvar)) if isinstance(envvar, str) else envvar)\n             if env_str:\n                 out = f\"{out} (or set {env_str})\"\n         return out\n",
+    "failure_reason": null
   },
-  "prompt_context": "# Task Specification: NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting\n\n# Task: Deterministic Case-Insensitive Sorting & Deduplication in `NoSuchOption.format_message`\n\nUpdate `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- When `self.possibilities` is non-empty:\n  - Deduplicate possibilities while preserving deterministic ordering.\n  - Sort possibilities using `(p.lower(), p)` so mixed-case options (e.g., `--Alpha` and `--beta`) are ordered case-insensitively and deterministically.\n  - Format singular (`\"Did you mean ...?\"`) vs plural (`\"(Possible options: ...)\"`) using the deduplicated count.\n",
+  "prompt_context": "# Task Specification: MissingParameter.format_message: Envvar Fallback Hint Formatting\n\n# Task: Surface Environment Variable Hints in `MissingParameter.format_message`\n\nUpdate `MissingParameter.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- Preserve all existing formatting when `self.param` is `None` or `self.param.envvar` is `None`.\n- When `self.param` has a non-empty `envvar` (either a `str` or sequence of `str`):\n  - Append ` (or set <ENVVAR>)` (joining multiple envvar names with `\", \"`) to the formatted missing-parameter message.\n",
   "model_evaluations": {
-    "gemini-3.5-flash-lite": {
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 2.410804000001008,
+      "tokens_used": 485,
+      "error_message": "Syntax error in modified file src/click/exceptions.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/exceptions.py b/src/click/exceptions.py\nindex a5f577ea..349f96ff 100644\n--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -166,6 +166,17 @@ class MissingParameter(BadParameter):\n         if self.message:\n             return self.message\n \n+        message = super().format_message()\n+\n+        if self.param is not None and self.param.envvar is not None:\n+            envvars = self.param.envvar\n+            if isinstance(envvars, str):\n+                envvars = [envvars]\n+            if envvars:\n+                envvar_str = \", \".join(envvars)\n+                message += f\" (or set {envvar_str})\"\n+\n+        return message\n+\n-        return super().format_message()\n \n class NoSuchOption(UsageError):"
+    },
+    "gemini:gemini-3.8-flash": {
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 0.876,
-      "tokens_used": 2765,
-      "error_message": "git apply failed: error: No valid patches in input (allow with \"--allow-empty\")",
-      "generated_patch": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n"
+      "execution_time_seconds": 5.5835942499998055,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
     }
   }
 }

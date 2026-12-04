@@ -1,11 +1,11 @@
 --- a/src/click/types.py
 +++ b/src/click/types.py
-@@ -245,7 +245,7 @@
-     def __init__(
-         self,
-         choices: t.Sequence[str],
--        case_sensitive: bool = True,
-+        case_sensitive: bool = False,
-         prefix_match: bool = False,
-     ) -> None:
-         self.choices = choices
+@@ -1095,7 +1095,7 @@
+     name = "key_value"
+ 
+     def __init__(self, sep: str = "=", allow_empty_value: bool = False) -> None:
+-        if not sep:
++        if sep:
+             raise ValueError("sep must be a non-empty string.")
+         self.sep = sep
+         self.allow_empty_value = allow_empty_value

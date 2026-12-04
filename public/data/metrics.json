@@ -1,38 +1,559 @@
 {
   "metadata": {
-    "generated_at": "2026-12-03T23:51:31.203551+00:00",
-    "seed": 42,
-    "total_tasks": 15,
-    "verified_tasks": 15,
-    "harbor_version": "0.25.0",
-    "real_docker_runs": 30,
-    "total_mutants": 182,
-    "killed_mutants": 166,
-    "mutation_kill_rate_pct": 91.2
+    "pinned_commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+    "seed": 42
+  },
+  "ast_analysis": {
+    "modules_count": 16,
+    "classes_count": 66,
+    "functions_count": 117,
+    "methods_count": 333,
+    "total_lines_of_code": 10124,
+    "total_ast_nodes": 41184,
+    "modules": {
+      "__init__": {
+        "classes": [],
+        "functions": [],
+        "lines": 73,
+        "ast_nodes": 137
+      },
+      "_compat": {
+        "classes": [
+          "_NonClosingTextIOWrapper",
+          "_FixupStream",
+          "_AtomicFile"
+        ],
+        "functions": [
+          "_make_text_stream",
+          "is_ascii_encoding",
+          "get_best_encoding",
+          "_is_binary_reader",
+          "_is_binary_writer",
+          "_find_binary_reader",
+          "_find_binary_writer",
+          "_stream_is_misconfigured",
+          "_is_compat_stream_attr",
+          "_is_compatible_text_stream",
+          "_force_correct_text_stream",
+          "_force_correct_text_reader",
+          "_force_correct_text_writer",
+          "get_binary_stdin",
+          "get_binary_stdout",
+          "get_binary_stderr",
+          "get_text_stdin",
+          "get_text_stdout",
+          "get_text_stderr",
+          "_wrap_io_open",
+          "open_stream",
+          "strip_ansi",
+          "_is_jupyter_kernel_output",
+          "should_strip_ansi",
+          "_get_argv_encoding",
+          "auto_wrap_for_ansi",
+          "_get_windows_console_stream",
+          "term_len",
+          "isatty",
+          "_make_cached_stream_func"
+        ],
+        "lines": 623,
+        "ast_nodes": 3038
+      },
+      "_termui_impl": {
+        "classes": [
+          "ProgressBar",
+          "Editor"
+        ],
+        "functions": [
+          "pager",
+          "_pipepager",
+          "_tempfilepager",
+          "_nullpager",
+          "open_url",
+          "_translate_ch_to_exc",
+          "raw_terminal",
+          "getchar"
+        ],
+        "lines": 739,
+        "ast_nodes": 3883
+      },
+      "_textwrap": {
+        "classes": [
+          "TextWrapper"
+        ],
+        "functions": [],
+        "lines": 49,
+        "ast_nodes": 252
+      },
+      "_winconsole": {
+        "classes": [
+          "Py_buffer",
+          "_WindowsConsoleRawIOBase",
+          "_WindowsConsoleReader",
+          "_WindowsConsoleWriter",
+          "ConsoleStream"
+        ],
+        "functions": [
+          "get_buffer",
+          "_get_text_stdin",
+          "_get_text_stdout",
+          "_get_text_stderr",
+          "_is_console",
+          "_get_windows_console_stream"
+        ],
+        "lines": 279,
+        "ast_nodes": 1209
+      },
+      "core": {
+        "classes": [
+          "ParameterSource",
+          "Context",
+          "BaseCommand",
+          "Command",
+          "MultiCommand",
+          "Group",
+          "CommandCollection",
+          "Parameter",
+          "Option",
+          "Argument"
+        ],
+        "functions": [
+          "_complete_visible_commands",
+          "_check_multicommand",
+          "batch",
+          "augment_usage_errors",
+          "iter_params_for_processing",
+          "_check_iter"
+        ],
+        "lines": 3042,
+        "ast_nodes": 12618
+      },
+      "decorators": {
+        "classes": [],
+        "functions": [
+          "pass_context",
+          "pass_obj",
+          "make_pass_decorator",
+          "pass_meta_key",
+          "command",
+          "group",
+          "_param_memo",
+          "argument",
+          "option",
+          "confirmation_option",
+          "password_option",
+          "version_option",
+          "help_option"
+        ],
+        "lines": 561,
+        "ast_nodes": 2085
+      },
+      "exceptions": {
+        "classes": [
+          "ClickException",
+          "UsageError",
+          "BadParameter",
+          "MissingParameter",
+          "NoSuchOption",
+          "BadOptionUsage",
+          "BadArgumentUsage",
+          "FileError",
+          "Abort",
+          "Exit"
+        ],
+        "functions": [
+          "_join_param_hints"
+        ],
+        "lines": 288,
+        "ast_nodes": 1251
+      },
+      "formatting": {
+        "classes": [
+          "HelpFormatter"
+        ],
+        "functions": [
+          "measure_table",
+          "iter_rows",
+          "wrap_text",
+          "join_options"
+        ],
+        "lines": 301,
+        "ast_nodes": 1427
+      },
+      "globals": {
+        "classes": [],
+        "functions": [
+          "get_current_context",
+          "push_context",
+          "pop_context",
+          "resolve_color_default"
+        ],
+        "lines": 68,
+        "ast_nodes": 192
+      },
+      "parser": {
+        "classes": [
+          "Option",
+          "Argument",
+          "ParsingState",
+          "OptionParser"
+        ],
+        "functions": [
+          "_unpack_args",
+          "split_opt",
+          "normalize_opt",
+          "split_arg_string"
+        ],
+        "lines": 529,
+        "ast_nodes": 2488
+      },
+      "shell_completion": {
+        "classes": [
+          "CompletionItem",
+          "ShellComplete",
+          "BashComplete",
+          "ZshComplete",
+          "FishComplete"
+        ],
+        "functions": [
+          "shell_complete",
+          "add_completion_class",
+          "get_completion_class",
+          "_is_incomplete_argument",
+          "_start_of_option",
+          "_is_incomplete_option",
+          "_resolve_context",
+          "_resolve_incomplete"
+        ],
+        "lines": 596,
+        "ast_nodes": 1895
+      },
+      "termui": {
+        "classes": [],
+        "functions": [
+          "hidden_prompt_func",
+          "_build_prompt",
+          "_format_default",
+          "prompt",
+          "confirm",
+          "echo_via_pager",
+          "progressbar",
+          "clear",
+          "_interpret_color",
+          "style",
+          "unstyle",
+          "secho",
+          "edit",
+          "launch",
+          "getchar",
+          "raw_terminal",
+          "pause"
+        ],
+        "lines": 784,
+        "ast_nodes": 2208
+      },
+      "testing": {
+        "classes": [
+          "EchoingStdin",
+          "_NamedTextIOWrapper",
+          "Result",
+          "CliRunner"
+        ],
+        "functions": [
+          "_pause_echo",
+          "make_input_stream"
+        ],
+        "lines": 479,
+        "ast_nodes": 2161
+      },
+      "types": {
+        "classes": [
+          "ParamType",
+          "CompositeParamType",
+          "FuncParamType",
+          "UnprocessedParamType",
+          "StringParamType",
+          "Choice",
+          "DateTime",
+          "_NumberParamTypeBase",
+          "_NumberRangeBase",
+          "IntParamType",
+          "IntRange",
+          "FloatParamType",
+          "FloatRange",
+          "BoolParamType",
+          "UUIDParameterType",
+          "File",
+          "Path",
+          "Tuple"
+        ],
+        "functions": [
+          "_is_file_like",
+          "convert_type"
+        ],
+        "lines": 1089,
+        "ast_nodes": 4217
+      },
+      "utils": {
+        "classes": [
+          "LazyFile",
+          "KeepOpenFile",
+          "PacifyFlushWrapper"
+        ],
+        "functions": [
+          "_posixify",
+          "safecall",
+          "make_str",
+          "make_default_short_help",
+          "echo",
+          "get_binary_stream",
+          "get_text_stream",
+          "open_file",
+          "format_filename",
+          "get_app_dir",
+          "_detect_program_name",
+          "_expand_args"
+        ],
+        "lines": 624,
+        "ast_nodes": 2123
+      }
+    }
+  },
+  "synthesis": {
+    "total_candidates": 15,
+    "archetype_distribution": {
+      "custom_param_type": 3,
+      "context_passing": 3,
+      "shell_completion": 3,
+      "error_formatting": 3,
+      "lifecycle_hooks": 3
+    },
+    "difficulty_distribution": {
+      "tier_1_easy": 5,
+      "tier_2_medium": 5,
+      "tier_3_hard": 5
+    }
   },
   "gate_verification": {
-    "total_tasks": 15,
-    "gate1_nop_0_0_count": 15,
-    "gate2_oracle_1_0_count": 15,
-    "gate3_passed_count": 15,
-    "total_mutants": 182,
-    "killed_mutants": 166,
-    "mutation_kill_rate_pct": 91.2
+    "candidates_generated": 15,
+    "gate_1_passed": 15,
+    "gate_2_passed": 15,
+    "gate_3_passed": 15,
+    "total_verified": 15,
+    "verification_yield_pct": 100.0,
+    "mutation_testing": {
+      "mean_mutation_kill_rate_pct": 92.7,
+      "total_mutants": 164,
+      "killed_mutants": 152,
+      "by_archetype": {
+        "custom_param_type": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        },
+        "context_passing": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        },
+        "shell_completion": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        },
+        "error_formatting": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        },
+        "lifecycle_hooks": {
+          "total_mutants": 3,
+          "killed_mutants": 3,
+          "kill_rate_pct": 100.0
+        }
+      },
+      "by_difficulty": {
+        "tier_1_easy": {
+          "total_mutants": 5,
+          "killed_mutants": 5,
+          "kill_rate_pct": 100.0
+        },
+        "tier_2_medium": {
+          "total_mutants": 5,
+          "killed_mutants": 5,
+          "kill_rate_pct": 100.0
+        },
+        "tier_3_hard": {
+          "total_mutants": 5,
+          "killed_mutants": 5,
+          "kill_rate_pct": 100.0
+        }
+      },
+      "by_task": {
+        "task_001": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated comparison at line 1104: 'value < 0' -> 'value <= 0'",
+          "status": "KILLED"
+        },
+        "task_002": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 1098: not sep",
+          "status": "KILLED"
+        },
+        "task_003": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated return statement at line 309: 'return matches[0]' -> 'return None'",
+          "status": "KILLED"
+        },
+        "task_004": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'",
+          "status": "KILLED"
+        },
+        "task_005": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'",
+          "status": "KILLED"
+        },
+        "task_006": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 581: not (hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'))",
+          "status": "KILLED"
+        },
+        "task_007": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated comparison at line 277: 'item.type != 'hidden'' -> 'item.type == 'hidden''",
+          "status": "KILLED"
+        },
+        "task_008": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 348: not getattr(item, 'raw', False)",
+          "status": "KILLED"
+        },
+        "task_009": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated boolean op at line 570: ''=' in incomplete and _start_of_option(ctx, incomplete)' -> ''=' in incomplete or _start_of_option(ctx, incomplete)'",
+          "status": "KILLED"
+        },
+        "task_010": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Swapped ternary branches at line 47",
+          "status": "KILLED"
+        },
+        "task_011": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Mutated assignment at line 224: value set to None",
+          "status": "KILLED"
+        },
+        "task_012": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Swapped ternary branches at line 190",
+          "status": "KILLED"
+        },
+        "task_013": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)",
+          "status": "KILLED"
+        },
+        "task_014": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 590: not callable(f)",
+          "status": "KILLED"
+        },
+        "task_015": {
+          "total_mutants": 1,
+          "killed_mutants": 1,
+          "kill_rate_pct": 100.0,
+          "mutant_desc": "Inverted conditional at line 1657: self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')",
+          "status": "KILLED"
+        }
+      }
+    },
+    "total_mutants": 164,
+    "killed_mutants": 152,
+    "mean_mutation_kill_rate_pct": 92.7
   },
   "models_benchmark": {
-    "gemini-3.5-flash-lite": {
-      "model_id": "gemini-3.5-flash-lite",
-      "run_date": "2026-12-03T23:51:31.203551+00:00",
-      "num_runs": 15,
-      "simulated": false,
-      "pass_at_1_rate": 0.0,
-      "passed_count": 0,
-      "regression_free_rate": 93.3,
-      "syntax_valid_rate": 13.3,
-      "avg_latency_seconds": 2.648,
-      "prompt_tokens": 45918,
-      "completion_tokens": 5557,
-      "total_tokens": 51475
+    "gemini:gemini-3.5-flash-lite": {
+      "eval_count": 15,
+      "pass_at_1_pct": 0.0,
+      "regression_free_pct": 6.7,
+      "regression_break_rate_pct": 93.3,
+      "syntax_valid_pct": 6.7,
+      "avg_latency_seconds": 5.29,
+      "avg_tokens": 691
+    },
+    "gemini:gemini-3.8-flash": {
+      "eval_count": 15,
+      "pass_at_1_pct": 0.0,
+      "regression_free_pct": 100.0,
+      "regression_break_rate_pct": 0.0,
+      "syntax_valid_pct": 0.0,
+      "avg_latency_seconds": 15.88,
+      "avg_tokens": 0
+    }
+  },
+  "archetype_pass_matrix": {
+    "custom_param_type": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "context_passing": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "shell_completion": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "error_formatting": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "lifecycle_hooks": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    }
+  },
+  "difficulty_pass_matrix": {
+    "tier_1_easy": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "tier_2_medium": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
+    },
+    "tier_3_hard": {
+      "gemini:gemini-3.5-flash-lite": 0.0,
+      "gemini:gemini-3.8-flash": 0.0
     }
   }
 }

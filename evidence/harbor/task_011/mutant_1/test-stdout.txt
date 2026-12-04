@@ -1,0 +1,95 @@
+patching file tests/test_no_such_option_sorting.py
+F....................................................................... [ 21%]
+..................................FFF................................... [ 43%]
+........................................................................ [ 65%]
+........................................................................ [ 87%]
+..........................................                               [100%]
+=================================== FAILURES ===================================
+_________________ test_no_such_option_case_insensitive_dedupe __________________
+
+    def test_no_such_option_case_insensitive_dedupe():
+        plain = NoSuchOption("--foo")
+        assert plain.format_message() == "No such option: --foo"
+    
+        dup = NoSuchOption("--foo", possibilities=["--for", "--for"])
+>       assert "Did you mean --for?" in dup.format_message()
+E       AssertionError: assert 'Did you mean --for?' in 'No such option: --foo None'
+E        +  where 'No such option: --foo None' = format_message()
+E        +    where format_message = NoSuchOption('No such option: --foo').format_message
+
+tests/test_no_such_option_sorting.py:9: AssertionError
+__________ test_suggest_possible_options[--cat-Did you mean --count?] __________
+
+runner = <click.testing.CliRunner object at 0xffff8a947f10>, value = '--cat'
+expect = 'Did you mean --count?'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        [
+            ("--cat", "Did you mean --count?"),
+            ("--bounds", "(Possible options: --bound, --count)"),
+            ("--bount", "(Possible options: --bound, --count)"),
+        ],
+    )
+    def test_suggest_possible_options(runner, value, expect):
+        cli = click.Command(
+            "cli", params=[click.Option(["--bound"]), click.Option(["--count"])]
+        )
+        result = runner.invoke(cli, [value])
+>       assert expect in result.output
+E       assert 'Did you mean --count?' in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: No such option: --cat None\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: No such option: --cat None\n" = <Result SystemExit(2)>.output
+
+tests/test_options.py:103: AssertionError
+_ test_suggest_possible_options[--bounds-(Possible options: --bound, --count)] _
+
+runner = <click.testing.CliRunner object at 0xffff8a99edd0>, value = '--bounds'
+expect = '(Possible options: --bound, --count)'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        [
+            ("--cat", "Did you mean --count?"),
+            ("--bounds", "(Possible options: --bound, --count)"),
+            ("--bount", "(Possible options: --bound, --count)"),
+        ],
+    )
+    def test_suggest_possible_options(runner, value, expect):
+        cli = click.Command(
+            "cli", params=[click.Option(["--bound"]), click.Option(["--count"])]
+        )
+        result = runner.invoke(cli, [value])
+>       assert expect in result.output
+E       assert '(Possible options: --bound, --count)' in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: No such option: --bounds None\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: No such option: --bounds None\n" = <Result SystemExit(2)>.output
+
+tests/test_options.py:103: AssertionError
+_ test_suggest_possible_options[--bount-(Possible options: --bound, --count)] __
+
+runner = <click.testing.CliRunner object at 0xffff8a9d8a90>, value = '--bount'
+expect = '(Possible options: --bound, --count)'
+
+    @pytest.mark.parametrize(
+        ("value", "expect"),
+        [
+            ("--cat", "Did you mean --count?"),
+            ("--bounds", "(Possible options: --bound, --count)"),
+            ("--bount", "(Possible options: --bound, --count)"),
+        ],
+    )
+    def test_suggest_possible_options(runner, value, expect):
+        cli = click.Command(
+            "cli", params=[click.Option(["--bound"]), click.Option(["--count"])]
+        )
+        result = runner.invoke(cli, [value])
+>       assert expect in result.output
+E       assert '(Possible options: --bound, --count)' in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: No such option: --bount None\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: No such option: --bount None\n" = <Result SystemExit(2)>.output
+
+tests/test_options.py:103: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_no_such_option_sorting.py::test_no_such_option_case_insensitive_dedupe
+FAILED tests/test_options.py::test_suggest_possible_options[--cat-Did you mean --count?]
+FAILED tests/test_options.py::test_suggest_possible_options[--bounds-(Possible options: --bound, --count)]
+FAILED tests/test_options.py::test_suggest_possible_options[--bount-(Possible options: --bound, --count)]
+4 failed, 326 passed in 0.19s

@@ -1,11 +1,11 @@
---- a/src/click/parser.py
-+++ b/src/click/parser.py
-@@ -392,7 +392,7 @@
-         self, opt: str, explicit_value: t.Optional[str], state: ParsingState
-     ) -> None:
-         if opt not in self._long_opt:
--            if self.ctx is not None and self.ctx.meta.get("click.allow_long_prefix"):
-+            if not (self.ctx is not None and self.ctx.meta.get('click.allow_long_prefix')):
-                 prefix_matches = sorted(k for k in self._long_opt if k.startswith(opt))
-                 if len(prefix_matches) == 1:
-                     opt = prefix_matches[0]
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -587,7 +587,7 @@
+ 
+         :param f: The function to execute on teardown.
+         """
+-        if not callable(f):
++        if callable(f):
+             raise TypeError("call_on_close requires a callable.")
+         return self._exit_stack.callback(f, *args, **kwargs)
+ 

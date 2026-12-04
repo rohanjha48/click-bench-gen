@@ -1,0 +1,38 @@
+patching file tests/test_click_exception_no_color.py
+F....................................................................... [ 21%]
+........................................................................ [ 43%]
+........................................................................ [ 65%]
+........................................................................ [ 87%]
+..........................................                               [100%]
+=================================== FAILURES ===================================
+_________________ test_click_exception_show_respects_no_color __________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xffffa4e07510>
+
+    def test_click_exception_show_respects_no_color(monkeypatch):
+        monkeypatch.delenv("NO_COLOR", raising=False)
+        styled = click.style("boom", fg="red")
+        exc = ClickException(styled)
+        exc.ctx = click.Context(click.Command("c"), color=False)
+    
+        buf = io.StringIO()
+        exc.show(file=buf)
+        assert "\x1b[" not in buf.getvalue()
+        assert "Error: boom" in buf.getvalue()
+    
+        monkeypatch.setenv("NO_COLOR", "1")
+        exc2 = ClickException(styled)
+        exc2.ctx = click.Context(click.Command("c"), color=True)
+        buf2 = io.StringIO()
+        exc2.show(file=buf2)
+>       assert "\x1b[" not in buf2.getvalue()
+E       AssertionError: assert '\x1b[' not in 'Error: \x1b...oom\x1b[0m\n'
+E         
+E         '\x1b[' is contained here:
+E           Error: [31mboom[0m
+E         ?        ++
+
+tests/test_click_exception_no_color.py:22: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_click_exception_no_color.py::test_click_exception_show_respects_no_color
+1 failed, 329 passed in 0.18s

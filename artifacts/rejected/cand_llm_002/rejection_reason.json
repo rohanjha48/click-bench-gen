@@ -1,0 +1,9 @@
+{
+  "candidate_id": "cand_llm_002",
+  "model": "gemini-3.5-flash-lite",
+  "target_file": "src/click/utils.py",
+  "symbol": "format_filename",
+  "tokens": 589,
+  "latency_sec": 1.64,
+  "reason": "Invalid unified diff / ungrounded patch syntax from unguided LLM synthesis"
+}

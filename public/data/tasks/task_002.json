@@ -1,43 +1,53 @@
 {
   "task_id": "task_002",
-  "title": "Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision",
+  "title": "KeyValueParamType: Structured Key-Value Pair Parsing",
   "archetype": "custom_param_type",
   "difficulty": "tier_2_medium",
   "target_files": [
     "src/click/types.py"
   ],
   "target_symbols": [
-    "Choice"
+    "KeyValueParamType"
   ],
-  "test_file_path": "tests/test_choice_prefix_match.py",
-  "specification": "# Task: Unambiguous Prefix Matching in `click.Choice.convert`\n\nExtend `click.Choice` (`src/click/types.py`) with an optional `prefix_match: bool = False` parameter.\n\n## Behavioral Contract\n- When `prefix_match=False` (default), exact choice matching behavior is unchanged.\n- When `prefix_match=True` and input does not match a choice exactly:\n  - Apply `ctx.token_normalize_func` (if set) and `case_sensitive` folding before prefix comparison.\n  - Non-empty inputs matching **exactly one** choice prefix resolve to the original canonical choice string.\n  - Inputs matching **multiple** choices fail with `BadParameter` reporting an ambiguous prefix and listing the matching candidates.\n  - Empty inputs or inputs matching zero choices fail with `BadParameter`.\n- Expose `prefix_match` in `Choice.to_info_dict()`.\n",
-  "solution_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -242,14 +242,21 @@\n \n     name = \"choice\"\n \n-    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:\n+    def __init__(\n+        self,\n+        choices: t.Sequence[str],\n+        case_sensitive: bool = True,\n+        prefix_match: bool = False,\n+    ) -> None:\n         self.choices = choices\n         self.case_sensitive = case_sensitive\n+        self.prefix_match = prefix_match\n \n     def to_info_dict(self) -> t.Dict[str, t.Any]:\n         info_dict = super().to_info_dict()\n         info_dict[\"choices\"] = self.choices\n         info_dict[\"case_sensitive\"] = self.case_sensitive\n+        info_dict[\"prefix_match\"] = self.prefix_match\n         return info_dict\n \n     def get_metavar(self, param: \"Parameter\") -> str:\n@@ -291,6 +298,18 @@\n \n         if normed_value in normed_choices:\n             return normed_choices[normed_value]\n+\n+        if self.prefix_match and isinstance(normed_value, str) and normed_value:\n+            matches = [\n+                original\n+                for key, original in normed_choices.items()\n+                if isinstance(key, str) and key.startswith(normed_value)\n+            ]\n+            if len(matches) == 1:\n+                return matches[0]\n+            if matches:\n+                ambiguous = ', '.join(map(repr, matches))\n+                self.fail(f\"Ambiguous prefix {value!r}; matches {ambiguous}.\", param, ctx)\n \n         choices_str = \", \".join(map(repr, self.choices))\n         self.fail(\n",
-  "test_patch": "--- a/tests/test_choice_prefix_match.py\n+++ b/tests/test_choice_prefix_match.py\n@@ -0,0 +1,33 @@\n+import pytest\n+import click\n+from click.testing import CliRunner\n+\n+\n+def test_choice_prefix_collision():\n+    runner = CliRunner()\n+\n+    @click.command()\n+    @click.option(\"--mode\", type=click.Choice([\"deploy\", \"describe\", \"status\"], case_sensitive=False, prefix_match=True))\n+    def cli(mode):\n+        click.echo(f\"mode={mode}\")\n+\n+    assert runner.invoke(cli, [\"--mode\", \"s\"]).output.strip() == \"mode=status\"\n+    assert runner.invoke(cli, [\"--mode\", \"ST\"]).output.strip() == \"mode=status\"\n+\n+    amb = runner.invoke(cli, [\"--mode\", \"de\"])\n+    assert amb.exit_code != 0 and \"Ambiguous prefix\" in amb.output\n+\n+    assert runner.invoke(cli, [\"--mode\", \"\"]).exit_code != 0\n+    assert runner.invoke(cli, [\"--mode\", \"xyz\"]).exit_code != 0\n+\n+    c_pre = click.Choice([\"deploy\", \"describe\", \"status\"], prefix_match=True)\n+    assert c_pre.convert(\"deploy\", None, None) == \"deploy\"\n+    assert c_pre.convert(\"st\", None, None) == \"status\"\n+\n+    c_def = click.Choice([\"Alpha\", \"Beta\"])\n+    assert c_def.to_info_dict()[\"prefix_match\"] is False\n+    assert c_def.to_info_dict()[\"case_sensitive\"] is True\n+    with pytest.raises(click.BadParameter):\n+        c_def.convert(\"Al\", None, None)\n+    with pytest.raises(click.BadParameter):\n+        c_def.convert(\"alpha\", None, None)\n",
-  "mutant_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -245,7 +245,7 @@\n     def __init__(\n         self,\n         choices: t.Sequence[str],\n-        case_sensitive: bool = True,\n+        case_sensitive: bool = False,\n         prefix_match: bool = False,\n     ) -> None:\n         self.choices = choices\n",
+  "test_file_path": "tests/test_key_value_param_type.py",
+  "specification": "# Task: Implement `KeyValueParamType` in `click.types`\n\nAdd `KeyValueParamType(ParamType)` to `src/click/types.py` (with `name = \"key_value\"`).\n\n## Behavioral Contract\n- Accept `sep: str = \"=\"` and `allow_empty_value: bool = False` in `__init__`.\n- Pass through an existing 2-tuple `(str, str)` when the key is non-empty (and value is non-empty unless `allow_empty_value=True`).\n- Split string inputs on the first occurrence of `self.sep`, stripping whitespace from the key.\n- Fail with `BadParameter` if `self.sep` is missing, the key is empty, or the value is empty when `allow_empty_value=False`.\n- Expose `\"sep\"` and `\"allow_empty_value\"` in `to_info_dict()`.\n",
+  "solution_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1087,3 +1087,39 @@\n \n #: A UUID parameter.\n UUID = UUIDParameterType()\n+\n+\n+class KeyValueParamType(ParamType):\n+    \"\"\"Convert ``key=value`` strings into ``(key, value)`` tuples.\"\"\"\n+\n+    name = \"key_value\"\n+\n+    def __init__(self, sep: str = \"=\", allow_empty_value: bool = False) -> None:\n+        if not sep:\n+            raise ValueError(\"sep must be a non-empty string.\")\n+        self.sep = sep\n+        self.allow_empty_value = allow_empty_value\n+\n+    def to_info_dict(self) -> t.Dict[str, t.Any]:\n+        info_dict = super().to_info_dict()\n+        info_dict[\"sep\"] = self.sep\n+        info_dict[\"allow_empty_value\"] = self.allow_empty_value\n+        return info_dict\n+\n+    def convert(\n+        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n+    ) -> t.Tuple[str, str]:\n+        if isinstance(value, tuple) and len(value) == 2:\n+            k, v = str(value[0]).strip(), str(value[1])\n+            if not k or (not v and not self.allow_empty_value):\n+                self.fail(f\"{value!r} is not a valid key{self.sep}value pair.\", param, ctx)\n+            return (k, v)\n+        if not isinstance(value, str) or self.sep not in value:\n+            self.fail(f\"{value!r} must contain separator {self.sep!r}.\", param, ctx)\n+        key, _, val = value.partition(self.sep)\n+        key = key.strip()\n+        if not key:\n+            self.fail(f\"Key cannot be empty in {value!r}.\", param, ctx)\n+        if not val and not self.allow_empty_value:\n+            self.fail(f\"Value cannot be empty in {value!r}.\", param, ctx)\n+        return (key, val)\n",
+  "test_patch": "--- a/tests/test_key_value_param_type.py\n+++ b/tests/test_key_value_param_type.py\n@@ -0,0 +1,22 @@\n+import pytest\n+import click\n+\n+\n+def test_key_value_param_type_parsing_and_validation():\n+    from click.types import KeyValueParamType\n+\n+    kv = KeyValueParamType()\n+    assert kv.name == \"key_value\"\n+    assert kv.convert(\"env=prod\", None, None) == (\"env\", \"prod\")\n+    assert kv.convert(\" url = https://x.test?a=1 \", None, None) == (\"url\", \" https://x.test?a=1 \")\n+    assert kv.convert((\"host\", \"localhost\"), None, None) == (\"host\", \"localhost\")\n+    assert kv.to_info_dict()[\"sep\"] == \"=\"\n+    assert kv.to_info_dict()[\"allow_empty_value\"] is False\n+\n+    for bad in (\"no_sep\", \"=val\", \"   =val\", \"key=\", (\"\", \"v\"), (\"k\", \"\")):\n+        with pytest.raises(click.BadParameter):\n+            kv.convert(bad, None, None)\n+\n+    kv_colon = KeyValueParamType(sep=\":\", allow_empty_value=True)\n+    assert kv_colon.convert(\"flag:\", None, None) == (\"flag\", \"\")\n+    assert kv_colon.convert(\"k:a:b\", None, None) == (\"k\", \"a:b\")\n",
+  "mutant_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1095,7 +1095,7 @@\n     name = \"key_value\"\n \n     def __init__(self, sep: str = \"=\", allow_empty_value: bool = False) -> None:\n-        if not sep:\n+        if sep:\n             raise ValueError(\"sep must be a non-empty string.\")\n         self.sep = sep\n         self.allow_empty_value = allow_empty_value\n",
   "validation_record": {
     "task_id": "task_002",
     "archetype": "custom_param_type",
     "difficulty": "tier_2_medium",
     "passed_all_gates": true,
-    "harbor_nop_reward": 0.0,
-    "harbor_oracle_reward": 1.0,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
-    "gate3_mutated_oracle_reward": 0.0,
-    "reward_drop": 1.0,
-    "nop_job_dir": "artifacts/harbor_runs/task_002/nop/2026-12-04__05-16-08/task_002__fBHovXH",
-    "oracle_job_dir": "artifacts/harbor_runs/task_002/oracle/2026-12-04__05-16-20/task_002__bpnuyUm",
-    "nop_log_path": "artifacts/harbor_runs/task_002/nop_stdout.log",
-    "oracle_log_path": "artifacts/harbor_runs/task_002/oracle_stdout.log",
-    "executed_at": "2026-12-03T23:46:29.631608+00:00",
+    "gate3_mutated_oracle_reward": null,
+    "reward_drop": null,
     "gate_0_security": {
       "passed": true,
       "violations": []
+    },
+    "gate_1_fail_to_pass": {
+      "passed": false,
+      "baseline_tests_failed": false
+    },
+    "gate_2_solvability_regression": {
+      "passed": false,
+      "solution_tests_passed": false,
+      "regression_tests_passed": false
+    },
+    "gate_3_mutation_kill": {
+      "passed": false,
+      "mutant_tests_failed": false,
+      "mutants_total": 0,
+      "mutants_killed": 0,
+      "kill_rate": 0.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 11s\nResults written to \n/var/folde",
       "details": {
         "harbor_reward": 0.0,
         "agent": "nop"
@@ -47,6 +57,7 @@
       "gate_name": "Gate 2: Harbor Oracle Solution",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/fo",
       "details": {
         "harbor_reward": 1.0,
         "agent": "oracle"
@@ -56,42 +67,38 @@
       "gate_name": "Gate 3: AST Mutation Kill",
       "passed": true,
       "exit_code": 0,
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 1098: not sep\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:11 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
       "details": {
-        "task_id": "task_002",
-        "total_mutants": 16,
-        "killed_mutants": 15,
-        "survived_mutants": 1,
-        "kill_rate": 0.9375,
-        "kill_rate_pct": 93.8,
-        "survived_descriptions": [
-          "Mutated assignment at line 311: value set to None"
-        ]
+        "mutant_desc": "Inverted conditional at line 1098: not sep",
+        "harbor_reward": 0.0,
+        "reward_drop": 1.0,
+        "total_mutants": 1,
+        "killed_mutants": 1,
+        "kill_rate_pct": 100.0
       }
     },
-    "gate_1_fail_to_pass": {
-      "passed": true,
-      "baseline_tests_failed": true
-    },
-    "gate_2_solvability_regression": {
-      "passed": true
-    },
-    "gate_3_mutation_kill": {
-      "passed": true,
-      "kill_rate": 0.9375,
-      "total_mutants": 16,
-      "killed_mutants": 15
-    }
+    "mutant_diff": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1095,7 +1095,7 @@\n     name = \"key_value\"\n \n     def __init__(self, sep: str = \"=\", allow_empty_value: bool = False) -> None:\n-        if not sep:\n+        if sep:\n             raise ValueError(\"sep must be a non-empty string.\")\n         self.sep = sep\n         self.allow_empty_value = allow_empty_value\n",
+    "failure_reason": null
   },
-  "prompt_context": "# Task Specification: Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision\n\n# Task: Unambiguous Prefix Matching in `click.Choice.convert`\n\nExtend `click.Choice` (`src/click/types.py`) with an optional `prefix_match: bool = False` parameter.\n\n## Behavioral Contract\n- When `prefix_match=False` (default), exact choice matching behavior is unchanged.\n- When `prefix_match=True` and input does not match a choice exactly:\n  - Apply `ctx.token_normalize_func` (if set) and `case_sensitive` folding before prefix comparison.\n  - Non-empty inputs matching **exactly one** choice prefix resolve to the original canonical choice string.\n  - Inputs matching **multiple** choices fail with `BadParameter` reporting an ambiguous prefix and listing the matching candidates.\n  - Empty inputs or inputs matching zero choices fail with `BadParameter`.\n- Expose `prefix_match` in `Choice.to_info_dict()`.\n",
+  "prompt_context": "# Task Specification: KeyValueParamType: Structured Key-Value Pair Parsing\n\n# Task: Implement `KeyValueParamType` in `click.types`\n\nAdd `KeyValueParamType(ParamType)` to `src/click/types.py` (with `name = \"key_value\"`).\n\n## Behavioral Contract\n- Accept `sep: str = \"=\"` and `allow_empty_value: bool = False` in `__init__`.\n- Pass through an existing 2-tuple `(str, str)` when the key is non-empty (and value is non-empty unless `allow_empty_value=True`).\n- Split string inputs on the first occurrence of `self.sep`, stripping whitespace from the key.\n- Fail with `BadParameter` if `self.sep` is missing, the key is empty, or the value is empty when `allow_empty_value=False`.\n- Expose `\"sep\"` and `\"allow_empty_value\"` in `to_info_dict()`.\n",
   "model_evaluations": {
-    "gemini-3.5-flash-lite": {
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 2.9830796660007763,
+      "tokens_used": 1159,
+      "error_message": "Syntax error in modified file src/click/types.py: unexpected indent (<unknown>, line 1)",
+      "generated_patch": "diff --git a/src/click/types.py b/src/click/types.py\nindex e60d3c00..389868be 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1071,6 +1071,78 @@ class Tuple(ParamType):\n         return rv\n \n \n+class KeyValueParamType(ParamType):\n+    \"\"\"The `KeyValueParamType` parses key-value pairs separated by a string\n+    (default is ``=``). The return value is a 2-tuple of ``(key, value)``.\n+\n+    The key is stripped of leading and trailing whitespace.\n+\n+    :param sep: The separator between the key and the value.\n+    :param allow_empty_value: Whether to allow empty values (e.g. ``key=``).\n+\n+    .. versionadded:: 8.2\n+    \"\"\"\n+\n+    name = \"key_value\"\n+\n+    def __init__(self, sep: str = \"=\", allow_empty_value: bool = False) -> None:\n+        self.sep = sep\n+        self.allow_empty_value = allow_empty_value\n+\n+    def to_info_dict(self) -> t.Dict[str, t.Any]:\n+        info = super().to_info_dict()\n+        info.update(sep=self.sep, allow_empty_value=self.allow_empty_value)\n+        return info\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: t.Optional[Parameter],\n+        ctx: t.Optional[Context],\n+    ) -> t.Tuple[str, str]:\n+        if isinstance(value, tuple) and len(value) == 2:\n+            k, v = value\n+            if isinstance(k, str) and isinstance(v, str):\n+                k = k.strip()\n+                if not k:\n+                    self.fail(\n+                        f\"Key '{value[0]}' is empty.\",\n+                        param,\n+                        ctx,\n+                    )\n+                if not v and not self.allow_empty_value:\n+                    self.fail(\n+                        f\"Value for key '{k}' is empty.\",\n+                        param,\n+                        ctx,\n+                    )\n+                return k, v\n+\n+        if not isinstance(value, str):\n+            self.fail(f\"Invalid value type, expected string or 2-tuple, got {type(value).__name__}\", param, ctx)\n+\n+        if self.sep not in value:\n+            self.fail(\n+                f\"Key-value pair '{value}' is missing separator '{self.sep}'.\",\n+                param,\n+                ctx,\n+            )\n+\n+        k, _, v = value.partition(self.sep)\n+        k = k.strip()\n+\n+        if not k:\n+            self.fail(f\"Key in '{value}' is empty.\", param, ctx)\n+\n+        if not v and not self.allow_empty_value:\n+            self.fail(\n+                f\"Value for key '{k}' is empty.\",\n+                param,\n+                ctx,\n+            )\n+\n+        return k, v\n+\n+\n class LazyFile(object):\n     \"\"\"A lazy file is a pseudo-file that opens itself on demand.  All\n     standard file operations are supported.  The primary use-case is to"
+    },
+    "gemini:gemini-3.8-flash": {
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": false,
-      "execution_time_seconds": 2.965,
-      "tokens_used": 4023,
-      "error_message": "git apply failed: error: patch fragment without header at /var/folders/dp/335qh7x502qdg6tdngwh1g2w0000gn/T/tmpemgq6iys/repo/gen.patch:31: @@ -226,6 +233,26 @@",
-      "generated_patch": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -176,14 +176,21 @@\n \n     :param case_sensitive: Set to false to make choices case\n         insensitive. Defaults to true.\n+    :param prefix_match: Set to true to allow unambiguous prefix\n+        matching for choices. Defaults to false.\n+\n+        .. versionadded:: 8.2\n     \"\"\"\n \n     name = \"choice\"\n \n-    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:\n+    def __init__(\n+        self, choices: t.Sequence[str], case_sensitive: bool = True, prefix_match: bool = False\n+    ) -> None:\n         self.choices = choices\n         self.case_sensitive = case_sensitive\n+        self.prefix_match = prefix_match\n \n     def to_info_dict(self) -> t.Dict[str, t.Any]:\n         info_dict = super().to_info_dict()\n         info_dict[\"choices\"] = self.choices\n         info_dict[\"case_sensitive\"] = self.case_sensitive\n+        info_dict[\"prefix_match\"] = self.prefix_match\n         return info_dict\n \n     def get_metavar(self, param: \"Parameter\") -> str:\n@@ -226,6 +233,26 @@\n         if normed_value in normed_choices:\n             return normed_choices[normed_value]\n \n+        if self.prefix_match and normed_value:\n+            matching_choices = [\n+                original\n+                for normed_choice, original in normed_choices.items()\n+                if normed_choice.startswith(normed_value)\n+            ]\n+            if len(matching_choices) == 1:\n+                return matching_choices[0]\n+            elif len(matching_choices) > 1:\n+                choices_str = \", \".join(map(repr, matching_choices))\n+                self.fail(\n+                    _(\"{value!r} is ambiguous and matches {choices}.\").format(\n+                        value=value, choices=choices_str\n+                    ),\n+                    param,\n+                    ctx,\n+                )\n+\n         choices_str = \", \".join(map(repr, self.choices))\n         self.fail(\n             ngettext(\n"
+      "execution_time_seconds": 3.0726358749998326,
+      "tokens_used": 0,
+      "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: ",
+      "generated_patch": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
     }
   }
 }

@@ -1,0 +1,7 @@
+```json
+{
+  "title": "Support underline_color fallback in click.style",
+  "solution_patch": "--- src/click/termui.py\n+++ src/click/termui.py\n@@ -459,6 +459,8 @@\n             params.append(f\"3{_ansi_colors[fg]}\")\n     if bg is not None:\n         params.append(f\"4{_ansi_colors[bg]}\")\n+    if underline_color is not None and not underline:\n+        underline = True\n     if underline:\n         params.append(\"4\")\n     if underline_color is not None:\n",
+  "test_patch": "--- tests/test_termui.py\n+++ tests/test_termui.py\n@@ -215,6 +215,13 @@\n     result = click.style(\"Hello\", fg=\"red\", underline=True)\n     assert result == \"\\033[31;4mHello\\033[0m\"\n+\n+def():\n+    # Test that underline_color automatically enables underline if not explicitly set\n+    import click\n+    result = click.style(\"Hello\", underline_color=\"red\")\n+    assert \"4\" in result\n+\n def test_style_reset():\n     result = click.style(\"Hello\", fg=\"red\", reset=False)\n     assert result == \"\\033[31mHello\"\n"
+}
+```

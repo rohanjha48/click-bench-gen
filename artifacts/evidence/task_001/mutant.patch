@@ -1,11 +1,11 @@
 --- a/src/click/types.py
 +++ b/src/click/types.py
-@@ -534,7 +534,7 @@
-         self,
-         min: t.Optional[int] = None,
-         max: t.Optional[int] = None,
--        min_open: bool = False,
-+        min_open: bool = True,
-         max_open: bool = False,
-         clamp: bool = False,
-         step: int = 1,
+@@ -1101,7 +1101,7 @@
+         if isinstance(value, bool):
+             self.fail(f"{value!r} is not a valid duration.", param, ctx)
+         if isinstance(value, (int, float)):
+-            if value < 0:
++            if value <= 0:
+                 self.fail(f"Duration {value!r} must be non-negative.", param, ctx)
+             return float(value)
+         if not isinstance(value, str) or not value.strip():

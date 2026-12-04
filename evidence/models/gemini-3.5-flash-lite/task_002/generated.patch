@@ -1,0 +1,84 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index e60d3c00..389868be 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1071,6 +1071,78 @@ class Tuple(ParamType):
+         return rv
+ 
+ 
++class KeyValueParamType(ParamType):
++    """The `KeyValueParamType` parses key-value pairs separated by a string
++    (default is ``=``). The return value is a 2-tuple of ``(key, value)``.
++
++    The key is stripped of leading and trailing whitespace.
++
++    :param sep: The separator between the key and the value.
++    :param allow_empty_value: Whether to allow empty values (e.g. ``key=``).
++
++    .. versionadded:: 8.2
++    """
++
++    name = "key_value"
++
++    def __init__(self, sep: str = "=", allow_empty_value: bool = False) -> None:
++        self.sep = sep
++        self.allow_empty_value = allow_empty_value
++
++    def to_info_dict(self) -> t.Dict[str, t.Any]:
++        info = super().to_info_dict()
++        info.update(sep=self.sep, allow_empty_value=self.allow_empty_value)
++        return info
++
++    def convert(
++        self,
++        value: t.Any,
++        param: t.Optional[Parameter],
++        ctx: t.Optional[Context],
++    ) -> t.Tuple[str, str]:
++        if isinstance(value, tuple) and len(value) == 2:
++            k, v = value
++            if isinstance(k, str) and isinstance(v, str):
++                k = k.strip()
++                if not k:
++                    self.fail(
++                        f"Key '{value[0]}' is empty.",
++                        param,
++                        ctx,
++                    )
++                if not v and not self.allow_empty_value:
++                    self.fail(
++                        f"Value for key '{k}' is empty.",
++                        param,
++                        ctx,
++                    )
++                return k, v
++
++        if not isinstance(value, str):
++            self.fail(f"Invalid value type, expected string or 2-tuple, got {type(value).__name__}", param, ctx)
++
++        if self.sep not in value:
++            self.fail(
++                f"Key-value pair '{value}' is missing separator '{self.sep}'.",
++                param,
++                ctx,
++            )
++
++        k, _, v = value.partition(self.sep)
++        k = k.strip()
++
++        if not k:
++            self.fail(f"Key in '{value}' is empty.", param, ctx)
++
++        if not v and not self.allow_empty_value:
++            self.fail(
++                f"Value for key '{k}' is empty.",
++                param,
++                ctx,
++            )
++
++        return k, v
++
++
+ class LazyFile(object):
+     """A lazy file is a pseudo-file that opens itself on demand.  All
+     standard file operations are supported.  The primary use-case is to

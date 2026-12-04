@@ -1,0 +1,23 @@
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index xxxxxxx..xxxxxxx 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -194,14 +194,15 @@ def _resolve_incomplete(
+     # If the last argument starts with an option prefix, we need to check if
+     # it's an option that takes a value, and if the user is currently completing
+     # that value (e.g. `--option=...` or `--option ...`).
+-    if "=" in incomplete:
++    if "--" not in args and "=" in incomplete:
+         # The user is completing an option value with the `=` syntax, like
+         # `--option=incomplete`. We split the option name and the incomplete value.
+         name, incomplete = incomplete.split("=", 1)
+         args.append(name)
+         ctx = _resolve_context(parser, 0, args)
+-    elif _start_of_option(ctx, incomplete):
+-        # The user is typing an option name.
++    elif "--" not in args and _start_of_option(ctx, incomplete):
++        # The user is typing an option name, and we haven't hit the end-of-options
++        # marker `--`.
+         ctx = _resolve_context(parser, 1, args)
+     else:
+         # The user is completing a positional argument or a value separated by a space.

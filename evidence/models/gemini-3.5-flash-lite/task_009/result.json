@@ -1,0 +1,13 @@
+{
+  "task_id": "task_009",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "shell_completion",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 4.926260457999888,
+  "tokens_used": 610,
+  "error_message": "Syntax error in modified file src/click/shell_completion.py: unexpected indent (<unknown>, line 4)",
+  "generated_patch": "diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py\nindex xxxxxxx..xxxxxxx 100644\n--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -194,14 +194,15 @@ def _resolve_incomplete(\n     # If the last argument starts with an option prefix, we need to check if\n     # it's an option that takes a value, and if the user is currently completing\n     # that value (e.g. `--option=...` or `--option ...`).\n-    if \"=\" in incomplete:\n+    if \"--\" not in args and \"=\" in incomplete:\n         # The user is completing an option value with the `=` syntax, like\n         # `--option=incomplete`. We split the option name and the incomplete value.\n         name, incomplete = incomplete.split(\"=\", 1)\n         args.append(name)\n         ctx = _resolve_context(parser, 0, args)\n-    elif _start_of_option(ctx, incomplete):\n-        # The user is typing an option name.\n+    elif \"--\" not in args and _start_of_option(ctx, incomplete):\n+        # The user is typing an option name, and we haven't hit the end-of-options\n+        # marker `--`.\n         ctx = _resolve_context(parser, 1, args)\n     else:\n         # The user is completing a positional argument or a value separated by a space."
+}

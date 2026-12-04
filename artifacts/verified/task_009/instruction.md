@@ -1,8 +1,7 @@
-# Task: Sibling `ctx.params` Forwarding in `Parameter.shell_complete`
+# Task: Respect `--` End-of-Options Marker in `_resolve_incomplete`
 
-Update `Parameter.shell_complete(self, ctx, incomplete)` (`src/click/core.py`) so custom `shell_complete` callbacks receive sibling parameter values already parsed on the command line.
+Update `_resolve_incomplete` (`src/click/shell_completion.py`).
 
 ## Behavioral Contract
-- Before invoking `self._custom_shell_complete(ctx, self, incomplete)`:
-  - For each sibling parameter in `ctx.command.get_params(ctx)` whose `name` is not already in `ctx.params` and has a non-`None` default (when `ctx.command` is available), populate `ctx.params.setdefault(p.name, default_val)` (calling callable defaults if needed).
-- Preserve string-to-`CompletionItem` coercion for custom callback results.
+- When `"--"` is already present in `args`, do NOT split `incomplete` on `"="` or treat `incomplete == "="` as an option-value boundary; treat `incomplete` as a positional/argument value for the command.
+- When `"--"` is NOT in `args`, preserve existing `=` splitting for `--opt=val` and option-name completion when `_start_of_option(ctx, incomplete)` is true.

@@ -280,7 +280,7 @@
             <div class="eyebrow">pallets/click Benchmark Report</div>
             <h1>Feature Task Synthesis &amp; 3-Gate Verification</h1>
             <div class="meta-strip">
-                <span>Date: 2026-12-03T22:28:26Z</span>
+                <span>Deterministic Build (Seed 42)</span>
                 <span>Seed: 42</span>
                 <span>Commit: 874ca2bc</span>
             </div>
@@ -305,7 +305,7 @@
             </div>
             <div class="kpi-tile">
                 <div class="kpi-label">Evaluated Models</div>
-                <div class="kpi-num">4</div>
+                <div class="kpi-num">2</div>
                 <div class="kpi-sub">Blind Pass@1 Runs</div>
             </div>
         </div>
@@ -367,85 +367,37 @@
                 <tbody>
                     
             <tr>
-                <td><span class="mono-bold">gemini-2.5-pro</span></td>
+                <td><span class="mono-bold">gemini:gemini-3.5-flash-lite</span></td>
                 <td>
                     <div class="bar-cell">
                         <div class="bar-outer">
-                            <div class="bar-inner" style="width: 86%;"></div>
+                            <div class="bar-inner" style="width: 0%;"></div>
                         </div>
-                        <span class="mono-val">86.7%</span>
+                        <span class="mono-val">0.0%</span>
                     </div>
                 </td>
                 <td>
                     <div class="bar-cell">
                         <div class="bar-outer">
-                            <div class="bar-inner bar-inner-regr" style="width: 100%;"></div>
+                            <div class="bar-inner bar-inner-regr" style="width: 6%;"></div>
                         </div>
-                        <span class="mono-val">100.0%</span>
+                        <span class="mono-val">6.7%</span>
                     </div>
                 </td>
-                <td class="num-cell">0.0%</td>
-                <td class="num-cell">100.0%</td>
-                <td class="num-cell">2.64s</td>
-                <td class="num-cell">813</td>
-            </tr>
-            
-            <tr>
-                <td><span class="mono-bold">claude-3-5-sonnet</span></td>
-                <td>
-                    <div class="bar-cell">
-                        <div class="bar-outer">
-                            <div class="bar-inner" style="width: 80%;"></div>
-                        </div>
-                        <span class="mono-val">80.0%</span>
-                    </div>
-                </td>
-                <td>
-                    <div class="bar-cell">
-                        <div class="bar-outer">
-                            <div class="bar-inner bar-inner-regr" style="width: 93%;"></div>
-                        </div>
-                        <span class="mono-val">93.3%</span>
-                    </div>
-                </td>
-                <td class="num-cell">6.7%</td>
                 <td class="num-cell">93.3%</td>
-                <td class="num-cell">2.04s</td>
-                <td class="num-cell">825</td>
+                <td class="num-cell">6.7%</td>
+                <td class="num-cell">5.29s</td>
+                <td class="num-cell">691</td>
             </tr>
             
             <tr>
-                <td><span class="mono-bold">gpt-4o</span></td>
+                <td><span class="mono-bold">gemini:gemini-3.8-flash</span></td>
                 <td>
                     <div class="bar-cell">
                         <div class="bar-outer">
-                            <div class="bar-inner" style="width: 80%;"></div>
+                            <div class="bar-inner" style="width: 0%;"></div>
                         </div>
-                        <span class="mono-val">80.0%</span>
-                    </div>
-                </td>
-                <td>
-                    <div class="bar-cell">
-                        <div class="bar-outer">
-                            <div class="bar-inner bar-inner-regr" style="width: 86%;"></div>
-                        </div>
-                        <span class="mono-val">86.7%</span>
-                    </div>
-                </td>
-                <td class="num-cell">13.3%</td>
-                <td class="num-cell">86.7%</td>
-                <td class="num-cell">2.33s</td>
-                <td class="num-cell">836</td>
-            </tr>
-            
-            <tr>
-                <td><span class="mono-bold">gpt-4o-mini</span></td>
-                <td>
-                    <div class="bar-cell">
-                        <div class="bar-outer">
-                            <div class="bar-inner" style="width: 73%;"></div>
-                        </div>
-                        <span class="mono-val">73.3%</span>
+                        <span class="mono-val">0.0%</span>
                     </div>
                 </td>
                 <td>
@@ -457,9 +409,9 @@
                     </div>
                 </td>
                 <td class="num-cell">0.0%</td>
-                <td class="num-cell">100.0%</td>
-                <td class="num-cell">1.25s</td>
-                <td class="num-cell">724</td>
+                <td class="num-cell">0.0%</td>
+                <td class="num-cell">15.88s</td>
+                <td class="num-cell">0</td>
             </tr>
             
                 </tbody>
@@ -473,11 +425,11 @@
                 <thead>
                     <tr>
                         <th>Behavioral Archetype</th>
-                        <th>claude-3-5-sonnet</th><th>gpt-4o</th><th>gemini-2.5-pro</th><th>gpt-4o-mini</th>
+                        <th>gemini:gemini-3.5-flash-lite</th><th>gemini:gemini-3.8-flash</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr><td><strong>custom_param_type</strong></td><td class='num-cell'>100.0%</td><td class='num-cell'>100.0%</td><td class='num-cell'>66.7%</td><td class='num-cell'>33.3%</td></tr><tr><td><strong>context_passing</strong></td><td class='num-cell'>100.0%</td><td class='num-cell'>100.0%</td><td class='num-cell'>100.0%</td><td class='num-cell'>66.7%</td></tr><tr><td><strong>shell_completion</strong></td><td class='num-cell'>66.7%</td><td class='num-cell'>100.0%</td><td class='num-cell'>66.7%</td><td class='num-cell'>100.0%</td></tr><tr><td><strong>error_formatting</strong></td><td class='num-cell'>100.0%</td><td class='num-cell'>66.7%</td><td class='num-cell'>100.0%</td><td class='num-cell'>66.7%</td></tr><tr><td><strong>lifecycle_hooks</strong></td><td class='num-cell'>33.3%</td><td class='num-cell'>33.3%</td><td class='num-cell'>100.0%</td><td class='num-cell'>100.0%</td></tr>
+                    <tr><td><strong>custom_param_type</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>context_passing</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>shell_completion</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>error_formatting</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>lifecycle_hooks</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr>
                 </tbody>
             </table>
         </div>
@@ -488,11 +440,11 @@
                 <thead>
                     <tr>
                         <th>Difficulty Tier</th>
-                        <th>claude-3-5-sonnet</th><th>gpt-4o</th><th>gemini-2.5-pro</th><th>gpt-4o-mini</th>
+                        <th>gemini:gemini-3.5-flash-lite</th><th>gemini:gemini-3.8-flash</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr><td><strong>tier_1_easy</strong></td><td class='num-cell'>100.0%</td><td class='num-cell'>80.0%</td><td class='num-cell'>80.0%</td><td class='num-cell'>80.0%</td></tr><tr><td><strong>tier_2_medium</strong></td><td class='num-cell'>80.0%</td><td class='num-cell'>80.0%</td><td class='num-cell'>100.0%</td><td class='num-cell'>100.0%</td></tr><tr><td><strong>tier_3_hard</strong></td><td class='num-cell'>60.0%</td><td class='num-cell'>80.0%</td><td class='num-cell'>80.0%</td><td class='num-cell'>40.0%</td></tr>
+                    <tr><td><strong>tier_1_easy</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>tier_2_medium</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>tier_3_hard</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr>
                 </tbody>
             </table>
         </div>
@@ -517,7 +469,7 @@
                     
             <tr>
                 <td><code>task_001</code></td>
-                <td><strong>Custom ParamType: Fake AWS ARN Parser (ARNParamType)</strong></td>
+                <td><strong>DurationParamType: Human-Readable Duration Parsing</strong></td>
                 <td><span class="pill">custom_param_type</span></td>
                 <td><span class="pill pill-tier">tier_1_easy</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -528,7 +480,7 @@
             
             <tr>
                 <td><code>task_002</code></td>
-                <td><strong>Custom ParamType: Structured AWS ARN Dict Parser (StrictARNPartsParamType)</strong></td>
+                <td><strong>KeyValueParamType: Structured Key-Value Pair Parsing</strong></td>
                 <td><span class="pill">custom_param_type</span></td>
                 <td><span class="pill pill-tier">tier_2_medium</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -539,7 +491,7 @@
             
             <tr>
                 <td><code>task_003</code></td>
-                <td><strong>Custom ParamType: Scoped Multi-ARN List Parser (ScopedARNListParamType)</strong></td>
+                <td><strong>Choice.convert: Case-Insensitive Normalization &amp; Ambiguous Prefix Collision</strong></td>
                 <td><span class="pill">custom_param_type</span></td>
                 <td><span class="pill pill-tier">tier_3_hard</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -550,7 +502,7 @@
             
             <tr>
                 <td><code>task_004</code></td>
-                <td><strong>Context Passing: Shared Mock DB Session Initialization (Context.init_db_session)</strong></td>
+                <td><strong>pass_meta_key: FC-Typed ctx.meta Injection &amp; Missing-Key RuntimeError Guard</strong></td>
                 <td><span class="pill">context_passing</span></td>
                 <td><span class="pill pill-tier">tier_1_easy</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -561,7 +513,7 @@
             
             <tr>
                 <td><code>task_005</code></td>
-                <td><strong>Context Passing: Transaction Commit &amp; Teardown Hook (Context.begin_db_transaction)</strong></td>
+                <td><strong>Context.lookup_default: Hierarchical default_map Precedence</strong></td>
                 <td><span class="pill">context_passing</span></td>
                 <td><span class="pill pill-tier">tier_2_medium</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -572,7 +524,7 @@
             
             <tr>
                 <td><code>task_006</code></td>
-                <td><strong>Context Passing: Custom pass_db_session Decorator &amp; Read-Only Guard</strong></td>
+                <td><strong>Context.with_resource: Protocol Validation &amp; LIFO on_exit Teardown Hook</strong></td>
                 <td><span class="pill">context_passing</span></td>
                 <td><span class="pill pill-tier">tier_3_hard</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -583,7 +535,7 @@
             
             <tr>
                 <td><code>task_007</code></td>
-                <td><strong>Shell Completion: Case-Insensitive Prefix Completer (make_prefix_completer)</strong></td>
+                <td><strong>ShellComplete.get_completions: Hidden Option Suppression</strong></td>
                 <td><span class="pill">shell_completion</span></td>
                 <td><span class="pill pill-tier">tier_1_easy</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -594,7 +546,7 @@
             
             <tr>
                 <td><code>task_008</code></td>
-                <td><strong>Shell Completion: Context-Dependent Target Completer (make_context_completer)</strong></td>
+                <td><strong>BashComplete.format_completion: Safe Escaping for Spaces &amp; Colons</strong></td>
                 <td><span class="pill">shell_completion</span></td>
                 <td><span class="pill pill-tier">tier_2_medium</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -605,7 +557,7 @@
             
             <tr>
                 <td><code>task_009</code></td>
-                <td><strong>Shell Completion: Key-Value Pair Completer (complete_key_value_pairs)</strong></td>
+                <td><strong>ShellComplete._resolve_incomplete: Respect -- End-of-Options Marker</strong></td>
                 <td><span class="pill">shell_completion</span></td>
                 <td><span class="pill pill-tier">tier_3_hard</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -616,7 +568,7 @@
             
             <tr>
                 <td><code>task_010</code></td>
-                <td><strong>Error Formatting: CodedClickException with ANSI Style &amp; ctx.color</strong></td>
+                <td><strong>ClickException.show: Respect ctx.color=False &amp; NO_COLOR</strong></td>
                 <td><span class="pill">error_formatting</span></td>
                 <td><span class="pill pill-tier">tier_1_easy</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -627,7 +579,7 @@
             
             <tr>
                 <td><code>task_011</code></td>
-                <td><strong>Error Formatting: HintedUsageError with Styled Hint Line</strong></td>
+                <td><strong>NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting</strong></td>
                 <td><span class="pill">error_formatting</span></td>
                 <td><span class="pill pill-tier">tier_2_medium</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -638,7 +590,7 @@
             
             <tr>
                 <td><code>task_012</code></td>
-                <td><strong>Error Formatting: DiagnosticClickException with Severity &amp; Field Metadata</strong></td>
+                <td><strong>MissingParameter.format_message: Envvar Fallback Hint Formatting</strong></td>
                 <td><span class="pill">error_formatting</span></td>
                 <td><span class="pill pill-tier">tier_3_hard</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -649,7 +601,7 @@
             
             <tr>
                 <td><code>task_013</code></td>
-                <td><strong>Lifecycle Hooks: String Normalization Option Callback (make_normalize_callback)</strong></td>
+                <td><strong>Parameter.handle_parse_result: Eager vs Non-Eager Callback Metadata Tracking</strong></td>
                 <td><span class="pill">lifecycle_hooks</span></td>
                 <td><span class="pill pill-tier">tier_1_easy</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -660,7 +612,7 @@
             
             <tr>
                 <td><code>task_014</code></td>
-                <td><strong>Lifecycle Hooks: Cross-Parameter Conflict Callback (make_mutual_exclusion_callback)</strong></td>
+                <td><strong>Context.call_on_close: Callable Validation &amp; Argument Forwarding</strong></td>
                 <td><span class="pill">lifecycle_hooks</span></td>
                 <td><span class="pill pill-tier">tier_2_medium</span></td>
                 <td class="center-cell mono-val">PASS</td>
@@ -671,7 +623,7 @@
             
             <tr>
                 <td><code>task_015</code></td>
-                <td><strong>Lifecycle Hooks: Pre-Flight Abort Callback (make_preflight_abort_callback)</strong></td>
+                <td><strong>Group.invoke: result_callback Chain Aggregation &amp; Empty List Guard</strong></td>
                 <td><span class="pill">lifecycle_hooks</span></td>
                 <td><span class="pill pill-tier">tier_3_hard</span></td>
                 <td class="center-cell mono-val">PASS</td>

@@ -1,12 +1,68 @@
 {
   "task_id": "task_015",
   "total_mutants": 12,
-  "killed_mutants": 10,
-  "survived_mutants": 2,
-  "kill_rate": 0.8333,
-  "kill_rate_pct": 83.3,
-  "survived_descriptions": [
-    "Mutated boolean op at line 1657: 'self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')' -> 'self.chain or isinstance(value, list) or ctx.meta.get('click.filter_none_results')'",
-    "Mutated integer constant at line 1662: 1 -> 0"
+  "killed_mutants": 11,
+  "kill_rate": 0.9167,
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Inverted conditional at line 1657: self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Mutated boolean op at line 1657: 'self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')' -> 'self.chain or isinstance(value, list) or ctx.meta.get('click.filter_none_results')'",
+      "killed": false
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Mutated assignment at line 1658: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Mutated comparison at line 1658: 'v is not None' -> 'v is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Inverted conditional at line 1659: isinstance(value, list)",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "desc": "Mutated assignment at line 1660: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "desc": "Mutated assignment at line 1662: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "desc": "Swapped ternary branches at line 1662",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "desc": "Mutated comparison at line 1662: 'value is None' -> 'value is not None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "desc": "Mutated integer constant at line 1662: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "desc": "Mutated integer constant at line 1662: 1 -> 2",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "desc": "Mutated integer constant at line 1662: 1 -> 0",
+      "killed": true
+    }
   ]
 }

@@ -1,0 +1,25 @@
+patching file tests/test_missing_parameter_envvar_hint.py
+F....................................................................... [ 21%]
+........................................................................ [ 43%]
+........................................................................ [ 65%]
+........................................................................ [ 87%]
+..........................................                               [100%]
+=================================== FAILURES ===================================
+______________________ test_missing_parameter_envvar_hint ______________________
+
+    def test_missing_parameter_envvar_hint():
+        opt_plain = click.Option(["--token"], required=True)
+        assert MissingParameter(param=opt_plain).format_message() == "Missing option '--token'."
+    
+        opt_env = click.Option(["--token"], required=True, envvar="API_TOKEN")
+>       assert MissingParameter(param=opt_env).format_message() == "Missing option '--token'. (or set API_TOKEN)"
+E       AssertionError: assert 'Missing opti..., O, K, E, N)' == 'Missing opti...et API_TOKEN)'
+E         
+E         - Missing option '--token'. (or set API_TOKEN)
+E         + Missing option '--token'. (or set A, P, I, _, T, O, K, E, N)
+E         ?                                    ++ ++ ++ ++ ++ ++ ++ ++
+
+tests/test_missing_parameter_envvar_hint.py:10: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_missing_parameter_envvar_hint.py::test_missing_parameter_envvar_hint
+1 failed, 329 passed in 0.18s

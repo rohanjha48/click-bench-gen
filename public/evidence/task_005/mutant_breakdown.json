@@ -2,8 +2,62 @@
   "task_id": "task_005",
   "total_mutants": 11,
   "killed_mutants": 11,
-  "survived_mutants": 0,
   "kill_rate": 1.0,
-  "kill_rate_pct": 100.0,
-  "survived_descriptions": []
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Mutated comparison at line 669: 'node is not None' -> 'node is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Inverted conditional at line 670: node.default_map is not None and name in node.default_map",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Mutated boolean op at line 670: 'node.default_map is not None and name in node.default_map' -> 'node.default_map is not None or name in node.default_map'",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Mutated comparison at line 670: 'name in node.default_map' -> 'name not in node.default_map'",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "desc": "Mutated assignment at line 671: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "desc": "Inverted conditional at line 672: call and callable(value)",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "desc": "Mutated boolean op at line 672: 'call and callable(value)' -> 'call or callable(value)'",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "desc": "Mutated return statement at line 673: 'return value()' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "desc": "Mutated return statement at line 674: 'return value' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "desc": "Mutated assignment at line 675: value set to None",
+      "killed": true
+    }
+  ]
 }

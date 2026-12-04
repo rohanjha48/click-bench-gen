@@ -1,11 +1,11 @@
---- a/src/click/core.py
-+++ b/src/click/core.py
-@@ -626,7 +626,7 @@
-         self,
-         object_type: t.Type[V],
-         max_depth: t.Optional[int] = None,
--        respect_resilient: bool = False,
-+        respect_resilient: bool = True,
-     ) -> t.Optional[V]:
-         """Finds the closest object of a given type within optional depth/resilient bounds."""
-         if max_depth is not None and max_depth < 0:
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -118,7 +118,7 @@
+     def decorator(f: "t.Callable[te.Concatenate[t.Any, P], R]") -> "t.Callable[P, R]":
+         def new_func(*args: "P.args", **kwargs: "P.kwargs") -> R:
+             ctx = get_current_context()
+-            if key not in ctx.meta:
++            if key in ctx.meta:
+                 if required:
+                     raise RuntimeError(f"Required context.meta key {key!r} is not set.")
+                 obj = default

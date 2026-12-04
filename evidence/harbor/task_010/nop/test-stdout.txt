@@ -1,0 +1,43 @@
+patching file tests/test_click_exception_no_color.py
+F....................................................................... [ 21%]
+........................................................................ [ 43%]
+........................................................................ [ 65%]
+........................................................................ [ 87%]
+..........................................                               [100%]
+=================================== FAILURES ===================================
+_________________ test_click_exception_show_respects_no_color __________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xffff8365ac10>
+
+    def test_click_exception_show_respects_no_color(monkeypatch):
+        monkeypatch.delenv("NO_COLOR", raising=False)
+        styled = click.style("boom", fg="red")
+        exc = ClickException(styled)
+        exc.ctx = click.Context(click.Command("c"), color=False)
+    
+        buf = io.StringIO()
+        exc.show(file=buf)
+        assert "\x1b[" not in buf.getvalue()
+        assert "Error: boom" in buf.getvalue()
+    
+        monkeypatch.setenv("NO_COLOR", "1")
+        exc2 = ClickException(styled)
+        exc2.ctx = click.Context(click.Command("c"), color=True)
+        buf2 = io.StringIO()
+        exc2.show(file=buf2)
+        assert "\x1b[" not in buf2.getvalue()
+    
+        monkeypatch.setenv("NO_COLOR", "")
+        exc3 = ClickException(styled)
+        exc3.ctx = click.Context(click.Command("c"), color=True)
+        buf3 = io.StringIO()
+        exc3.show(file=buf3)
+>       assert "\x1b[" in buf3.getvalue()
+E       AssertionError: assert '\x1b[' in 'Error: boom\n'
+E        +  where 'Error: boom\n' = <built-in method getvalue of _io.StringIO object at 0xffff8327d990>()
+E        +    where <built-in method getvalue of _io.StringIO object at 0xffff8327d990> = <_io.StringIO object at 0xffff8327d990>.getvalue
+
+tests/test_click_exception_no_color.py:29: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_click_exception_no_color.py::test_click_exception_show_respects_no_color
+1 failed, 329 passed in 0.18s

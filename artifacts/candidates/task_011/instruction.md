@@ -1,8 +1,9 @@
-# Task: Multi-Paragraph Definition Wrapping in `HelpFormatter.write_dl`
+# Task: Deterministic Case-Insensitive Sorting & Deduplication in `NoSuchOption.format_message`
 
-Update `HelpFormatter.write_dl` (`src/click/formatting.py`) so narrow terminal widths (`self.width` / `col_max`) wrap multi-paragraph definitions cleanly without overflowing or collapsing blank paragraph separators.
+Update `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).
 
 ## Behavioral Contract
-- Compute `text_width = max(self.width - first_col - self.current_indent - 2, 10)` so nested indentation is accounted for.
-- When `wrap_text` produces multi-line or multi-paragraph text, preserve paragraph separators and indent wrapped lines consistently.
-- Preserve existing behavior for single-line and empty-second-column rows.
+- When `self.possibilities` is non-empty:
+  - Deduplicate possibilities while preserving deterministic ordering.
+  - Sort possibilities using `(p.lower(), p)` so mixed-case options (e.g., `--Alpha` and `--beta`) are ordered case-insensitively and deterministically.
+  - Format singular (`"Did you mean ...?"`) vs plural (`"(Possible options: ...)"`) using the deduplicated count.

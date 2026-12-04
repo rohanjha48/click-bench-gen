@@ -656,8 +656,22 @@ class ASTSecurityScanner:
             if not rel_path.endswith(".py"):
                 continue
             allowed_existing: Set[str] = set()
-            if repo_path is not None:
-                allowed_existing = self._collect_existing_imports(Path(repo_path) / rel_path)
+            orig_file = Path(repo_path) / rel_path if repo_path is not None else None
+            if orig_file is not None and orig_file.exists():
+                allowed_existing = self._collect_existing_imports(orig_file)
+                try:
+                    self._parse_snippet_ast(added_code, rel_path)
+                except SyntaxError:
+                    # Partial hunk (e.g. multi-line signature or indented branch):
+                    # verify the patched file parses cleanly and diff security violations.
+                    from click_bench.sandbox import _apply_unified_diff_in_memory
+
+                    orig_src = orig_file.read_text(encoding="utf-8")
+                    patched_src = _apply_unified_diff_in_memory(orig_src, patch_text)
+                    orig_v = set(self.scan_source(orig_src, filename=rel_path, allowed_existing_imports=allowed_existing))
+                    patched_v = self.scan_source(patched_src, filename=rel_path, allowed_existing_imports=allowed_existing)
+                    all_violations.extend(v for v in patched_v if v not in orig_v)
+                    continue
             all_violations.extend(
                 self.scan_source(
                     added_code,

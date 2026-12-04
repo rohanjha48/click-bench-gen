@@ -1,3 +1,3 @@
 [
-  "tests/test_parameter_shell_complete_siblings.py"
+  "tests/test_resolve_incomplete_double_dash.py"
 ]

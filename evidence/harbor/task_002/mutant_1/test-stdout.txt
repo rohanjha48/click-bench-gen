@@ -1,0 +1,28 @@
+patching file tests/test_key_value_param_type.py
+F....................................................................... [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 86%]
+..................................                                       [100%]
+=================================== FAILURES ===================================
+_______________ test_key_value_param_type_parsing_and_validation _______________
+
+    def test_key_value_param_type_parsing_and_validation():
+        from click.types import KeyValueParamType
+    
+>       kv = KeyValueParamType()
+
+tests/test_key_value_param_type.py:8: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.types.KeyValueParamType object at 0xffffb96c76d0>, sep = '='
+allow_empty_value = False
+
+    def __init__(self, sep: str = "=", allow_empty_value: bool = False) -> None:
+        if sep:
+>           raise ValueError("sep must be a non-empty string.")
+E           ValueError: sep must be a non-empty string.
+
+src/click/types.py:1099: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_key_value_param_type.py::test_key_value_param_type_parsing_and_validation
+1 failed, 249 passed in 0.14s

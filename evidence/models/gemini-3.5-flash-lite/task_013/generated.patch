@@ -1,0 +1,15 @@
+diff --git a/src/click/core.py b/src/click/core.py
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3194,6 +3194,11 @@
+         if self.callback is not None and not ctx.resilient_parsing:
+             with ctx.scope(self):
+                 value = self.callback(ctx, self, value)
++
++        if ctx.meta.get("click.track_callbacks") and self.callback is not None and not ctx.resilient_parsing:
++            trace = ctx.meta.setdefault("click.callback_trace", [])
++            trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))
++
+         if self.expose_value:
+             if self.name is not None:
+                 ctx.params[self.name] = value

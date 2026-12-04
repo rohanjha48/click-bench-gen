@@ -1,0 +1,86 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index a535091b..43431f9e 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -387,6 +387,7 @@ class Choice(ParamType):
+     def __init__(
+         self,
+         choices: t.Sequence[str],
++        prefix_match: bool = False,
+         case_sensitive: bool = True,
+     ) -> None:
+         self.choices = choices
+@@ -394,6 +395,7 @@ class Choice(ParamType):
+         self.case_sensitive = case_sensitive
+         self._lower_to_original = {
+             choice.lower(): choice for choice in choices
+         }
++        self.prefix_match = prefix_match
+ 
+     def to_info_dict(self) -> t.Dict[str, t.Any]:
+         info_dict = super().to_info_dict()
+@@ -401,6 +403,7 @@ class Choice(ParamType):
+         info_dict["choices"] = list(self.choices)
+         info_dict["case_sensitive"] = self.case_sensitive
++        info_dict["prefix_match"] = self.prefix_match
+         return info_dict
+ 
+     @property
+@@ -428,21 +431,45 @@ class Choice(ParamType):
+         if not self.case_sensitive:
+             value = value.lower()
+             choices = {c.lower(): c for c in self.choices}
++            match_value = value
+         else:
+             choices = {c: c for c in self.choices}
++            match_value = value
++
++        if ctx is not None and ctx.token_normalize_func is not None:
++            match_value = ctx.token_normalize_func(match_value)
++            if not self.case_sensitive:
++                # Re-normalize/lower mapping if needed, but token_normalize_func
++                # typically handles case or we should apply it consistently.
++                # Let's apply normalization to choices as well if case_sensitive is False
++                # or normalize the choices keys accordingly.
++                pass
+ 
+-        if value in choices:
+-            return choices[value]
++        # If case_sensitive is False, choices keys are already lowercase.
++        # If token_normalize_func is used, we should also normalize the choice keys for comparison.
++        def _get_normalized_choices() -> t.Dict[str, str]:
++            if ctx is not None and ctx.token_normalize_func is not None:
++                return {
++                    ctx.token_normalize_func(k if self.case_sensitive else k.lower()): orig
++                    for k, orig in (
++                        self._lower_to_original.items() if not self.case_sensitive
++                        else {c: c for c in self.choices}.items()
++                    )
++                }
++            return choices
++
++        norm_choices = _get_normalized_choices()
++
++        if match_value in norm_choices:
++            return norm_choices[match_value]
+ 
+-        if not self.case_sensitive:
+-            # Check if case-insensitive match was already handled above by lower()
+-            # Wait, self._lower_to_original maps lowercase to original.
+-            # If case_sensitive=False, choices was {c.lower(): c for c in self.choices}.
+-            # So value in choices checks lower already.
+-            pass
++        if self.prefix_match and match_value:
++            matches = [orig for k, orig in norm_choices.items() if k.startswith(match_value)]
++            if len(matches) == 1:
++                return matches[0]
++            elif len(matches) > 1:
++                fail_choices = ", ".join(repr(c) for c in sorted(matches))
++                self.fail(
++                    f"too many matches for {value!r}: {fail_choices}",
++                    param,
++                    ctx,
++                )
+ 
+         choices_repr = ", ".join(repr(c) for c in self.choices)
+         self.fail(

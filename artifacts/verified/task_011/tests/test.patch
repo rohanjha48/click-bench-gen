@@ -1,39 +1,16 @@
---- a/tests/test_formatting_write_dl_narrow.py
-+++ b/tests/test_formatting_write_dl_narrow.py
-@@ -0,0 +1,36 @@
-+from click.formatting import HelpFormatter
+--- a/tests/test_no_such_option_sorting.py
++++ b/tests/test_no_such_option_sorting.py
+@@ -0,0 +1,13 @@
++from click.exceptions import NoSuchOption
 +
 +
-+def test_write_dl_narrow_multi_paragraph():
-+    fmt2 = HelpFormatter(indent_increment=4, width=20)
-+    fmt2.indent()
-+    fmt2.write_dl([("--opt", "12345 12345 12345")])
-+    assert len(fmt2.getvalue().splitlines()) == 3
++def test_no_such_option_case_insensitive_dedupe():
++    plain = NoSuchOption("--foo")
++    assert plain.format_message() == "No such option: --foo"
 +
-+    fmt3 = HelpFormatter(indent_increment=4, width=28)
-+    fmt3.indent()
-+    fmt3.write_dl([("--a", "12345678 12345678")])
-+    assert len(fmt3.getvalue().splitlines()) == 1
++    dup = NoSuchOption("--foo", possibilities=["--for", "--for"])
++    assert "Did you mean --for?" in dup.format_message()
 +
-+    fmt4 = HelpFormatter(indent_increment=4, width=60)
-+    fmt4.indent()
-+    fmt4.write_dl([("--a", "a" * 25 + " " + "b" * 25)])
-+    assert len(fmt4.getvalue().splitlines()) == 1
-+
-+    fmt5 = HelpFormatter(indent_increment=4, width=59)
-+    fmt5.indent()
-+    fmt5.write_dl([("--a", "a" * 25 + " " + "b" * 25)])
-+    assert len(fmt5.getvalue().splitlines()) == 2
-+
-+    fmt = HelpFormatter(indent_increment=4, width=44)
-+    fmt.indent()
-+    fmt.write_dl([
-+        ("--empty", ""),
-+        ("--opt", "First paragraph with enough words to wrap cleanly.\n\nSecond paragraph also wraps cleanly."),
-+    ])
-+    out = fmt.getvalue()
-+    lines = out.splitlines()
-+    assert len(lines) >= 4
-+    assert lines[-1].startswith(" " * 13)
-+    for ln in lines:
-+        assert len(ln) <= 44
++    mixed = NoSuchOption("--v", possibilities=["--zeta", "--Beta", "--alpha"])
++    msg = mixed.format_message()
++    assert "(Possible options: --alpha, --Beta, --zeta)" in msg

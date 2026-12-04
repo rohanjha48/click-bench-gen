@@ -1,16 +1,158 @@
 {
   "task_id": "task_001",
-  "total_mutants": 35,
-  "killed_mutants": 29,
-  "survived_mutants": 6,
-  "kill_rate": 0.8286,
-  "kill_rate_pct": 82.9,
-  "survived_descriptions": [
-    "Mutated integer constant at line 540: 1 -> 2",
-    "Mutated integer constant at line 540: 1 -> 0",
-    "Mutated boolean op at line 558: 'self.step > 1 and self.min is not None' -> 'self.step > 1 or self.min is not None'",
-    "Mutated comparison at line 558: 'self.step > 1' -> 'self.step >= 1'",
-    "Mutated comparison at line 558: 'self.step > 1' -> 'self.step <= 1'",
-    "Mutated binary op at line 559: 'rv - self.min' -> 'rv + self.min'"
+  "total_mutants": 30,
+  "killed_mutants": 27,
+  "kill_rate": 0.9,
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Mutated assignment at line 1095: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Mutated assignment at line 1096: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Inverted conditional at line 1101: isinstance(value, bool)",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Inverted conditional at line 1103: isinstance(value, (int, float))",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Inverted conditional at line 1104: value < 0",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "desc": "Mutated comparison at line 1104: 'value < 0' -> 'value <= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "desc": "Mutated comparison at line 1104: 'value < 0' -> 'value >= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "desc": "Mutated integer constant at line 1104: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "desc": "Mutated return statement at line 1106: 'return float(value)' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "desc": "Inverted conditional at line 1107: not isinstance(value, str) or not value.strip()",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "desc": "Mutated boolean op at line 1107: 'not isinstance(value, str) or not value.strip()' -> 'not isinstance(value, str) and (not value.strip())'",
+      "killed": false
+    },
+    {
+      "id": "mutant_12",
+      "desc": "Removed negation at line 1107: 'not isinstance(value, str)' -> 'isinstance(value, str)'",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "desc": "Removed negation at line 1107: 'not value.strip()' -> 'value.strip()'",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "desc": "Mutated assignment at line 1109: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_15",
+      "desc": "Inverted conditional at line 1111: raw.endswith(unit)",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "desc": "Mutated assignment at line 1112: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_17",
+      "desc": "Inverted conditional at line 1113: not num_part",
+      "killed": true
+    },
+    {
+      "id": "mutant_18",
+      "desc": "Mutated assignment at line 1116: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_19",
+      "desc": "Inverted conditional at line 1119: num < 0",
+      "killed": true
+    },
+    {
+      "id": "mutant_20",
+      "desc": "Mutated comparison at line 1119: 'num < 0' -> 'num <= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_21",
+      "desc": "Mutated comparison at line 1119: 'num < 0' -> 'num >= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_22",
+      "desc": "Mutated integer constant at line 1119: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_23",
+      "desc": "Mutated return statement at line 1121: 'return num * self._UNITS[unit]' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_24",
+      "desc": "Mutated binary op at line 1121: 'num * self._UNITS[unit]' -> 'num // self._UNITS[unit]'",
+      "killed": true
+    },
+    {
+      "id": "mutant_25",
+      "desc": "Mutated assignment at line 1123: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_26",
+      "desc": "Inverted conditional at line 1126: num < 0",
+      "killed": true
+    },
+    {
+      "id": "mutant_27",
+      "desc": "Mutated comparison at line 1126: 'num < 0' -> 'num <= 0'",
+      "killed": false
+    },
+    {
+      "id": "mutant_28",
+      "desc": "Mutated comparison at line 1126: 'num < 0' -> 'num >= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_29",
+      "desc": "Mutated integer constant at line 1126: 0 -> 1",
+      "killed": false
+    },
+    {
+      "id": "mutant_30",
+      "desc": "Mutated return statement at line 1128: 'return num' -> 'return None'",
+      "killed": true
+    }
   ]
 }

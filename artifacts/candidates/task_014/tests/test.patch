@@ -1,38 +1,25 @@
---- a/tests/test_parser_long_prefix_collision.py
-+++ b/tests/test_parser_long_prefix_collision.py
-@@ -0,0 +1,35 @@
+--- a/tests/test_context_call_on_close_args.py
++++ b/tests/test_context_call_on_close_args.py
+@@ -0,0 +1,22 @@
 +import pytest
 +import click
-+from click.exceptions import NoSuchOption
 +
 +
-+def test_long_opt_prefix_and_no_flag_collision():
-+    @click.command()
-+    @click.option("--cache/--no-cache", default=True)
-+    @click.option("--color/--no-color", default=True)
-+    @click.option("--verbose", is_flag=True)
-+    def cli(cache, color, verbose):
-+        return cache, color, verbose
++def test_call_on_close_validation_and_args():
++    closed = []
 +
-+    ctx = click.Context(cli)
-+    ctx.meta["click.allow_long_prefix"] = True
-+    parser = cli.make_parser(ctx)
-+    opts, args, order = parser.parse_args(["--verb", "--no-ca"])
-+    assert opts["verbose"] is True
-+    assert opts["cache"] is False
++    def cleanup(name, *, force=False):
++        closed.append((name, force))
 +
-+    with pytest.raises(NoSuchOption) as exc:
-+        parser.parse_args(["--no-c"])
-+    assert exc.value.possibilities == ["--no-cache", "--no-color"]
++    ctx = click.Context(click.Command("run"))
++    with ctx:
++        ret = ctx.call_on_close(cleanup, "db", force=True)
++        assert ret is cleanup
++        ctx.call_on_close(cleanup, "cache")
++        assert closed == []
 +
-+    with pytest.raises(NoSuchOption) as exc_miss:
-+        parser.parse_args(["--zzz"])
-+    assert exc_miss.value.option_name == "--zzz"
-+    assert exc_miss.value.possibilities == []
++    assert closed == [("cache", False), ("db", True)]
 +
-+    ctx_strict = click.Context(cli)
-+    parser_strict = cli.make_parser(ctx_strict)
-+    with pytest.raises(NoSuchOption) as exc_strict:
-+        parser_strict.parse_args(["--verb"])
-+    assert exc_strict.value.option_name == "--verb"
-+    assert "--verbose" in exc_strict.value.possibilities
++    ctx2 = click.Context(click.Command("run2"))
++    with pytest.raises(TypeError):
++        ctx2.call_on_close("not_callable")  # type: ignore[arg-type]

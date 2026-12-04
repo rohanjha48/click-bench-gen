@@ -4,7 +4,7 @@
          return self.message
  
      def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
-+        import os
++        from . import utils
 +
          if file is None:
              file = get_text_stderr()
@@ -12,7 +12,7 @@
 -        echo(_("Error: {message}").format(message=self.format_message()), file=file)
 +        color: t.Optional[bool] = (
 +            False
-+            if os.environ.get("NO_COLOR", "") != ""
++            if utils.os.environ.get("NO_COLOR", "") != ""
 +            else (self.ctx.color if getattr(self, "ctx", None) is not None else None)  # type: ignore[attr-defined]
 +        )
 +

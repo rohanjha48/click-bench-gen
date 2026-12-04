@@ -1,0 +1,13 @@
+{
+  "task_id": "task_004",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "context_passing",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": true,
+  "execution_time_seconds": 4.433720749999338,
+  "tokens_used": 877,
+  "error_message": "Feature tests failed (exit code 4).",
+  "generated_patch": "diff --git a/src/click/decorators.py b/src/click/decorators.py\nindex a53554b3..8626f286 10064S\n--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -194,15 +194,39 @@ def pass_context(f: FC) -> FC:\n \n \n def pass_meta_key(\n-    key: str, *, doc_description: t.Optional[str] = None\n+    key: str,\n+    *,\n+    doc_description: t.Optional[str] = None,\n+    required: bool = True,\n+    default: t.Any = None,\n ) -> t.Callable[[FC], FC]:\n-    \"\"\"A decorator that passes a key from :attr:`Context.meta` to the first\n-    argument of the decorated function.\n+    \"\"\"A decorator that passes a key from :attr:`Context.meta` to the\n+    first argument of the decorated function.\n \n     :param key: The key in ``ctx.meta`` to pass.\n     :param doc_description: Description of the meta key for documentation.\n+    :param required: If True, raise a RuntimeError if the key is missing.\n+        If False, pass ``default`` instead.\n+    :param default: The value to pass if the key is missing and\n+        ``required`` is False.\n \n     .. versionadded:: 8.2\n+        Added the ``required`` and ``default`` parameters.\n     \"\"\"\n+    sentinel = object()\n+\n     def decorator(f: FC) -> FC:\n         @pass_context\n         def new_func(ctx: Context, *args: t.Any, **kwargs: t.Any) -> t.Any:\n-            return ctx.invoke(f, ctx.meta[key], *args, **kwargs)\n+            val = ctx.meta.get(key, sentinel)\n+            if val is sentinel:\n+                if required:\n+                    raise RuntimeError(\n+                        f\"The meta key {key!r} is required but was not found in context meta.\"\n+                    )\n+                val = default\n+            return ctx.invoke(f, val, *args, **kwargs)\n \n         return update_wrapper(t.cast(FC, new_func), f)"
+}

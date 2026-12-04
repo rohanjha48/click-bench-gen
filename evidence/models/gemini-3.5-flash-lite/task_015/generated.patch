@@ -1,0 +1,25 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index a5d34208..12d7b56a 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1659,7 +1659,19 @@ class Group(Command):
+             def _process_result(value: t.Any) -> t.Any:
+                 if self.chain and self._result_callback is not None:
+                     with c:
++                        if (
++                            isinstance(value, list)
++                            and c.meta.get("click.filter_none_results")
++                        ):
++                            value = [x for x in value if x is not None]
++
++                        if isinstance(value, list):
++                            c.meta["click.last_result_count"] = len(value)
++                        elif value is not None:
++                            c.meta["click.last_result_count"] = 1
++                        else:
++                            c.meta["click.last_result_count"] = 0
++
+                         return self._result_callback(value, **c.params)
+                 return value
+ 
+             c.result_callback = _process_result

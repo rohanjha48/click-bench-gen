@@ -3,25 +3,35 @@
   "archetype": "lifecycle_hooks",
   "difficulty": "tier_1_easy",
   "passed_all_gates": true,
-  "harbor_nop_reward": 0.0,
-  "harbor_oracle_reward": 1.0,
   "gate1_nop_reward": 0.0,
   "gate2_oracle_reward": 1.0,
-  "gate3_mutated_oracle_reward": 0.0,
-  "reward_drop": 1.0,
-  "nop_job_dir": "artifacts/harbor_runs/task_013/nop/2026-12-04__05-17-05/task_013__NNxa6Ci",
-  "oracle_job_dir": "artifacts/harbor_runs/task_013/oracle/2026-12-04__05-17-13/task_013__Mym37XC",
-  "nop_log_path": "artifacts/harbor_runs/task_013/nop_stdout.log",
-  "oracle_log_path": "artifacts/harbor_runs/task_013/oracle_stdout.log",
-  "executed_at": "2026-12-03T23:47:21.874957+00:00",
+  "gate3_mutated_oracle_reward": null,
+  "reward_drop": null,
   "gate_0_security": {
     "passed": true,
     "violations": []
+  },
+  "gate_1_fail_to_pass": {
+    "passed": false,
+    "baseline_tests_failed": false
+  },
+  "gate_2_solvability_regression": {
+    "passed": false,
+    "solution_tests_passed": false,
+    "regression_tests_passed": false
+  },
+  "gate_3_mutation_kill": {
+    "passed": false,
+    "mutant_tests_failed": false,
+    "mutants_total": 0,
+    "mutants_killed": 0,
+    "kill_rate": 0.0
   },
   "gate_1": {
     "gate_name": "Gate 1: Harbor NOP Baseline",
     "passed": true,
     "exit_code": 0,
+    "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:12 0:00:00\nadhoc • nop\n┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓\n┃ Trials ┃ Exceptions ┃  Mean ┃\n┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩\n│      1 │          0 │ 0.000 │\n└────────┴────────────┴───────┘\n\n┏━━━━━━━━┳━━━━━━━┓\n┃ Reward ┃ Count ┃\n┡━━━━━━━━╇━━━━━━━┩\n│ 0.0    │     1 │\n└────────┴───────┘\n\nJob Info\nTotal runtime: 19s\nResults written to \n/var/folde",
     "details": {
       "harbor_reward": 0.0,
       "agent": "nop"
@@ -31,6 +41,7 @@
     "gate_name": "Gate 2: Harbor Oracle Solution",
     "passed": true,
     "exit_code": 0,
+    "output": "Harbor oracle reward=1.0\n1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:12 0:00:00\nadhoc • oracle\n┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓\n┃ Trials ┃ Exceptions ┃  Mean ┃\n┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩\n│      1 │          0 │ 1.000 │\n└────────┴────────────┴───────┘\n\n┏━━━━━━━━┳━━━━━━━┓\n┃ Reward ┃ Count ┃\n┡━━━━━━━━╇━━━━━━━┩\n│ 1.0    │     1 │\n└────────┴───────┘\n\nJob Info\nTotal runtime: 12s\nResults written to \n/var/fo",
     "details": {
       "harbor_reward": 1.0,
       "agent": "oracle"
@@ -40,29 +51,16 @@
     "gate_name": "Gate 3: AST Mutation Kill",
     "passed": true,
     "exit_code": 0,
+    "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)\n1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:00:11 0:00:00\nadhoc • oracle\n┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓\n┃ Trials ┃ Exceptions ┃  Mean ┃\n┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩\n│      1 │          0 │ 0.000 │\n└────────┴────────────┴───────┘\n\n┏━━━━━━━━┳━━━━━━━┓\n┃ Reward ┃ Count ┃\n┡━━━━━━━━╇━━━",
     "details": {
-      "task_id": "task_013",
-      "total_mutants": 8,
-      "killed_mutants": 7,
-      "survived_mutants": 1,
-      "kill_rate": 0.875,
-      "kill_rate_pct": 87.5,
-      "survived_descriptions": [
-        "Mutated boolean op at line 2409: 'isinstance(trace, list) and self.name is not None' -> 'isinstance(trace, list) or self.name is not None'"
-      ]
+      "mutant_desc": "Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)",
+      "harbor_reward": 0.0,
+      "reward_drop": 1.0,
+      "total_mutants": 1,
+      "killed_mutants": 1,
+      "kill_rate_pct": 100.0
     }
   },
-  "gate_1_fail_to_pass": {
-    "passed": true,
-    "baseline_tests_failed": true
-  },
-  "gate_2_solvability_regression": {
-    "passed": true
-  },
-  "gate_3_mutation_kill": {
-    "passed": true,
-    "kill_rate": 0.875,
-    "total_mutants": 8,
-    "killed_mutants": 7
-  }
+  "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2404,7 +2404,7 @@\n \n                 value = None\n \n-        if ctx.meta.get(\"click.track_callbacks\") and self.callback is not None and not ctx.resilient_parsing:\n+        if not (ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)):\n             trace = ctx.meta.setdefault(\"click.callback_trace\", [])\n             if isinstance(trace, list) and self.name is not None:\n                 trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n",
+  "failure_reason": null
 }

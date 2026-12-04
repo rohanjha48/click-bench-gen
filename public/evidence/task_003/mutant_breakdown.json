@@ -1,9 +1,88 @@
 {
   "task_id": "task_003",
-  "total_mutants": 7,
-  "killed_mutants": 7,
-  "survived_mutants": 0,
-  "kill_rate": 1.0,
-  "kill_rate_pct": 100.0,
-  "survived_descriptions": []
+  "total_mutants": 16,
+  "killed_mutants": 15,
+  "kill_rate": 0.9375,
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Flipped boolean constant at line 248: True -> False",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Flipped boolean constant at line 249: False -> True",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Mutated assignment at line 253: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Mutated assignment at line 259: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Inverted conditional at line 302: self.prefix_match and isinstance(normed_value, str) and normed_value",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "desc": "Mutated boolean op at line 302: 'self.prefix_match and isinstance(normed_value, str) and normed_value' -> 'self.prefix_match or isinstance(normed_value, str) or normed_value'",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "desc": "Mutated assignment at line 303: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "desc": "Mutated boolean op at line 306: 'isinstance(key, str) and key.startswith(normed_value)' -> 'isinstance(key, str) or key.startswith(normed_value)'",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "desc": "Inverted conditional at line 308: len(matches) == 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "desc": "Mutated comparison at line 308: 'len(matches) == 1' -> 'len(matches) != 1'",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "desc": "Mutated integer constant at line 308: 1 -> 2",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "desc": "Mutated integer constant at line 308: 1 -> 0",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "desc": "Mutated return statement at line 309: 'return matches[0]' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "desc": "Mutated integer constant at line 309: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_15",
+      "desc": "Inverted conditional at line 310: matches",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "desc": "Mutated assignment at line 311: value set to None",
+      "killed": false
+    }
+  ]
 }

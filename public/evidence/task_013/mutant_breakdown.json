@@ -2,10 +2,47 @@
   "task_id": "task_013",
   "total_mutants": 8,
   "killed_mutants": 7,
-  "survived_mutants": 1,
   "kill_rate": 0.875,
-  "kill_rate_pct": 87.5,
-  "survived_descriptions": [
-    "Mutated boolean op at line 2409: 'isinstance(trace, list) and self.name is not None' -> 'isinstance(trace, list) or self.name is not None'"
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "desc": "Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "desc": "Mutated boolean op at line 2407: 'ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)' -> 'ctx.meta.get('click.track_callbacks') or self.callback is not None or (not ctx.resilient_parsing)'",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "desc": "Mutated comparison at line 2407: 'self.callback is not None' -> 'self.callback is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "desc": "Removed negation at line 2407: 'not ctx.resilient_parsing' -> 'ctx.resilient_parsing'",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "desc": "Mutated assignment at line 2408: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "desc": "Inverted conditional at line 2409: isinstance(trace, list) and self.name is not None",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "desc": "Mutated boolean op at line 2409: 'isinstance(trace, list) and self.name is not None' -> 'isinstance(trace, list) or self.name is not None'",
+      "killed": false
+    },
+    {
+      "id": "mutant_08",
+      "desc": "Mutated comparison at line 2409: 'self.name is not None' -> 'self.name is None'",
+      "killed": true
+    }
   ]
 }

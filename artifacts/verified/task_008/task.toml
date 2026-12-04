@@ -1,16 +1,18 @@
 schema_version = "1.4"
+artifacts = ["/app/src"]
 
 [metadata]
 task_id = "task_008"
 title = "BashComplete.format_completion: Safe Escaping for Spaces & Colons"
 archetype = "shell_completion"
 difficulty = "tier_2_medium"
-seed = 742
+seed = 42
 repo_url = "https://github.com/pallets/click.git"
 base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
 license = "BSD-3-Clause"
 target_files = ["src/click/shell_completion.py"]
 target_symbols = ["BashComplete"]
+ast_anchor = "src/click/shell_completion.py:BashComplete"
 test_file_path = "tests/test_bash_complete_escaping.py"
 
 [verifier]

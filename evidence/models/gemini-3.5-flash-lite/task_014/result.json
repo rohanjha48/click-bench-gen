@@ -1,0 +1,13 @@
+{
+  "task_id": "task_014",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "lifecycle_hooks",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 2.2952409999998054,
+  "tokens_used": 753,
+  "error_message": "Syntax error in modified file src/click/core.py: unexpected indent (<unknown>, line 1)",
+  "generated_patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex a1a95447..27352358 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -351,14 +351,33 @@ class Context:\n         self.protected_args = []\n         self.params = {}\n         self._close_callbacks = []\n         self._exit_stack = contextlib.ExitStack()\n \n-    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:\n-        \"\"\"This function schedules a callback to be called when the context\n-        is closed.\n+    def call_on_close(\n+        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any\n+    ) -> t.Callable[..., t.Any]:\n+        \"\"\"Schedule a callback to be called when the context is closed.\n+\n+        :param f: The callback function to invoke.\n+        :param args: Positional arguments to pass to the callback.\n+        :param kwargs: Keyword arguments to pass to the callback.\n+\n+        .. versionchanged:: 8.2\n+            Added support for `*args` and `**kwargs`, and added a callable\n+            guard that raises :exc:`TypeError`.\n+        \n+        .. versionchanged:: 8.0\n+            The context manager's exit stack is used under the hood.\n         \"\"\"\n+        if not callable(f):\n+            raise TypeError(f\"Object {f!r} is not callable.\")\n+\n+        self._exit_stack.callback(f, *args, **kwargs)\n+        # For backwards compatibility with any code inspecting _close_callbacks\n+        # directly (though undocumented), we still append the function or a wrapper.\n         self._close_callbacks.append(f)\n         return f\n \n     @property\n     def command_path(self) -> str:"
+}
