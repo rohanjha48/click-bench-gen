@@ -21,7 +21,7 @@
       "error_details": [
         {
           "task_id": "task_001",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         },
         {
           "task_id": "task_002",
@@ -103,63 +103,63 @@
       "error_details": [
         {
           "task_id": "task_001",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
         },
         {
           "task_id": "task_002",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         },
         {
           "task_id": "task_003",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
         },
         {
           "task_id": "task_004",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
         },
         {
           "task_id": "task_005",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         },
         {
           "task_id": "task_006",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
         },
         {
           "task_id": "task_007",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         },
         {
           "task_id": "task_008",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
         },
         {
           "task_id": "task_009",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         },
         {
           "task_id": "task_010",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         },
         {
           "task_id": "task_011",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         },
         {
           "task_id": "task_012",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         },
         {
           "task_id": "task_013",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         },
         {
           "task_id": "task_014",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         },
         {
           "task_id": "task_015",
-          "error_message": "Failed to apply patch: git apply failed: error: No valid patches in input (allow with \"--allow-empty\")\n\nstdout: "
+          "error_message": "# Gemini API call error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
         }
       ],
       "regression_free": null,

@@ -159,9 +159,10 @@ class MetricsAggregator:
             )
             if is_api_err:
                 models_data[m]["api_errors"] += 1
+                full_err = gen_patch.strip() or (b.error_message or "API call error")
                 models_data[m]["error_details"].append({
                     "task_id": b.task_id,
-                    "error_message": b.error_message or gen_patch.splitlines()[0],
+                    "error_message": full_err,
                 })
             else:
                 models_data[m]["valid_patch_runs"] += 1

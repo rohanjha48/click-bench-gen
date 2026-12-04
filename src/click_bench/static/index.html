@@ -32,7 +32,7 @@
     </div>
   </div>
 
-  <main class="main-container">
+  <main class="main-container workbench-main">
 
     <!-- Executive Scorecard (Top 3 KPI Cards) -->
     <section class="scorecard-grid" aria-label="Executive Scorecard">
@@ -55,174 +55,167 @@
       </div>
     </section>
 
-    <!-- Workbench Tab Navigation -->
-    <nav class="workbench-tabs" role="tablist" aria-label="Workbench Views">
-      <button type="button" id="tab-btn-explorer" class="workbench-tab active" role="tab" aria-selected="true" data-tab="explorer">Task Explorer</button>
-      <button type="button" id="tab-btn-inspector" class="workbench-tab" role="tab" aria-selected="false" data-tab="inspector">Task Inspector</button>
-      <button type="button" id="tab-btn-leaderboard" class="workbench-tab" role="tab" aria-selected="false" data-tab="leaderboard">Model Leaderboard</button>
-    </nav>
+    <!-- Split-Pane IDE Workbench -->
+    <div class="ide-workbench-grid">
 
-    <!-- TAB 1: Task Explorer -->
-    <section id="panel-explorer" class="workbench-panel active" role="tabpanel" aria-labelledby="tab-btn-explorer">
-      <div class="explorer-controls">
-        <div class="search-wrap">
-          <input id="explorer-search" type="search" class="workbench-input" placeholder="Search task_id, file, symbol, or failure mode..." aria-label="Search tasks">
+      <!-- Left Sidebar (360px): Search, Filters, Sortable Task List, Sticky Bottom Action Bar -->
+      <aside class="ide-sidebar" aria-label="Task Explorer Sidebar">
+        <div class="sidebar-top-controls">
+          <input id="explorer-search" type="search" class="workbench-input" placeholder="Search task_id, file, symbol, failure mode..." aria-label="Search tasks">
+          <div class="filter-pills-group" role="group" aria-label="Filter by Architectural Archetype">
+            <button type="button" class="filter-pill active" data-arch="all">All</button>
+            <button type="button" class="filter-pill" data-arch="custom_param_type">ParamTypes</button>
+            <button type="button" class="filter-pill" data-arch="context_passing">Context</button>
+            <button type="button" class="filter-pill" data-arch="shell_completion">Completion</button>
+            <button type="button" class="filter-pill" data-arch="error_formatting">Errors</button>
+            <button type="button" class="filter-pill" data-arch="lifecycle_hooks">Lifecycle</button>
+          </div>
+          <div class="sidebar-tier-sort-row">
+            <div class="filter-pills-group" role="group" aria-label="Filter by Difficulty Tier">
+              <button type="button" class="tier-pill active" data-tier="all">All</button>
+              <button type="button" class="tier-pill" data-tier="tier_1_easy">Easy</button>
+              <button type="button" class="tier-pill" data-tier="tier_2_medium">Med</button>
+              <button type="button" class="tier-pill" data-tier="tier_3_hard">Hard</button>
+            </div>
+            <div class="sidebar-sort-group">
+              <button type="button" class="sort-btn" data-sort="task_id">ID</button>
+              <button type="button" class="sort-btn" data-sort="symbol">Sym</button>
+              <button type="button" class="sort-btn" data-sort="kill_rate_pct">Kill%</button>
+            </div>
+          </div>
+          <div class="sidebar-select-meta">
+            <label class="select-all-label">
+              <input type="checkbox" id="chk-select-all" aria-label="Select all visible tasks">
+              <span>Select all visible</span>
+            </label>
+            <span id="table-row-count" class="kpi-subtext mono-count">15 / 15</span>
+          </div>
         </div>
-        <div class="filter-pills-group" role="group" aria-label="Filter by Architectural Archetype">
-          <button type="button" class="filter-pill active" data-arch="all">All</button>
-          <button type="button" class="filter-pill" data-arch="custom_param_type">Custom ParamType</button>
-          <button type="button" class="filter-pill" data-arch="context_passing">Context Passing</button>
-          <button type="button" class="filter-pill" data-arch="shell_completion">Shell Completion</button>
-          <button type="button" class="filter-pill" data-arch="error_formatting">Error Formatting</button>
-          <button type="button" class="filter-pill" data-arch="lifecycle_hooks">Lifecycle Hooks</button>
-        </div>
-        <div class="filter-pills-group" role="group" aria-label="Filter by Difficulty Tier">
-          <button type="button" class="tier-pill active" data-tier="all">All Tiers</button>
-          <button type="button" class="tier-pill" data-tier="tier_1_easy">Easy</button>
-          <button type="button" class="tier-pill" data-tier="tier_2_medium">Medium</button>
-          <button type="button" class="tier-pill" data-tier="tier_3_hard">Hard</button>
-        </div>
-      </div>
 
-      <!-- CLI Command Bar + Browser-Side Selected ZIP Export -->
-      <div class="cli-action-bar">
-        <div class="cli-cmd-group">
-          <span class="cli-label">CLI:</span>
+        <div id="explorer-tbody" class="sidebar-task-list" role="list" aria-label="Verified Tasks">
+          <div class="table-empty-cell">Loading verified benchmark tasks...</div>
+        </div>
+
+        <div class="sidebar-sticky-footer">
           <code id="explorer-cli-preview" class="cli-preview-code">harbor run -p artifacts/verified/task_001 -a oracle -k 1</code>
-          <button type="button" id="btn-copy-cli" class="btn-secondary">Copy CLI</button>
-        </div>
-        <div class="cli-export-group">
-          <span id="table-row-count" class="kpi-subtext mono-count">Showing 15 tasks</span>
-          <button type="button" id="btn-export-selected-zip" class="btn-primary-small" disabled>Export Selected Harbor .zip (0)</button>
-        </div>
-      </div>
-
-      <section class="table-card" aria-label="Task Explorer Grid">
-        <div class="table-scroll">
-          <table class="verify-table">
-            <thead>
-              <tr>
-                <th class="col-check"><input type="checkbox" id="chk-select-all" aria-label="Select all visible tasks"></th>
-                <th><button type="button" class="sort-btn" data-sort="task_id">Task ID</button></th>
-                <th>Archetype</th>
-                <th><button type="button" class="sort-btn" data-sort="difficulty">Tier</button></th>
-                <th>Target File</th>
-                <th><button type="button" class="sort-btn" data-sort="symbol">Target Symbol</button></th>
-                <th>Failure Mode</th>
-                <th><button type="button" class="sort-btn" data-sort="kill_rate_pct">Mutants Killed %</button></th>
-                <th class="col-action">Action</th>
-              </tr>
-            </thead>
-            <tbody id="explorer-tbody">
-              <tr>
-                <td colspan="9" class="table-empty-cell">Loading verified benchmark tasks...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </section>
-
-    <!-- TAB 2: Task Inspector -->
-    <section id="panel-inspector" class="workbench-panel" role="tabpanel" aria-labelledby="tab-btn-inspector" hidden>
-      <div class="inspector-toolbar">
-        <div class="inspector-select-group">
-          <label for="inspector-task-select" class="kpi-label">Inspect Task:</label>
-          <select id="inspector-task-select" class="workbench-select"></select>
-          <span id="inspector-arch-pill" class="arch-pill"></span>
-          <span id="inspector-kill-badge" class="gate-badge-pass"></span>
-        </div>
-        <div id="inspector-evidence-links" class="inspector-evidence-links"></div>
-      </div>
-
-      <div class="inspector-split">
-        <!-- Harbor Package File Tree -->
-        <aside class="file-tree-card" aria-label="Harbor Package File Tree">
-          <div class="section-header-bar">
-            <span class="kpi-label">Harbor Package Files</span>
+          <div class="sidebar-footer-btns">
+            <button type="button" id="btn-copy-cli" class="btn-secondary">Copy CLI</button>
+            <button type="button" id="btn-export-selected-zip" class="btn-primary-small" disabled>Export Selected Harbor .zip (0)</button>
           </div>
-          <ul id="inspector-file-tree" class="file-tree-list"></ul>
-        </aside>
+        </div>
+      </aside>
 
-        <!-- File Content Viewer -->
-        <section class="file-viewer-card" aria-label="Selected File Viewer">
-          <div class="section-header-bar">
-            <span id="inspector-active-file" class="mono-id">instruction.md</span>
+      <!-- Right Main Pane (1fr): Top View Toggle (Task Inspector vs Model Leaderboard) -->
+      <section class="ide-main-pane">
+        <nav class="workbench-tabs" role="tablist" aria-label="Main Pane Views">
+          <button type="button" id="tab-btn-inspector" class="workbench-tab active" role="tab" aria-selected="true" data-tab="inspector">Task Inspector</button>
+          <button type="button" id="tab-btn-leaderboard" class="workbench-tab" role="tab" aria-selected="false" data-tab="leaderboard">Model Leaderboard</button>
+        </nav>
+
+        <!-- VIEW 1: Task Inspector -->
+        <section id="panel-inspector" class="workbench-panel active" role="tabpanel" aria-labelledby="tab-btn-inspector">
+          <div class="inspector-toolbar">
+            <div class="inspector-select-group">
+              <label for="inspector-task-select" class="kpi-label">Task:</label>
+              <select id="inspector-task-select" class="workbench-select"></select>
+              <span id="inspector-arch-pill" class="arch-pill"></span>
+              <span id="inspector-kill-badge" class="gate-badge-pass"></span>
+            </div>
+            <div id="inspector-evidence-links" class="inspector-evidence-links"></div>
           </div>
-          <pre id="inspector-file-code" class="tokenized-code-view"></pre>
+
+          <div class="inspector-split">
+            <!-- Harbor Package File Tree -->
+            <aside class="file-tree-card" aria-label="Harbor Package File Tree">
+              <div class="section-header-bar">
+                <span class="kpi-label">HARBOR PACKAGE FILES</span>
+              </div>
+              <ul id="inspector-file-tree" class="file-tree-list"></ul>
+            </aside>
+
+            <!-- Light-Theme Code Viewer with Sticky Header & Copy Code -->
+            <section class="file-viewer-card" aria-label="Selected File Viewer">
+              <div class="section-header-bar code-viewer-sticky-header">
+                <span id="inspector-active-file" class="mono-id">instruction.md</span>
+                <button type="button" id="btn-copy-code" class="btn-secondary">Copy Code</button>
+              </div>
+              <pre id="inspector-file-code" class="tokenized-code-view"></pre>
+            </section>
+          </div>
+
+          <!-- Diff Viewer: Gold Solution vs Minimal Mutant -->
+          <div class="diff-split-grid inspector-diffs">
+            <div class="diff-pane">
+              <div class="diff-pane-header">
+                <span><code>solution.patch</code> &mdash; Reference Fix</span>
+                <span class="gate-badge-pass">Verified Gold</span>
+              </div>
+              <div id="inspector-solution-diff" class="diff-pane-content"></div>
+            </div>
+
+            <div class="diff-pane">
+              <div class="diff-pane-header">
+                <span id="inspector-mutant-header">Example mutant (1 of 0)</span>
+                <span class="gate-badge-fail">Caught by Gate 3</span>
+              </div>
+              <div id="inspector-mutant-diff" class="diff-pane-content"></div>
+            </div>
+          </div>
+
+          <!-- #0F172A 3-Gate Execution Terminal -->
+          <section class="table-card section-spaced" aria-label="3-Gate Execution Terminal">
+            <div class="section-header-bar replay-header">
+              <div class="replay-tabs" role="tablist" aria-label="Gate Log Selector">
+                <button type="button" id="btn-replay-3gate" class="btn-primary-small">Replay Logs</button>
+                <button type="button" id="btn-replay-fast-forward" class="btn-secondary">Fast Forward All</button>
+                <button type="button" class="replay-tab active" data-gate="nop">Gate 1: Harbor NOP (reward: 0)</button>
+                <button type="button" class="replay-tab" data-gate="oracle">Gate 2: Harbor Oracle (reward: 1)</button>
+                <button type="button" class="replay-tab" data-gate="mutants">Gate 3: Mutation Breakdown</button>
+              </div>
+              <div class="replay-cmd-wrap">
+                <code id="replay-harbor-cmd" class="cli-preview-code">harbor run -p artifacts/verified/task_001 -a nop -k 1</code>
+                <button type="button" id="btn-copy-replay-cmd" class="btn-secondary">Copy</button>
+              </div>
+            </div>
+            <div id="inspector-log-viewport" class="log-replay-viewport" role="log" aria-live="polite"></div>
+          </section>
         </section>
-      </div>
 
-      <!-- Diff Viewer: Gold Solution vs Minimal Mutant -->
-      <div class="diff-split-grid inspector-diffs">
-        <div class="diff-pane">
-          <div class="diff-pane-header">
-            <span><code>solution.patch</code> &mdash; Reference Fix</span>
-            <span class="gate-badge-pass">Verified Gold</span>
-          </div>
-          <div id="inspector-solution-diff" class="diff-pane-content"></div>
-        </div>
-
-        <div class="diff-pane">
-          <div class="diff-pane-header">
-            <span id="inspector-mutant-header">Example mutant (1 of 0)</span>
-            <span class="gate-badge-fail">Caught by Gate 3</span>
-          </div>
-          <div id="inspector-mutant-diff" class="diff-pane-content"></div>
-        </div>
-      </div>
-
-      <!-- 3-Gate Execution Log Replay Terminal -->
-      <section class="table-card section-spaced" aria-label="3-Gate Execution Log Replay">
-        <div class="section-header-bar replay-header">
-          <div class="replay-tabs" role="tablist" aria-label="Gate Log Selector">
-            <button type="button" id="btn-replay-3gate" class="btn-primary-small">Replay 3-Gate Logs</button>
-            <button type="button" id="btn-replay-fast-forward" class="btn-secondary" aria-pressed="false">Fast Forward: Off</button>
-            <button type="button" class="replay-tab active" data-gate="nop">Gate 1: Harbor NOP (reward: 0)</button>
-            <button type="button" class="replay-tab" data-gate="oracle">Gate 2: Harbor Oracle (reward: 1)</button>
-            <button type="button" class="replay-tab" data-gate="mutants">Gate 3: Mutation Breakdown</button>
-          </div>
-          <div class="replay-cmd-wrap">
-            <code id="replay-harbor-cmd" class="cli-preview-code">harbor run -p artifacts/verified/task_001 -a nop -k 1</code>
-            <button type="button" id="btn-copy-replay-cmd" class="btn-secondary">Copy</button>
-          </div>
-        </div>
-        <pre id="inspector-log-viewport" class="log-replay-viewport"></pre>
+        <!-- VIEW 2: Model Leaderboard -->
+        <section id="panel-leaderboard" class="workbench-panel" role="tabpanel" aria-labelledby="tab-btn-leaderboard" hidden>
+          <section class="table-card" aria-label="Real Model Benchmark Evaluation">
+            <div class="section-header-bar">
+              <span class="kpi-label">Real Model Benchmark Evaluation</span>
+            </div>
+            <div class="table-scroll">
+              <table class="verify-table">
+                <thead>
+                  <tr>
+                    <th>Model ID</th>
+                    <th>Run Date (UTC)</th>
+                    <th>Runs</th>
+                    <th>Passed</th>
+                    <th>pass@1</th>
+                    <th>Syntax Valid</th>
+                    <th>Regression Free</th>
+                    <th>Avg Latency</th>
+                    <th>Total Tokens</th>
+                    <th>Diagnostics</th>
+                  </tr>
+                </thead>
+                <tbody id="model-bench-tbody">
+                  <tr>
+                    <td colspan="10" class="table-empty-cell">Loading model benchmark results...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <div id="model-error-drawer" class="error-drawer-container" hidden></div>
+        </section>
       </section>
-    </section>
 
-    <!-- TAB 3: Model Leaderboard -->
-    <section id="panel-leaderboard" class="workbench-panel" role="tabpanel" aria-labelledby="tab-btn-leaderboard" hidden>
-      <section class="table-card" aria-label="Real Model Benchmark Evaluation">
-        <div class="section-header-bar">
-          <span class="kpi-label">Real Model Benchmark Evaluation</span>
-        </div>
-        <div class="table-scroll">
-          <table class="verify-table">
-            <thead>
-              <tr>
-                <th>Model ID</th>
-                <th>Run Date (UTC)</th>
-                <th>Runs</th>
-                <th>Passed</th>
-                <th>pass@1</th>
-                <th>Syntax Valid</th>
-                <th>Regression Free</th>
-                <th>Avg Latency</th>
-                <th>Total Tokens</th>
-                <th>Diagnostics</th>
-              </tr>
-            </thead>
-            <tbody id="model-bench-tbody">
-              <tr>
-                <td colspan="10" class="table-empty-cell">Loading model benchmark results...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <div id="model-error-drawer" class="error-drawer-container" hidden></div>
-    </section>
+    </div>
 
   </main>
 

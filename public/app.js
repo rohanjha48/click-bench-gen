@@ -10,7 +10,7 @@ const ARCHETYPE_LABELS = {
 
 const TIER_LABELS = {
   tier_1_easy: "Easy",
-  tier_2_medium: "Medium",
+  tier_2_medium: "Med",
   tier_3_hard: "Hard",
 };
 
@@ -20,7 +20,7 @@ const state = {
   tasksFullById: new Map(),
   metrics: null,
   benchmark: null,
-  activeTab: "explorer",
+  activeTab: "inspector",
   archetype: "all",
   tier: "all",
   search: "",
@@ -58,6 +58,13 @@ function fmtMetric(val, suffix, modelId, fieldName) {
   return `${val}${suffix}`;
 }
 
+function cancelActiveReplay() {
+  if (state.replayAbortController) {
+    state.replayAbortController.abort();
+    state.replayAbortController = null;
+  }
+}
+
 /* ============================================================================
    Zero-Dependency Store-Only ZIP Writer (CRC-32 IEEE 802.3 + Fixed 2026-01-01)
    ============================================================================ */
@@ -83,8 +90,8 @@ function crc32(bytes) {
 
 function buildDeterministicZip(entries) {
   const enc = new TextEncoder();
-  const dosTime = 0; // 00:00:00
-  const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1; // 2026-01-01
+  const dosTime = 0;
+  const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1;
   const localParts = [];
   const centralParts = [];
   let offset = 0;
@@ -94,8 +101,7 @@ function buildDeterministicZip(entries) {
     const nameBytes = enc.encode(item.name);
     const data = enc.encode(item.content);
     const sum = crc32(data);
-    const isExec = item.name.endsWith(".sh");
-    const extAttr = ((isExec ? 0o755 : 0o644) << 16) >>> 0;
+    const extAttr = ((item.name.endsWith(".sh") ? 0o755 : 0o644) << 16) >>> 0;
 
     const lfh = new Uint8Array(30 + nameBytes.length);
     const lv = new DataView(lfh.buffer);
@@ -111,7 +117,6 @@ function buildDeterministicZip(entries) {
     lv.setUint16(26, nameBytes.length, true);
     lv.setUint16(28, 0, true);
     lfh.set(nameBytes, 30);
-
     localParts.push(lfh, data);
 
     const cdh = new Uint8Array(46 + nameBytes.length);
@@ -213,7 +218,7 @@ function renderTokenizedCode(container, content, language) {
 }
 
 /* ============================================================================
-   KPIs & Tab Switching
+   KPIs & View Switching
    ============================================================================ */
 function renderKPIs() {
   const yieldEl = document.getElementById("kpi-yield-headline");
@@ -245,7 +250,7 @@ function switchTab(tabName) {
 }
 
 /* ============================================================================
-   TAB 1: Task Explorer
+   Left Sidebar: Task Explorer
    ============================================================================ */
 function getFilteredSortedTasks() {
   const q = state.search.trim().toLowerCase();
@@ -280,9 +285,9 @@ function getFilteredSortedTasks() {
 function updateExplorerActionBar(visibleRows) {
   const countEl = document.getElementById("table-row-count");
   if (countEl) {
-    countEl.textContent = `Showing ${visibleRows.length} of ${state.tasks.length} tasks`;
+    countEl.textContent = `${visibleRows.length} / ${state.tasks.length}`;
   }
-  const firstSel = Array.from(state.selectedIds)[0] || (visibleRows[0] && visibleRows[0].task_id) || "task_001";
+  const firstSel = Array.from(state.selectedIds)[0] || state.activeTaskId || "task_001";
   const cliEl = document.getElementById("explorer-cli-preview");
   if (cliEl) {
     cliEl.textContent = `harbor run -p artifacts/verified/${firstSel} -a oracle -k 1`;
@@ -296,77 +301,66 @@ function updateExplorerActionBar(visibleRows) {
 }
 
 function renderTaskExplorer() {
-  const tbody = document.getElementById("explorer-tbody");
-  if (!tbody) return;
+  const listEl = document.getElementById("explorer-tbody");
+  if (!listEl) return;
   const rows = getFilteredSortedTasks();
   updateExplorerActionBar(rows);
 
   if (rows.length === 0) {
-    const tr = el("tr");
-    const td = el("td", "table-empty-cell", "No tasks match the current filters.");
-    td.colSpan = 9;
-    tr.appendChild(td);
-    tbody.replaceChildren(tr);
+    listEl.replaceChildren(el("div", "table-empty-cell", "No tasks match the current filters."));
     return;
   }
 
   const frag = document.createDocumentFragment();
   for (const t of rows) {
-    const tr = el("tr");
-    const tdChk = el("td", "col-check");
+    const row = el("div", `sidebar-task-item${t.task_id === state.activeTaskId ? " active" : ""}`);
+    row.setAttribute("role", "listitem");
+
+    const top = el("div", "sidebar-task-top");
+    const left = el("div", "sidebar-task-left");
     const chk = document.createElement("input");
     chk.type = "checkbox";
     chk.checked = state.selectedIds.has(t.task_id);
     chk.setAttribute("aria-label", `Select ${t.task_id}`);
+    chk.addEventListener("click", (e) => e.stopPropagation());
     chk.addEventListener("change", () => {
       if (chk.checked) state.selectedIds.add(t.task_id);
       else state.selectedIds.delete(t.task_id);
       updateExplorerActionBar(rows);
     });
-    tdChk.appendChild(chk);
-    tr.appendChild(tdChk);
-
-    tr.appendChild(el("td", "mono-id", t.task_id));
-    const tdArch = el("td");
-    tdArch.appendChild(el("span", "arch-pill", ARCHETYPE_LABELS[t.archetype] || t.archetype));
-    tr.appendChild(tdArch);
-    tr.appendChild(el("td", "", TIER_LABELS[t.difficulty] || t.difficulty));
-    tr.appendChild(el("td", "mono-id", (t.target_files || [])[0] || ""));
-    tr.appendChild(el("td", "mono-id", (t.target_symbols || [])[0] || ""));
-    tr.appendChild(el("td", "", t.failure_mode || ""));
+    left.appendChild(chk);
+    left.appendChild(el("span", "mono-id", t.task_id));
+    left.appendChild(el("span", "arch-pill", TIER_LABELS[t.difficulty] || t.difficulty));
+    top.appendChild(left);
 
     const totalMut = Number(t.total_mutants || 0);
     const killedMut = Number(t.killed_mutants || 0);
     const killPct = totalMut > 0 ? ((100 * killedMut) / totalMut).toFixed(1) : "0.0";
-    const tdMut = el("td");
-    tdMut.appendChild(el("span", "gate-badge-pass", `${killedMut}/${totalMut} killed, ${killPct}%`));
-    tr.appendChild(tdMut);
+    top.appendChild(el("span", "gate-badge-pass", `${killedMut}/${totalMut} (${killPct}%)`));
+    row.appendChild(top);
 
-    const tdAct = el("td", "col-action");
-    const btn = el("button", "btn-secondary", "Inspect");
-    btn.type = "button";
-    btn.addEventListener("click", () => openProofModal(t.task_id));
-    tdAct.appendChild(btn);
-    tr.appendChild(tdAct);
+    const sym = (t.target_symbols || [])[0] || "";
+    const fpath = (t.target_files || [])[0] || "";
+    row.appendChild(el("div", "sidebar-task-sub mono-id", `${sym} — ${fpath}`));
+    row.appendChild(el("div", "sidebar-task-sub", t.failure_mode || ""));
 
-    frag.appendChild(tr);
+    row.addEventListener("click", () => openProofModal(t.task_id));
+    frag.appendChild(row);
   }
-  tbody.replaceChildren(frag);
+  listEl.replaceChildren(frag);
 }
 
 /* ============================================================================
-   TAB 2: Task Inspector (File Tree, Diff Viewer, 3-Gate Log Replay)
+   Right Pane View 1: Task Inspector (File Tree, Code Viewer, Diffs, 3-Gate Terminal)
    ============================================================================ */
 function openProofModal(taskId) {
-  if (state.replayAbortController) {
-    state.replayAbortController.abort();
-    state.replayAbortController = null;
-  }
+  cancelActiveReplay();
   state.activeTaskId = taskId;
   state.activeFilePath = "instruction.md";
   const sel = document.getElementById("inspector-task-select");
   if (sel) sel.value = taskId;
   switchTab("inspector");
+  renderTaskExplorer();
   renderTaskInspector();
 }
 
@@ -379,8 +373,9 @@ function renderTaskInspector() {
   const archEl = document.getElementById("inspector-arch-pill");
   if (archEl) archEl.textContent = ARCHETYPE_LABELS[meta.archetype] || meta.archetype || "";
 
-  const totalMut = Number((full.evidence && full.evidence.mutant_breakdown && full.evidence.mutant_breakdown.total_mutants) || (summary && summary.total_mutants) || 0);
-  const killedMut = Number((full.evidence && full.evidence.mutant_breakdown && full.evidence.mutant_breakdown.killed_mutants) || (summary && summary.killed_mutants) || 0);
+  const mb = (full.evidence && full.evidence.mutant_breakdown) || {};
+  const totalMut = Number(mb.total_mutants ?? (summary && summary.total_mutants) ?? 0);
+  const killedMut = Number(mb.killed_mutants ?? (summary && summary.killed_mutants) ?? 0);
   const killPct = totalMut > 0 ? ((100 * killedMut) / totalMut).toFixed(1) : "0.0";
 
   const killBadge = document.getElementById("inspector-kill-badge");
@@ -460,25 +455,59 @@ async function streamLogToTerminal(logText, terminalContainer, delayMs, taskId, 
     const effectiveDelay = state.replayFastForward ? 0 : delayMs;
     if (effectiveDelay > 0) {
       await sleep(effectiveDelay);
-    } else {
-      await sleep(0);
-    }
-    if ((signal && signal.aborted) || state.activeTaskId !== taskId) {
-      return false;
+      if ((signal && signal.aborted) || state.activeTaskId !== taskId) {
+        return false;
+      }
     }
   }
   return true;
 }
 
-async function runThreeGateReplay(taskId) {
+function renderInstantFullThreeGate(taskId) {
+  cancelActiveReplay();
   const full = state.tasksFullById.get(taskId);
   const terminalContainer = document.getElementById("inspector-log-viewport");
   const cmdEl = document.getElementById("replay-harbor-cmd");
   if (!full || !terminalContainer) return;
 
-  if (state.replayAbortController) {
-    state.replayAbortController.abort();
+  const ev = full.evidence || {};
+  const mb = ev.mutant_breakdown || {};
+  const killed = Number(mb.killed_mutants ?? 0);
+  const total = Number(mb.total_mutants ?? 0);
+  const killPct = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
+
+  if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a oracle -k 1`;
+  const frag = document.createDocumentFragment();
+  const push = (txt, cls = "replay-line") => frag.appendChild(el("div", cls, txt));
+
+  push("[SYSTEM] Running Harbor Gate 1 (NOP Baseline)...", "replay-line replay-line-sys");
+  for (const l of String(ev.nop_stdout || "").split("\n")) push(l);
+  push("[Gate 1 Complete] Reward: 0.0 (Baseline failed as expected)", "replay-line replay-line-res");
+
+  push("");
+  push("[SYSTEM] Running Harbor Gate 2 (Oracle Solution)...", "replay-line replay-line-sys");
+  for (const l of String(ev.oracle_stdout || "").split("\n")) push(l);
+  push("[Gate 2 Complete] Reward: 1.0 (Oracle passed + regression suite green)", "replay-line replay-line-res");
+
+  push("");
+  push("[SYSTEM] Running AST Mutation Kill-Check...", "replay-line replay-line-sys");
+  push(`[Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killPct}%)`, "replay-line replay-line-res");
+
+  terminalContainer.replaceChildren(frag);
+  terminalContainer.scrollTop = terminalContainer.scrollHeight;
+}
+
+async function runThreeGateReplay(taskId) {
+  if (state.replayFastForward) {
+    renderInstantFullThreeGate(taskId);
+    return;
   }
+  const full = state.tasksFullById.get(taskId);
+  const terminalContainer = document.getElementById("inspector-log-viewport");
+  const cmdEl = document.getElementById("replay-harbor-cmd");
+  if (!full || !terminalContainer) return;
+
+  cancelActiveReplay();
   const controller = new AbortController();
   state.replayAbortController = controller;
   const { signal } = controller;
@@ -494,9 +523,9 @@ async function runThreeGateReplay(taskId) {
   appendTerminalLine(terminalContainer, "[SYSTEM] Running Harbor Gate 1 (NOP Baseline)...", "replay-line replay-line-sys");
   const ok1 = await streamLogToTerminal(ev.nop_stdout || "", terminalContainer, 10, taskId, signal);
   if (!ok1) return;
-  appendTerminalLine(terminalContainer, "[RESULT] Reward: 0.0 (Baseline Fails as Expected)", "replay-line replay-line-res");
+  appendTerminalLine(terminalContainer, "[Gate 1 Complete] Reward: 0.0 (Baseline failed as expected)", "replay-line replay-line-res");
 
-  await sleep(state.replayFastForward ? 0 : 120);
+  await sleep(120);
   if (signal.aborted || state.activeTaskId !== taskId) return;
 
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a oracle -k 1`;
@@ -504,15 +533,15 @@ async function runThreeGateReplay(taskId) {
   appendTerminalLine(terminalContainer, "[SYSTEM] Running Harbor Gate 2 (Oracle Solution)...", "replay-line replay-line-sys");
   const ok2 = await streamLogToTerminal(ev.oracle_stdout || "", terminalContainer, 10, taskId, signal);
   if (!ok2) return;
-  appendTerminalLine(terminalContainer, "[RESULT] Reward: 1.0 (Solution + Regression Pass)", "replay-line replay-line-res");
+  appendTerminalLine(terminalContainer, "[Gate 2 Complete] Reward: 1.0 (Oracle passed + regression suite green)", "replay-line replay-line-res");
 
-  await sleep(state.replayFastForward ? 0 : 120);
+  await sleep(120);
   if (signal.aborted || state.activeTaskId !== taskId) return;
 
   if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${taskId}/mutant_breakdown.json`;
   appendTerminalLine(terminalContainer, "", "replay-line");
   appendTerminalLine(terminalContainer, "[SYSTEM] Running AST Mutation Kill-Check...", "replay-line replay-line-sys");
-  appendTerminalLine(terminalContainer, `[RESULT] ${killed} / ${total} mutants killed (${killPct}%)`, "replay-line replay-line-res");
+  appendTerminalLine(terminalContainer, `[Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killPct}%)`, "replay-line replay-line-res");
 }
 
 function renderLogReplay() {
@@ -526,20 +555,34 @@ function renderLogReplay() {
     b.classList.toggle("active", b.dataset.gate === state.activeReplayGate);
   });
 
+  if (!viewEl) return;
+  const frag = document.createDocumentFragment();
+  const push = (txt, cls = "replay-line") => frag.appendChild(el("div", cls, txt));
+
   if (state.activeReplayGate === "nop") {
     if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${state.activeTaskId} -a nop -k 1`;
-    if (viewEl) viewEl.textContent = ev.nop_stdout || "No nop stdout recorded.";
+    push("[SYSTEM] Harbor Gate 1 (NOP Baseline)", "replay-line replay-line-sys");
+    for (const l of String(ev.nop_stdout || "No nop stdout recorded.").split("\n")) push(l);
+    push("[Gate 1 Complete] Reward: 0.0 (Baseline failed as expected)", "replay-line replay-line-res");
   } else if (state.activeReplayGate === "oracle") {
     if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${state.activeTaskId} -a oracle -k 1`;
-    if (viewEl) viewEl.textContent = ev.oracle_stdout || "No oracle stdout recorded.";
+    push("[SYSTEM] Harbor Gate 2 (Oracle Solution)", "replay-line replay-line-sys");
+    for (const l of String(ev.oracle_stdout || "No oracle stdout recorded.").split("\n")) push(l);
+    push("[Gate 2 Complete] Reward: 1.0 (Oracle passed + regression suite green)", "replay-line replay-line-res");
   } else {
     if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${state.activeTaskId}/mutant_breakdown.json`;
-    if (viewEl) viewEl.textContent = JSON.stringify(ev.mutant_breakdown || {}, null, 2);
+    const mb = ev.mutant_breakdown || {};
+    const killed = Number(mb.killed_mutants ?? 0);
+    const total = Number(mb.total_mutants ?? 0);
+    const killPct = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
+    push(`[Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killPct}%)`, "replay-line replay-line-res");
+    for (const l of JSON.stringify(mb, null, 2).split("\n")) push(l);
   }
+  viewEl.replaceChildren(frag);
 }
 
 /* ============================================================================
-   TAB 3: Model Leaderboard
+   Right Pane View 2: Model Leaderboard
    ============================================================================ */
 function renderModelBenchmark() {
   const tbody = document.getElementById("model-bench-tbody");
@@ -622,12 +665,10 @@ function renderErrorDrawer() {
    Bootstrap & Event Wiring
    ============================================================================ */
 document.addEventListener("DOMContentLoaded", async () => {
-  // Tab switching
   document.querySelectorAll(".workbench-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // Archetype & Tier filters
   document.querySelectorAll(".filter-pill").forEach((pill) => {
     pill.addEventListener("click", () => {
       document.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("active"));
@@ -646,7 +687,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  // Debounced search
   let searchTimer = null;
   const searchEl = document.getElementById("explorer-search");
   if (searchEl) {
@@ -659,7 +699,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Sortable columns
   document.querySelectorAll(".sort-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const col = btn.dataset.sort;
@@ -673,7 +712,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  // Select All visible
   const chkAll = document.getElementById("chk-select-all");
   if (chkAll) {
     chkAll.addEventListener("change", () => {
@@ -685,7 +723,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Copy CLI & Replay commands
   const copyText = (text, btn) => {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(() => {
@@ -702,6 +739,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       copyText(txt, copyCliBtn);
     });
   }
+  const copyCodeBtn = document.getElementById("btn-copy-code");
+  if (copyCodeBtn) {
+    copyCodeBtn.addEventListener("click", () => {
+      const txt = document.getElementById("inspector-file-code")?.textContent || "";
+      copyText(txt, copyCodeBtn);
+    });
+  }
   const copyReplayBtn = document.getElementById("btn-copy-replay-cmd");
   if (copyReplayBtn) {
     copyReplayBtn.addEventListener("click", () => {
@@ -710,7 +754,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Browser-side Export Selected Harbor .zip
   const expZipBtn = document.getElementById("btn-export-selected-zip");
   if (expZipBtn) {
     expZipBtn.addEventListener("click", () => {
@@ -735,44 +778,37 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Inspector task dropdown & replay tabs
   const selEl = document.getElementById("inspector-task-select");
   if (selEl) {
     selEl.addEventListener("change", () => {
-      if (state.replayAbortController) {
-        state.replayAbortController.abort();
-        state.replayAbortController = null;
-      }
+      cancelActiveReplay();
       state.activeTaskId = selEl.value;
+      renderTaskExplorer();
       renderTaskInspector();
     });
   }
   const replay3GateBtn = document.getElementById("btn-replay-3gate");
   if (replay3GateBtn) {
     replay3GateBtn.addEventListener("click", () => {
+      state.replayFastForward = false;
       runThreeGateReplay(state.activeTaskId);
     });
   }
   const fastFwdBtn = document.getElementById("btn-replay-fast-forward");
   if (fastFwdBtn) {
     fastFwdBtn.addEventListener("click", () => {
-      state.replayFastForward = !state.replayFastForward;
-      fastFwdBtn.setAttribute("aria-pressed", String(state.replayFastForward));
-      fastFwdBtn.textContent = state.replayFastForward ? "Fast Forward: On" : "Fast Forward: Off";
+      state.replayFastForward = true;
+      renderInstantFullThreeGate(state.activeTaskId);
     });
   }
   document.querySelectorAll(".replay-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
-      if (state.replayAbortController) {
-        state.replayAbortController.abort();
-        state.replayAbortController = null;
-      }
+      cancelActiveReplay();
       state.activeReplayGate = btn.dataset.gate || "nop";
       renderLogReplay();
     });
   });
 
-  // Hydrate data
   const [tasks, tasksFull, metrics, benchmark] = await Promise.all([
     fetchJson("./data/tasks.json"),
     fetchJson("./data/tasks_full.json"),
