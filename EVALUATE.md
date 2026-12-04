@@ -8,9 +8,9 @@ This document provides step-by-step commands for an external evaluator to verify
 - Python 3.12+ with `.venv` (or `pip install -e .`)
 - `harbor==0.25.*` installed (`harbor --version`)
 
-## 1. Lint All 15 Verified Harbor Task Packages
+## 1. Lint All 24 Verified Harbor Task Packages
 
-Every task under `artifacts/verified/task_001` through `artifacts/verified/task_015` conforms to Harbor `v0.25.x` (`schema_version = "1.4"`, `environment_mode = "separate"`, pinned `pytest==8.3.5`, no legacy flat files):
+Every task under `artifacts/verified/task_001` through `artifacts/verified/task_024` conforms to Harbor `v0.25.x` (`schema_version = "1.4"`, `environment_mode = "separate"`, pinned `pytest==8.3.5`, no legacy flat files):
 
 ```bash
 .venv/bin/harbor lint artifacts/verified/task_*
@@ -53,7 +53,7 @@ Archived raw Harbor execution logs (`reward.txt`, `test-stdout.txt`, `result.jso
 
 ## 5. Measured Verification Summary
 
-- **Verified Tasks:** 15 (`task_001` through `task_015`, 0 `harbor lint` findings)
-- **Harbor Baseline & Gold:** `nop = 0.0`, 3× repeatable `oracle = 1.0` across all 15 tasks
-- **Enclosing-Scope AST Mutants:** `311 / 322` killed (`96.6%` aggregate, every task `>= 86.7%`)
+- **Verified Tasks:** 24 (`task_001` through `task_024`, 0 `harbor lint` findings) across 8 behavioral archetypes
+- **Harbor Baseline & Gold:** `nop = 0.0`, 3× repeatable `oracle = 1.0` across all 24 tasks
+- **Enclosing-Scope AST Mutants:** `529 / 551` killed (`96.0%` aggregate, every task `>= 86.7%`)
 

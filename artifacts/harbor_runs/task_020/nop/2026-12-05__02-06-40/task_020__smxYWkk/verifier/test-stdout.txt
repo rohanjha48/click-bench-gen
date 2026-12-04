@@ -1,0 +1,41 @@
+patching file tests/test_parser_empty_opt_name_bugfix.py
+F....................................................................... [ 29%]
+........................................................................ [ 59%]
+........................................................................ [ 89%]
+..........................                                               [100%]
+=================================== FAILURES ===================================
+____________ test_empty_option_name_before_equals_raises_bad_usage _____________
+
+    def test_empty_option_name_before_equals_raises_bad_usage():
+        parser = OptionParser()
+        with pytest.raises(click.BadOptionUsage) as exc1:
+>           parser.parse_args(["--=val"])
+
+tests/test_parser_empty_opt_name_bugfix.py:9: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/click/parser.py:337: in parse_args
+    self._process_args_for_options(state)
+src/click/parser.py:364: in _process_args_for_options
+    self._process_opts(arg, state)
+src/click/parser.py:514: in _process_opts
+    self._match_long_opt(norm_long_opt, explicit_value, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.parser.OptionParser object at 0xffffa98e8c10>, opt = '--'
+explicit_value = 'val'
+state = <click.parser.ParsingState object at 0xffffa9a64f10>
+
+    def _match_long_opt(
+        self, opt: str, explicit_value: t.Optional[str], state: ParsingState
+    ) -> None:
+        if opt not in self._long_opt:
+            from difflib import get_close_matches
+    
+            possibilities = get_close_matches(opt, self._long_opt)
+>           raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)
+E           click.exceptions.NoSuchOption: No such option: --
+
+src/click/parser.py:398: NoSuchOption
+=========================== short test summary info ============================
+FAILED tests/test_parser_empty_opt_name_bugfix.py::test_empty_option_name_before_equals_raises_bad_usage
+1 failed, 241 passed in 0.15s

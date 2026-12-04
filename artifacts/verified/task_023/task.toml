@@ -1,0 +1,35 @@
+schema_version = "1.4"
+artifacts = ["/app/src"]
+
+[metadata]
+task_id = "task_023"
+title = "CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes"
+archetype = "testing_and_io"
+difficulty = "tier_2_medium"
+design_difficulty = "tier_2_medium"
+empirical_difficulty = "tier_2_medium"
+difficulty_score = 0.6317
+loc_changed = 12
+files_touched = 1
+ast_branches = 5
+complexity_index = 24.5
+pass_at_1_mean = 0.0
+pass_at_3_mean = 1.0
+seed = 2242
+repo_url = "https://github.com/pallets/click.git"
+base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
+license = "BSD-3-Clause"
+target_files = ["src/click/testing.py"]
+target_symbols = ["CliRunner"]
+ast_anchor = "src/click/testing.py:CliRunner"
+test_file_path = "tests/test_cli_runner_make_env_prefixes.py"
+
+[verifier]
+timeout_sec = 900.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 900.0
+
+[environment]
+build_timeout_sec = 600.0

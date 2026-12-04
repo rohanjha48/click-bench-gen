@@ -1,0 +1,17 @@
+{
+  "task_id": "task_016",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "help_and_formatting",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": false,
+  "execution_time_seconds": 3.6484037910013285,
+  "tokens_used": 11603,
+  "attempt_seed": 42,
+  "api_error": false,
+  "error_message": "Failed to apply patch: SEARCH block did not match target file src/click/formatting.py",
+  "generated_patch": "An implementation for `HelpFormatter.write_dl` in `src/click/formatting.py` and `Command.format_options` in `src/click/core.py` according to the behavioral contract:\n\n### File: `src/click/formatting.py`\n<<<<<<< SEARCH\n    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n    ) -> None:\n        \"\"\"Writes a definition list into the buffer.  This is how options\n        and commands are usually formatted.\n\n        :param rows: a list of two item tuples for the terms and values.\n        :param col_max: the maximum width of the first column.\n        :param col_spacing: the number of spaces between the first and\n                            second column.\n        \"\"\"\n        rows = list(rows)\n        widths = measure_table(rows)\n=======\n    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n        sort_keys: bool = False,\n    ) -> None:\n        \"\"\"Writes a definition list into the buffer.  This is how options\n        and commands are usually formatted.\n\n        :param rows: a list of two item tuples for the terms and values.\n        :param col_max: the maximum width of the first column.\n        :param col_spacing: the number of spaces between the first and\n                            second column.\n        :param sort_keys: whether to sort the rows by key.\n        \"\"\"\n        rows = list(rows)\n        if not rows:\n            return\n\n        if sort_keys:\n            rows = sorted(\n                rows,\n                key=lambda row: (row[0].lstrip(\"-/ \").lower(), row[0]),\n            )\n\n        widths = measure_table(rows)\n>>>>>>> REPLACE\n\n### File: `src/click/core.py`\n<<<<<<< SEARCH\n    def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:\n        \"\"\"Writes all the options into the formatter if they exist.\"\"\"\n        opts = []\n        for param in self.get_params(ctx):\n            rv = param.get_help_record(ctx)\n            if rv is not None:\n                opts.append(rv)\n\n        if opts:\n            with formatter.section(_(\"Options\")):\n                formatter.write_dl(opts)\n=======\n    def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:\n        \"\"\"Writes all the options into the formatter if they exist.\"\"\"\n        opts = []\n        for param in self.get_params(ctx):\n            rv = param.get_help_record(ctx)\n            if rv is not None:\n                opts.append(rv)\n\n        if opts:\n            sort_help_options = ctx.meta.get(\"click.sort_help_options\")\n            with formatter.section(_(\"Options\")):\n                formatter.write_dl(opts, sort_keys=bool(sort_help_options))\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

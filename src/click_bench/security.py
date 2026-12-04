@@ -667,10 +667,15 @@ class ASTSecurityScanner:
                     from click_bench.sandbox import _apply_unified_diff_in_memory
 
                     orig_src = orig_file.read_text(encoding="utf-8")
-                    patched_src = _apply_unified_diff_in_memory(orig_src, patch_text)
-                    orig_v = set(self.scan_source(orig_src, filename=rel_path, allowed_existing_imports=allowed_existing))
+                    patched_src = _apply_unified_diff_in_memory(orig_src, patch_text, target_file=rel_path)
+                    orig_v = {
+                        re.sub(r" \(line [^)]+\)\.", ".", v)
+                        for v in self.scan_source(orig_src, filename=rel_path, allowed_existing_imports=allowed_existing)
+                    }
                     patched_v = self.scan_source(patched_src, filename=rel_path, allowed_existing_imports=allowed_existing)
-                    all_violations.extend(v for v in patched_v if v not in orig_v)
+                    all_violations.extend(
+                        v for v in patched_v if re.sub(r" \(line [^)]+\)\.", ".", v) not in orig_v
+                    )
                     continue
             all_violations.extend(
                 self.scan_source(

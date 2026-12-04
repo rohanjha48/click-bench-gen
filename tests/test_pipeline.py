@@ -118,32 +118,27 @@ def test_git_worktree_sandbox_lifecycle(config):
     assert saved_path is not None and not saved_path.exists()
 
 
-def test_stratified_task_synthesis_15_tasks(config, tmp_path):
-    """Verify synthesizer produces all 15 tasks across 5 archetypes and 3 tiers."""
+def test_stratified_task_synthesis_24_tasks(config, tmp_path):
+    """Verify synthesizer produces all 24 tasks across 8 archetypes and 3 tiers."""
     iso_cfg = config.model_copy(update={"candidates_dir": tmp_path / "candidates"})
     iso_cfg.ensure_directories()
     synth = TaskSynthesizer(iso_cfg)
-    tasks = synth.synthesize_suite(count=15, seed=42)
-    assert len(tasks) == 15
+    tasks = synth.synthesize_suite(count=24, seed=42)
+    assert len(tasks) == 24
 
-    # Check tier distribution
+    # Check empirical / designed tier coverage
     tiers = [t.difficulty for t in tasks]
-    assert tiers.count(DifficultyTier.TIER_1_EASY) == 5
-    assert tiers.count(DifficultyTier.TIER_2_MEDIUM) == 5
-    assert tiers.count(DifficultyTier.TIER_3_HARD) == 5
+    assert tiers.count(DifficultyTier.TIER_1_EASY) == 8
+    assert tiers.count(DifficultyTier.TIER_2_MEDIUM) == 8
+    assert tiers.count(DifficultyTier.TIER_3_HARD) == 8
 
     # Check archetype distribution & exact quota-based blocks (3 per archetype)
     archs = [t.archetype for t in tasks]
     for arch in BehavioralArchetype:
         assert archs.count(arch) == 3
 
-    expected_order = [
-        BehavioralArchetype.CUSTOM_PARAM_TYPE,
-        BehavioralArchetype.CONTEXT_PASSING,
-        BehavioralArchetype.SHELL_COMPLETION,
-        BehavioralArchetype.ERROR_FORMATTING,
-        BehavioralArchetype.LIFECYCLE_HOOKS,
-    ]
+    expected_order = list(BehavioralArchetype)
+    assert len(expected_order) == 8
     for idx, arch in enumerate(expected_order):
         block = tasks[idx * 3 : (idx + 1) * 3]
         assert all(t.archetype == arch for t in block)
@@ -265,7 +260,7 @@ def test_web_server_endpoints(config):
     res_tasks = client.get("/api/tasks")
     assert res_tasks.status_code == 200
     tasks_list = res_tasks.json()
-    assert len(tasks_list) == 15
+    assert len(tasks_list) == 24
     assert tasks_list[0]["task_id"] == "task_001"
 
     res_task = client.get("/api/tasks/task_001")
@@ -296,7 +291,7 @@ def test_web_server_endpoints(config):
     assert res_metrics.status_code == 200
     metrics_data = res_metrics.json()
     assert "gate_verification" in metrics_data
-    assert metrics_data["gate_verification"].get("total_tasks", metrics_data["gate_verification"].get("total_verified")) == 15
+    assert metrics_data["gate_verification"].get("total_tasks", metrics_data["gate_verification"].get("total_verified")) == 24
 
     # Admin routes require authentication by default
     res_unauth_run = client.post("/api/run/invalid_step_xyz")
@@ -576,8 +571,8 @@ def test_build_static_and_deployment_configs(config):
     assert jsonl_reports.exists() and jsonl_public.exists()
     assert jsonl_reports.read_text(encoding="utf-8") == jsonl_public.read_text(encoding="utf-8")
     jsonl_lines = [json.loads(line) for line in jsonl_public.read_text(encoding="utf-8").splitlines() if line.strip()]
-    assert len(jsonl_lines) == 15
-    assert [row["task_id"] for row in jsonl_lines] == [f"task_{i:03d}" for i in range(1, 16)]
+    assert len(jsonl_lines) == 24
+    assert [row["task_id"] for row in jsonl_lines] == [f"task_{i:03d}" for i in range(1, 25)]
     for row in jsonl_lines:
         assert set(row.keys()) == {"task_id", "instruction", "base_commit", "test_patch", "reference_patch"}
         assert len(row["base_commit"]) == 40
@@ -1115,6 +1110,43 @@ def test_search_replace_extractor_applier_and_prompt_source(config, tmp_path):
     assert m_live["pass_at_3_rate"] == 100.0
     assert m_live["syntax_valid"] == 100.0
     assert m_live["api_error_count"] == 1
+
+
+def test_repo_agnostic_analyzer_and_custom_repo_synthesis(tmp_path):
+    """Verify ClickASTAnalyzer and TaskSynthesizer work cleanly on arbitrary pure-Python repos."""
+    from click_bench.ast_analyzer import RepoASTAnalyzer
+    from click_bench.config import compute_empirical_difficulty
+
+    custom_repo = tmp_path / "sample_pkg_repo"
+    pkg_dir = custom_repo / "src" / "miniutil"
+    pkg_dir.mkdir(parents=True, exist_ok=True)
+    (pkg_dir / "__init__.py").write_text(
+        '"""Minimal package."""\ndef slugify(text: str) -> str:\n    return text.strip().lower()\n',
+        encoding="utf-8",
+    )
+    analyzer = RepoASTAnalyzer(custom_repo)
+    summary = analyzer.summary()
+    assert summary["is_click_repo"] is False
+    assert summary["modules_count"] == 1
+    assert summary["functions_count"] == 1
+
+    custom_cfg = PipelineConfig(
+        project_root=tmp_path,
+        target_repo=custom_repo,
+        candidates_dir=tmp_path / "cands",
+        verified_dir=tmp_path / "ver",
+        reports_dir=tmp_path / "rep",
+        seed=42,
+    )
+    custom_cfg.ensure_directories()
+    synth = TaskSynthesizer(custom_cfg)
+    cand = synth.generate_task("custom_001", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
+    assert cand.target_files == ["src/miniutil/__init__.py"]
+    assert "_bench_validate_custom_001" in cand.solution_patch
+    emp = compute_empirical_difficulty(cand.solution_patch, cand.target_files, pass_at_1_mean=0.5, pass_at_3_mean=1.0)
+    assert 0.0 <= emp["difficulty_score"] <= 1.0
+    assert emp["files_touched"] == 1
+
 
 
 

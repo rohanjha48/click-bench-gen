@@ -1,0 +1,11 @@
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -204,7 +204,7 @@
+         rv = dict(self.env)
+         if unset_prefixes:
+             for pfx in unset_prefixes:
+-                if not pfx:
++                if pfx:
+                     raise ValueError("unset_prefixes entries must be non-empty.")
+             for key in list(os.environ.keys()) + list(rv.keys()):
+                 if any(key.startswith(pfx) for pfx in unset_prefixes):

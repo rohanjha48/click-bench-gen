@@ -1,0 +1,17 @@
+{
+  "task_id": "task_021",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "option_parsing_bugfix",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 2.43011000000115,
+  "tokens_used": 8141,
+  "attempt_seed": 43,
+  "api_error": false,
+  "error_message": null,
+  "generated_patch": "<<<<<<< SEARCH\n            if option.takes_value:\n                # Any characters left in arg?  Pretend they're the\n                # next arg, and stop consuming characters of arg.\n                if i < len(arg):\n                    state.rargs.insert(0, arg[i:])\n                    stop = True\n\n                value = self._get_value_from_state(opt, option, state)\n\n            else:\n                value = None\n=======\n            if option.takes_value:\n                # Any characters left in arg?  Pretend they're the\n                # next arg, and stop consuming characters of arg.\n                if i < len(arg):\n                    if arg[i] == \"=\":\n                        state.rargs.insert(0, arg[i + 1 :])\n                    else:\n                        state.rargs.insert(0, arg[i:])\n                    stop = True\n\n                value = self._get_value_from_state(opt, option, state)\n\n            else:\n                if i < len(arg) and arg[i] == \"=\":\n                    raise BadOptionUsage(\n                        opt, _(\"Option {name!r} does not take a value.\").format(name=opt)\n                    )\n                value = None\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

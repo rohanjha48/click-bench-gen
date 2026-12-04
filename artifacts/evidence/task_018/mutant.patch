@@ -1,0 +1,11 @@
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -58,7 +58,7 @@
+     # Consider only the first paragraph.
+     paragraph_end = help.find("\n\n")
+ 
+-    if paragraph_end != -1:
++    if paragraph_end == -1:
+         help = help[:paragraph_end]
+ 
+     # Collapse newlines, tabs, and spaces.

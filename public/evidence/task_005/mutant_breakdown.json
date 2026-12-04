@@ -11,6 +11,7 @@
   "mutants": [
     {
       "id": "mutant_01",
+      "file": "src/click/core.py",
       "strategy": "constant",
       "lineno": 658,
       "desc": "Flipped boolean constant at line 658: True -> False",
@@ -18,6 +19,7 @@
     },
     {
       "id": "mutant_02",
+      "file": "src/click/core.py",
       "strategy": "comparison",
       "lineno": 669,
       "desc": "Mutated comparison at line 669: 'node is not None' -> 'node is None'",
@@ -25,6 +27,7 @@
     },
     {
       "id": "mutant_03",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 670,
       "desc": "Inverted conditional at line 670: node.default_map is not None and name in node.default_map",
@@ -32,6 +35,7 @@
     },
     {
       "id": "mutant_04",
+      "file": "src/click/core.py",
       "strategy": "binary_op",
       "lineno": 670,
       "desc": "Mutated boolean op at line 670: 'node.default_map is not None and name in node.default_map' -> 'node.default_map is not None or name in node.default_map'",
@@ -39,6 +43,7 @@
     },
     {
       "id": "mutant_05",
+      "file": "src/click/core.py",
       "strategy": "comparison",
       "lineno": 670,
       "desc": "Mutated comparison at line 670: 'node.default_map is not None' -> 'node.default_map is None'",
@@ -46,6 +51,7 @@
     },
     {
       "id": "mutant_06",
+      "file": "src/click/core.py",
       "strategy": "comparison",
       "lineno": 670,
       "desc": "Mutated comparison at line 670: 'name in node.default_map' -> 'name not in node.default_map'",
@@ -53,6 +59,7 @@
     },
     {
       "id": "mutant_07",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 671,
       "desc": "Mutated assignment at line 671: value set to None",
@@ -60,6 +67,7 @@
     },
     {
       "id": "mutant_08",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 672,
       "desc": "Inverted conditional at line 672: call and callable(value)",
@@ -67,6 +75,7 @@
     },
     {
       "id": "mutant_09",
+      "file": "src/click/core.py",
       "strategy": "binary_op",
       "lineno": 672,
       "desc": "Mutated boolean op at line 672: 'call and callable(value)' -> 'call or callable(value)'",
@@ -74,6 +83,7 @@
     },
     {
       "id": "mutant_10",
+      "file": "src/click/core.py",
       "strategy": "return_val",
       "lineno": 673,
       "desc": "Mutated return statement at line 673: 'return value()' -> 'return None'",
@@ -81,6 +91,7 @@
     },
     {
       "id": "mutant_11",
+      "file": "src/click/core.py",
       "strategy": "return_val",
       "lineno": 674,
       "desc": "Mutated return statement at line 674: 'return value' -> 'return None'",
@@ -88,6 +99,7 @@
     },
     {
       "id": "mutant_12",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 675,
       "desc": "Mutated assignment at line 675: value set to None",

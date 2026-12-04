@@ -1,0 +1,11 @@
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -305,7 +305,7 @@
+             seen.add(opt)
+         prefix = split_opt(opt)[0]
+ 
+-        if prefix == "/":
++        if prefix != '/':
+             any_prefix_is_slash = True
+ 
+         rv.append((len(prefix), opt))

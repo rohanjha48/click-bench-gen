@@ -1,0 +1,33 @@
+--- a/tests/test_short_help_truncation_bugfix.py
++++ b/tests/test_short_help_truncation_bugfix.py
+@@ -0,0 +1,30 @@
++from click.utils import make_default_short_help
++
++
++def test_short_help_single_long_word_bugfix_happy_path():
++    out = make_default_short_help("Supercalifragilisticexpialidocious", max_length=10)
++    assert out == "Superca..."
++    assert len(out) <= 10
++
++
++def test_short_help_small_and_zero_max_length_edge_cases():
++    assert make_default_short_help("abcdef", max_length=3) == "abc"
++    assert make_default_short_help("abcdef", max_length=2) == "ab"
++    assert make_default_short_help("abcdef", max_length=1) == "a"
++    assert make_default_short_help("abcdef", max_length=0) == ""
++    assert make_default_short_help("abcdef", max_length=-5) == ""
++    assert make_default_short_help("\b\nSupercalifragilistic", max_length=10) == "Superca..."
++    assert make_default_short_help("First paragraph line.\n\nSecond ignored.", max_length=40) == "First paragraph line."
++
++
++def test_short_help_preserves_multi_word_and_sentence_regression():
++    assert make_default_short_help("word " * 8 + "tailwords") == ("word " * 8).rstrip() + "..."
++    assert len(make_default_short_help("word " * 8 + "tailwords")) <= 45
++    exact_45 = "x" * 45
++    assert make_default_short_help(exact_45) == exact_45
++    exact_46 = "x" * 44 + " a"
++    assert make_default_short_help(exact_46) == ("x" * 42) + "..."
++    assert make_default_short_help("123 567 90", 10) == "123 567 90"
++    assert make_default_short_help("123 567 9. aaaa", 10) == "123 567 9."
++    assert make_default_short_help("123 567 90123.", 10) == "123 567..."
++    assert make_default_short_help("123 5678 xxxxxx", 10) == "123..."

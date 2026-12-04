@@ -11,6 +11,7 @@
   "mutants": [
     {
       "id": "mutant_01",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 581,
       "desc": "Inverted conditional at line 581: not (hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__'))",
@@ -18,6 +19,7 @@
     },
     {
       "id": "mutant_02",
+      "file": "src/click/core.py",
       "strategy": "binary_op",
       "lineno": 581,
       "desc": "Mutated boolean op at line 581: 'hasattr(context_manager, '__enter__') and hasattr(context_manager, '__exit__')' -> 'hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__')'",
@@ -25,6 +27,7 @@
     },
     {
       "id": "mutant_03",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 582,
       "desc": "Bypassed raise at line 582: 'raise TypeError('context_manager must implement __enter__ and __exit__.')' -> 'pass'",
@@ -32,6 +35,7 @@
     },
     {
       "id": "mutant_04",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 583,
       "desc": "Inverted conditional at line 583: on_exit is not None",
@@ -39,6 +43,7 @@
     },
     {
       "id": "mutant_05",
+      "file": "src/click/core.py",
       "strategy": "comparison",
       "lineno": 583,
       "desc": "Mutated comparison at line 583: 'on_exit is not None' -> 'on_exit is None'",
@@ -46,6 +51,7 @@
     },
     {
       "id": "mutant_06",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 584,
       "desc": "Inverted conditional at line 584: not callable(on_exit)",
@@ -53,6 +59,7 @@
     },
     {
       "id": "mutant_07",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 585,
       "desc": "Bypassed raise at line 585: 'raise TypeError('on_exit must be callable.')' -> 'pass'",
@@ -60,6 +67,7 @@
     },
     {
       "id": "mutant_08",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 586,
       "desc": "Skipped call statement at line 586: 'self._exit_stack.callback(...)' -> 'pass'",
@@ -67,6 +75,7 @@
     },
     {
       "id": "mutant_09",
+      "file": "src/click/core.py",
       "strategy": "return_val",
       "lineno": 587,
       "desc": "Mutated return statement at line 587: 'return self._exit_stack.enter_context(context_manager)' -> 'return None'",

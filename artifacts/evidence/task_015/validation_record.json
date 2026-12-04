@@ -1,7 +1,7 @@
 {
   "task_id": "task_015",
   "archetype": "lifecycle_hooks",
-  "difficulty": "tier_3_hard",
+  "difficulty": "tier_2_medium",
   "passed_all_gates": true,
   "gate1_nop_reward": 0.0,
   "gate2_oracle_reward": 1.0,

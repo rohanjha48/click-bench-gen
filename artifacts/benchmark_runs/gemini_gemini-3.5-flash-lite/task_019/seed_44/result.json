@@ -1,0 +1,17 @@
+{
+  "task_id": "task_019",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "option_parsing_bugfix",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 3.9703945830005978,
+  "tokens_used": 8041,
+  "attempt_seed": 44,
+  "api_error": false,
+  "error_message": null,
+  "generated_patch": "An implementation to suppress `hidden=True` options in `NoSuchOption` suggestions within `OptionParser._match_long_opt` is provided below.\n\n```python\n### File: src/click/parser.py\n<<<<<<< SEARCH\n    def _match_long_opt(\n        self, opt: str, explicit_value: t.Optional[str], state: ParsingState\n    ) -> None:\n        if opt not in self._long_opt:\n            from difflib import get_close_matches\n\n            possibilities = get_close_matches(opt, self._long_opt)\n            raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)\n\n        option = self._long_opt[opt]\n=======\n    def _match_long_opt(\n        self, opt: str, explicit_value: t.Optional[str], state: ParsingState\n    ) -> None:\n        if opt not in self._long_opt:\n            from difflib import get_close_matches\n\n            possibilities = get_close_matches(\n                opt,\n                [\n                    name\n                    for name, option in self._long_opt.items()\n                    if not getattr(option.obj, \"hidden\", False)\n                ],\n            )\n            raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)\n\n        option = self._long_opt[opt]\n>>>>>>> REPLACE\n```",
+  "prompt_path": null,
+  "output_path": null
+}

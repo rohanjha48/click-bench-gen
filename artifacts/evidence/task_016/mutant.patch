@@ -1,0 +1,11 @@
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -238,7 +238,7 @@
+             if not second:
+                 self.write("\n")
+                 continue
+-            if term_len(first) <= first_col - col_spacing:
++            if not (term_len(first) <= first_col - col_spacing):
+                 self.write(" " * (first_col - term_len(first)))
+             else:
+                 self.write("\n")

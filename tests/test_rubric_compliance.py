@@ -554,6 +554,208 @@ def _make_alternates_and_lazies(
         lazy2 = orig.replace('        return f"{missing}{param_hint}.{msg}"', '        return f"{missing}{param_hint}.{msg} (or set {getattr(self.param, \'envvar\', \'\')})"', 1)
         return rel, [("map_str_join", _patch(orig, alt1, rel)), ("parts_join", _patch(orig, alt2, rel))], [("stub_short", _patch(orig, lazy1, rel)), ("broken_empty_or_list_envvar", _patch(orig, lazy2, rel))]
 
+    if arch == BehavioralArchetype.HELP_AND_FORMATTING:
+        if tier == DifficultyTier.TIER_1_EASY:
+            rel_fmt, rel_core = "src/click/formatting.py", "src/click/core.py"
+            orig_fmt = (target_repo / rel_fmt).read_text(encoding="utf-8")
+            orig_core = (target_repo / rel_core).read_text(encoding="utf-8")
+            alt1_fmt = orig_fmt.replace(
+                "    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n    ) -> None:\n",
+                "    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n        sort_keys: bool = False,\n    ) -> None:\n",
+                1,
+            ).replace(
+                "        rows = list(rows)\n        widths = measure_table(rows)",
+                "        rows = list(rows)\n        if len(rows) == 0:\n            return\n        if sort_keys:\n            rows = sorted(rows, key=lambda item: (item[0].lstrip('-/ ').casefold(), item[0]))\n        widths = measure_table(rows)",
+                1,
+            )
+            alt1_core = orig_core.replace(
+                "        if opts:\n            with formatter.section(_(\"Options\")):\n                formatter.write_dl(opts)",
+                "        if opts:\n            with formatter.section(_(\"Options\")):\n                if ctx.meta.get('click.sort_help_options'):\n                    formatter.write_dl(opts, sort_keys=True)\n                else:\n                    formatter.write_dl(opts)",
+                1,
+            )
+            alt2_fmt = orig_fmt.replace(
+                "    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n    ) -> None:\n",
+                "    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n        **extra_opts: t.Any,\n    ) -> None:\n",
+                1,
+            ).replace(
+                "        rows = list(rows)\n        widths = measure_table(rows)",
+                "        rows = list(rows)\n        if not rows:\n            return\n        if extra_opts.get('sort_keys'):\n            rows.sort(key=lambda r: (r[0].lstrip('-/ ').lower(), r[0]))\n        widths = measure_table(rows)",
+                1,
+            )
+            alt2_core = orig_core.replace(
+                "        if opts:\n            with formatter.section(_(\"Options\")):\n                formatter.write_dl(opts)",
+                "        if opts:\n            kw = {'sort_keys': True} if bool(ctx.meta.get('click.sort_help_options')) else {}\n            with formatter.section(_(\"Options\")):\n                formatter.write_dl(opts, **kw)",
+                1,
+            )
+            lazy1_fmt = orig_fmt.replace(
+                "        rows = list(rows)\n        widths = measure_table(rows)",
+                "        rows = list(rows)\n        if not rows:\n            return\n        widths = measure_table(rows)",
+                1,
+            )
+            lazy2_fmt = orig_fmt.replace(
+                "    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n    ) -> None:\n",
+                "    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n        sort_keys: bool = False,\n    ) -> None:\n",
+                1,
+            ).replace(
+                "        rows = list(rows)\n        widths = measure_table(rows)",
+                "        rows = list(rows)\n        if sort_keys:\n            rows.sort(key=lambda x: x[0])\n        widths = measure_table(rows)",
+                1,
+            )
+            return (
+                rel_fmt,
+                [
+                    ("sorted_copy", _patch(orig_fmt, alt1_fmt, rel_fmt) + _patch(orig_core, alt1_core, rel_core)),
+                    ("kwargs_inplace", _patch(orig_fmt, alt2_fmt, rel_fmt) + _patch(orig_core, alt2_core, rel_core)),
+                ],
+                [
+                    ("skip_sorting", _patch(orig_fmt, lazy1_fmt, rel_fmt)),
+                    ("no_empty_or_core", _patch(orig_fmt, lazy2_fmt, rel_fmt)),
+                ],
+            )
+        if tier == DifficultyTier.TIER_2_MEDIUM:
+            rel = "src/click/formatting.py"
+            orig = (target_repo / rel).read_text(encoding="utf-8")
+            alt1 = orig.replace(
+                "def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:",
+                "def join_options(options: t.Sequence[str], dedupe: bool = False) -> t.Tuple[str, bool]:",
+                1,
+            ).replace(
+                "    for opt in options:",
+                "    if not options:\n        return '', False\n    seen_opts: t.Dict[str, None] = {}\n    for opt in options:\n        if dedupe:\n            opt = opt.strip()\n            if opt == '':\n                raise ValueError('blank option')\n            if opt in seen_opts:\n                continue\n            seen_opts[opt] = None",
+                1,
+            )
+            alt2 = orig.replace(
+                "def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:",
+                "def join_options(options: t.Sequence[str], dedupe: bool = False) -> t.Tuple[str, bool]:",
+                1,
+            ).replace(
+                "    for opt in options:",
+                "    if len(options) == 0:\n        return ('', False)\n    if dedupe:\n        cleaned = [o.strip() for o in options]\n        if any(not o for o in cleaned):\n            raise ValueError('empty opt')\n        options = list(dict.fromkeys(cleaned))\n    for opt in options:",
+                1,
+            )
+            lazy1 = orig.replace("def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:", "def join_options(options: t.Sequence[str], dedupe: bool = False) -> t.Tuple[str, bool]:", 1)
+            lazy2 = orig.replace('    return ", ".join(x[1] for x in rv), any_prefix_is_slash', '    return "", False', 1)
+            return rel, [("dict_seen", _patch(orig, alt1, rel)), ("fromkeys_clean", _patch(orig, alt2, rel))], [("ignore_dedupe", _patch(orig, lazy1, rel)), ("always_empty", _patch(orig, lazy2, rel))]
+
+        rel = "src/click/utils.py"
+        orig = (target_repo / rel).read_text(encoding="utf-8")
+        alt1 = orig.replace("    if not words:\n        return \"\"", "    if not words or max_length <= 0:\n        return \"\"", 1).replace(
+            '    return " ".join(words[:i]) + "..."',
+            '    if i == 0:\n        return (words[0][: max_length - 3] + "...") if max_length >= 4 else words[0][:max_length]\n    return " ".join(words[:i]) + "..."',
+            1,
+        )
+        alt2 = orig.replace("    if not words:\n        return \"\"", "    if max_length < 1 or not words:\n        return \"\"", 1).replace(
+            '    return " ".join(words[:i]) + "..."',
+            '    prefix = " ".join(words[:i]) if i > 0 else words[0][: max(0, max_length - 3)]\n'
+            '    if i == 0 and max_length < 4:\n'
+            '        return words[0][:max_length]\n'
+            '    return prefix + "..."',
+            1,
+        )
+        lazy1 = orig.replace("    if not words:\n        return \"\"", "    if max_length <= 0:\n        return \"\"\n    if not words:\n        return \"\"", 1)
+        lazy2 = orig.replace('    return " ".join(words[:i]) + "..."', '    return words[0][:max_length]', 1)
+        return rel, [("exact_slice", _patch(orig, alt1, rel)), ("prefix_slice", _patch(orig, alt2, rel))], [("still_dots_for_long", _patch(orig, lazy1, rel)), ("drop_ellipsis", _patch(orig, lazy2, rel))]
+
+    if arch == BehavioralArchetype.OPTION_PARSING_BUGFIX:
+        rel = "src/click/parser.py"
+        orig = (target_repo / rel).read_text(encoding="utf-8")
+        if tier == DifficultyTier.TIER_1_EASY:
+            alt1 = orig.replace(
+                "            possibilities = get_close_matches(opt, self._long_opt)",
+                "            choices = [k for k, o in self._long_opt.items() if not bool(getattr(o.obj, 'hidden', False))]\n"
+                "            possibilities = get_close_matches(opt, choices)",
+                1,
+            )
+            alt2 = orig.replace(
+                "            possibilities = get_close_matches(opt, self._long_opt)",
+                "            visible = {k for k in self._long_opt if not getattr(self._long_opt[k].obj, 'hidden', False)}\n"
+                "            possibilities = get_close_matches(opt, sorted(visible))",
+                1,
+            )
+            lazy1 = orig.replace("            possibilities = get_close_matches(opt, self._long_opt)", "            possibilities = []", 1)
+            lazy2 = orig.replace("            possibilities = get_close_matches(opt, self._long_opt)", "            possibilities = sorted(self._long_opt.keys())", 1)
+            return rel, [("list_filter", _patch(orig, alt1, rel)), ("set_filter", _patch(orig, alt2, rel))], [("clear_all", _patch(orig, lazy1, rel)), ("suggest_hidden_and_all", _patch(orig, lazy2, rel))]
+
+        if tier == DifficultyTier.TIER_2_MEDIUM:
+            alt1 = orig.replace(
+                '        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)',
+                '        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)\n            if not split_opt(long_opt)[1]:\n                if self.ignore_unknown_options:\n                    state.largs.append(arg)\n                    return\n                raise BadOptionUsage(long_opt, f"Invalid empty option name in {arg!r}.")',
+                1,
+            )
+            alt2 = orig.replace(
+                '        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)',
+                '        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)\n            _pfx, _name = split_opt(long_opt)\n            if len(_name) == 0:\n                if not self.ignore_unknown_options:\n                    raise BadOptionUsage(long_opt, f"Invalid empty option name in {arg!r}.")\n                state.largs.append(arg)\n                return',
+                1,
+            )
+            lazy1 = orig.replace('        if "=" in arg:', '        if "=" in arg and False:', 1)
+            lazy2 = orig.replace('        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)', '        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)\n            if not split_opt(long_opt)[1]:\n                state.largs.append(arg)\n                return', 1)
+            return rel, [("not_split_opt", _patch(orig, alt1, rel)), ("len_name_zero", _patch(orig, alt2, rel))], [("break_equals", _patch(orig, lazy1, rel)), ("silently_ignore_error", _patch(orig, lazy2, rel))]
+
+        alt1 = orig.replace(
+            "            if option.takes_value:\n                # Any characters left in arg?  Pretend they're the\n                # next arg, and stop consuming characters of arg.\n                if i < len(arg):\n                    state.rargs.insert(0, arg[i:])\n                    stop = True\n\n                value = self._get_value_from_state(opt, option, state)\n\n            else:\n                value = None",
+            "            if option.takes_value:\n                if i < len(arg):\n                    rest = arg[i:]\n                    state.rargs.insert(0, rest[1:] if rest.startswith('=') else rest)\n                    stop = True\n                value = self._get_value_from_state(opt, option, state)\n            else:\n                if i < len(arg) and arg[i] == '=':\n                    raise BadOptionUsage(opt, f'Option {opt!r} does not take a value.')\n                value = None",
+            1,
+        )
+        alt2 = orig.replace(
+            "            if option.takes_value:\n                # Any characters left in arg?  Pretend they're the\n                # next arg, and stop consuming characters of arg.\n                if i < len(arg):\n                    state.rargs.insert(0, arg[i:])\n                    stop = True\n\n                value = self._get_value_from_state(opt, option, state)\n\n            else:\n                value = None",
+            "            if option.takes_value:\n                if i < len(arg):\n                    val_slice = arg[i:].removeprefix('=')\n                    state.rargs.insert(0, val_slice)\n                    stop = True\n                value = self._get_value_from_state(opt, option, state)\n            elif arg[i:i+1] == '=':\n                raise BadOptionUsage(opt, f'Option {opt!r} does not take a value.')\n            else:\n                value = None",
+            1,
+        )
+        lazy1 = orig.replace("                    state.rargs.insert(0, arg[i:])", "                    state.rargs.insert(0, arg[i + 1:] if arg[i] == '=' else arg[i:])", 1)
+        lazy2 = orig.replace("                value = None", "                if i < len(arg) and arg[i] == '=':\n                    raise BadOptionUsage(opt, f'Option {opt!r} does not take a value.')\n                value = None", 1)
+        return rel, [("startswith_eq", _patch(orig, alt1, rel)), ("removeprefix_eq", _patch(orig, alt2, rel))], [("missing_flag_reject", _patch(orig, lazy1, rel)), ("missing_val_strip", _patch(orig, lazy2, rel))]
+
+    if arch == BehavioralArchetype.TESTING_AND_IO:
+        if tier == DifficultyTier.TIER_1_EASY:
+            rel = "src/click/utils.py"
+            orig = (target_repo / rel).read_text(encoding="utf-8")
+            alt1 = orig.replace("        if self._f is not None:\n            self._f.close()", "        if self._f is not None:\n            try:\n                self._f.close()\n            finally:\n                if self.name != '-':\n                    self._f = None", 1)
+            alt2 = orig.replace("        if self._f is not None:\n            self._f.close()", "        if self._f is None:\n            return\n        self._f.close()\n        if self.should_close and self.name != '-':\n            self._f = None", 1)
+            lazy1 = orig.replace("        if self._f is not None:\n            self._f.close()", "        pass", 1)
+            lazy2 = orig.replace("        if self._f is not None:\n            self._f.close()", "        self._f = None", 1)
+            return rel, [("try_finally", _patch(orig, alt1, rel)), ("should_close_check", _patch(orig, alt2, rel))], [("noop_close", _patch(orig, lazy1, rel)), ("forget_close", _patch(orig, lazy2, rel))]
+
+        if tier == DifficultyTier.TIER_2_MEDIUM:
+            rel = "src/click/testing.py"
+            orig = (target_repo / rel).read_text(encoding="utf-8")
+            alt1 = orig.replace(
+                "    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:",
+                "    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None, *, unset_prefixes: t.Optional[t.Sequence[str]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:",
+                1,
+            ).replace(
+                "        rv = dict(self.env)",
+                "        rv = dict(self.env)\n        if unset_prefixes:\n            prefixes = tuple(unset_prefixes)\n            if '' in prefixes:\n                raise ValueError('empty prefix')\n            for k in set(os.environ) | set(rv):\n                if k.startswith(prefixes):\n                    rv[k] = None",
+                1,
+            )
+            alt2 = orig.replace(
+                "    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:",
+                "    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None, *, unset_prefixes: t.Optional[t.Sequence[str]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:",
+                1,
+            ).replace(
+                "        rv = dict(self.env)\n        if overrides:\n            rv.update(overrides)",
+                "        rv = dict(self.env)\n        for pfx in (unset_prefixes or ()):\n            if not pfx:\n                raise ValueError('blank')\n            for k in list(os.environ) + list(rv):\n                if k.startswith(pfx):\n                    rv[k] = None\n        if overrides:\n            rv.update(overrides)",
+                1,
+            )
+            lazy1 = orig.replace("    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:", "    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None, *, unset_prefixes: t.Optional[t.Sequence[str]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:", 1)
+            lazy2 = orig.replace("        rv = dict(self.env)\n        if overrides:\n            rv.update(overrides)\n        return rv", "        return {}", 1)
+            return rel, [("tuple_startswith", _patch(orig, alt1, rel)), ("loop_prefixes", _patch(orig, alt2, rel))], [("ignore_prefixes", _patch(orig, lazy1, rel)), ("return_empty", _patch(orig, lazy2, rel))]
+
+        rel = "src/click/termui.py"
+        orig = (target_repo / rel).read_text(encoding="utf-8")
+        alt1 = orig.replace(
+            '    if isinstance(color, int):\n        return f"{38 + offset};5;{color:d}"\n\n    if isinstance(color, (tuple, list)):\n        r, g, b = color\n        return f"{38 + offset};2;{r:d};{g:d};{b:d}"',
+            '    if isinstance(color, bool):\n        raise KeyError(color)\n    if isinstance(color, int):\n        if not (0 <= color <= 255):\n            raise KeyError(color)\n        return f"{38 + offset};5;{color:d}"\n    if isinstance(color, (tuple, list)):\n        if len(color) != 3 or not all(type(c) is int and 0 <= c <= 255 for c in color):\n            raise KeyError(color)\n        r, g, b = color\n        return f"{38 + offset};2;{r:d};{g:d};{b:d}"\n    if isinstance(color, str) and color.startswith("#"):\n        h = color[1:]\n        if len(h) == 3:\n            h = h[0]*2 + h[1]*2 + h[2]*2\n        if len(h) != 6:\n            raise KeyError(color)\n        try:\n            vals = tuple(int(h[idx:idx+2], 16) for idx in (0, 2, 4))\n        except ValueError as e:\n            raise KeyError(color) from e\n        return f"{38 + offset};2;{vals[0]};{vals[1]};{vals[2]}"',
+            1,
+        )
+        alt2 = orig.replace(
+            '    if isinstance(color, int):\n        return f"{38 + offset};5;{color:d}"\n\n    if isinstance(color, (tuple, list)):\n        r, g, b = color\n        return f"{38 + offset};2;{r:d};{g:d};{b:d}"',
+            '    if isinstance(color, bool):\n        raise KeyError(color)\n    if isinstance(color, int):\n        if color not in range(256):\n            raise KeyError(color)\n        return f"{38 + offset};5;{color}"\n    if isinstance(color, (tuple, list)):\n        if len(color) != 3:\n            raise KeyError(color)\n        r, g, b = color\n        if any(isinstance(v, bool) or not isinstance(v, int) or v not in range(256) for v in (r, g, b)):\n            raise KeyError(color)\n        return f"{38 + offset};2;{r};{g};{b}"\n    if isinstance(color, str) and color[:1] == "#":\n        raw = color[1:]\n        if len(raw) == 3:\n            raw = "".join(c + c for c in raw)\n        if len(raw) != 6 or not all(c in "0123456789abcdefABCDEF" for c in raw):\n            raise KeyError(color)\n        r, g, b = int(raw[:2], 16), int(raw[2:4], 16), int(raw[4:], 16)\n        return f"{38 + offset};2;{r};{g};{b}"',
+            1,
+        )
+        lazy1 = orig.replace("    return str(_ansi_colors[color] + offset)", '    if isinstance(color, str) and color.startswith("#"):\n        return f"{38 + offset};2;0;0;0"\n    return str(_ansi_colors[color] + offset)', 1)
+        lazy2 = orig.replace('    if isinstance(color, int):\n        return f"{38 + offset};5;{color:d}"', '    if isinstance(color, int) and not isinstance(color, bool):\n        return f"{38 + offset};5;{color:d}"', 1)
+        return rel, [("slice_hex", _patch(orig, alt1, rel)), ("range_256", _patch(orig, alt2, rel))], [("always_black_hex", _patch(orig, lazy1, rel)), ("missing_hex_and_bounds", _patch(orig, lazy2, rel))]
+
     # LIFECYCLE_HOOKS
     rel = "src/click/core.py"
     orig = (target_repo / rel).read_text(encoding="utf-8")

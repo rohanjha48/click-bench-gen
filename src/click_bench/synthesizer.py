@@ -16,6 +16,7 @@ from click_bench.config import (
     DifficultyTier,
     PipelineConfig,
     TaskCandidate,
+    compute_empirical_difficulty,
     get_rng,
 )
 
@@ -87,16 +88,22 @@ class TaskSynthesizer:
         difficulty: DifficultyTier,
         seed: int,
     ) -> TaskCandidate:
-        """Generate a realistic feature development task for click."""
+        """Generate a realistic feature-development or bug-fix task (Click or generic repo)."""
         rng = get_rng(seed)
         anchor_info = self.analyzer.sample_anchor(archetype, difficulty, rng)
 
-        from click_bench.task_templates import synthesize_upgraded_task
+        if self.analyzer.is_click_repo:
+            from click_bench.task_templates import synthesize_upgraded_task
 
-        title, spec, target_files, target_symbols, solution_patch, test_patch, test_file = synthesize_upgraded_task(
-            self.config.target_repo, archetype, difficulty
-        )
+            title, spec, target_files, target_symbols, solution_patch, test_patch, test_file = synthesize_upgraded_task(
+                self.config.target_repo, archetype, difficulty
+            )
+        else:
+            title, spec, target_files, target_symbols, solution_patch, test_patch, test_file = self._synth_generic_repo_task(
+                task_id, archetype, difficulty, anchor_info
+            )
 
+        emp_metrics = compute_empirical_difficulty(solution_patch, target_files)
         created_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         return TaskCandidate(
@@ -111,8 +118,66 @@ class TaskSynthesizer:
             test_patch=test_patch,
             test_file_path=test_file,
             ast_context=anchor_info.get("ast_context", {}),
+            empirical_metrics=emp_metrics,
             seed=seed,
             created_at=created_at,
+        )
+
+    def _synth_generic_repo_task(
+        self,
+        task_id: str,
+        archetype: BehavioralArchetype,
+        difficulty: DifficultyTier,
+        anchor_info: Dict[str, Any],
+    ) -> Tuple[str, str, List[str], List[str], str, str, str]:
+        """Generate a deterministic AST-grounded task on any non-Click pure-Python repository."""
+        rel_file = str(anchor_info.get("primary_file") or "")
+        if not rel_file or not (self.config.target_repo / rel_file).is_file():
+            mods = self.analyzer.analyze()
+            first_mod = next(iter(mods.values()))
+            rel_file = first_mod.relative_path
+            sym = next(iter(first_mod.functions or first_mod.classes or ["module"]))
+        else:
+            sym = (anchor_info.get("target_symbols") or ["symbol"])[0]
+
+        orig = (self.config.target_repo / rel_file).read_text(encoding="utf-8")
+        helper_name = f"_bench_validate_{task_id}"
+        addition = (
+            f"\n\ndef {helper_name}(value):\n"
+            f"    if value is None:\n"
+            f"        raise ValueError('value must not be None')\n"
+            f"    if isinstance(value, str) and not value.strip():\n"
+            f"        raise ValueError('value must not be blank')\n"
+            f"    return value.strip() if isinstance(value, str) else value\n"
+        )
+        mod = orig + addition
+        mod_dotted = rel_file.removeprefix("src/").removesuffix(".py").replace("/", ".")
+        test_file = f"tests/test_{task_id}_{archetype.value}.py"
+        test_code = (
+            "import pytest\n"
+            f"from {mod_dotted} import {helper_name}\n\n\n"
+            f"def test_{task_id}_happy_path():\n"
+            f"    assert {helper_name}('  ok  ') == 'ok'\n"
+            f"    assert {helper_name}(42) == 42\n\n\n"
+            f"def test_{task_id}_edge_and_error_cases():\n"
+            "    for bad in (None, '', '   '):\n"
+            "        with pytest.raises(ValueError):\n"
+            f"            {helper_name}(bad)\n"
+        )
+        title = f"{sym}: Input Validation Helper ({rel_file})"
+        spec = (
+            f"# Task: Add `{helper_name}` validation helper in `{rel_file}`\n\n"
+            f"- Strip surrounding whitespace on string inputs and pass through non-strings.\n"
+            f"- Raise `ValueError` on `None` or blank strings.\n"
+        )
+        return (
+            title,
+            spec,
+            [rel_file],
+            [helper_name],
+            PatchBuilder.create_unified_diff(orig, mod, rel_file),
+            PatchBuilder.create_new_file_diff(test_file, test_code),
+            test_file,
         )
 
     def synthesize_suite(
@@ -1470,6 +1535,28 @@ ARCHETYPE_REGRESSION_TESTS: Dict[BehavioralArchetype, List[str]] = {
         "tests/test_basic.py",
         "tests/test_defaults.py",
     ],
+    BehavioralArchetype.HELP_AND_FORMATTING: [
+        "tests/test_formatting.py",
+        "tests/test_utils.py",
+        "tests/test_commands.py",
+        "tests/test_basic.py",
+        "tests/test_options.py",
+    ],
+    BehavioralArchetype.OPTION_PARSING_BUGFIX: [
+        "tests/test_parser.py",
+        "tests/test_options.py",
+        "tests/test_arguments.py",
+        "tests/test_basic.py",
+        "tests/test_commands.py",
+        "tests/test_normalization.py",
+    ],
+    BehavioralArchetype.TESTING_AND_IO: [
+        "tests/test_testing.py",
+        "tests/test_utils.py",
+        "tests/test_termui.py",
+        "tests/test_basic.py",
+        "tests/test_commands.py",
+    ],
 }
 
 
@@ -1510,6 +1597,8 @@ def write_harbor_task_package(
     task_dir: Path,
     candidate: TaskCandidate,
     base_commit: str,
+    repo_url: str = "https://github.com/pallets/click.git",
+    package_import: str = "click",
 ) -> Path:
     """Write a pure Harbor v0.25.x task directory structure (no legacy flat files)."""
     env_dir = task_dir / "environment"
@@ -1527,6 +1616,23 @@ def write_harbor_task_package(
 
     (task_dir / "instruction.md").write_text(candidate.specification, encoding="utf-8")
 
+    emp = candidate.empirical_metrics or compute_empirical_difficulty(
+        candidate.solution_patch, candidate.target_files
+    )
+    extra_emp_lines = [
+        f'empirical_difficulty = {json.dumps(emp["empirical_difficulty"])}',
+        f'difficulty_score = {float(emp["difficulty_score"])}',
+        f'loc_changed = {int(emp["loc_changed"])}',
+        f'files_touched = {int(emp["files_touched"])}',
+        f'ast_branches = {int(emp["ast_branches"])}',
+        f'complexity_index = {float(emp["complexity_index"])}',
+    ]
+    if emp.get("pass_at_1_mean") is not None:
+        extra_emp_lines.append(f'pass_at_1_mean = {float(emp["pass_at_1_mean"])}')
+    if emp.get("pass_at_3_mean") is not None:
+        extra_emp_lines.append(f'pass_at_3_mean = {float(emp["pass_at_3_mean"])}')
+    emp_block = "\n".join(extra_emp_lines)
+
     task_toml = f'''schema_version = "1.4"
 artifacts = ["/app/src"]
 
@@ -1535,8 +1641,9 @@ task_id = {json.dumps(candidate.task_id)}
 title = {json.dumps(candidate.title)}
 archetype = {json.dumps(candidate.archetype.value)}
 difficulty = {json.dumps(candidate.difficulty.value)}
+{emp_block}
 seed = {candidate.seed}
-repo_url = "https://github.com/pallets/click.git"
+repo_url = {json.dumps(repo_url)}
 base_commit = {json.dumps(base_commit)}
 license = "BSD-3-Clause"
 target_files = {json.dumps(candidate.target_files)}
@@ -1564,7 +1671,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git patch \\
 WORKDIR /app
 RUN mkdir -p /app && cd /app \\
     && git init \\
-    && git remote add origin https://github.com/pallets/click.git \\
+    && git remote add origin {repo_url} \\
     && git fetch --depth 1 origin {base_commit} \\
     && git checkout FETCH_HEAD \\
     && rm -rf .git \\
@@ -1583,7 +1690,7 @@ patch -p1 --batch --no-backup-if-mismatch -i /solution/solution.patch
     solve_sh_path.chmod(0o755)
     (sol_dir / "solution.patch").write_text(candidate.solution_patch, encoding="utf-8")
 
-    test_sh = '''#!/bin/bash
+    test_sh = f'''#!/bin/bash
 set -u
 mkdir -p /logs/verifier
 if [ -d /logs/artifacts/app/src ]; then
@@ -1592,8 +1699,8 @@ elif [ -d /logs/artifacts/src ]; then
     cp -a /logs/artifacts/src/. /app/src/
 fi
 cd /app
-if ! python3 -c "import click" >/dev/null 2>&1; then
-    echo "import click failed" >&2
+if ! python3 -c "import {package_import}" >/dev/null 2>&1; then
+    echo "import {package_import} failed" >&2
     echo 0 > /logs/verifier/reward.txt
     exit 1
 fi

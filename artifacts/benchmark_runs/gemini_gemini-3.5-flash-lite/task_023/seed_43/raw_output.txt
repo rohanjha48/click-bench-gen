@@ -1,0 +1,33 @@
+<<<<<<< SEARCH
+    def make_env(
+        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None
+    ) -> t.Mapping[str, t.Optional[str]]:
+        """Returns the environment overrides for invoking a script."""
+        rv = dict(self.env)
+        if overrides:
+            rv.update(overrides)
+        return rv
+=======
+    def make_env(
+        self,
+        overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None,
+        *,
+        unset_prefixes: t.Optional[t.Sequence[str]] = None,
+    ) -> t.Mapping[str, t.Optional[str]]:
+        """Returns the environment overrides for invoking a script."""
+        rv = dict(self.env)
+
+        if unset_prefixes:
+            for prefix in unset_prefixes:
+                if not prefix:
+                    raise ValueError("Environment variable prefix cannot be empty.")
+
+            for key in list(os.environ.keys()) + list(rv.keys()):
+                if any(key.startswith(prefix) for prefix in unset_prefixes):
+                    rv[key] = None
+
+        if overrides:
+            rv.update(overrides)
+
+        return rv
+>>>>>>> REPLACE

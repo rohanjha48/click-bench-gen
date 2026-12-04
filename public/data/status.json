@@ -3,8 +3,8 @@
   "active_step": null,
   "started_at": null,
   "ast_analyzed": true,
-  "candidates_count": 15,
-  "verified_count": 15,
+  "candidates_count": 24,
+  "verified_count": 24,
   "has_benchmark": true,
   "has_metrics": true,
   "pinned_commit": "874ca2bc",
@@ -17,12 +17,12 @@
     },
     "step2_synthesize": {
       "name": "Task Synthesis",
-      "status": "15 Tasks",
+      "status": "24 Tasks",
       "verified": true
     },
     "step3_validate": {
       "name": "3-Gate Sandbox",
-      "status": "15 Verified",
+      "status": "24 Verified",
       "verified": true
     },
     "step4_benchmark": {

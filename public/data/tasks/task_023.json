@@ -1,0 +1,148 @@
+{
+  "task_id": "task_023",
+  "title": "CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes",
+  "archetype": "testing_and_io",
+  "difficulty": "tier_2_medium",
+  "target_files": [
+    "src/click/testing.py"
+  ],
+  "target_symbols": [
+    "CliRunner"
+  ],
+  "test_file_path": "tests/test_cli_runner_make_env_prefixes.py",
+  "specification": "# Task: Prefix-Scoped Environment Unsetting in `CliRunner.make_env` (`src/click/testing.py`)\n\nEnhance `CliRunner.make_env` (`src/click/testing.py`) with optional `unset_prefixes`.\n\n## Behavioral Contract\n- Update signature to `make_env(self, overrides=None, *, unset_prefixes: t.Optional[t.Sequence[str]] = None) -> t.Mapping[str, t.Optional[str]]`.\n- If `unset_prefixes` is provided (non-empty):\n  - Reject empty prefixes in `unset_prefixes` with `ValueError`.\n  - Set any key present in `os.environ` or `self.env` matching any prefix in `unset_prefixes` to `None` in the returned dictionary (so `CliRunner.isolation()` cleanly unsets them for the invocation without permanently deleting host env vars).\n- Apply `overrides` AFTER `unset_prefixes` so explicit `overrides` always take precedence.\n",
+  "solution_patch": "--- a/src/click/testing.py\n+++ b/src/click/testing.py\n@@ -195,10 +195,20 @@\n         return cli.name or \"root\"\n \n     def make_env(\n-        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None\n+        self,\n+        overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None,\n+        *,\n+        unset_prefixes: t.Optional[t.Sequence[str]] = None,\n     ) -> t.Mapping[str, t.Optional[str]]:\n         \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n         rv = dict(self.env)\n+        if unset_prefixes:\n+            for pfx in unset_prefixes:\n+                if not pfx:\n+                    raise ValueError(\"unset_prefixes entries must be non-empty.\")\n+            for key in list(os.environ.keys()) + list(rv.keys()):\n+                if any(key.startswith(pfx) for pfx in unset_prefixes):\n+                    rv[key] = None\n         if overrides:\n             rv.update(overrides)\n         return rv\n",
+  "test_patch": "--- a/tests/test_cli_runner_make_env_prefixes.py\n+++ b/tests/test_cli_runner_make_env_prefixes.py\n@@ -0,0 +1,44 @@\n+import pytest\n+import click\n+from click.testing import CliRunner\n+\n+\n+def test_make_env_unset_prefixes_happy_path(monkeypatch):\n+    monkeypatch.setenv(\"SECRET_API_KEY\", \"abc\")\n+    monkeypatch.setenv(\"KEEP_VAR\", \"stay\")\n+    runner = CliRunner(env={\"SECRET_LOCAL\": \"xyz\", \"APP_ENV\": \"dev\"})\n+\n+    env_map = runner.make_env(unset_prefixes=(\"SECRET_\",))\n+    assert env_map[\"SECRET_API_KEY\"] is None\n+    assert env_map[\"SECRET_LOCAL\"] is None\n+    assert env_map[\"APP_ENV\"] == \"dev\"\n+    assert \"KEEP_VAR\" not in env_map\n+\n+\n+def test_make_env_explicit_override_beats_unset_prefix(monkeypatch):\n+    monkeypatch.setenv(\"SECRET_TOKEN\", \"old\")\n+    runner = CliRunner(env={\"SECRET_OTHER\": \"old2\"})\n+\n+    env_map = runner.make_env(\n+        overrides={\"SECRET_TOKEN\": \"override-val\"},\n+        unset_prefixes=(\"SECRET_\",),\n+    )\n+    assert env_map[\"SECRET_TOKEN\"] == \"override-val\"\n+    assert env_map[\"SECRET_OTHER\"] is None\n+\n+\n+def test_make_env_blank_prefix_raises_and_isolation_restores(monkeypatch):\n+    monkeypatch.setenv(\"TEMP_STRIP_KEY\", \"orig\")\n+    runner = CliRunner()\n+    with pytest.raises(ValueError):\n+        runner.make_env(unset_prefixes=(\"\",))\n+\n+    @click.command()\n+    @click.option(\"--val\", envvar=\"TEMP_STRIP_KEY\", default=\"unset\")\n+    def cli(val):\n+        click.echo(val)\n+\n+    clean_env = runner.make_env(unset_prefixes=(\"TEMP_STRIP_\",))\n+    res = runner.invoke(cli, [], env=clean_env)\n+    assert res.exit_code == 0 and res.output.strip() == \"unset\"\n+    assert runner.invoke(cli, []).output.strip() == \"orig\"\n",
+  "mutant_patch": "--- a/src/click/testing.py\n+++ b/src/click/testing.py\n@@ -204,7 +204,7 @@\n         rv = dict(self.env)\n         if unset_prefixes:\n             for pfx in unset_prefixes:\n-                if not pfx:\n+                if pfx:\n                     raise ValueError(\"unset_prefixes entries must be non-empty.\")\n             for key in list(os.environ.keys()) + list(rv.keys()):\n                 if any(key.startswith(pfx) for pfx in unset_prefixes):\n",
+  "validation_record": {
+    "task_id": "task_023",
+    "archetype": "testing_and_io",
+    "difficulty": "tier_2_medium",
+    "passed_all_gates": true,
+    "gate1_nop_reward": 0.0,
+    "gate2_oracle_reward": 1.0,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
+    "gate_0_security": {
+      "passed": true,
+      "violations": []
+    },
+    "gate_1_fail_to_pass": {
+      "passed": true,
+      "baseline_tests_failed": true
+    },
+    "gate_2_solvability_regression": {
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
+    },
+    "gate_3_mutation_kill": {
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 9,
+      "mutants_killed": 9,
+      "kill_rate": 1.0
+    },
+    "gate_1": {
+      "gate_name": "Gate 1: Harbor NOP Baseline",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 13s\nResults written to \n/tmp/click",
+      "details": {
+        "harbor_reward": 0.0,
+        "agent": "nop"
+      }
+    },
+    "gate_2": {
+      "gate_name": "Gate 2: Harbor Oracle Solution",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:15 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
+      "details": {
+        "harbor_reward": 1.0,
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6121.3
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6121.3
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6121.3
+          }
+        ],
+        "oracle_all_passed": true
+      }
+    },
+    "gate_3": {
+      "gate_name": "Gate 3: AST Mutation Kill",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 207: not pfx\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "details": {
+        "mutant_desc": "Inverted conditional at line 207: not pfx",
+        "harbor_reward": 0.0,
+        "reward_drop": 1.0,
+        "total_mutants": 9,
+        "killed_mutants": 9,
+        "survived_mutants": 0,
+        "kill_rate": 1.0,
+        "kill_rate_pct": 100.0
+      }
+    },
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6121.3
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6121.3
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6121.3
+      }
+    ],
+    "mutant_diff": "--- a/src/click/testing.py\n+++ b/src/click/testing.py\n@@ -204,7 +204,7 @@\n         rv = dict(self.env)\n         if unset_prefixes:\n             for pfx in unset_prefixes:\n-                if not pfx:\n+                if pfx:\n                     raise ValueError(\"unset_prefixes entries must be non-empty.\")\n             for key in list(os.environ.keys()) + list(rv.keys()):\n                 if any(key.startswith(pfx) for pfx in unset_prefixes):\n",
+    "failure_reason": null
+  },
+  "prompt_context": "# Task Specification: CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes\n\n# Task: Prefix-Scoped Environment Unsetting in `CliRunner.make_env` (`src/click/testing.py`)\n\nEnhance `CliRunner.make_env` (`src/click/testing.py`) with optional `unset_prefixes`.\n\n## Behavioral Contract\n- Update signature to `make_env(self, overrides=None, *, unset_prefixes: t.Optional[t.Sequence[str]] = None) -> t.Mapping[str, t.Optional[str]]`.\n- If `unset_prefixes` is provided (non-empty):\n  - Reject empty prefixes in `unset_prefixes` with `ValueError`.\n  - Set any key present in `os.environ` or `self.env` matching any prefix in `unset_prefixes` to `None` in the returned dictionary (so `CliRunner.isolation()` cleanly unsets them for the invocation without permanently deleting host env vars).\n- Apply `overrides` AFTER `unset_prefixes` so explicit `overrides` always take precedence.\n",
+  "model_evaluations": {
+    "gemini:gemini-3.5-flash": {
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 16.87985970799855,
+      "tokens_used": 0,
+      "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m15.061973807s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40275s'}]}}",
+      "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m15.061973807s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40275s'}]}}"
+    },
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": true,
+      "execution_time_seconds": 2.4554746660032833,
+      "tokens_used": 6989,
+      "error_message": "Feature tests failed (exit code 1).",
+      "generated_patch": "<<<<<<< SEARCH\n    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:\n        \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n        rv = dict(self.env)\n        if overrides:\n            rv.update(overrides)\n        return rv\n=======\n    def make_env(\n        self,\n        overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None,\n        *,\n        unset_prefixes: t.Optional[t.Sequence[str]] = None,\n    ) -> t.Mapping[str, t.Optional[str]]:\n        \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n        rv: t.Dict[str, t.Optional[str]] = {}\n\n        if unset_prefixes:\n            for prefix in unset_prefixes:\n                if not prefix:\n                    raise ValueError(\"Environment variable prefix cannot be empty.\")\n\n            for key in os.environ:\n                if any(key.startswith(prefix) for prefix in unset_prefixes):\n                    rv[key] = None\n\n            for key in self.env:\n                if any(key.startswith(prefix) for prefix in unset_prefixes):\n                    rv[key] = None\n\n        rv.update(self.env)\n\n        if overrides:\n            rv.update(overrides)\n\n        return rv\n>>>>>>> REPLACE"
+    }
+  }
+}

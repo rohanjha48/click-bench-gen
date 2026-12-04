@@ -30,8 +30,40 @@ from click_bench.synthesizer import (
 )
 
 
-def _apply_unified_diff_in_memory(orig_source: str, patch_text: str) -> str:
-    """Apply a single-file unified diff in memory to reconstruct modified source."""
+def split_patch_by_file(patch_text: str) -> Dict[str, str]:
+    """Split a single- or multi-file unified diff into a mapping {rel_path: file_diff}."""
+    sections: Dict[str, str] = {}
+    lines = patch_text.splitlines(keepends=True)
+    i = 0
+    while i < len(lines):
+        if lines[i].startswith("--- ") and i + 1 < len(lines) and lines[i + 1].startswith("+++ "):
+            to_path = lines[i + 1][4:].strip()
+            rel = to_path[2:] if to_path.startswith("b/") else to_path
+            chunk = [lines[i], lines[i + 1]]
+            i += 2
+            while i < len(lines) and not (
+                lines[i].startswith("--- ") and i + 1 < len(lines) and lines[i + 1].startswith("+++ ")
+            ):
+                chunk.append(lines[i])
+                i += 1
+            sections[rel] = "".join(chunk)
+        else:
+            i += 1
+    return sections
+
+
+def _apply_unified_diff_in_memory(
+    orig_source: str, patch_text: str, target_file: Optional[str] = None
+) -> str:
+    """Apply a unified diff (single-file or filtered to target_file) in memory."""
+    if target_file is not None:
+        by_file = split_patch_by_file(patch_text)
+        norm = target_file.removeprefix("./").removeprefix("b/")
+        if norm in by_file:
+            patch_text = by_file[norm]
+        elif by_file:
+            return orig_source
+
     orig_lines = orig_source.splitlines(keepends=True)
     patch_lines = patch_text.splitlines(keepends=True)
     result: List[str] = []
@@ -264,8 +296,13 @@ class ThreeGateVerificationEngine:
             )
 
         orig_source = orig_file.read_text(encoding="utf-8")
-        sol_source = _apply_unified_diff_in_memory(orig_source, candidate.solution_patch)
-        raw_lines = extract_modified_lines_from_patch(candidate.solution_patch)
+        by_file = split_patch_by_file(candidate.solution_patch)
+        sol_source = _apply_unified_diff_in_memory(
+            orig_source, candidate.solution_patch, target_file=primary_file_rel
+        )
+        raw_lines = extract_modified_lines_from_patch(
+            candidate.solution_patch, target_file=primary_file_rel
+        )
         target_lines = expand_lines_to_enclosing_scope(
             sol_source, raw_lines, target_symbols=candidate.target_symbols
         )
@@ -276,9 +313,13 @@ class ThreeGateVerificationEngine:
             target_symbols=candidate.target_symbols,
             target_lines=target_lines,
         )
-        mutated_solution_patch = PatchBuilder.create_unified_diff(
+        mutated_primary_patch = PatchBuilder.create_unified_diff(
             orig_source, mutated_code, primary_file_rel
         )
+        other_patches = "".join(
+            diff_txt for rel, diff_txt in by_file.items() if rel != primary_file_rel
+        )
+        mutated_solution_patch = mutated_primary_patch + other_patches
 
         with tempfile.TemporaryDirectory(prefix=f"harbor_mut_{candidate.task_id}_") as tmp_dir:
             mutated_task_dir = Path(tmp_dir) / candidate.task_id

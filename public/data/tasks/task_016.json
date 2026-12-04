@@ -1,0 +1,150 @@
+{
+  "task_id": "task_016",
+  "title": "HelpFormatter.write_dl & Command.format_options: Multi-File Option Sorting & Empty Guard",
+  "archetype": "help_and_formatting",
+  "difficulty": "tier_3_hard",
+  "target_files": [
+    "src/click/formatting.py",
+    "src/click/core.py"
+  ],
+  "target_symbols": [
+    "HelpFormatter",
+    "Command"
+  ],
+  "test_file_path": "tests/test_help_formatter_sort_options.py",
+  "specification": "# Task: Multi-File Option Help Sorting & Empty-Row Guard (`formatting.py` + `core.py`)\n\nUpdate both `src/click/formatting.py` (`HelpFormatter.write_dl`) and `src/click/core.py` (`Command.format_options`).\n\n## Behavioral Contract\n- In `HelpFormatter.write_dl(self, rows, col_max=30, col_spacing=2, sort_keys=False)`:\n  - When `rows` is empty (`[]`), return immediately without writing anything or raising `TypeError`.\n  - When `sort_keys=True`, sort a shallow copy of `rows` by `(term.lstrip(\"-/ \").lower(), term)` without mutating the caller's list.\n- In `Command.format_options(self, ctx, formatter)`:\n  - When `ctx.meta.get(\"click.sort_help_options\")` is truthy, pass `sort_keys=True` to `formatter.write_dl(...)`; otherwise preserve insertion order.\n",
+  "solution_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -212,6 +212,7 @@\n         rows: t.Sequence[t.Tuple[str, str]],\n         col_max: int = 30,\n         col_spacing: int = 2,\n+        sort_keys: bool = False,\n     ) -> None:\n         \"\"\"Writes a definition list into the buffer.  This is how options\n         and commands are usually formatted.\n@@ -222,6 +223,10 @@\n                             second column.\n         \"\"\"\n         rows = list(rows)\n+        if not rows:\n+            return\n+        if sort_keys:\n+            rows = sorted(rows, key=lambda row: (row[0].lstrip(\"-/ \").lower(), row[0]))\n         widths = measure_table(rows)\n         if len(widths) != 2:\n             raise TypeError(\"Expected two columns for definition list\")\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1384,8 +1384,12 @@\n                 opts.append(rv)\n \n         if opts:\n+            sort_help = bool(ctx.meta.get(\"click.sort_help_options\"))\n             with formatter.section(_(\"Options\")):\n-                formatter.write_dl(opts)\n+                if sort_help:\n+                    formatter.write_dl(opts, sort_keys=True)\n+                else:\n+                    formatter.write_dl(opts)\n \n     def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None:\n         \"\"\"Writes the epilog into the formatter if it exists.\"\"\"\n",
+  "test_patch": "--- a/tests/test_help_formatter_sort_options.py\n+++ b/tests/test_help_formatter_sort_options.py\n@@ -0,0 +1,57 @@\n+import click\n+from click.formatting import HelpFormatter\n+\n+\n+def test_help_formatter_write_dl_happy_path_and_empty():\n+    hf = HelpFormatter()\n+    hf.write_dl([])\n+    assert hf.getvalue() == \"\"\n+\n+    original = [(\"--zebra\", \"Last\"), (\"-a, --alpha\", \"First\"), (\"/m\", \"Mid\")]\n+    snapshot = list(original)\n+    hf.write_dl(original, sort_keys=True)\n+    assert original == snapshot\n+    out = hf.getvalue()\n+    assert out.index(\"--alpha\") < out.index(\"/m\") < out.index(\"--zebra\")\n+\n+\n+def test_command_format_options_multi_file_meta_sorting():\n+    @click.command()\n+    @click.option(\"--zeta\", help=\"Z help\")\n+    @click.option(\"--beta\", help=\"B help\")\n+    @click.option(\"-a\", \"--alpha\", help=\"A help\")\n+    def cli(zeta, beta, alpha):\n+        pass\n+\n+    ctx_unsorted = click.Context(cli)\n+    text_unsorted = cli.get_help(ctx_unsorted)\n+    assert text_unsorted.index(\"--zeta\") < text_unsorted.index(\"--beta\") < text_unsorted.index(\"--alpha\")\n+\n+    ctx_sorted = click.Context(cli)\n+    ctx_sorted.meta[\"click.sort_help_options\"] = True\n+    text_sorted = cli.get_help(ctx_sorted)\n+    assert text_sorted.index(\"--alpha\") < text_sorted.index(\"--beta\") < text_sorted.index(\"--zeta\")\n+\n+\n+def test_help_formatter_write_dl_default_unsorted_and_two_col_validation():\n+    import pytest\n+\n+    hf = HelpFormatter()\n+    hf.write_dl([(\"--z\", \"Z\"), (\"--a\", \"A\")], sort_keys=False)\n+    out = hf.getvalue()\n+    assert out.index(\"--z\") < out.index(\"--a\")\n+\n+    hf_exact = HelpFormatter(width=80)\n+    hf_exact.write_dl([(\"--short\", \"Desc\")])\n+    assert \"--short  Desc\" in hf_exact.getvalue()\n+\n+    hf_boundary = HelpFormatter(width=80)\n+    term_30 = \"-\" * 30\n+    term_31 = \"-\" * 31\n+    hf_boundary.write_dl([(term_30, \"SameLine\"), (term_31, \"NextLine\")])\n+    b_out = hf_boundary.getvalue()\n+    assert f\"{term_30}  SameLine\" in b_out\n+    assert f\"{term_31}\\n\" in b_out\n+\n+    with pytest.raises(TypeError):\n+        hf.write_dl([(\"only_one\",)])  # type: ignore[list-item]\n",
+  "mutant_patch": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -238,7 +238,7 @@\n             if not second:\n                 self.write(\"\\n\")\n                 continue\n-            if term_len(first) <= first_col - col_spacing:\n+            if not (term_len(first) <= first_col - col_spacing):\n                 self.write(\" \" * (first_col - term_len(first)))\n             else:\n                 self.write(\"\\n\")\n",
+  "validation_record": {
+    "task_id": "task_016",
+    "archetype": "help_and_formatting",
+    "difficulty": "tier_3_hard",
+    "passed_all_gates": true,
+    "gate1_nop_reward": 0.0,
+    "gate2_oracle_reward": 1.0,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
+    "gate_0_security": {
+      "passed": true,
+      "violations": []
+    },
+    "gate_1_fail_to_pass": {
+      "passed": true,
+      "baseline_tests_failed": true
+    },
+    "gate_2_solvability_regression": {
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
+    },
+    "gate_3_mutation_kill": {
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 30,
+      "mutants_killed": 29,
+      "kill_rate": 0.97
+    },
+    "gate_1": {
+      "gate_name": "Gate 1: Harbor NOP Baseline",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:14 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 14s\nResults written to \n/tmp/click",
+      "details": {
+        "harbor_reward": 0.0,
+        "agent": "nop"
+      }
+    },
+    "gate_2": {
+      "gate_name": "Gate 2: Harbor Oracle Solution",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:16 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
+      "details": {
+        "harbor_reward": 1.0,
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6329.2
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6329.2
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6329.2
+          }
+        ],
+        "oracle_all_passed": true
+      }
+    },
+    "gate_3": {
+      "gate_name": "Gate 3: AST Mutation Kill",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 241: term_len(first) <= first_col - col_spacing\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "details": {
+        "mutant_desc": "Inverted conditional at line 241: term_len(first) <= first_col - col_spacing",
+        "harbor_reward": 0.0,
+        "reward_drop": 1.0,
+        "total_mutants": 30,
+        "killed_mutants": 29,
+        "survived_mutants": 1,
+        "kill_rate": 0.9667,
+        "kill_rate_pct": 96.7
+      }
+    },
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6329.2
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6329.2
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6329.2
+      }
+    ],
+    "mutant_diff": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -238,7 +238,7 @@\n             if not second:\n                 self.write(\"\\n\")\n                 continue\n-            if term_len(first) <= first_col - col_spacing:\n+            if not (term_len(first) <= first_col - col_spacing):\n                 self.write(\" \" * (first_col - term_len(first)))\n             else:\n                 self.write(\"\\n\")\n",
+    "failure_reason": null
+  },
+  "prompt_context": "# Task Specification: HelpFormatter.write_dl & Command.format_options: Multi-File Option Sorting & Empty Guard\n\n# Task: Multi-File Option Help Sorting & Empty-Row Guard (`formatting.py` + `core.py`)\n\nUpdate both `src/click/formatting.py` (`HelpFormatter.write_dl`) and `src/click/core.py` (`Command.format_options`).\n\n## Behavioral Contract\n- In `HelpFormatter.write_dl(self, rows, col_max=30, col_spacing=2, sort_keys=False)`:\n  - When `rows` is empty (`[]`), return immediately without writing anything or raising `TypeError`.\n  - When `sort_keys=True`, sort a shallow copy of `rows` by `(term.lstrip(\"-/ \").lower(), term)` without mutating the caller's list.\n- In `Command.format_options(self, ctx, formatter)`:\n  - When `ctx.meta.get(\"click.sort_help_options\")` is truthy, pass `sort_keys=True` to `formatter.write_dl(...)`; otherwise preserve insertion order.\n",
+  "model_evaluations": {
+    "gemini:gemini-3.5-flash": {
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 17.291862166999636,
+      "tokens_used": 0,
+      "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h14m5.474233672s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40445s'}]}}",
+      "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h14m5.474233672s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40445s'}]}}"
+    },
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": true,
+      "execution_time_seconds": 8.447215042000607,
+      "tokens_used": 11588,
+      "error_message": "Feature tests failed (exit code 1).",
+      "generated_patch": "<<<<<<< SEARCH\n    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n    ) -> None:\n        \"\"\"Writes a definition list into the buffer.  This is how options\n        and commands are usually formatted.\n\n        :param rows: a list of two item tuples for the terms and values.\n        :param col_max: the maximum width of the first column.\n        :param col_spacing: the number of spaces between the first and\n                            second column.\n        \"\"\"\n        rows = list(rows)\n        widths = measure_table(rows)\n=======\n    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n        sort_keys: bool = False,\n    ) -> None:\n        \"\"\"Writes a definition list into the buffer.  This is how options\n        and commands are usually formatted.\n\n        :param rows: a list of two item tuples for the terms and values.\n        :param col_max: the maximum width of the first column.\n        :param col_spacing: the number of spaces between the first and\n                            second column.\n        :param sort_keys: whether to sort the rows by term.\n        \"\"\"\n        rows = list(rows)\n        if not rows:\n            return\n\n        if sort_keys:\n            rows = sorted(rows, key=lambda row: (row[0].lstrip(\"-/ \").lower(), row[0]))\n\n        widths = measure_table(rows)\n>>>>>>> REPLACE"
+    }
+  }
+}

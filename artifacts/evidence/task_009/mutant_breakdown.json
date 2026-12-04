@@ -11,6 +11,7 @@
   "mutants": [
     {
       "id": "mutant_01",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 567,
       "desc": "Inverted conditional at line 567: '--' not in args",
@@ -18,6 +19,7 @@
     },
     {
       "id": "mutant_02",
+      "file": "src/click/shell_completion.py",
       "strategy": "comparison",
       "lineno": 567,
       "desc": "Mutated comparison at line 567: ''--' not in args' -> ''--' in args'",
@@ -25,6 +27,7 @@
     },
     {
       "id": "mutant_03",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 568,
       "desc": "Inverted conditional at line 568: incomplete == '='",
@@ -32,6 +35,7 @@
     },
     {
       "id": "mutant_04",
+      "file": "src/click/shell_completion.py",
       "strategy": "comparison",
       "lineno": 568,
       "desc": "Mutated comparison at line 568: 'incomplete == '='' -> 'incomplete != '=''",
@@ -39,6 +43,7 @@
     },
     {
       "id": "mutant_05",
+      "file": "src/click/shell_completion.py",
       "strategy": "assign",
       "lineno": 569,
       "desc": "Mutated assignment at line 569: value set to None",
@@ -46,6 +51,7 @@
     },
     {
       "id": "mutant_06",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 570,
       "desc": "Inverted conditional at line 570: '=' in incomplete and _start_of_option(ctx, incomplete)",
@@ -53,6 +59,7 @@
     },
     {
       "id": "mutant_07",
+      "file": "src/click/shell_completion.py",
       "strategy": "binary_op",
       "lineno": 570,
       "desc": "Mutated boolean op at line 570: ''=' in incomplete and _start_of_option(ctx, incomplete)' -> ''=' in incomplete or _start_of_option(ctx, incomplete)'",
@@ -60,6 +67,7 @@
     },
     {
       "id": "mutant_08",
+      "file": "src/click/shell_completion.py",
       "strategy": "comparison",
       "lineno": 570,
       "desc": "Mutated comparison at line 570: ''=' in incomplete' -> ''=' not in incomplete'",
@@ -67,6 +75,7 @@
     },
     {
       "id": "mutant_09",
+      "file": "src/click/shell_completion.py",
       "strategy": "assign",
       "lineno": 571,
       "desc": "Mutated assignment at line 571: value set to None",
@@ -74,6 +83,7 @@
     },
     {
       "id": "mutant_10",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 578,
       "desc": "Inverted conditional at line 578: '--' not in args and _start_of_option(ctx, incomplete)",
@@ -81,6 +91,7 @@
     },
     {
       "id": "mutant_11",
+      "file": "src/click/shell_completion.py",
       "strategy": "binary_op",
       "lineno": 578,
       "desc": "Mutated boolean op at line 578: ''--' not in args and _start_of_option(ctx, incomplete)' -> ''--' not in args or _start_of_option(ctx, incomplete)'",
@@ -88,6 +99,7 @@
     },
     {
       "id": "mutant_12",
+      "file": "src/click/shell_completion.py",
       "strategy": "comparison",
       "lineno": 578,
       "desc": "Mutated comparison at line 578: ''--' not in args' -> ''--' in args'",
@@ -95,6 +107,7 @@
     },
     {
       "id": "mutant_13",
+      "file": "src/click/shell_completion.py",
       "strategy": "return_val",
       "lineno": 579,
       "desc": "Mutated return statement at line 579: 'return (ctx.command, incomplete)' -> 'return None'",
@@ -102,6 +115,7 @@
     },
     {
       "id": "mutant_14",
+      "file": "src/click/shell_completion.py",
       "strategy": "assign",
       "lineno": 581,
       "desc": "Mutated assignment at line 581: value set to None",
@@ -109,6 +123,7 @@
     },
     {
       "id": "mutant_15",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 586,
       "desc": "Inverted conditional at line 586: _is_incomplete_option(ctx, args, param)",
@@ -116,6 +131,7 @@
     },
     {
       "id": "mutant_16",
+      "file": "src/click/shell_completion.py",
       "strategy": "return_val",
       "lineno": 587,
       "desc": "Mutated return statement at line 587: 'return (param, incomplete)' -> 'return None'",
@@ -123,6 +139,7 @@
     },
     {
       "id": "mutant_17",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 592,
       "desc": "Inverted conditional at line 592: _is_incomplete_argument(ctx, param)",
@@ -130,6 +147,7 @@
     },
     {
       "id": "mutant_18",
+      "file": "src/click/shell_completion.py",
       "strategy": "return_val",
       "lineno": 593,
       "desc": "Mutated return statement at line 593: 'return (param, incomplete)' -> 'return None'",
@@ -137,6 +155,7 @@
     },
     {
       "id": "mutant_19",
+      "file": "src/click/shell_completion.py",
       "strategy": "return_val",
       "lineno": 597,
       "desc": "Mutated return statement at line 597: 'return (ctx.command, incomplete)' -> 'return None'",

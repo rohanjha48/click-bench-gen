@@ -1,0 +1,37 @@
+An implementation conforming strictly to the requested behavior for `=` handling in short options within `_match_short_opt` is provided below:
+
+```python
+### File: src/click/parser.py
+<<<<<<< SEARCH
+            if option.takes_value:
+                # Any characters left in arg?  Pretend they're the
+                # next arg, and stop consuming characters of arg.
+                if i < len(arg):
+                    state.rargs.insert(0, arg[i:])
+                    stop = True
+
+                value = self._get_value_from_state(opt, option, state)
+
+            else:
+                value = None
+=======
+            if option.takes_value:
+                # Any characters left in arg?  Pretend they're the
+                # next arg, and stop consuming characters of arg.
+                if i < len(arg):
+                    if arg[i] == "=":
+                        state.rargs.insert(0, arg[i + 1:])
+                    else:
+                        state.rargs.insert(0, arg[i:])
+                    stop = True
+
+                value = self._get_value_from_state(opt, option, state)
+
+            else:
+                if i < len(arg) and arg[i] == "=":
+                    raise BadOptionUsage(
+                        opt, _("Option {name!r} does not take a value.").format(name=opt)
+                    )
+                value = None
+>>>>>>> REPLACE
+```

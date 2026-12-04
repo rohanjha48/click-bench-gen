@@ -2,7 +2,7 @@
   "task_id": "task_015",
   "title": "Group.invoke: result_callback Chain Aggregation & Empty List Guard",
   "archetype": "lifecycle_hooks",
-  "difficulty": "tier_3_hard",
+  "difficulty": "tier_2_medium",
   "target_files": [
     "src/click/core.py"
   ],
@@ -17,7 +17,7 @@
   "validation_record": {
     "task_id": "task_015",
     "archetype": "lifecycle_hooks",
-    "difficulty": "tier_3_hard",
+    "difficulty": "tier_2_medium",
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,

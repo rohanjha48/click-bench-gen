@@ -11,6 +11,7 @@
   "mutants": [
     {
       "id": "mutant_01",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 590,
       "desc": "Inverted conditional at line 590: not callable(f)",
@@ -18,6 +19,7 @@
     },
     {
       "id": "mutant_02",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 591,
       "desc": "Bypassed raise at line 591: 'raise TypeError('call_on_close requires a callable.')' -> 'pass'",
@@ -25,6 +27,7 @@
     },
     {
       "id": "mutant_03",
+      "file": "src/click/core.py",
       "strategy": "return_val",
       "lineno": 592,
       "desc": "Mutated return statement at line 592: 'return self._exit_stack.callback(f, *args, **kwargs)' -> 'return None'",
@@ -32,6 +35,7 @@
     },
     {
       "id": "mutant_04",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 592,
       "desc": "Dropped *args forwarding in call at line 592",
@@ -39,6 +43,7 @@
     },
     {
       "id": "mutant_05",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 592,
       "desc": "Dropped **kwargs forwarding in call at line 592",

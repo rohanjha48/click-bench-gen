@@ -1,0 +1,26 @@
+--- a/tests/test_join_options_dedupe.py
++++ b/tests/test_join_options_dedupe.py
+@@ -0,0 +1,23 @@
++import pytest
++from click.formatting import join_options
++
++
++def test_join_options_happy_path():
++    assert join_options(["--verbose", "-v"]) == ("-v, --verbose", False)
++    assert join_options(["/h", "--help"]) == ("/h, --help", True)
++    assert join_options([]) == ("", False)
++
++
++def test_join_options_dedupe_and_whitespace_edge_cases():
++    joined, has_slash = join_options([" --verbose ", "-v", "--verbose", " -v "], dedupe=True)
++    assert joined == "-v, --verbose"
++    assert has_slash is False
++
++    s_joined, s_flag = join_options([" /help ", "/help", "--help"], dedupe=True)
++    assert s_joined == "/help, --help"
++    assert s_flag is True
++
++
++def test_join_options_blank_raises_value_error():
++    with pytest.raises(ValueError):
++        join_options(["-v", "   "], dedupe=True)

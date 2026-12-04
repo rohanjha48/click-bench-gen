@@ -176,6 +176,7 @@ class GitWorktreeSandbox:
             pythonpath_entries=[str(self.worktree_path / "src")],
             disable_pytest_plugins=False,
         )
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
 
         # Locate pytest binary from current venv if available, or invoke via sys.executable
         current_venv_pytest = Path(__file__).resolve().parent.parent.parent / ".venv" / "bin" / "pytest"
@@ -185,6 +186,8 @@ class GitWorktreeSandbox:
             cmd = [sys.executable, "-m", "pytest"]
 
         cmd.extend([
+            "-p",
+            "no:cacheprovider",
             "-o",
             "filterwarnings=ignore",
             "-o",

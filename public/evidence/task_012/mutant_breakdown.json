@@ -2,15 +2,16 @@
   "task_id": "task_012",
   "scope": "enclosing_function_and_compact_class",
   "total_mutants": 40,
-  "killed_mutants": 39,
-  "survived_mutants": 1,
+  "killed_mutants": 38,
+  "survived_mutants": 2,
   "equivalent_survivors": 0,
-  "test_gap_survivors": 1,
-  "kill_rate": 0.975,
-  "kill_rate_pct": 97.5,
+  "test_gap_survivors": 2,
+  "kill_rate": 0.95,
+  "kill_rate_pct": 95.0,
   "mutants": [
     {
       "id": "mutant_01",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 152,
       "desc": "Inverted conditional at line 152: self.param_hint is not None",
@@ -18,6 +19,7 @@
     },
     {
       "id": "mutant_02",
+      "file": "src/click/exceptions.py",
       "strategy": "comparison",
       "lineno": 152,
       "desc": "Mutated comparison at line 152: 'self.param_hint is not None' -> 'self.param_hint is None'",
@@ -25,6 +27,7 @@
     },
     {
       "id": "mutant_03",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 154,
       "desc": "Inverted conditional at line 154: self.param is not None",
@@ -32,6 +35,7 @@
     },
     {
       "id": "mutant_04",
+      "file": "src/click/exceptions.py",
       "strategy": "comparison",
       "lineno": 154,
       "desc": "Mutated comparison at line 154: 'self.param is not None' -> 'self.param is None'",
@@ -39,6 +43,7 @@
     },
     {
       "id": "mutant_05",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 155,
       "desc": "Mutated assignment at line 155: value set to None",
@@ -46,6 +51,7 @@
     },
     {
       "id": "mutant_06",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 159,
       "desc": "Mutated assignment at line 159: value set to None",
@@ -53,6 +59,7 @@
     },
     {
       "id": "mutant_07",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 160,
       "desc": "Mutated assignment at line 160: value set to None",
@@ -60,6 +67,7 @@
     },
     {
       "id": "mutant_08",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 160,
       "desc": "Swapped ternary branches at line 160",
@@ -67,6 +75,7 @@
     },
     {
       "id": "mutant_09",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 162,
       "desc": "Mutated assignment at line 162: value set to None",
@@ -74,6 +83,7 @@
     },
     {
       "id": "mutant_10",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 163,
       "desc": "Inverted conditional at line 163: param_type is None and self.param is not None",
@@ -81,6 +91,7 @@
     },
     {
       "id": "mutant_11",
+      "file": "src/click/exceptions.py",
       "strategy": "binary_op",
       "lineno": 163,
       "desc": "Mutated boolean op at line 163: 'param_type is None and self.param is not None' -> 'param_type is None or self.param is not None'",
@@ -90,6 +101,7 @@
     },
     {
       "id": "mutant_12",
+      "file": "src/click/exceptions.py",
       "strategy": "comparison",
       "lineno": 163,
       "desc": "Mutated comparison at line 163: 'param_type is None' -> 'param_type is not None'",
@@ -97,6 +109,7 @@
     },
     {
       "id": "mutant_13",
+      "file": "src/click/exceptions.py",
       "strategy": "comparison",
       "lineno": 163,
       "desc": "Mutated comparison at line 163: 'self.param is not None' -> 'self.param is None'",
@@ -104,6 +117,7 @@
     },
     {
       "id": "mutant_14",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 164,
       "desc": "Mutated assignment at line 164: value set to None",
@@ -111,6 +125,7 @@
     },
     {
       "id": "mutant_15",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 166,
       "desc": "Mutated assignment at line 166: value set to None",
@@ -118,6 +133,7 @@
     },
     {
       "id": "mutant_16",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 167,
       "desc": "Inverted conditional at line 167: self.param is not None",
@@ -125,6 +141,7 @@
     },
     {
       "id": "mutant_17",
+      "file": "src/click/exceptions.py",
       "strategy": "comparison",
       "lineno": 167,
       "desc": "Mutated comparison at line 167: 'self.param is not None' -> 'self.param is None'",
@@ -132,6 +149,7 @@
     },
     {
       "id": "mutant_18",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 168,
       "desc": "Mutated assignment at line 168: value set to None",
@@ -139,6 +157,7 @@
     },
     {
       "id": "mutant_19",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 169,
       "desc": "Inverted conditional at line 169: msg_extra",
@@ -146,13 +165,17 @@
     },
     {
       "id": "mutant_20",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 170,
       "desc": "Inverted conditional at line 170: msg",
-      "killed": true
+      "killed": false,
+      "reason": "test_gap",
+      "survival_note": "Non-equivalent condition mutant survived; add assertions covering this branch."
     },
     {
       "id": "mutant_21",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 173,
       "desc": "Mutated assignment at line 173: value set to None",
@@ -160,6 +183,7 @@
     },
     {
       "id": "mutant_22",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 175,
       "desc": "Mutated assignment at line 175: value set to None",
@@ -167,6 +191,7 @@
     },
     {
       "id": "mutant_23",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 175,
       "desc": "Swapped ternary branches at line 175",
@@ -174,6 +199,7 @@
     },
     {
       "id": "mutant_24",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 178,
       "desc": "Inverted conditional at line 178: param_type == 'argument'",
@@ -181,6 +207,7 @@
     },
     {
       "id": "mutant_25",
+      "file": "src/click/exceptions.py",
       "strategy": "comparison",
       "lineno": 178,
       "desc": "Mutated comparison at line 178: 'param_type == 'argument'' -> 'param_type != 'argument''",
@@ -188,6 +215,7 @@
     },
     {
       "id": "mutant_26",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 179,
       "desc": "Mutated assignment at line 179: value set to None",
@@ -195,6 +223,7 @@
     },
     {
       "id": "mutant_27",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 180,
       "desc": "Inverted conditional at line 180: param_type == 'option'",
@@ -202,6 +231,7 @@
     },
     {
       "id": "mutant_28",
+      "file": "src/click/exceptions.py",
       "strategy": "comparison",
       "lineno": 180,
       "desc": "Mutated comparison at line 180: 'param_type == 'option'' -> 'param_type != 'option''",
@@ -209,6 +239,7 @@
     },
     {
       "id": "mutant_29",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 181,
       "desc": "Mutated assignment at line 181: value set to None",
@@ -216,6 +247,7 @@
     },
     {
       "id": "mutant_30",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 182,
       "desc": "Inverted conditional at line 182: param_type == 'parameter'",
@@ -223,6 +255,7 @@
     },
     {
       "id": "mutant_31",
+      "file": "src/click/exceptions.py",
       "strategy": "comparison",
       "lineno": 182,
       "desc": "Mutated comparison at line 182: 'param_type == 'parameter'' -> 'param_type != 'parameter''",
@@ -230,6 +263,7 @@
     },
     {
       "id": "mutant_32",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 183,
       "desc": "Mutated assignment at line 183: value set to None",
@@ -237,6 +271,7 @@
     },
     {
       "id": "mutant_33",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 185,
       "desc": "Mutated assignment at line 185: value set to None",
@@ -244,6 +279,7 @@
     },
     {
       "id": "mutant_34",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 187,
       "desc": "Mutated assignment at line 187: value set to None",
@@ -251,6 +287,7 @@
     },
     {
       "id": "mutant_35",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 188,
       "desc": "Mutated assignment at line 188: value set to None",
@@ -258,6 +295,7 @@
     },
     {
       "id": "mutant_36",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 188,
       "desc": "Swapped ternary branches at line 188",
@@ -265,6 +303,7 @@
     },
     {
       "id": "mutant_37",
+      "file": "src/click/exceptions.py",
       "strategy": "comparison",
       "lineno": 188,
       "desc": "Mutated comparison at line 188: 'self.param is not None' -> 'self.param is None'",
@@ -272,6 +311,7 @@
     },
     {
       "id": "mutant_38",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 189,
       "desc": "Inverted conditional at line 189: envvar",
@@ -279,6 +319,7 @@
     },
     {
       "id": "mutant_39",
+      "file": "src/click/exceptions.py",
       "strategy": "assign",
       "lineno": 190,
       "desc": "Mutated assignment at line 190: value set to None",
@@ -286,6 +327,7 @@
     },
     {
       "id": "mutant_40",
+      "file": "src/click/exceptions.py",
       "strategy": "condition",
       "lineno": 190,
       "desc": "Swapped ternary branches at line 190",

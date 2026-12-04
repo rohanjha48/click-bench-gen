@@ -2,7 +2,7 @@
   "task_id": "task_002",
   "title": "KeyValueParamType: Structured Key-Value Pair Parsing",
   "archetype": "custom_param_type",
-  "difficulty": "tier_2_medium",
+  "difficulty": "tier_1_easy",
   "target_files": [
     "src/click/types.py"
   ],
@@ -17,7 +17,7 @@
   "validation_record": {
     "task_id": "task_002",
     "archetype": "custom_param_type",
-    "difficulty": "tier_2_medium",
+    "difficulty": "tier_1_easy",
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,

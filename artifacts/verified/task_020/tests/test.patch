@@ -1,0 +1,43 @@
+--- a/tests/test_parser_empty_opt_name_bugfix.py
++++ b/tests/test_parser_empty_opt_name_bugfix.py
+@@ -0,0 +1,40 @@
++import pytest
++import click
++from click.parser import OptionParser
++
++
++def test_empty_option_name_before_equals_raises_bad_usage():
++    parser = OptionParser()
++    with pytest.raises(click.BadOptionUsage) as exc1:
++        parser.parse_args(["--=val"])
++    assert not isinstance(exc1.value, click.NoSuchOption)
++    assert "--=val" in exc1.value.message
++
++    with pytest.raises(click.BadOptionUsage) as exc2:
++        parser.parse_args(["-=val"])
++    assert not isinstance(exc2.value, click.NoSuchOption)
++    assert "-=val" in exc2.value.message
++
++
++def test_empty_option_name_ignored_when_ignore_unknown_true():
++    parser = OptionParser()
++    parser.ignore_unknown_options = True
++    opts, args, order = parser.parse_args(["--=val", "-=x"])
++    assert opts == {}
++    assert args == ["--=val", "-=x"]
++
++
++def test_valid_equals_option_still_works_regression():
++    @click.command()
++    @click.option("--mode", default="a")
++    @click.option("-v", is_flag=True)
++    def cli(mode, v):
++        return mode, v
++
++    ctx = click.Context(cli)
++    parser = cli.make_parser(ctx)
++    opts, args, _ = parser.parse_args(["--mode=a=b", "-v"])
++    assert opts["mode"] == "a=b" and opts["v"] is True and args == []
++
++    with pytest.raises(click.NoSuchOption):
++        cli.make_parser(click.Context(cli)).parse_args(["--unknown"])

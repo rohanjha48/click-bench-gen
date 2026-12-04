@@ -13,21 +13,27 @@ from pydantic import BaseModel, Field
 
 
 class BehavioralArchetype(str, enum.Enum):
-    """5 Behavioral Archetypes for click feature-development tasks."""
+    """8 Behavioral Archetypes for feature-development and bug-fix tasks."""
     CUSTOM_PARAM_TYPE = "custom_param_type"
     CONTEXT_PASSING = "context_passing"
     SHELL_COMPLETION = "shell_completion"
     ERROR_FORMATTING = "error_formatting"
     LIFECYCLE_HOOKS = "lifecycle_hooks"
+    HELP_AND_FORMATTING = "help_and_formatting"
+    OPTION_PARSING_BUGFIX = "option_parsing_bugfix"
+    TESTING_AND_IO = "testing_and_io"
 
     @property
     def title(self) -> str:
         titles = {
-            self.CUSTOM_PARAM_TYPE: "Custom ParamType (Fake AWS ARN Parser)",
-            self.CONTEXT_PASSING: "Context Passing (Shared Mock DB)",
+            self.CUSTOM_PARAM_TYPE: "Custom ParamType (Parser & Type Validation)",
+            self.CONTEXT_PASSING: "Context Passing (Shared Meta & Resources)",
             self.SHELL_COMPLETION: "Shell Completion (Dynamic Autocomplete)",
-            self.ERROR_FORMATTING: "Error Formatting (Colored ClickException)",
-            self.LIFECYCLE_HOOKS: "Lifecycle Hooks (Callback Validation)",
+            self.ERROR_FORMATTING: "Error Formatting (ClickException & Hints)",
+            self.LIFECYCLE_HOOKS: "Lifecycle Hooks (Callbacks & Teardown)",
+            self.HELP_AND_FORMATTING: "Help & Formatting (Multi-File & Layout)",
+            self.OPTION_PARSING_BUGFIX: "Option Parsing Bugfixes (Parser Edge Cases)",
+            self.TESTING_AND_IO: "Testing, Streams & Terminal I/O",
         }
         return titles[self]
 
@@ -35,19 +41,28 @@ class BehavioralArchetype(str, enum.Enum):
     def description(self) -> str:
         descriptions = {
             self.CUSTOM_PARAM_TYPE: (
-                "Custom click.ParamType subclasses (convert) parsing fake AWS ARN strings and raising BadParameter."
+                "Custom click.ParamType subclasses (convert) parsing domain strings and raising BadParameter."
             ),
             self.CONTEXT_PASSING: (
-                "Nested Group/Command hierarchies using @click.pass_context and ctx.obj mock DB sessions."
+                "Nested Group/Command hierarchies using @pass_meta_key, default_map, and Context resources."
             ),
             self.SHELL_COMPLETION: (
-                "Custom shell_complete(ctx, param, incomplete) handlers returning CompletionItem objects."
+                "Custom ShellComplete/BashComplete handlers filtering hidden opts, escaping values, and -- markers."
             ),
             self.ERROR_FORMATTING: (
-                "ClickException/UsageError subclasses overriding format_message/show with click.style and ctx.color."
+                "ClickException/UsageError subclasses overriding format_message/show with NO_COLOR and hints."
             ),
             self.LIFECYCLE_HOOKS: (
-                "Option/Argument callback(ctx, param, value) hooks for normalization, cross-param checks, and early abort."
+                "Parameter callbacks, call_on_close teardown hooks, and Group result_callback chains."
+            ),
+            self.HELP_AND_FORMATTING: (
+                "HelpFormatter layout, Command option sorting across multiple files, join_options, and short-help truncation."
+            ),
+            self.OPTION_PARSING_BUGFIX: (
+                "Genuine parser bug fixes: hidden suggestion filtering, empty option-name = rejection, and short-opt = parsing."
+            ),
+            self.TESTING_AND_IO: (
+                "LazyFile reopen lifecycle bugfix, CliRunner env prefix unsetting, and termui hex/range color validation."
             ),
         }
         return descriptions[self]
@@ -106,6 +121,7 @@ class TaskCandidate(BaseModel):
     test_patch: str
     test_file_path: str
     ast_context: Dict[str, Any] = Field(default_factory=dict)
+    empirical_metrics: Dict[str, Any] = Field(default_factory=dict)
     seed: int
     created_at: str
 
@@ -182,8 +198,86 @@ class PipelineConfig(BaseModel):
     verified_dir: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "artifacts" / "verified")
     reports_dir: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "artifacts" / "reports")
     worktrees_dir: Path = Field(default_factory=lambda: Path("/tmp/click_bench_worktrees"))
+    repo_url: str = "https://github.com/pallets/click.git"
     pinned_commit: str = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"  # click 8.1.7
     seed: int = 42
+
+    def ensure_directories(self) -> None:
+        self.candidates_dir.mkdir(parents=True, exist_ok=True)
+        self.verified_dir.mkdir(parents=True, exist_ok=True)
+        self.reports_dir.mkdir(parents=True, exist_ok=True)
+        self.worktrees_dir.mkdir(parents=True, exist_ok=True)
+
+
+def compute_empirical_difficulty(
+    solution_patch: str,
+    target_files: List[str],
+    pass_at_1_mean: Optional[float] = None,
+    pass_at_3_mean: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Compute reproducible empirical difficulty score & tier from solution complexity + model pass rates."""
+    import ast as _ast
+
+    added = [
+        ln[1:]
+        for ln in solution_patch.splitlines()
+        if ln.startswith("+") and not ln.startswith("+++")
+    ]
+    deleted = [
+        ln[1:]
+        for ln in solution_patch.splitlines()
+        if ln.startswith("-") and not ln.startswith("---")
+    ]
+    loc_changed = len(added) + len(deleted)
+    files_touched = max(1, len(target_files))
+
+    ast_branches = 0
+    for ln in added:
+        stripped = ln.strip()
+        if any(stripped.startswith(kw) for kw in ("if ", "elif ", "for ", "while ", "try:", "except ", "except:")):
+            ast_branches += 1
+        ast_branches += stripped.count(" and ") + stripped.count(" or ")
+    try:
+        snippet_tree = _ast.parse("\n".join(added))
+        parsed_branches = sum(
+            1
+            for node in _ast.walk(snippet_tree)
+            if isinstance(node, (_ast.If, _ast.For, _ast.While, _ast.Try, _ast.BoolOp))
+        )
+        ast_branches = max(ast_branches, parsed_branches)
+    except SyntaxError:
+        pass
+
+    complexity_index = round(loc_changed + 15.0 * (files_touched - 1) + 2.5 * ast_branches, 2)
+    complexity_norm = min(1.0, complexity_index / 60.0)
+
+    if pass_at_1_mean is not None:
+        p1 = max(0.0, min(1.0, float(pass_at_1_mean)))
+        p3 = max(0.0, min(1.0, float(pass_at_3_mean if pass_at_3_mean is not None else p1)))
+        score = round(0.55 * (1.0 - p1) + 0.25 * (1.0 - p3) + 0.20 * complexity_norm, 4)
+        formula = "0.55*(1-pass@1) + 0.25*(1-pass@3) + 0.20*min(1, complexity_index/60)"
+    else:
+        score = round(complexity_norm, 4)
+        formula = "min(1, complexity_index/60) where complexity_index = loc_changed + 15*(files_touched-1) + 2.5*ast_branches"
+
+    if score < 0.25:
+        tier = DifficultyTier.TIER_1_EASY.value
+    elif score < 0.70:
+        tier = DifficultyTier.TIER_2_MEDIUM.value
+    else:
+        tier = DifficultyTier.TIER_3_HARD.value
+
+    return {
+        "empirical_difficulty": tier,
+        "difficulty_score": score,
+        "loc_changed": loc_changed,
+        "files_touched": files_touched,
+        "ast_branches": ast_branches,
+        "complexity_index": complexity_index,
+        "pass_at_1_mean": round(pass_at_1_mean, 4) if pass_at_1_mean is not None else None,
+        "pass_at_3_mean": round(pass_at_3_mean, 4) if pass_at_3_mean is not None else None,
+        "formula": formula,
+    }
 
     def ensure_directories(self) -> None:
         self.candidates_dir.mkdir(parents=True, exist_ok=True)

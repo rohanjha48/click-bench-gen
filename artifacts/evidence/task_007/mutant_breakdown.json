@@ -11,6 +11,7 @@
   "mutants": [
     {
       "id": "mutant_01",
+      "file": "src/click/shell_completion.py",
       "strategy": "assign",
       "lineno": 273,
       "desc": "Mutated assignment at line 273: value set to None",
@@ -18,6 +19,7 @@
     },
     {
       "id": "mutant_02",
+      "file": "src/click/shell_completion.py",
       "strategy": "assign",
       "lineno": 274,
       "desc": "Mutated assignment at line 274: value set to None",
@@ -25,6 +27,7 @@
     },
     {
       "id": "mutant_03",
+      "file": "src/click/shell_completion.py",
       "strategy": "assign",
       "lineno": 275,
       "desc": "Mutated assignment at line 275: value set to None",
@@ -32,6 +35,7 @@
     },
     {
       "id": "mutant_04",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 276,
       "desc": "Inverted conditional at line 276: not incomplete.startswith('--')",
@@ -39,6 +43,7 @@
     },
     {
       "id": "mutant_05",
+      "file": "src/click/shell_completion.py",
       "strategy": "return_val",
       "lineno": 277,
       "desc": "Mutated return statement at line 277: 'return [item for item in items if item.type != 'hidden']' -> 'return None'",
@@ -46,6 +51,7 @@
     },
     {
       "id": "mutant_06",
+      "file": "src/click/shell_completion.py",
       "strategy": "comparison",
       "lineno": 277,
       "desc": "Mutated comparison at line 277: 'item.type != 'hidden'' -> 'item.type == 'hidden''",
@@ -53,6 +59,7 @@
     },
     {
       "id": "mutant_07",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 278,
       "desc": "Inverted conditional at line 278: hasattr(ctx.command, 'get_params')",
@@ -60,6 +67,7 @@
     },
     {
       "id": "mutant_08",
+      "file": "src/click/shell_completion.py",
       "strategy": "assign",
       "lineno": 279,
       "desc": "Mutated assignment at line 279: value set to None",
@@ -67,6 +75,7 @@
     },
     {
       "id": "mutant_09",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 281,
       "desc": "Inverted conditional at line 281: getattr(p, 'hidden', False)",
@@ -74,6 +83,7 @@
     },
     {
       "id": "mutant_10",
+      "file": "src/click/shell_completion.py",
       "strategy": "constant",
       "lineno": 281,
       "desc": "Flipped boolean constant at line 281: False -> True",
@@ -83,6 +93,7 @@
     },
     {
       "id": "mutant_11",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 283,
       "desc": "Inverted conditional at line 283: opt.startswith(incomplete) and opt not in seen",
@@ -90,6 +101,7 @@
     },
     {
       "id": "mutant_12",
+      "file": "src/click/shell_completion.py",
       "strategy": "binary_op",
       "lineno": 283,
       "desc": "Mutated boolean op at line 283: 'opt.startswith(incomplete) and opt not in seen' -> 'opt.startswith(incomplete) or opt not in seen'",
@@ -97,6 +109,7 @@
     },
     {
       "id": "mutant_13",
+      "file": "src/click/shell_completion.py",
       "strategy": "comparison",
       "lineno": 283,
       "desc": "Mutated comparison at line 283: 'opt not in seen' -> 'opt in seen'",
@@ -104,6 +117,7 @@
     },
     {
       "id": "mutant_14",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 285,
       "desc": "Skipped call statement at line 285: 'seen.add(...)' -> 'pass'",
@@ -113,6 +127,7 @@
     },
     {
       "id": "mutant_15",
+      "file": "src/click/shell_completion.py",
       "strategy": "return_val",
       "lineno": 286,
       "desc": "Mutated return statement at line 286: 'return items' -> 'return None'",

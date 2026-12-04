@@ -1,0 +1,14 @@
+<<<<<<< SEARCH
+    def close(self) -> None:
+        """Closes the underlying file, no matter what."""
+        if self._f is not None:
+            self._f.close()
+=======
+    def close(self) -> None:
+        """Closes the underlying file, no matter what."""
+        if self._f is not None:
+            self._f.close()
+
+            if self.name != "-":
+                self._f = None
+>>>>>>> REPLACE

@@ -1,0 +1,11 @@
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -453,7 +453,7 @@
+         raise KeyError(color)
+ 
+     if isinstance(color, int):
+-        if color < 0 or color > 255:
++        if not (color < 0 or color > 255):
+             raise KeyError(color)
+         return f"{38 + offset};5;{color:d}"
+ 

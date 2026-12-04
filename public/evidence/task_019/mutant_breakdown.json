@@ -1,0 +1,161 @@
+{
+  "task_id": "task_019",
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 18,
+  "killed_mutants": 16,
+  "survived_mutants": 2,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 2,
+  "kill_rate": 0.8889,
+  "kill_rate_pct": 88.9,
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "file": "src/click/parser.py",
+      "strategy": "condition",
+      "lineno": 394,
+      "desc": "Inverted conditional at line 394: opt not in self._long_opt",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "file": "src/click/parser.py",
+      "strategy": "comparison",
+      "lineno": 394,
+      "desc": "Mutated comparison at line 394: 'opt not in self._long_opt' -> 'opt in self._long_opt'",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "file": "src/click/parser.py",
+      "strategy": "assign",
+      "lineno": 397,
+      "desc": "Mutated assignment at line 397: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "file": "src/click/parser.py",
+      "strategy": "condition",
+      "lineno": 400,
+      "desc": "Removed negation at line 400: 'not getattr(option_obj.obj, 'hidden', False)' -> 'getattr(option_obj.obj, 'hidden', False)'",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "file": "src/click/parser.py",
+      "strategy": "constant",
+      "lineno": 400,
+      "desc": "Flipped boolean constant at line 400: False -> True",
+      "killed": false,
+      "reason": "test_gap",
+      "survival_note": "Non-equivalent constant mutant survived; add assertions covering this branch."
+    },
+    {
+      "id": "mutant_06",
+      "file": "src/click/parser.py",
+      "strategy": "assign",
+      "lineno": 402,
+      "desc": "Mutated assignment at line 402: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "file": "src/click/parser.py",
+      "strategy": "condition",
+      "lineno": 403,
+      "desc": "Bypassed raise at line 403: 'raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "file": "src/click/parser.py",
+      "strategy": "assign",
+      "lineno": 405,
+      "desc": "Mutated assignment at line 405: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "file": "src/click/parser.py",
+      "strategy": "condition",
+      "lineno": 406,
+      "desc": "Inverted conditional at line 406: option.takes_value",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "file": "src/click/parser.py",
+      "strategy": "condition",
+      "lineno": 411,
+      "desc": "Inverted conditional at line 411: explicit_value is not None",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "file": "src/click/parser.py",
+      "strategy": "comparison",
+      "lineno": 411,
+      "desc": "Mutated comparison at line 411: 'explicit_value is not None' -> 'explicit_value is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "file": "src/click/parser.py",
+      "strategy": "condition",
+      "lineno": 412,
+      "desc": "Skipped call statement at line 412: 'state.rargs.insert(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "file": "src/click/parser.py",
+      "strategy": "constant",
+      "lineno": 412,
+      "desc": "Mutated integer constant at line 412: 0 -> 1",
+      "killed": false,
+      "reason": "test_gap",
+      "survival_note": "Constant boundary permutation survived current assertions."
+    },
+    {
+      "id": "mutant_14",
+      "file": "src/click/parser.py",
+      "strategy": "assign",
+      "lineno": 414,
+      "desc": "Mutated assignment at line 414: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_15",
+      "file": "src/click/parser.py",
+      "strategy": "condition",
+      "lineno": 416,
+      "desc": "Inverted conditional at line 416: explicit_value is not None",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "file": "src/click/parser.py",
+      "strategy": "comparison",
+      "lineno": 416,
+      "desc": "Mutated comparison at line 416: 'explicit_value is not None' -> 'explicit_value is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_17",
+      "file": "src/click/parser.py",
+      "strategy": "condition",
+      "lineno": 417,
+      "desc": "Bypassed raise at line 417: 'raise BadOptionUsage(opt, _('Option {name!r} does not take a value.').format(name=opt))' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_18",
+      "file": "src/click/parser.py",
+      "strategy": "condition",
+      "lineno": 424,
+      "desc": "Skipped call statement at line 424: 'option.process(...)' -> 'pass'",
+      "killed": true
+    }
+  ]
+}

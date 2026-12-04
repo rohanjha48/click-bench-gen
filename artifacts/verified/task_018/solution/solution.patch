@@ -1,0 +1,23 @@
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -64,7 +64,7 @@
+     # Collapse newlines, tabs, and spaces.
+     words = help.split()
+ 
+-    if not words:
++    if not words or max_length <= 0:
+         return ""
+ 
+     # The first paragraph started with a "no rewrap" marker, ignore it.
+@@ -99,6 +99,11 @@
+             break
+ 
+         i -= 1
++
++    if i == 0:
++        if max_length >= 4:
++            return words[0][: max_length - 3] + "..."
++        return words[0][:max_length]
+ 
+     return " ".join(words[:i]) + "..."
+ 

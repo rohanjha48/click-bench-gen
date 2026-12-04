@@ -1,0 +1,44 @@
+file: src/click/formatting.py
+<<<<<<< SEARCH
+    def write_dl(
+        self,
+        rows: t.Sequence[t.Tuple[str, str]],
+        col_max: int = 30,
+        col_spacing: int = 2,
+    ) -> None:
+        """Writes a definition list into the buffer.  This is how options
+        and commands are usually formatted.
+
+        :param rows: a list of two item tuples for the terms and values.
+        :param col_max: the maximum width of the first column.
+        :param col_spacing: the number of spaces between the first and
+                            second column.
+        """
+        rows = list(rows)
+        widths = measure_table(rows)
+=======
+    def write_dl(
+        self,
+        rows: t.Sequence[t.Tuple[str, str]],
+        col_max: int = 30,
+        col_spacing: int = 2,
+        sort_keys: bool = False,
+    ) -> None:
+        """Writes a definition list into the buffer.  This is how options
+        and commands are usually formatted.
+
+        :param rows: a list of two item tuples for the terms and values.
+        :param col_max: the maximum width of the first column.
+        :param col_spacing: the number of spaces between the first and
+                            second column.
+        :param sort_keys: whether to sort the rows by the term.
+        """
+        rows = list(rows)
+        if not rows:
+            return
+
+        if sort_keys:
+            rows = sorted(rows, key=lambda row: (row[0].lstrip("-/ ").lower(), row[0]))
+
+        widths = measure_table(rows)
+>>>>>>> REPLACE

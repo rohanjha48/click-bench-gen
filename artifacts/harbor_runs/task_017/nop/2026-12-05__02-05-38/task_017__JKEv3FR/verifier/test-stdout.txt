@@ -1,0 +1,26 @@
+patching file tests/test_join_options_dedupe.py
+.FF..................................................................... [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 93%]
+.....................                                                    [100%]
+=================================== FAILURES ===================================
+______________ test_join_options_dedupe_and_whitespace_edge_cases ______________
+
+    def test_join_options_dedupe_and_whitespace_edge_cases():
+>       joined, has_slash = join_options([" --verbose ", "-v", "--verbose", " -v "], dedupe=True)
+E       TypeError: join_options() got an unexpected keyword argument 'dedupe'
+
+tests/test_join_options_dedupe.py:12: TypeError
+__________________ test_join_options_blank_raises_value_error __________________
+
+    def test_join_options_blank_raises_value_error():
+        with pytest.raises(ValueError):
+>           join_options(["-v", "   "], dedupe=True)
+E           TypeError: join_options() got an unexpected keyword argument 'dedupe'
+
+tests/test_join_options_dedupe.py:23: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_join_options_dedupe.py::test_join_options_dedupe_and_whitespace_edge_cases
+FAILED tests/test_join_options_dedupe.py::test_join_options_blank_raises_value_error
+2 failed, 307 passed in 0.18s

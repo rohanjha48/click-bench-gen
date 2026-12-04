@@ -1,0 +1,35 @@
+schema_version = "1.4"
+artifacts = ["/app/src"]
+
+[metadata]
+task_id = "task_017"
+title = "join_options: Deduplication, Whitespace Normalization & Empty Validation"
+archetype = "help_and_formatting"
+difficulty = "tier_1_easy"
+design_difficulty = "tier_2_medium"
+empirical_difficulty = "tier_1_easy"
+difficulty_score = 0.0833
+loc_changed = 15
+files_touched = 1
+ast_branches = 4
+complexity_index = 25.0
+pass_at_1_mean = 1.0
+pass_at_3_mean = 1.0
+seed = 1642
+repo_url = "https://github.com/pallets/click.git"
+base_commit = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"
+license = "BSD-3-Clause"
+target_files = ["src/click/formatting.py"]
+target_symbols = ["join_options"]
+ast_anchor = "src/click/formatting.py:join_options"
+test_file_path = "tests/test_join_options_dedupe.py"
+
+[verifier]
+timeout_sec = 900.0
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 900.0
+
+[environment]
+build_timeout_sec = 600.0

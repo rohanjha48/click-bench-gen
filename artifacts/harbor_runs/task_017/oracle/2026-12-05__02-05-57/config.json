@@ -1,0 +1,10 @@
+{
+    "jobs_dir": "/tmp/click_bench_worktrees/harbor_runs_task_017/gate2",
+    "n_attempts": 3,
+    "n_concurrent_trials": 3,
+    "tasks": [
+        {
+            "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/candidates/task_017"
+        }
+    ]
+}

@@ -1,0 +1,807 @@
+You are a principal Python engineer working on the pallets/click repository.
+Implement the specification cleanly against the exact target source provided below.
+
+# Task: Multi-File Option Help Sorting & Empty-Row Guard (`formatting.py` + `core.py`)
+
+Update both `src/click/formatting.py` (`HelpFormatter.write_dl`) and `src/click/core.py` (`Command.format_options`).
+
+## Behavioral Contract
+- In `HelpFormatter.write_dl(self, rows, col_max=30, col_spacing=2, sort_keys=False)`:
+  - When `rows` is empty (`[]`), return immediately without writing anything or raising `TypeError`.
+  - When `sort_keys=True`, sort a shallow copy of `rows` by `(term.lstrip("-/ ").lower(), term)` without mutating the caller's list.
+- In `Command.format_options(self, ctx, formatter)`:
+  - When `ctx.meta.get("click.sort_help_options")` is truthy, pass `sort_keys=True` to `formatter.write_dl(...)`; otherwise preserve insertion order.
+
+
+## Target Source Code (line numbers on left are for reading only; do NOT include line numbers in SEARCH/REPLACE)
+### Source File: `src/click/formatting.py` (full file, 301 lines)
+```python
+1: import typing as t
+2: from contextlib import contextmanager
+3: from gettext import gettext as _
+4: 
+5: from ._compat import term_len
+6: from .parser import split_opt
+7: 
+8: # Can force a width.  This is used by the test system
+9: FORCED_WIDTH: t.Optional[int] = None
+10: 
+11: 
+12: def measure_table(rows: t.Iterable[t.Tuple[str, str]]) -> t.Tuple[int, ...]:
+13:     widths: t.Dict[int, int] = {}
+14: 
+15:     for row in rows:
+16:         for idx, col in enumerate(row):
+17:             widths[idx] = max(widths.get(idx, 0), term_len(col))
+18: 
+19:     return tuple(y for x, y in sorted(widths.items()))
+20: 
+21: 
+22: def iter_rows(
+23:     rows: t.Iterable[t.Tuple[str, str]], col_count: int
+24: ) -> t.Iterator[t.Tuple[str, ...]]:
+25:     for row in rows:
+26:         yield row + ("",) * (col_count - len(row))
+27: 
+28: 
+29: def wrap_text(
+30:     text: str,
+31:     width: int = 78,
+32:     initial_indent: str = "",
+33:     subsequent_indent: str = "",
+34:     preserve_paragraphs: bool = False,
+35: ) -> str:
+36:     """A helper function that intelligently wraps text.  By default, it
+37:     assumes that it operates on a single paragraph of text but if the
+38:     `preserve_paragraphs` parameter is provided it will intelligently
+39:     handle paragraphs (defined by two empty lines).
+40: 
+41:     If paragraphs are handled, a paragraph can be prefixed with an empty
+42:     line containing the ``\\b`` character (``\\x08``) to indicate that
+43:     no rewrapping should happen in that block.
+44: 
+45:     :param text: the text that should be rewrapped.
+46:     :param width: the maximum width for the text.
+47:     :param initial_indent: the initial indent that should be placed on the
+48:                            first line as a string.
+49:     :param subsequent_indent: the indent string that should be placed on
+50:                               each consecutive line.
+51:     :param preserve_paragraphs: if this flag is set then the wrapping will
+52:                                 intelligently handle paragraphs.
+53:     """
+54:     from ._textwrap import TextWrapper
+55: 
+56:     text = text.expandtabs()
+57:     wrapper = TextWrapper(
+58:         width,
+59:         initial_indent=initial_indent,
+60:         subsequent_indent=subsequent_indent,
+61:         replace_whitespace=False,
+62:     )
+63:     if not preserve_paragraphs:
+64:         return wrapper.fill(text)
+65: 
+66:     p: t.List[t.Tuple[int, bool, str]] = []
+67:     buf: t.List[str] = []
+68:     indent = None
+69: 
+70:     def _flush_par() -> None:
+71:         if not buf:
+72:             return
+73:         if buf[0].strip() == "\b":
+74:             p.append((indent or 0, True, "\n".join(buf[1:])))
+75:         else:
+76:             p.append((indent or 0, False, " ".join(buf)))
+77:         del buf[:]
+78: 
+79:     for line in text.splitlines():
+80:         if not line:
+81:             _flush_par()
+82:             indent = None
+83:         else:
+84:             if indent is None:
+85:                 orig_len = term_len(line)
+86:                 line = line.lstrip()
+87:                 indent = orig_len - term_len(line)
+88:             buf.append(line)
+89:     _flush_par()
+90: 
+91:     rv = []
+92:     for indent, raw, text in p:
+93:         with wrapper.extra_indent(" " * indent):
+94:             if raw:
+95:                 rv.append(wrapper.indent_only(text))
+96:             else:
+97:                 rv.append(wrapper.fill(text))
+98: 
+99:     return "\n\n".join(rv)
+100: 
+101: 
+102: class HelpFormatter:
+103:     """This class helps with formatting text-based help pages.  It's
+104:     usually just needed for very special internal cases, but it's also
+105:     exposed so that developers can write their own fancy outputs.
+106: 
+107:     At present, it always writes into memory.
+108: 
+109:     :param indent_increment: the additional increment for each level.
+110:     :param width: the width for the text.  This defaults to the terminal
+111:                   width clamped to a maximum of 78.
+112:     """
+113: 
+114:     def __init__(
+115:         self,
+116:         indent_increment: int = 2,
+117:         width: t.Optional[int] = None,
+118:         max_width: t.Optional[int] = None,
+119:     ) -> None:
+120:         import shutil
+121: 
+122:         self.indent_increment = indent_increment
+123:         if max_width is None:
+124:             max_width = 80
+125:         if width is None:
+126:             width = FORCED_WIDTH
+127:             if width is None:
+128:                 width = max(min(shutil.get_terminal_size().columns, max_width) - 2, 50)
+129:         self.width = width
+130:         self.current_indent = 0
+131:         self.buffer: t.List[str] = []
+132: 
+133:     def write(self, string: str) -> None:
+134:         """Writes a unicode string into the internal buffer."""
+135:         self.buffer.append(string)
+136: 
+137:     def indent(self) -> None:
+138:         """Increases the indentation."""
+139:         self.current_indent += self.indent_increment
+140: 
+141:     def dedent(self) -> None:
+142:         """Decreases the indentation."""
+143:         self.current_indent -= self.indent_increment
+144: 
+145:     def write_usage(
+146:         self, prog: str, args: str = "", prefix: t.Optional[str] = None
+147:     ) -> None:
+148:         """Writes a usage line into the buffer.
+149: 
+150:         :param prog: the program name.
+151:         :param args: whitespace separated list of arguments.
+152:         :param prefix: The prefix for the first line. Defaults to
+153:             ``"Usage: "``.
+154:         """
+155:         if prefix is None:
+156:             prefix = f"{_('Usage:')} "
+157: 
+158:         usage_prefix = f"{prefix:>{self.current_indent}}{prog} "
+159:         text_width = self.width - self.current_indent
+160: 
+161:         if text_width >= (term_len(usage_prefix) + 20):
+162:             # The arguments will fit to the right of the prefix.
+163:             indent = " " * term_len(usage_prefix)
+164:             self.write(
+165:                 wrap_text(
+166:                     args,
+167:                     text_width,
+168:                     initial_indent=usage_prefix,
+169:                     subsequent_indent=indent,
+170:                 )
+171:             )
+172:         else:
+173:             # The prefix is too long, put the arguments on the next line.
+174:             self.write(usage_prefix)
+175:             self.write("\n")
+176:             indent = " " * (max(self.current_indent, term_len(prefix)) + 4)
+177:             self.write(
+178:                 wrap_text(
+179:                     args, text_width, initial_indent=indent, subsequent_indent=indent
+180:                 )
+181:             )
+182: 
+183:         self.write("\n")
+184: 
+185:     def write_heading(self, heading: str) -> None:
+186:         """Writes a heading into the buffer."""
+187:         self.write(f"{'':>{self.current_indent}}{heading}:\n")
+188: 
+189:     def write_paragraph(self) -> None:
+190:         """Writes a paragraph into the buffer."""
+191:         if self.buffer:
+192:             self.write("\n")
+193: 
+194:     def write_text(self, text: str) -> None:
+195:         """Writes re-indented text into the buffer.  This rewraps and
+196:         preserves paragraphs.
+197:         """
+198:         indent = " " * self.current_indent
+199:         self.write(
+200:             wrap_text(
+201:                 text,
+202:                 self.width,
+203:                 initial_indent=indent,
+204:                 subsequent_indent=indent,
+205:                 preserve_paragraphs=True,
+206:             )
+207:         )
+208:         self.write("\n")
+209: 
+210:     def write_dl(
+211:         self,
+212:         rows: t.Sequence[t.Tuple[str, str]],
+213:         col_max: int = 30,
+214:         col_spacing: int = 2,
+215:     ) -> None:
+216:         """Writes a definition list into the buffer.  This is how options
+217:         and commands are usually formatted.
+218: 
+219:         :param rows: a list of two item tuples for the terms and values.
+220:         :param col_max: the maximum width of the first column.
+221:         :param col_spacing: the number of spaces between the first and
+222:                             second column.
+223:         """
+224:         rows = list(rows)
+225:         widths = measure_table(rows)
+226:         if len(widths) != 2:
+227:             raise TypeError("Expected two columns for definition list")
+228: 
+229:         first_col = min(widths[0], col_max) + col_spacing
+230: 
+231:         for first, second in iter_rows(rows, len(widths)):
+232:             self.write(f"{'':>{self.current_indent}}{first}")
+233:             if not second:
+234:                 self.write("\n")
+235:                 continue
+236:             if term_len(first) <= first_col - col_spacing:
+237:                 self.write(" " * (first_col - term_len(first)))
+238:             else:
+239:                 self.write("\n")
+240:                 self.write(" " * (first_col + self.current_indent))
+241: 
+242:             text_width = max(self.width - first_col - 2, 10)
+243:             wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)
+244:             lines = wrapped_text.splitlines()
+245: 
+246:             if lines:
+247:                 self.write(f"{lines[0]}\n")
+248: 
+249:                 for line in lines[1:]:
+250:                     self.write(f"{'':>{first_col + self.current_indent}}{line}\n")
+251:             else:
+252:                 self.write("\n")
+253: 
+254:     @contextmanager
+255:     def section(self, name: str) -> t.Iterator[None]:
+256:         """Helpful context manager that writes a paragraph, a heading,
+257:         and the indents.
+258: 
+259:         :param name: the section name that is written as heading.
+260:         """
+261:         self.write_paragraph()
+262:         self.write_heading(name)
+263:         self.indent()
+264:         try:
+265:             yield
+266:         finally:
+267:             self.dedent()
+268: 
+269:     @contextmanager
+270:     def indentation(self) -> t.Iterator[None]:
+271:         """A context manager that increases the indentation."""
+272:         self.indent()
+273:         try:
+274:             yield
+275:         finally:
+276:             self.dedent()
+277: 
+278:     def getvalue(self) -> str:
+279:         """Returns the buffer contents."""
+280:         return "".join(self.buffer)
+281: 
+282: 
+283: def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:
+284:     """Given a list of option strings this joins them in the most appropriate
+285:     way and returns them in the form ``(formatted_string,
+286:     any_prefix_is_slash)`` where the second item in the tuple is a flag that
+287:     indicates if any of the option prefixes was a slash.
+288:     """
+289:     rv = []
+290:     any_prefix_is_slash = False
+291: 
+292:     for opt in options:
+293:         prefix = split_opt(opt)[0]
+294: 
+295:         if prefix == "/":
+296:             any_prefix_is_slash = True
+297: 
+298:         rv.append((len(prefix), opt))
+299: 
+300:     rv.sort(key=lambda x: x[0])
+301:     return ", ".join(x[1] for x in rv), any_prefix_is_slash
+```
+
+### Source Context: `src/click/core.py` (3042 lines total)
+```python
+# Lines 1-45
+1: import enum
+2: import errno
+3: import inspect
+4: import os
+5: import sys
+6: import typing as t
+7: from collections import abc
+8: from contextlib import contextmanager
+9: from contextlib import ExitStack
+10: from functools import update_wrapper
+11: from gettext import gettext as _
+12: from gettext import ngettext
+13: from itertools import repeat
+14: from types import TracebackType
+15: 
+16: from . import types
+17: from .exceptions import Abort
+18: from .exceptions import BadParameter
+19: from .exceptions import ClickException
+20: from .exceptions import Exit
+21: from .exceptions import MissingParameter
+22: from .exceptions import UsageError
+23: from .formatting import HelpFormatter
+24: from .formatting import join_options
+25: from .globals import pop_context
+26: from .globals import push_context
+27: from .parser import _flag_needs_value
+28: from .parser import OptionParser
+29: from .parser import split_opt
+30: from .termui import confirm
+31: from .termui import prompt
+32: from .termui import style
+33: from .utils import _detect_program_name
+34: from .utils import _expand_args
+35: from .utils import echo
+36: from .utils import make_default_short_help
+37: from .utils import make_str
+38: from .utils import PacifyFlushWrapper
+39: 
+40: if t.TYPE_CHECKING:
+41:     import typing_extensions as te
+42:     from .shell_completion import CompletionItem
+43: 
+44: F = t.TypeVar("F", bound=t.Callable[..., t.Any])
+45: V = t.TypeVar("V")
+
+...
+
+# Lines 1150-1195
+1150:         from .shell_completion import shell_complete
+1151: 
+1152:         rv = shell_complete(self, ctx_args, prog_name, complete_var, instruction)
+1153:         sys.exit(rv)
+1154: 
+1155:     def __call__(self, *args: t.Any, **kwargs: t.Any) -> t.Any:
+1156:         """Alias for :meth:`main`."""
+1157:         return self.main(*args, **kwargs)
+1158: 
+1159: 
+1160: class Command(BaseCommand):
+1161:     """Commands are the basic building block of command line interfaces in
+1162:     Click.  A basic command handles command line parsing and might dispatch
+1163:     more parsing to commands nested below it.
+1164: 
+1165:     :param name: the name of the command to use unless a group overrides it.
+1166:     :param context_settings: an optional dictionary with defaults that are
+1167:                              passed to the context object.
+1168:     :param callback: the callback to invoke.  This is optional.
+1169:     :param params: the parameters to register with this command.  This can
+1170:                    be either :class:`Option` or :class:`Argument` objects.
+1171:     :param help: the help string to use for this command.
+1172:     :param epilog: like the help string but it's printed at the end of the
+1173:                    help page after everything else.
+1174:     :param short_help: the short help to use for this command.  This is
+1175:                        shown on the command listing of the parent command.
+1176:     :param add_help_option: by default each command registers a ``--help``
+1177:                             option.  This can be disabled by this parameter.
+1178:     :param no_args_is_help: this controls what happens if no arguments are
+1179:                             provided.  This option is disabled by default.
+1180:                             If enabled this will add ``--help`` as argument
+1181:                             if no arguments are passed
+1182:     :param hidden: hide this command from help outputs.
+1183: 
+1184:     :param deprecated: issues a message indicating that
+1185:                              the command is deprecated.
+1186: 
+1187:     .. versionchanged:: 8.1
+1188:         ``help``, ``epilog``, and ``short_help`` are stored unprocessed,
+1189:         all formatting is done when outputting help text, not at init,
+1190:         and is done even if not using the ``@command`` decorator.
+1191: 
+1192:     .. versionchanged:: 8.0
+1193:         Added a ``repr`` showing the command name.
+1194: 
+1195:     .. versionchanged:: 7.1
+
+...
+
+# Lines 1288-1654
+1288:             all_names.difference_update(param.secondary_opts)
+1289:         return list(all_names)
+1290: 
+1291:     def get_help_option(self, ctx: Context) -> t.Optional["Option"]:
+1292:         """Returns the help option object."""
+1293:         help_options = self.get_help_option_names(ctx)
+1294: 
+1295:         if not help_options or not self.add_help_option:
+1296:             return None
+1297: 
+1298:         def show_help(ctx: Context, param: "Parameter", value: str) -> None:
+1299:             if value and not ctx.resilient_parsing:
+1300:                 echo(ctx.get_help(), color=ctx.color)
+1301:                 ctx.exit()
+1302: 
+1303:         return Option(
+1304:             help_options,
+1305:             is_flag=True,
+1306:             is_eager=True,
+1307:             expose_value=False,
+1308:             callback=show_help,
+1309:             help=_("Show this message and exit."),
+1310:         )
+1311: 
+1312:     def make_parser(self, ctx: Context) -> OptionParser:
+1313:         """Creates the underlying option parser for this command."""
+1314:         parser = OptionParser(ctx)
+1315:         for param in self.get_params(ctx):
+1316:             param.add_to_parser(parser, ctx)
+1317:         return parser
+1318: 
+1319:     def get_help(self, ctx: Context) -> str:
+1320:         """Formats the help into a string and returns it.
+1321: 
+1322:         Calls :meth:`format_help` internally.
+1323:         """
+1324:         formatter = ctx.make_formatter()
+1325:         self.format_help(ctx, formatter)
+1326:         return formatter.getvalue().rstrip("\n")
+1327: 
+1328:     def get_short_help_str(self, limit: int = 45) -> str:
+1329:         """Gets short help for the command or makes it by shortening the
+1330:         long help string.
+1331:         """
+1332:         if self.short_help:
+1333:             text = inspect.cleandoc(self.short_help)
+1334:         elif self.help:
+1335:             text = make_default_short_help(self.help, limit)
+1336:         else:
+1337:             text = ""
+1338: 
+1339:         if self.deprecated:
+1340:             text = _("(Deprecated) {text}").format(text=text)
+1341: 
+1342:         return text.strip()
+1343: 
+1344:     def format_help(self, ctx: Context, formatter: HelpFormatter) -> None:
+1345:         """Writes the help into the formatter if it exists.
+1346: 
+1347:         This is a low-level method called by :meth:`get_help`.
+1348: 
+1349:         This calls the following methods:
+1350: 
+1351:         -   :meth:`format_usage`
+1352:         -   :meth:`format_help_text`
+1353:         -   :meth:`format_options`
+1354:         -   :meth:`format_epilog`
+1355:         """
+1356:         self.format_usage(ctx, formatter)
+1357:         self.format_help_text(ctx, formatter)
+1358:         self.format_options(ctx, formatter)
+1359:         self.format_epilog(ctx, formatter)
+1360: 
+1361:     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
+1362:         """Writes the help text to the formatter if it exists."""
+1363:         if self.help is not None:
+1364:             # truncate the help text to the first form feed
+1365:             text = inspect.cleandoc(self.help).partition("\f")[0]
+1366:         else:
+1367:             text = ""
+1368: 
+1369:         if self.deprecated:
+1370:             text = _("(Deprecated) {text}").format(text=text)
+1371: 
+1372:         if text:
+1373:             formatter.write_paragraph()
+1374: 
+1375:             with formatter.indentation():
+1376:                 formatter.write_text(text)
+1377: 
+1378:     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+1379:         """Writes all the options into the formatter if they exist."""
+1380:         opts = []
+1381:         for param in self.get_params(ctx):
+1382:             rv = param.get_help_record(ctx)
+1383:             if rv is not None:
+1384:                 opts.append(rv)
+1385: 
+1386:         if opts:
+1387:             with formatter.section(_("Options")):
+1388:                 formatter.write_dl(opts)
+1389: 
+1390:     def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None:
+1391:         """Writes the epilog into the formatter if it exists."""
+1392:         if self.epilog:
+1393:             epilog = inspect.cleandoc(self.epilog)
+1394:             formatter.write_paragraph()
+1395: 
+1396:             with formatter.indentation():
+1397:                 formatter.write_text(epilog)
+1398: 
+1399:     def parse_args(self, ctx: Context, args: t.List[str]) -> t.List[str]:
+1400:         if not args and self.no_args_is_help and not ctx.resilient_parsing:
+1401:             echo(ctx.get_help(), color=ctx.color)
+1402:             ctx.exit()
+1403: 
+1404:         parser = self.make_parser(ctx)
+1405:         opts, args, param_order = parser.parse_args(args=args)
+1406: 
+1407:         for param in iter_params_for_processing(param_order, self.get_params(ctx)):
+1408:             value, args = param.handle_parse_result(ctx, opts, args)
+1409: 
+1410:         if args and not ctx.allow_extra_args and not ctx.resilient_parsing:
+1411:             ctx.fail(
+1412:                 ngettext(
+1413:                     "Got unexpected extra argument ({args})",
+1414:                     "Got unexpected extra arguments ({args})",
+1415:                     len(args),
+1416:                 ).format(args=" ".join(map(str, args)))
+1417:             )
+1418: 
+1419:         ctx.args = args
+1420:         ctx._opt_prefixes.update(parser._opt_prefixes)
+1421:         return args
+1422: 
+1423:     def invoke(self, ctx: Context) -> t.Any:
+1424:         """Given a context, this invokes the attached callback (if it exists)
+1425:         in the right way.
+1426:         """
+1427:         if self.deprecated:
+1428:             message = _(
+1429:                 "DeprecationWarning: The command {name!r} is deprecated."
+1430:             ).format(name=self.name)
+1431:             echo(style(message, fg="red"), err=True)
+1432: 
+1433:         if self.callback is not None:
+1434:             return ctx.invoke(self.callback, **ctx.params)
+1435: 
+1436:     def shell_complete(self, ctx: Context, incomplete: str) -> t.List["CompletionItem"]:
+1437:         """Return a list of completions for the incomplete value. Looks
+1438:         at the names of options and chained multi-commands.
+1439: 
+1440:         :param ctx: Invocation context for this command.
+1441:         :param incomplete: Value being completed. May be empty.
+1442: 
+1443:         .. versionadded:: 8.0
+1444:         """
+1445:         from click.shell_completion import CompletionItem
+1446: 
+1447:         results: t.List["CompletionItem"] = []
+1448: 
+1449:         if incomplete and not incomplete[0].isalnum():
+1450:             for param in self.get_params(ctx):
+1451:                 if (
+1452:                     not isinstance(param, Option)
+1453:                     or param.hidden
+1454:                     or (
+1455:                         not param.multiple
+1456:                         and ctx.get_parameter_source(param.name)  # type: ignore
+1457:                         is ParameterSource.COMMANDLINE
+1458:                     )
+1459:                 ):
+1460:                     continue
+1461: 
+1462:                 results.extend(
+1463:                     CompletionItem(name, help=param.help)
+1464:                     for name in [*param.opts, *param.secondary_opts]
+1465:                     if name.startswith(incomplete)
+1466:                 )
+1467: 
+1468:         results.extend(super().shell_complete(ctx, incomplete))
+1469:         return results
+1470: 
+1471: 
+1472: class MultiCommand(Command):
+1473:     """A multi command is the basic implementation of a command that
+1474:     dispatches to subcommands.  The most common version is the
+1475:     :class:`Group`.
+1476: 
+1477:     :param invoke_without_command: this controls how the multi command itself
+1478:                                    is invoked.  By default it's only invoked
+1479:                                    if a subcommand is provided.
+1480:     :param no_args_is_help: this controls what happens if no arguments are
+1481:                             provided.  This option is enabled by default if
+1482:                             `invoke_without_command` is disabled or disabled
+1483:                             if it's enabled.  If enabled this will add
+1484:                             ``--help`` as argument if no arguments are
+1485:                             passed.
+1486:     :param subcommand_metavar: the string that is used in the documentation
+1487:                                to indicate the subcommand place.
+1488:     :param chain: if this is set to `True` chaining of multiple subcommands
+1489:                   is enabled.  This restricts the form of commands in that
+1490:                   they cannot have optional arguments but it allows
+1491:                   multiple commands to be chained together.
+1492:     :param result_callback: The result callback to attach to this multi
+1493:         command. This can be set or changed later with the
+1494:         :meth:`result_callback` decorator.
+1495:     :param attrs: Other command arguments described in :class:`Command`.
+1496:     """
+1497: 
+1498:     allow_extra_args = True
+1499:     allow_interspersed_args = False
+1500: 
+1501:     def __init__(
+1502:         self,
+1503:         name: t.Optional[str] = None,
+1504:         invoke_without_command: bool = False,
+1505:         no_args_is_help: t.Optional[bool] = None,
+1506:         subcommand_metavar: t.Optional[str] = None,
+1507:         chain: bool = False,
+1508:         result_callback: t.Optional[t.Callable[..., t.Any]] = None,
+1509:         **attrs: t.Any,
+1510:     ) -> None:
+1511:         super().__init__(name, **attrs)
+1512: 
+1513:         if no_args_is_help is None:
+1514:             no_args_is_help = not invoke_without_command
+1515: 
+1516:         self.no_args_is_help = no_args_is_help
+1517:         self.invoke_without_command = invoke_without_command
+1518: 
+1519:         if subcommand_metavar is None:
+1520:             if chain:
+1521:                 subcommand_metavar = "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..."
+1522:             else:
+1523:                 subcommand_metavar = "COMMAND [ARGS]..."
+1524: 
+1525:         self.subcommand_metavar = subcommand_metavar
+1526:         self.chain = chain
+1527:         # The result callback that is stored. This can be set or
+1528:         # overridden with the :func:`result_callback` decorator.
+1529:         self._result_callback = result_callback
+1530: 
+1531:         if self.chain:
+1532:             for param in self.params:
+1533:                 if isinstance(param, Argument) and not param.required:
+1534:                     raise RuntimeError(
+1535:                         "Multi commands in chain mode cannot have"
+1536:                         " optional arguments."
+1537:                     )
+1538: 
+1539:     def to_info_dict(self, ctx: Context) -> t.Dict[str, t.Any]:
+1540:         info_dict = super().to_info_dict(ctx)
+1541:         commands = {}
+1542: 
+1543:         for name in self.list_commands(ctx):
+1544:             command = self.get_command(ctx, name)
+1545: 
+1546:             if command is None:
+1547:                 continue
+1548: 
+1549:             sub_ctx = ctx._make_sub_context(command)
+1550: 
+1551:             with sub_ctx.scope(cleanup=False):
+1552:                 commands[name] = command.to_info_dict(sub_ctx)
+1553: 
+1554:         info_dict.update(commands=commands, chain=self.chain)
+1555:         return info_dict
+1556: 
+1557:     def collect_usage_pieces(self, ctx: Context) -> t.List[str]:
+1558:         rv = super().collect_usage_pieces(ctx)
+1559:         rv.append(self.subcommand_metavar)
+1560:         return rv
+1561: 
+1562:     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+1563:         super().format_options(ctx, formatter)
+1564:         self.format_commands(ctx, formatter)
+1565: 
+1566:     def result_callback(self, replace: bool = False) -> t.Callable[[F], F]:
+1567:         """Adds a result callback to the command.  By default if a
+1568:         result callback is already registered this will chain them but
+1569:         this can be disabled with the `replace` parameter.  The result
+1570:         callback is invoked with the return value of the subcommand
+1571:         (or the list of return values from all subcommands if chaining
+1572:         is enabled) as well as the parameters as they would be passed
+1573:         to the main callback.
+1574: 
+1575:         Example::
+1576: 
+1577:             @click.group()
+1578:             @click.option('-i', '--input', default=23)
+1579:             def cli(input):
+1580:                 return 42
+1581: 
+1582:             @cli.result_callback()
+1583:             def process_result(result, input):
+1584:                 return result + input
+1585: 
+1586:         :param replace: if set to `True` an already existing result
+1587:                         callback will be removed.
+1588: 
+1589:         .. versionchanged:: 8.0
+1590:             Renamed from ``resultcallback``.
+1591: 
+1592:         .. versionadded:: 3.0
+1593:         """
+1594: 
+1595:         def decorator(f: F) -> F:
+1596:             old_callback = self._result_callback
+1597: 
+1598:             if old_callback is None or replace:
+1599:                 self._result_callback = f
+1600:                 return f
+1601: 
+1602:             def function(__value, *args, **kwargs):  # type: ignore
+1603:                 inner = old_callback(__value, *args, **kwargs)
+1604:                 return f(inner, *args, **kwargs)
+1605: 
+1606:             self._result_callback = rv = update_wrapper(t.cast(F, function), f)
+1607:             return rv
+1608: 
+1609:         return decorator
+1610: 
+1611:     def format_commands(self, ctx: Context, formatter: HelpFormatter) -> None:
+1612:         """Extra format methods for multi methods that adds all the commands
+1613:         after the options.
+1614:         """
+1615:         commands = []
+1616:         for subcommand in self.list_commands(ctx):
+1617:             cmd = self.get_command(ctx, subcommand)
+1618:             # What is this, the tool lied about a command.  Ignore it
+1619:             if cmd is None:
+1620:                 continue
+1621:             if cmd.hidden:
+1622:                 continue
+1623: 
+1624:             commands.append((subcommand, cmd))
+1625: 
+1626:         # allow for 3 times the default spacing
+1627:         if len(commands):
+1628:             limit = formatter.width - 6 - max(len(cmd[0]) for cmd in commands)
+1629: 
+1630:             rows = []
+1631:             for subcommand, cmd in commands:
+1632:                 help = cmd.get_short_help_str(limit)
+1633:                 rows.append((subcommand, help))
+1634: 
+1635:             if rows:
+1636:                 with formatter.section(_("Commands")):
+1637:                     formatter.write_dl(rows)
+1638: 
+1639:     def parse_args(self, ctx: Context, args: t.List[str]) -> t.List[str]:
+1640:         if not args and self.no_args_is_help and not ctx.resilient_parsing:
+1641:             echo(ctx.get_help(), color=ctx.color)
+1642:             ctx.exit()
+1643: 
+1644:         rest = super().parse_args(ctx, args)
+1645: 
+1646:         if self.chain:
+1647:             ctx.protected_args = rest
+1648:             ctx.args = []
+1649:         elif rest:
+1650:             ctx.protected_args, ctx.args = rest[:1], rest[1:]
+1651: 
+1652:         return ctx.args
+1653: 
+1654:     def invoke(self, ctx: Context) -> t.Any:
+```
+
+## Required Output Format
+Return ONLY one or more `SEARCH/REPLACE` blocks modifying the target file(s) under `src/click/`.
+Each `SEARCH` block MUST match exact existing verbatim lines (including exact indentation) from the target file above:
+
+### File: src/click/formatting.py
+<<<<<<< SEARCH
+exact existing lines from target file
+=======
+updated replacement lines
+>>>>>>> REPLACE
+
+Constraints:
+- Do NOT return line numbers inside SEARCH or REPLACE blocks.
+- Maintain existing backward compatibility and indentation.
+- Never omit required edge cases or type signatures from the specification.

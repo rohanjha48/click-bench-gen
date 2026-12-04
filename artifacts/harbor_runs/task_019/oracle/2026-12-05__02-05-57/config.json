@@ -1,0 +1,11 @@
+{
+    "job_name": "2026-12-05__02-05-57",
+    "jobs_dir": "/tmp/click_bench_worktrees/harbor_runs_task_019/gate2",
+    "n_attempts": 3,
+    "n_concurrent_trials": 3,
+    "tasks": [
+        {
+            "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/candidates/task_019"
+        }
+    ]
+}

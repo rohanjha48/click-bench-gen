@@ -5,39 +5,42 @@
 
 | Stage / Gate | Count | Percentage | Criterion |
 |---|---|---|---|
-| **1. Candidates Synthesized** | `15` | 100.0% | 5 archetypes x 3 difficulty tiers |
-| **2. Gate 1 Passed (F2P)** | `15` | 100.0% | Feature tests fail on unmodified baseline |
-| **3. Gate 2 Passed (Correctness)** | `15` | 100.0% | Feature tests pass with 0 baseline regressions |
-| **4. Gate 3 Passed (Mutation Kill)** | `15` | 100.0% | AST mutant killed by feature tests |
-| **5. Verified Suite** | `15` | **100.0%** | Passed all 3 gates |
+| **1. Candidates Synthesized** | `24` | 100.0% | 5 archetypes x 3 difficulty tiers |
+| **2. Gate 1 Passed (F2P)** | `24` | 100.0% | Feature tests fail on unmodified baseline |
+| **3. Gate 2 Passed (Correctness)** | `24` | 100.0% | Feature tests pass with 0 baseline regressions |
+| **4. Gate 3 Passed (Mutation Kill)** | `24` | 100.0% | AST mutant killed by feature tests |
+| **5. Verified Suite** | `24` | **100.0%** | Passed all 3 gates |
 
 ## 2. Mutation Testing
 
-- **Mean Mutation Kill Rate**: **94.5%** (154/163 mutants killed)
+- **Mean Mutation Kill Rate**: **96.0%** (529/551 mutants killed)
 - **Threshold**: Each task test suite must fail under syntax-valid AST mutations targeting modified lines.
 
 ### Mutation Kill Rate by Difficulty Tier
 | Difficulty Tier | Killed / Tested | Kill Rate (%) |
 |---|---|---|
-| **tier_1_easy** | `56/61` | **91.8%** |
-| **tier_2_medium** | `48/50` | **96.0%** |
-| **tier_3_hard** | `50/52` | **96.2%** |
+| **tier_3_hard** | `193/202` | **95.5%** |
+| **tier_1_easy** | `251/260` | **96.5%** |
+| **tier_2_medium** | `85/89` | **95.5%** |
 
 ### Mutation Kill Rate by Behavioral Archetype
 | Behavioral Archetype | Killed / Tested | Kill Rate (%) |
 |---|---|---|
-| **custom_param_type** | `70/76` | **92.1%** |
-| **context_passing** | `22/22` | **100.0%** |
-| **shell_completion** | `24/25` | **96.0%** |
-| **error_formatting** | `18/18` | **100.0%** |
-| **lifecycle_hooks** | `20/22` | **90.9%** |
+| **custom_param_type** | `113/117` | **96.6%** |
+| **context_passing** | `38/38` | **100.0%** |
+| **shell_completion** | `35/38` | **92.1%** |
+| **error_formatting** | `65/68` | **95.6%** |
+| **lifecycle_hooks** | `58/61` | **95.1%** |
+| **help_and_formatting** | `92/96` | **95.8%** |
+| **option_parsing_bugfix** | `74/79` | **93.7%** |
+| **testing_and_io** | `54/54` | **100.0%** |
 
 ## 3. Multi-LLM Benchmark Leaderboard
 
 | Model Family | Pass@1 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |
 |---|---|---|---|---|---|---|
-| **gemini:gemini-3.5-flash-lite** | **66.7%** | 97.6% | 2.4% | 95.1% | 8.55s | 10348 |
-| **gemini:gemini-3.5-flash** | **57.1%** | 100.0% | 0.0% | 100.0% | 23.9s | 11116 |
+| **gemini:gemini-3.5-flash-lite** | **62.5%** | 98.6% | 1.4% | 95.8% | 6.15s | 9194 |
+| **gemini:gemini-3.5-flash** | **57.1%** | 100.0% | 0.0% | 100.0% | 21.29s | 11116 |
 
 ## 4. Breakdown by Behavioral Archetype (Pass@1 %)
 
@@ -48,14 +51,17 @@
 | **shell_completion** | 0.0% | 66.7% |
 | **error_formatting** | None% | 66.7% |
 | **lifecycle_hooks** | None% | 66.7% |
+| **help_and_formatting** | None% | 33.3% |
+| **option_parsing_bugfix** | None% | 100.0% |
+| **testing_and_io** | None% | 33.3% |
 
 ## 5. Breakdown by Difficulty Tier (Pass@1 %)
 
 | Difficulty Tier | gemini:gemini-3.5-flash | gemini:gemini-3.5-flash-lite |
 |---|---|---|
-| **tier_1_easy** | 33.3% | 60.0% |
-| **tier_2_medium** | 100.0% | 100.0% |
-| **tier_3_hard** | 50.0% | 40.0% |
+| **tier_3_hard** | 0.0% | 0.0% |
+| **tier_1_easy** | 100.0% | 100.0% |
+| **tier_2_medium** | None% | 0.0% |
 
 ## 6. System Limitations
 

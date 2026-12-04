@@ -1,0 +1,36 @@
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -449,12 +449,33 @@
+ def _interpret_color(
+     color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0
+ ) -> str:
++    if isinstance(color, bool):
++        raise KeyError(color)
++
+     if isinstance(color, int):
++        if color < 0 or color > 255:
++            raise KeyError(color)
+         return f"{38 + offset};5;{color:d}"
+ 
+     if isinstance(color, (tuple, list)):
++        if len(color) != 3 or any(isinstance(c, bool) or not isinstance(c, int) or c < 0 or c > 255 for c in color):
++            raise KeyError(color)
+         r, g, b = color
+         return f"{38 + offset};2;{r:d};{g:d};{b:d}"
++
++    if isinstance(color, str) and color.startswith("#"):
++        hex_body = color[1:]
++        if len(hex_body) == 3:
++            hex_body = "".join(ch * 2 for ch in hex_body)
++        if len(hex_body) != 6:
++            raise KeyError(color)
++        try:
++            r = int(hex_body[0:2], 16)
++            g = int(hex_body[2:4], 16)
++            b = int(hex_body[4:6], 16)
++        except ValueError as exc:
++            raise KeyError(color) from exc
++        return f"{38 + offset};2;{r};{g};{b}"
+ 
+     return str(_ansi_colors[color] + offset)
+ 

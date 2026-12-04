@@ -1,0 +1,51 @@
+patching file tests/test_cli_runner_make_env_prefixes.py
+FFF..................................................................... [ 25%]
+........................................................................ [ 50%]
+.....................sssssssssssssssssssss.............................. [ 76%]
+....................................................................     [100%]
+=================================== FAILURES ===================================
+___________________ test_make_env_unset_prefixes_happy_path ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xffff9f7cbb10>
+
+    def test_make_env_unset_prefixes_happy_path(monkeypatch):
+        monkeypatch.setenv("SECRET_API_KEY", "abc")
+        monkeypatch.setenv("KEEP_VAR", "stay")
+        runner = CliRunner(env={"SECRET_LOCAL": "xyz", "APP_ENV": "dev"})
+    
+>       env_map = runner.make_env(unset_prefixes=("SECRET_",))
+E       TypeError: CliRunner.make_env() got an unexpected keyword argument 'unset_prefixes'
+
+tests/test_cli_runner_make_env_prefixes.py:11: TypeError
+______________ test_make_env_explicit_override_beats_unset_prefix ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xffff9e3b3550>
+
+    def test_make_env_explicit_override_beats_unset_prefix(monkeypatch):
+        monkeypatch.setenv("SECRET_TOKEN", "old")
+        runner = CliRunner(env={"SECRET_OTHER": "old2"})
+    
+>       env_map = runner.make_env(
+            overrides={"SECRET_TOKEN": "override-val"},
+            unset_prefixes=("SECRET_",),
+        )
+E       TypeError: CliRunner.make_env() got an unexpected keyword argument 'unset_prefixes'
+
+tests/test_cli_runner_make_env_prefixes.py:22: TypeError
+___________ test_make_env_blank_prefix_raises_and_isolation_restores ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xffff9e73e710>
+
+    def test_make_env_blank_prefix_raises_and_isolation_restores(monkeypatch):
+        monkeypatch.setenv("TEMP_STRIP_KEY", "orig")
+        runner = CliRunner()
+        with pytest.raises(ValueError):
+>           runner.make_env(unset_prefixes=("",))
+E           TypeError: CliRunner.make_env() got an unexpected keyword argument 'unset_prefixes'
+
+tests/test_cli_runner_make_env_prefixes.py:34: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_cli_runner_make_env_prefixes.py::test_make_env_unset_prefixes_happy_path
+FAILED tests/test_cli_runner_make_env_prefixes.py::test_make_env_explicit_override_beats_unset_prefix
+FAILED tests/test_cli_runner_make_env_prefixes.py::test_make_env_blank_prefix_raises_and_isolation_restores
+3 failed, 260 passed, 21 skipped in 0.18s

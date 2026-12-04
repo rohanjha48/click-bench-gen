@@ -1,0 +1,17 @@
+{
+  "task_id": "task_019",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "option_parsing_bugfix",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 1.8548823750024894,
+  "tokens_used": 7983,
+  "attempt_seed": 42,
+  "api_error": false,
+  "error_message": null,
+  "generated_patch": "<<<<<<< SEARCH\n        if opt not in self._long_opt:\n            from difflib import get_close_matches\n\n            possibilities = get_close_matches(opt, self._long_opt)\n            raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)\n=======\n        if opt not in self._long_opt:\n            from difflib import get_close_matches\n\n            possibilities = get_close_matches(\n                opt,\n                [\n                    name\n                    for name, option in self._long_opt.items()\n                    if not getattr(option.obj, \"hidden\", False)\n                ],\n            )\n            raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

@@ -1,0 +1,23 @@
+An implementation of the specification for `LazyFile.close()` in `src/click/utils.py`:
+
+```python
+### File: src/click/utils.py
+<<<<<<< SEARCH
+    def close(self) -> None:
+        """Closes the underlying file, no matter what."""
+        if self._f is not None:
+            self._f.close()
+
+    def close_intelligently(self) -> None:
+=======
+    def close(self) -> None:
+        """Closes the underlying file, no matter what."""
+        if self._f is not None:
+            self._f.close()
+
+            if self.name != "-":
+                self._f = None
+
+    def close_intelligently(self) -> None:
+>>>>>>> REPLACE
+```

@@ -161,30 +161,64 @@ class ASTVisitor(ast.NodeVisitor):
 
 
 class ClickASTAnalyzer:
-    """Static AST extractor and repository inspector for pallets/click."""
+    """Repo-agnostic static AST extractor (defaults to pallets/click when present)."""
 
-    def __init__(self, target_repo_path: Path):
+    def __init__(self, target_repo_path: Path, package_rel_dir: Optional[str] = None):
         self.target_repo_path = Path(target_repo_path)
-        self.src_path = self.target_repo_path / "src" / "click"
+        self.src_path = self._discover_source_root(package_rel_dir)
+        self.is_click_repo = (self.target_repo_path / "src" / "click").is_dir()
         self.modules: Dict[str, ASTModuleDef] = {}
         self._analyzed = False
 
+    def _discover_source_root(self, package_rel_dir: Optional[str]) -> Path:
+        if package_rel_dir:
+            return self.target_repo_path / package_rel_dir
+        click_dir = self.target_repo_path / "src" / "click"
+        if click_dir.is_dir():
+            return click_dir
+        src_dir = self.target_repo_path / "src"
+        if src_dir.is_dir():
+            pkg_dirs = [p for p in sorted(src_dir.iterdir()) if p.is_dir() and (p / "__init__.py").is_file()]
+            if pkg_dirs:
+                return pkg_dirs[0]
+            return src_dir
+        top_pkgs = [
+            p
+            for p in sorted(self.target_repo_path.iterdir())
+            if p.is_dir()
+            and not p.name.startswith(".")
+            and p.name not in ("tests", "test", "docs", "doc", "build", "dist", "scripts", "examples")
+            and (p / "__init__.py").is_file()
+        ]
+        if top_pkgs:
+            return top_pkgs[0]
+        return self.target_repo_path
+
+    def _iter_python_files(self) -> List[Path]:
+        if not self.src_path.exists():
+            raise FileNotFoundError(f"Source path not found at: {self.src_path}")
+        skip_parts = {"tests", "test", "docs", "build", "dist", "__pycache__", ".venv", ".git"}
+        files: List[Path] = []
+        for py_file in sorted(self.src_path.rglob("*.py")):
+            rel_parts = set(py_file.relative_to(self.target_repo_path).parts)
+            if rel_parts & skip_parts or py_file.name == "setup.py":
+                continue
+            files.append(py_file)
+        return files
+
     def analyze(self) -> Dict[str, ASTModuleDef]:
-        """Parse all Python files in src/click and build structural registry."""
+        """Parse all Python source files under discovered source root and build structural registry."""
         if self._analyzed:
             return self.modules
 
-        if not self.src_path.exists():
-            raise FileNotFoundError(f"Click source path not found at: {self.src_path}")
-
-        for py_file in sorted(self.src_path.glob("*.py")):
-            module_name = py_file.stem
-            rel_path = f"src/click/{py_file.name}"
+        for py_file in self._iter_python_files():
+            rel_path = py_file.relative_to(self.target_repo_path).as_posix()
+            module_name = py_file.stem if self.is_click_repo else rel_path.replace("/", ".").removesuffix(".py")
             source_text = py_file.read_text(encoding="utf-8")
 
             try:
                 tree = ast.parse(source_text, filename=str(py_file))
-            except SyntaxError as e:
+            except SyntaxError:
                 continue
 
             visitor = ASTVisitor(source_text, module_name, rel_path)
@@ -254,7 +288,18 @@ class ClickASTAnalyzer:
         return None
 
     def get_archetype_anchors(self, archetype: BehavioralArchetype) -> List[Dict[str, Any]]:
-        """Return candidate AST anchors mapped to a behavioral archetype."""
+        """Return candidate AST anchors mapped to a behavioral archetype (repo-agnostic fallback included)."""
+        if not self.is_click_repo:
+            if not self._analyzed:
+                self.analyze()
+            generic: List[Dict[str, Any]] = []
+            for mod_name, mod in sorted(self.modules.items()):
+                for cls_name in sorted(mod.classes):
+                    generic.append({"module": mod_name, "symbol": cls_name, "file": mod.relative_path})
+                for fn_name in sorted(mod.functions):
+                    generic.append({"module": mod_name, "symbol": fn_name, "file": mod.relative_path})
+            return generic[:12]
+
         mapping = {
             BehavioralArchetype.CUSTOM_PARAM_TYPE: [
                 {"module": "types", "symbol": "ParamType", "file": "src/click/types.py"},
@@ -280,6 +325,21 @@ class ClickASTAnalyzer:
                 {"module": "core", "symbol": "Option", "file": "src/click/core.py"},
                 {"module": "core", "symbol": "Argument", "file": "src/click/core.py"},
                 {"module": "core", "symbol": "Parameter", "file": "src/click/core.py"},
+            ],
+            BehavioralArchetype.HELP_AND_FORMATTING: [
+                {"module": "formatting", "symbol": "HelpFormatter", "file": "src/click/formatting.py"},
+                {"module": "formatting", "symbol": "join_options", "file": "src/click/formatting.py"},
+                {"module": "utils", "symbol": "make_default_short_help", "file": "src/click/utils.py"},
+            ],
+            BehavioralArchetype.OPTION_PARSING_BUGFIX: [
+                {"module": "parser", "symbol": "OptionParser", "file": "src/click/parser.py"},
+                {"module": "parser", "symbol": "split_opt", "file": "src/click/parser.py"},
+                {"module": "core", "symbol": "Option", "file": "src/click/core.py"},
+            ],
+            BehavioralArchetype.TESTING_AND_IO: [
+                {"module": "utils", "symbol": "LazyFile", "file": "src/click/utils.py"},
+                {"module": "testing", "symbol": "CliRunner", "file": "src/click/testing.py"},
+                {"module": "termui", "symbol": "_interpret_color", "file": "src/click/termui.py"},
             ],
         }
         return mapping.get(archetype, [])
@@ -335,6 +395,8 @@ class ClickASTAnalyzer:
             "methods_count": total_methods,
             "total_lines_of_code": total_lines,
             "total_ast_nodes": total_nodes,
+            "src_path": str(self.src_path),
+            "is_click_repo": self.is_click_repo,
             "modules": {
                 name: {
                     "classes": list(m.classes.keys()),
@@ -345,3 +407,6 @@ class ClickASTAnalyzer:
                 for name, m in self.modules.items()
             },
         }
+
+
+RepoASTAnalyzer = ClickASTAnalyzer

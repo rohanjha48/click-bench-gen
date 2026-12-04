@@ -24,8 +24,8 @@
     "passed": true,
     "mutant_tests_failed": true,
     "mutants_total": 40,
-    "mutants_killed": 39,
-    "kill_rate": 0.97
+    "mutants_killed": 38,
+    "kill_rate": 0.95
   },
   "gate_1": {
     "gate_name": "Gate 1: Harbor NOP Baseline",
@@ -79,10 +79,10 @@
       "harbor_reward": 0.0,
       "reward_drop": 1.0,
       "total_mutants": 40,
-      "killed_mutants": 39,
-      "survived_mutants": 1,
-      "kill_rate": 0.975,
-      "kill_rate_pct": 97.5
+      "killed_mutants": 38,
+      "survived_mutants": 2,
+      "kill_rate": 0.95,
+      "kill_rate_pct": 95.0
     }
   },
   "oracle_runs": [

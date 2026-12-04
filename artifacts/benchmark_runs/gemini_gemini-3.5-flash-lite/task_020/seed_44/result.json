@@ -1,0 +1,17 @@
+{
+  "task_id": "task_020",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "option_parsing_bugfix",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 2.0547177080006804,
+  "tokens_used": 8034,
+  "attempt_seed": 44,
+  "api_error": false,
+  "error_message": null,
+  "generated_patch": "An implementation adhering precisely to the specifications to reject malformed `--=val` / `-=val` empty option names in `OptionParser._process_opts` is provided below.\n\n### File: src/click/parser.py\n\n```python\n<<<<<<< SEARCH\n        if \"=\" in arg:\n            long_opt, explicit_value = arg.split(\"=\", 1)\n        else:\n            long_opt = arg\n        norm_long_opt = normalize_opt(long_opt, self.ctx)\n=======\n        if \"=\" in arg:\n            long_opt, explicit_value = arg.split(\"=\", 1)\n        else:\n            long_opt = arg\n\n        if split_opt(long_opt)[1] == \"\":\n            if self.ignore_unknown_options:\n                state.largs.append(arg)\n                return\n            raise BadOptionUsage(long_opt, f\"Invalid empty option name in {arg!r}.\")\n\n        norm_long_opt = normalize_opt(long_opt, self.ctx)\n>>>>>>> REPLACE\n```",
+  "prompt_path": null,
+  "output_path": null
+}

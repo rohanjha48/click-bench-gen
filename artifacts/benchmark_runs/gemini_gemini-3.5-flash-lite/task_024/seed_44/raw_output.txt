@@ -1,0 +1,46 @@
+<<<<<<< SEARCH
+def _interpret_color(
+    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0
+) -> str:
+    if isinstance(color, int):
+        return f"{38 + offset};5;{color:d}"
+
+    if isinstance(color, (tuple, list)):
+        r, g, b = color
+        return f"{38 + offset};2;{r:d};{g:d};{b:d}"
+
+    return str(_ansi_colors[color] + offset)
+=======
+def _interpret_color(
+    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0
+) -> str:
+    if isinstance(color, int):
+        if not (0 <= color <= 255):
+            raise KeyError(f"Color value {color} is not between 0 and 255.")
+        return f"{38 + offset};5;{color:d}"
+
+    if isinstance(color, (tuple, list)):
+        if len(color) != 3:
+            raise KeyError(f"RGB color tuple must have 3 elements, got {len(color)}.")
+        r, g, b = color
+        for c in (r, g, b):
+            if not isinstance(c, int) or not (0 <= c <= 255):
+                raise KeyError(f"RGB color value {c} is not an integer between 0 and 255.")
+        return f"{38 + offset};2;{r:d};{g:d};{b:d}"
+
+    if isinstance(color, str) and color.startswith("#"):
+        hex_color = color[1:]
+        if len(hex_color) == 3:
+            hex_color = "".join(c * 2 for c in hex_color)
+        if len(hex_color) != 6:
+            raise KeyError(f"Malformed hex color string {color!r}")
+        try:
+            r = int(hex_color[0:2], 16)
+            g = int(hex_color[2:4], 16)
+            b = int(hex_color[4:6], 16)
+        except ValueError:
+            raise KeyError(f"Malformed hex color string {color!r}") from None
+        return f"{38 + offset};2;{r};{g};{b}"
+
+    return str(_ansi_colors[color] + offset)
+>>>>>>> REPLACE

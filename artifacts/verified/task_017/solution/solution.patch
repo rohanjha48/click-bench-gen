@@ -1,0 +1,33 @@
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -280,16 +280,29 @@
+         return "".join(self.buffer)
+ 
+ 
+-def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:
++def join_options(
++    options: t.Sequence[str], dedupe: bool = False
++) -> t.Tuple[str, bool]:
+     """Given a list of option strings this joins them in the most appropriate
+     way and returns them in the form ``(formatted_string,
+     any_prefix_is_slash)`` where the second item in the tuple is a flag that
+     indicates if any of the option prefixes was a slash.
+     """
++    if not options:
++        return "", False
++
+     rv = []
++    seen: t.Set[str] = set()
+     any_prefix_is_slash = False
+ 
+     for opt in options:
++        if dedupe:
++            opt = opt.strip()
++            if not opt:
++                raise ValueError("Option string cannot be blank.")
++            if opt in seen:
++                continue
++            seen.add(opt)
+         prefix = split_opt(opt)[0]
+ 
+         if prefix == "/":

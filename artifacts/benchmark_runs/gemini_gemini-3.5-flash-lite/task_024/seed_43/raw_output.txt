@@ -1,0 +1,48 @@
+<<<<<<< SEARCH
+def _interpret_color(
+    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0
+) -> str:
+    if isinstance(color, int):
+        return f"{38 + offset};5;{color:d}"
+
+    if isinstance(color, (tuple, list)):
+        r, g, b = color
+        return f"{38 + offset};2;{r:d};{g:d};{b:d}"
+
+    return str(_ansi_colors[color] + offset)
+=======
+def _interpret_color(
+    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0
+) -> str:
+    if isinstance(color, int):
+        if not (0 <= color <= 255):
+            raise KeyError(color)
+        return f"{38 + offset};5;{color:d}"
+
+    if isinstance(color, (tuple, list)):
+        if len(color) != 3:
+            raise KeyError(color)
+        r, g, b = color
+        if not all(isinstance(c, int) and 0 <= c <= 255 for c in (r, g, b)):
+            raise KeyError(color)
+        return f"{38 + offset};2;{r:d};{g:d};{b:d}"
+
+    if isinstance(color, str) and color.startswith("#"):
+        hex_str = color[1:]
+        if len(hex_str) == 3:
+            hex_str = "".join(c * 2 for c in hex_str)
+        if len(hex_str) != 6:
+            raise KeyError(color)
+        try:
+            r = int(hex_str[0:2], 16)
+            g = int(hex_str[2:4], 16)
+            b = int(hex_str[4:6], 16)
+        except ValueError:
+            raise KeyError(color) from None
+        return f"{38 + offset};2;{r:d};{g:d};{b:d}"
+
+    try:
+        return str(_ansi_colors[color] + offset)
+    except (KeyError, TypeError):
+        raise KeyError(color) from None
+>>>>>>> REPLACE

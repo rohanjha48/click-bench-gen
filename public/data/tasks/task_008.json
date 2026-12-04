@@ -2,7 +2,7 @@
   "task_id": "task_008",
   "title": "BashComplete.format_completion: Safe Escaping for Spaces & Colons",
   "archetype": "shell_completion",
-  "difficulty": "tier_2_medium",
+  "difficulty": "tier_1_easy",
   "target_files": [
     "src/click/shell_completion.py"
   ],
@@ -17,7 +17,7 @@
   "validation_record": {
     "task_id": "task_008",
     "archetype": "shell_completion",
-    "difficulty": "tier_2_medium",
+    "difficulty": "tier_1_easy",
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,

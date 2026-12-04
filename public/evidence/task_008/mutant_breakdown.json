@@ -11,6 +11,7 @@
   "mutants": [
     {
       "id": "mutant_01",
+      "file": "src/click/shell_completion.py",
       "strategy": "assign",
       "lineno": 347,
       "desc": "Mutated assignment at line 347: value set to None",
@@ -18,6 +19,7 @@
     },
     {
       "id": "mutant_02",
+      "file": "src/click/shell_completion.py",
       "strategy": "condition",
       "lineno": 348,
       "desc": "Inverted conditional at line 348: not getattr(item, 'raw', None)",
@@ -25,6 +27,7 @@
     },
     {
       "id": "mutant_03",
+      "file": "src/click/shell_completion.py",
       "strategy": "assign",
       "lineno": 349,
       "desc": "Mutated assignment at line 349: value set to None",
@@ -32,6 +35,7 @@
     },
     {
       "id": "mutant_04",
+      "file": "src/click/shell_completion.py",
       "strategy": "return_val",
       "lineno": 350,
       "desc": "Mutated return statement at line 350: 'return f'{item.type},{val}'' -> 'return None'",

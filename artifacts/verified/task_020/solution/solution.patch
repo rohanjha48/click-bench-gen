@@ -1,0 +1,17 @@
+--- a/src/click/parser.py
++++ b/src/click/parser.py
+@@ -503,6 +503,14 @@
+         # to long match the option first.
+         if "=" in arg:
+             long_opt, explicit_value = arg.split("=", 1)
++            if split_opt(long_opt)[1] == "":
++                if self.ignore_unknown_options:
++                    state.largs.append(arg)
++                    return
++                raise BadOptionUsage(
++                    long_opt,
++                    _("Invalid empty option name in {arg!r}.").format(arg=arg),
++                )
+         else:
+             long_opt = arg
+         norm_long_opt = normalize_opt(long_opt, self.ctx)

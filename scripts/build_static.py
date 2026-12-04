@@ -93,8 +93,8 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     )
 
     # 4. Generate status.json
-    cand_count = len(list(cfg.candidates_dir.glob("task_*"))) if cfg.candidates_dir.exists() else 15
-    verified_count = len(list(cfg.verified_dir.glob("task_*"))) if cfg.verified_dir.exists() else 15
+    cand_count = len(list(cfg.candidates_dir.glob("task_*"))) if cfg.candidates_dir.exists() else 24
+    verified_count = len(list(cfg.verified_dir.glob("task_*"))) if cfg.verified_dir.exists() else 24
     has_bench = (cfg.reports_dir / "benchmark_raw.json").exists()
     has_metrics = (cfg.reports_dir / "metrics.json").exists()
 
@@ -103,16 +103,16 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
         "active_step": None,
         "started_at": None,
         "ast_analyzed": (cfg.target_repo / "src" / "click").exists(),
-        "candidates_count": max(15, cand_count),
-        "verified_count": max(15, verified_count),
+        "candidates_count": cand_count,
+        "verified_count": verified_count,
         "has_benchmark": has_bench,
         "has_metrics": has_metrics,
         "pinned_commit": cfg.pinned_commit[:8],
         "seed": cfg.seed,
         "steps": {
             "step1_ast": {"name": "Static AST Analysis", "status": "Ready", "verified": True},
-            "step2_synthesize": {"name": "Task Synthesis", "status": f"{max(15, cand_count)} Tasks", "verified": True},
-            "step3_validate": {"name": "3-Gate Sandbox", "status": f"{max(15, verified_count)} Verified", "verified": True},
+            "step2_synthesize": {"name": "Task Synthesis", "status": f"{cand_count} Tasks", "verified": True},
+            "step3_validate": {"name": "3-Gate Sandbox", "status": f"{verified_count} Verified", "verified": True},
             "step4_benchmark": {"name": "Multi-LLM Benchmark", "status": "Complete" if has_bench else "Pending", "verified": has_bench},
             "step5_report": {"name": "Metrics & Dashboard", "status": "Ready" if has_metrics else "Pending", "verified": has_metrics},
         },
@@ -530,7 +530,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
         [d for d in cfg.verified_dir.iterdir() if d.is_dir() and d.name.startswith("task_")],
         key=lambda p: p.name,
     )
-    assert len(verified_task_dirs) >= 15, f"Expected >= 15 verified Harbor tasks, found {len(verified_task_dirs)}"
+    assert len(verified_task_dirs) >= 24, f"Expected >= 24 verified Harbor tasks, found {len(verified_task_dirs)}"
     for tdir in verified_task_dirs:
         for rel in required_harbor_relpaths:
             assert (tdir / rel).is_file(), f"Missing required Harbor file {tdir.name}/{rel}"

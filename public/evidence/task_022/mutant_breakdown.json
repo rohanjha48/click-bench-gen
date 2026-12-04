@@ -1,0 +1,53 @@
+{
+  "task_id": "task_022",
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 5,
+  "killed_mutants": 5,
+  "survived_mutants": 0,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 0,
+  "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "file": "src/click/utils.py",
+      "strategy": "condition",
+      "lineno": 168,
+      "desc": "Inverted conditional at line 168: self._f is not None",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "file": "src/click/utils.py",
+      "strategy": "comparison",
+      "lineno": 168,
+      "desc": "Mutated comparison at line 168: 'self._f is not None' -> 'self._f is None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "file": "src/click/utils.py",
+      "strategy": "condition",
+      "lineno": 169,
+      "desc": "Skipped call statement at line 169: 'self._f.close(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "file": "src/click/utils.py",
+      "strategy": "condition",
+      "lineno": 170,
+      "desc": "Inverted conditional at line 170: self.name != '-'",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "file": "src/click/utils.py",
+      "strategy": "comparison",
+      "lineno": 170,
+      "desc": "Mutated comparison at line 170: 'self.name != '-'' -> 'self.name == '-''",
+      "killed": true
+    }
+  ]
+}

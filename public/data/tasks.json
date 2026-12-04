@@ -3,7 +3,7 @@
     "task_id": "task_001",
     "title": "DurationParamType: Human-Readable Duration Parsing",
     "archetype": "custom_param_type",
-    "difficulty": "tier_1_easy",
+    "difficulty": "tier_3_hard",
     "target_files": [
       "src/click/types.py"
     ],
@@ -25,7 +25,7 @@
     "task_id": "task_002",
     "title": "KeyValueParamType: Structured Key-Value Pair Parsing",
     "archetype": "custom_param_type",
-    "difficulty": "tier_2_medium",
+    "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/types.py"
     ],
@@ -91,7 +91,7 @@
     "task_id": "task_005",
     "title": "Context.lookup_default: Hierarchical default_map Precedence",
     "archetype": "context_passing",
-    "difficulty": "tier_2_medium",
+    "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/core.py"
     ],
@@ -113,7 +113,7 @@
     "task_id": "task_006",
     "title": "Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook",
     "archetype": "context_passing",
-    "difficulty": "tier_3_hard",
+    "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/core.py"
     ],
@@ -135,7 +135,7 @@
     "task_id": "task_007",
     "title": "ShellComplete.get_completions: Hidden Option Suppression",
     "archetype": "shell_completion",
-    "difficulty": "tier_1_easy",
+    "difficulty": "tier_3_hard",
     "target_files": [
       "src/click/shell_completion.py"
     ],
@@ -157,7 +157,7 @@
     "task_id": "task_008",
     "title": "BashComplete.format_completion: Safe Escaping for Spaces & Colons",
     "archetype": "shell_completion",
-    "difficulty": "tier_2_medium",
+    "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/shell_completion.py"
     ],
@@ -179,7 +179,7 @@
     "task_id": "task_009",
     "title": "ShellComplete._resolve_incomplete: Respect -- End-of-Options Marker",
     "archetype": "shell_completion",
-    "difficulty": "tier_3_hard",
+    "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/shell_completion.py"
     ],
@@ -223,7 +223,7 @@
     "task_id": "task_011",
     "title": "NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting",
     "archetype": "error_formatting",
-    "difficulty": "tier_2_medium",
+    "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/exceptions.py"
     ],
@@ -260,8 +260,8 @@
     "harbor_nop_reward": 0.0,
     "harbor_oracle_reward": 1.0,
     "total_mutants": 40,
-    "killed_mutants": 39,
-    "kill_rate_pct": 97.5
+    "killed_mutants": 38,
+    "kill_rate_pct": 95.0
   },
   {
     "task_id": "task_013",
@@ -289,7 +289,7 @@
     "task_id": "task_014",
     "title": "Context.call_on_close: Callable Validation & Argument Forwarding",
     "archetype": "lifecycle_hooks",
-    "difficulty": "tier_2_medium",
+    "difficulty": "tier_1_easy",
     "target_files": [
       "src/click/core.py"
     ],
@@ -311,7 +311,7 @@
     "task_id": "task_015",
     "title": "Group.invoke: result_callback Chain Aggregation & Empty List Guard",
     "archetype": "lifecycle_hooks",
-    "difficulty": "tier_3_hard",
+    "difficulty": "tier_2_medium",
     "target_files": [
       "src/click/core.py"
     ],
@@ -326,7 +326,207 @@
     "harbor_nop_reward": 0.0,
     "harbor_oracle_reward": 1.0,
     "total_mutants": 40,
-    "killed_mutants": 39,
-    "kill_rate_pct": 97.5
+    "killed_mutants": 38,
+    "kill_rate_pct": 95.0
+  },
+  {
+    "task_id": "task_016",
+    "title": "HelpFormatter.write_dl & Command.format_options: Multi-File Option Sorting & Empty Guard",
+    "archetype": "help_and_formatting",
+    "difficulty": "tier_3_hard",
+    "target_files": [
+      "src/click/formatting.py",
+      "src/click/core.py"
+    ],
+    "target_symbols": [
+      "HelpFormatter",
+      "Command"
+    ],
+    "failure_mode": "Multi-file Command.format_options & HelpFormatter.write_dl option sorting + empty-row guard",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 30,
+    "killed_mutants": 29,
+    "kill_rate_pct": 96.7
+  },
+  {
+    "task_id": "task_017",
+    "title": "join_options: Deduplication, Whitespace Normalization & Empty Validation",
+    "archetype": "help_and_formatting",
+    "difficulty": "tier_1_easy",
+    "target_files": [
+      "src/click/formatting.py"
+    ],
+    "target_symbols": [
+      "join_options"
+    ],
+    "failure_mode": "Optional deduplication, whitespace normalization & empty option rejection",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 26,
+    "killed_mutants": 25,
+    "kill_rate_pct": 96.2
+  },
+  {
+    "task_id": "task_018",
+    "title": "make_default_short_help: Single-Word Truncation & max_length Bound Bugfix",
+    "archetype": "help_and_formatting",
+    "difficulty": "tier_2_medium",
+    "target_files": [
+      "src/click/utils.py"
+    ],
+    "target_symbols": [
+      "make_default_short_help"
+    ],
+    "failure_mode": "Bugfix for oversized single-word truncation & max_length upper-bound overflow",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 40,
+    "killed_mutants": 38,
+    "kill_rate_pct": 95.0
+  },
+  {
+    "task_id": "task_019",
+    "title": "OptionParser._match_long_opt: Suppress Hidden Options in Error Suggestions",
+    "archetype": "option_parsing_bugfix",
+    "difficulty": "tier_1_easy",
+    "target_files": [
+      "src/click/parser.py"
+    ],
+    "target_symbols": [
+      "OptionParser"
+    ],
+    "failure_mode": "Bugfix suppressing hidden=True options from Did-You-Mean suggestions",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 18,
+    "killed_mutants": 16,
+    "kill_rate_pct": 88.9
+  },
+  {
+    "task_id": "task_020",
+    "title": "OptionParser._process_opts: Reject Empty Option Names Before '='",
+    "archetype": "option_parsing_bugfix",
+    "difficulty": "tier_1_easy",
+    "target_files": [
+      "src/click/parser.py"
+    ],
+    "target_symbols": [
+      "OptionParser"
+    ],
+    "failure_mode": "Bugfix rejecting empty option names before '=' (-=val / --=val) with BadOptionUsage",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 21,
+    "killed_mutants": 20,
+    "kill_rate_pct": 95.2
+  },
+  {
+    "task_id": "task_021",
+    "title": "OptionParser._match_short_opt: Fix '-o=value' Extraction & '-flag=value' Error",
+    "archetype": "option_parsing_bugfix",
+    "difficulty": "tier_1_easy",
+    "target_files": [
+      "src/click/parser.py"
+    ],
+    "target_symbols": [
+      "OptionParser"
+    ],
+    "failure_mode": "Bugfix handling '=' in short options (-o=val value extraction & -v=val flag rejection)",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 40,
+    "killed_mutants": 38,
+    "kill_rate_pct": 95.0
+  },
+  {
+    "task_id": "task_022",
+    "title": "LazyFile.close: Clear Closed Handle so LazyFile Supports Reopening",
+    "archetype": "testing_and_io",
+    "difficulty": "tier_1_easy",
+    "target_files": [
+      "src/click/utils.py"
+    ],
+    "target_symbols": [
+      "LazyFile"
+    ],
+    "failure_mode": "Bugfix clearing closed underlying handle so LazyFile supports reopening",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 5,
+    "killed_mutants": 5,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_023",
+    "title": "CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes",
+    "archetype": "testing_and_io",
+    "difficulty": "tier_2_medium",
+    "target_files": [
+      "src/click/testing.py"
+    ],
+    "target_symbols": [
+      "CliRunner"
+    ],
+    "failure_mode": "Prefix-based env stripping via unset_prefixes while keeping explicit overrides",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 9,
+    "killed_mutants": 9,
+    "kill_rate_pct": 100.0
+  },
+  {
+    "task_id": "task_024",
+    "title": "termui._interpret_color: Hex #RGB/#RRGGBB ANSI Support & Channel Range Validation",
+    "archetype": "testing_and_io",
+    "difficulty": "tier_3_hard",
+    "target_files": [
+      "src/click/termui.py"
+    ],
+    "target_symbols": [
+      "_interpret_color"
+    ],
+    "failure_mode": "Hex #RGB/#RRGGBB ANSI 24-bit color support & 0-255 range validation",
+    "verified": true,
+    "gate_1": true,
+    "gate_2": true,
+    "gate_3": true,
+    "harbor_nop_reward": 0.0,
+    "harbor_oracle_reward": 1.0,
+    "total_mutants": 40,
+    "killed_mutants": 40,
+    "kill_rate_pct": 100.0
   }
 ]

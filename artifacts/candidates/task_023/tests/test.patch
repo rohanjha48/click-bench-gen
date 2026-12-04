@@ -1,0 +1,47 @@
+--- a/tests/test_cli_runner_make_env_prefixes.py
++++ b/tests/test_cli_runner_make_env_prefixes.py
+@@ -0,0 +1,44 @@
++import pytest
++import click
++from click.testing import CliRunner
++
++
++def test_make_env_unset_prefixes_happy_path(monkeypatch):
++    monkeypatch.setenv("SECRET_API_KEY", "abc")
++    monkeypatch.setenv("KEEP_VAR", "stay")
++    runner = CliRunner(env={"SECRET_LOCAL": "xyz", "APP_ENV": "dev"})
++
++    env_map = runner.make_env(unset_prefixes=("SECRET_",))
++    assert env_map["SECRET_API_KEY"] is None
++    assert env_map["SECRET_LOCAL"] is None
++    assert env_map["APP_ENV"] == "dev"
++    assert "KEEP_VAR" not in env_map
++
++
++def test_make_env_explicit_override_beats_unset_prefix(monkeypatch):
++    monkeypatch.setenv("SECRET_TOKEN", "old")
++    runner = CliRunner(env={"SECRET_OTHER": "old2"})
++
++    env_map = runner.make_env(
++        overrides={"SECRET_TOKEN": "override-val"},
++        unset_prefixes=("SECRET_",),
++    )
++    assert env_map["SECRET_TOKEN"] == "override-val"
++    assert env_map["SECRET_OTHER"] is None
++
++
++def test_make_env_blank_prefix_raises_and_isolation_restores(monkeypatch):
++    monkeypatch.setenv("TEMP_STRIP_KEY", "orig")
++    runner = CliRunner()
++    with pytest.raises(ValueError):
++        runner.make_env(unset_prefixes=("",))
++
++    @click.command()
++    @click.option("--val", envvar="TEMP_STRIP_KEY", default="unset")
++    def cli(val):
++        click.echo(val)
++
++    clean_env = runner.make_env(unset_prefixes=("TEMP_STRIP_",))
++    res = runner.invoke(cli, [], env=clean_env)
++    assert res.exit_code == 0 and res.output.strip() == "unset"
++    assert runner.invoke(cli, []).output.strip() == "orig"

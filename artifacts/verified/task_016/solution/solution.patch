@@ -1,0 +1,37 @@
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -212,6 +212,7 @@
+         rows: t.Sequence[t.Tuple[str, str]],
+         col_max: int = 30,
+         col_spacing: int = 2,
++        sort_keys: bool = False,
+     ) -> None:
+         """Writes a definition list into the buffer.  This is how options
+         and commands are usually formatted.
+@@ -222,6 +223,10 @@
+                             second column.
+         """
+         rows = list(rows)
++        if not rows:
++            return
++        if sort_keys:
++            rows = sorted(rows, key=lambda row: (row[0].lstrip("-/ ").lower(), row[0]))
+         widths = measure_table(rows)
+         if len(widths) != 2:
+             raise TypeError("Expected two columns for definition list")
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1384,8 +1384,12 @@
+                 opts.append(rv)
+ 
+         if opts:
++            sort_help = bool(ctx.meta.get("click.sort_help_options"))
+             with formatter.section(_("Options")):
+-                formatter.write_dl(opts)
++                if sort_help:
++                    formatter.write_dl(opts, sort_keys=True)
++                else:
++                    formatter.write_dl(opts)
+ 
+     def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None:
+         """Writes the epilog into the formatter if it exists."""

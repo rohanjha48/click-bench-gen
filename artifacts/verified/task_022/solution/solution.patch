@@ -1,0 +1,11 @@
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -167,6 +167,8 @@
+         """Closes the underlying file, no matter what."""
+         if self._f is not None:
+             self._f.close()
++            if self.name != "-":
++                self._f = None
+ 
+     def close_intelligently(self) -> None:
+         """This function only closes the file if it was opened by the lazy

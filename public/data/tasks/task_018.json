@@ -1,0 +1,148 @@
+{
+  "task_id": "task_018",
+  "title": "make_default_short_help: Single-Word Truncation & max_length Bound Bugfix",
+  "archetype": "help_and_formatting",
+  "difficulty": "tier_2_medium",
+  "target_files": [
+    "src/click/utils.py"
+  ],
+  "target_symbols": [
+    "make_default_short_help"
+  ],
+  "test_file_path": "tests/test_short_help_truncation_bugfix.py",
+  "specification": "# Task: Fix Oversized Single-Word Truncation Bug in `make_default_short_help`\n\nFix an upper-bound truncation bug in `make_default_short_help(help, max_length=45)` (`src/click/utils.py`).\n\n## Bug Behavior & Contract\n- Previously, if `words[0]` itself exceeded `max_length` (e.g. `make_default_short_help(\"Supercalifragilistic\", max_length=10)`) or if `max_length < 4`, Click returned `\"...\"` (dropping the word or exceeding `max_length`).\n- Fix `make_default_short_help` so:\n  - If `max_length <= 0`, return `\"\"`.\n  - When truncation occurs at the very first word (`i == 0`), return `words[0][: max_length - 3] + \"...\"` when `max_length >= 4`, or `words[0][:max_length]` when `max_length < 4` so `len(result) <= max_length` ALWAYS holds.\n  - Preserve all multi-word truncation, sentence-period termination, and `\"\\b\"` no-rewrap handling.\n",
+  "solution_patch": "--- a/src/click/utils.py\n+++ b/src/click/utils.py\n@@ -64,7 +64,7 @@\n     # Collapse newlines, tabs, and spaces.\n     words = help.split()\n \n-    if not words:\n+    if not words or max_length <= 0:\n         return \"\"\n \n     # The first paragraph started with a \"no rewrap\" marker, ignore it.\n@@ -99,6 +99,11 @@\n             break\n \n         i -= 1\n+\n+    if i == 0:\n+        if max_length >= 4:\n+            return words[0][: max_length - 3] + \"...\"\n+        return words[0][:max_length]\n \n     return \" \".join(words[:i]) + \"...\"\n \n",
+  "test_patch": "--- a/tests/test_short_help_truncation_bugfix.py\n+++ b/tests/test_short_help_truncation_bugfix.py\n@@ -0,0 +1,30 @@\n+from click.utils import make_default_short_help\n+\n+\n+def test_short_help_single_long_word_bugfix_happy_path():\n+    out = make_default_short_help(\"Supercalifragilisticexpialidocious\", max_length=10)\n+    assert out == \"Superca...\"\n+    assert len(out) <= 10\n+\n+\n+def test_short_help_small_and_zero_max_length_edge_cases():\n+    assert make_default_short_help(\"abcdef\", max_length=3) == \"abc\"\n+    assert make_default_short_help(\"abcdef\", max_length=2) == \"ab\"\n+    assert make_default_short_help(\"abcdef\", max_length=1) == \"a\"\n+    assert make_default_short_help(\"abcdef\", max_length=0) == \"\"\n+    assert make_default_short_help(\"abcdef\", max_length=-5) == \"\"\n+    assert make_default_short_help(\"\\b\\nSupercalifragilistic\", max_length=10) == \"Superca...\"\n+    assert make_default_short_help(\"First paragraph line.\\n\\nSecond ignored.\", max_length=40) == \"First paragraph line.\"\n+\n+\n+def test_short_help_preserves_multi_word_and_sentence_regression():\n+    assert make_default_short_help(\"word \" * 8 + \"tailwords\") == (\"word \" * 8).rstrip() + \"...\"\n+    assert len(make_default_short_help(\"word \" * 8 + \"tailwords\")) <= 45\n+    exact_45 = \"x\" * 45\n+    assert make_default_short_help(exact_45) == exact_45\n+    exact_46 = \"x\" * 44 + \" a\"\n+    assert make_default_short_help(exact_46) == (\"x\" * 42) + \"...\"\n+    assert make_default_short_help(\"123 567 90\", 10) == \"123 567 90\"\n+    assert make_default_short_help(\"123 567 9. aaaa\", 10) == \"123 567 9.\"\n+    assert make_default_short_help(\"123 567 90123.\", 10) == \"123 567...\"\n+    assert make_default_short_help(\"123 5678 xxxxxx\", 10) == \"123...\"\n",
+  "mutant_patch": "--- a/src/click/utils.py\n+++ b/src/click/utils.py\n@@ -58,7 +58,7 @@\n     # Consider only the first paragraph.\n     paragraph_end = help.find(\"\\n\\n\")\n \n-    if paragraph_end != -1:\n+    if paragraph_end == -1:\n         help = help[:paragraph_end]\n \n     # Collapse newlines, tabs, and spaces.\n",
+  "validation_record": {
+    "task_id": "task_018",
+    "archetype": "help_and_formatting",
+    "difficulty": "tier_2_medium",
+    "passed_all_gates": true,
+    "gate1_nop_reward": 0.0,
+    "gate2_oracle_reward": 1.0,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
+    "gate_0_security": {
+      "passed": true,
+      "violations": []
+    },
+    "gate_1_fail_to_pass": {
+      "passed": true,
+      "baseline_tests_failed": true
+    },
+    "gate_2_solvability_regression": {
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
+    },
+    "gate_3_mutation_kill": {
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 40,
+      "mutants_killed": 35,
+      "kill_rate": 0.88
+    },
+    "gate_1": {
+      "gate_name": "Gate 1: Harbor NOP Baseline",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 13s\nResults written to \n/tmp/click",
+      "details": {
+        "harbor_reward": 0.0,
+        "agent": "nop"
+      }
+    },
+    "gate_2": {
+      "gate_name": "Gate 2: Harbor Oracle Solution",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:18 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
+      "details": {
+        "harbor_reward": 1.0,
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6899.0
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6899.0
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 6899.0
+          }
+        ],
+        "oracle_all_passed": true
+      }
+    },
+    "gate_3": {
+      "gate_name": "Gate 3: AST Mutation Kill",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Mutated comparison at line 61: 'paragraph_end != -1' -> 'paragraph_end == -1'\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:15 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "details": {
+        "mutant_desc": "Mutated comparison at line 61: 'paragraph_end != -1' -> 'paragraph_end == -1'",
+        "harbor_reward": 0.0,
+        "reward_drop": 1.0,
+        "total_mutants": 40,
+        "killed_mutants": 35,
+        "survived_mutants": 5,
+        "kill_rate": 0.875,
+        "kill_rate_pct": 87.5
+      }
+    },
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6899.0
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6899.0
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 6899.0
+      }
+    ],
+    "mutant_diff": "--- a/src/click/utils.py\n+++ b/src/click/utils.py\n@@ -58,7 +58,7 @@\n     # Consider only the first paragraph.\n     paragraph_end = help.find(\"\\n\\n\")\n \n-    if paragraph_end != -1:\n+    if paragraph_end == -1:\n         help = help[:paragraph_end]\n \n     # Collapse newlines, tabs, and spaces.\n",
+    "failure_reason": null
+  },
+  "prompt_context": "# Task Specification: make_default_short_help: Single-Word Truncation & max_length Bound Bugfix\n\n# Task: Fix Oversized Single-Word Truncation Bug in `make_default_short_help`\n\nFix an upper-bound truncation bug in `make_default_short_help(help, max_length=45)` (`src/click/utils.py`).\n\n## Bug Behavior & Contract\n- Previously, if `words[0]` itself exceeded `max_length` (e.g. `make_default_short_help(\"Supercalifragilistic\", max_length=10)`) or if `max_length < 4`, Click returned `\"...\"` (dropping the word or exceeding `max_length`).\n- Fix `make_default_short_help` so:\n  - If `max_length <= 0`, return `\"\"`.\n  - When truncation occurs at the very first word (`i == 0`), return `words[0][: max_length - 3] + \"...\"` when `max_length >= 4`, or `words[0][:max_length]` when `max_length < 4` so `len(result) <= max_length` ALWAYS holds.\n  - Preserve all multi-word truncation, sentence-period termination, and `\"\\b\"` no-rewrap handling.\n",
+  "model_evaluations": {
+    "gemini:gemini-3.5-flash": {
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 17.29172145800112,
+      "tokens_used": 0,
+      "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h13m15.558743099s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40395s'}]}}",
+      "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h13m15.558743099s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40395s'}]}}"
+    },
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": true,
+      "execution_time_seconds": 2.6000208749974263,
+      "tokens_used": 9652,
+      "error_message": "Feature tests failed (exit code 1).",
+      "generated_patch": "<<<<<<< SEARCH\ndef make_default_short_help(help: str, max_length: int = 45) -> str:\n    \"\"\"Returns a condensed version of help string.\"\"\"\n    # Consider only the first paragraph.\n    paragraph_end = help.find(\"\\n\\n\")\n\n    if paragraph_end != -1:\n        help = help[:paragraph_end]\n\n    # Collapse newlines, tabs, and spaces.\n    words = help.split()\n\n    if not words:\n        return \"\"\n\n    # The first paragraph started with a \"no rewrap\" marker, ignore it.\n    if words[0] == \"\\b\":\n        words = words[1:]\n\n    total_length = 0\n    last_index = len(words) - 1\n\n    for i, word in enumerate(words):\n        total_length += len(word) + (i > 0)\n\n        if total_length > max_length:  # too long, truncate\n            break\n\n        if word[-1] == \".\":  # sentence end, truncate without \"...\"\n            return \" \".join(words[: i + 1])\n\n        if total_length == max_length and i != last_index:\n            break  # not at sentence end, truncate with \"...\"\n    else:\n        return \" \".join(words)  # no truncation needed\n\n    # Account for the length of the suffix.\n    total_length += len(\"...\")\n\n    # remove words until the length is short enough\n    while i > 0:\n        total_length -= len(words[i]) + (i > 0)\n\n        if total_length <= max_length:\n            break\n\n        i -= 1\n\n    return \" \".join(words[:i]) + \"...\"\n=======\ndef make_default_short_help(help: str, max_length: int = 45) -> str:\n    \"\"\"Returns a condensed version of help string.\"\"\"\n    if max_length <= 0:\n        return \"\"\n\n    # Consider only the first paragraph.\n    paragraph_end = help.find(\"\\n\\n\")\n\n    if paragraph_end != -1:\n        help = help[:paragraph_end]\n\n    # Collapse newlines, tabs, and spaces.\n    words = help.split()\n\n    if not words:\n        return \"\"\n\n    # The first paragraph started with a \"no rewrap\" marker, ignore it.\n    if words[0] == \"\\b\":\n        words = words[1:]\n\n    if not words:\n        return \"\"\n\n    total_length = 0\n    last_index = len(words) - 1\n\n    for i, word in enumerate(words):\n        total_length += len(word) + (i > 0)\n\n        if total_length > max_length:  # too long, truncate\n            break\n\n        if word[-1] == \".\":  # sentence end, truncate without \"...\"\n            return \" \".join(words[: i + 1])\n\n        if total_length == max_length and i != last_index:\n            break  # not at sentence end, truncate with \"...\"\n    else:\n        return \" \".join(words)  # no truncation needed\n\n    if i == 0:\n        if max_length >= 4:\n            return words[0][: max_length - 3] + \"...\"\n        return words[0][:max_length]\n\n    # Account for the length of the suffix.\n    total_length += len(\"...\")\n\n    # remove words until the length is short enough\n    while i > 0:\n        total_length -= len(words[i]) + (i > 0)\n\n        if total_length <= max_length:\n            break\n\n        i -= 1\n\n    return \" \".join(words[:i]) + \"...\"\n>>>>>>> REPLACE"
+    }
+  }
+}

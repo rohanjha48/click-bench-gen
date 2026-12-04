@@ -11,6 +11,7 @@
   "mutants": [
     {
       "id": "mutant_01",
+      "file": "src/click/types.py",
       "strategy": "constant",
       "lineno": 248,
       "desc": "Flipped boolean constant at line 248: True -> False",
@@ -18,6 +19,7 @@
     },
     {
       "id": "mutant_02",
+      "file": "src/click/types.py",
       "strategy": "constant",
       "lineno": 249,
       "desc": "Flipped boolean constant at line 249: False -> True",
@@ -25,6 +27,7 @@
     },
     {
       "id": "mutant_03",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 251,
       "desc": "Mutated assignment at line 251: value set to None",
@@ -32,6 +35,7 @@
     },
     {
       "id": "mutant_04",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 252,
       "desc": "Mutated assignment at line 252: value set to None",
@@ -39,6 +43,7 @@
     },
     {
       "id": "mutant_05",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 253,
       "desc": "Mutated assignment at line 253: value set to None",
@@ -46,6 +51,7 @@
     },
     {
       "id": "mutant_06",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 256,
       "desc": "Mutated assignment at line 256: value set to None",
@@ -53,6 +59,7 @@
     },
     {
       "id": "mutant_07",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 257,
       "desc": "Mutated assignment at line 257: value set to None",
@@ -62,6 +69,7 @@
     },
     {
       "id": "mutant_08",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 258,
       "desc": "Mutated assignment at line 258: value set to None",
@@ -69,6 +77,7 @@
     },
     {
       "id": "mutant_09",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 259,
       "desc": "Mutated assignment at line 259: value set to None",
@@ -76,6 +85,7 @@
     },
     {
       "id": "mutant_10",
+      "file": "src/click/types.py",
       "strategy": "return_val",
       "lineno": 260,
       "desc": "Mutated return statement at line 260: 'return info_dict' -> 'return None'",
@@ -83,6 +93,7 @@
     },
     {
       "id": "mutant_11",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 282,
       "desc": "Mutated assignment at line 282: value set to None",
@@ -90,6 +101,7 @@
     },
     {
       "id": "mutant_12",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 283,
       "desc": "Mutated assignment at line 283: value set to None",
@@ -97,6 +109,7 @@
     },
     {
       "id": "mutant_13",
+      "file": "src/click/types.py",
       "strategy": "condition",
       "lineno": 285,
       "desc": "Inverted conditional at line 285: ctx is not None and ctx.token_normalize_func is not None",
@@ -104,6 +117,7 @@
     },
     {
       "id": "mutant_14",
+      "file": "src/click/types.py",
       "strategy": "binary_op",
       "lineno": 285,
       "desc": "Mutated boolean op at line 285: 'ctx is not None and ctx.token_normalize_func is not None' -> 'ctx is not None or ctx.token_normalize_func is not None'",
@@ -111,6 +125,7 @@
     },
     {
       "id": "mutant_15",
+      "file": "src/click/types.py",
       "strategy": "comparison",
       "lineno": 285,
       "desc": "Mutated comparison at line 285: 'ctx is not None' -> 'ctx is None'",
@@ -118,6 +133,7 @@
     },
     {
       "id": "mutant_16",
+      "file": "src/click/types.py",
       "strategy": "comparison",
       "lineno": 285,
       "desc": "Mutated comparison at line 285: 'ctx.token_normalize_func is not None' -> 'ctx.token_normalize_func is None'",
@@ -125,6 +141,7 @@
     },
     {
       "id": "mutant_17",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 286,
       "desc": "Mutated assignment at line 286: value set to None",
@@ -132,6 +149,7 @@
     },
     {
       "id": "mutant_18",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 287,
       "desc": "Mutated assignment at line 287: value set to None",
@@ -139,6 +157,7 @@
     },
     {
       "id": "mutant_19",
+      "file": "src/click/types.py",
       "strategy": "condition",
       "lineno": 292,
       "desc": "Inverted conditional at line 292: not self.case_sensitive",
@@ -146,6 +165,7 @@
     },
     {
       "id": "mutant_20",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 293,
       "desc": "Mutated assignment at line 293: value set to None",
@@ -153,6 +173,7 @@
     },
     {
       "id": "mutant_21",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 294,
       "desc": "Mutated assignment at line 294: value set to None",
@@ -160,6 +181,7 @@
     },
     {
       "id": "mutant_22",
+      "file": "src/click/types.py",
       "strategy": "condition",
       "lineno": 299,
       "desc": "Inverted conditional at line 299: normed_value in normed_choices",
@@ -167,6 +189,7 @@
     },
     {
       "id": "mutant_23",
+      "file": "src/click/types.py",
       "strategy": "comparison",
       "lineno": 299,
       "desc": "Mutated comparison at line 299: 'normed_value in normed_choices' -> 'normed_value not in normed_choices'",
@@ -174,6 +197,7 @@
     },
     {
       "id": "mutant_24",
+      "file": "src/click/types.py",
       "strategy": "return_val",
       "lineno": 300,
       "desc": "Mutated return statement at line 300: 'return normed_choices[normed_value]' -> 'return None'",
@@ -181,6 +205,7 @@
     },
     {
       "id": "mutant_25",
+      "file": "src/click/types.py",
       "strategy": "condition",
       "lineno": 302,
       "desc": "Inverted conditional at line 302: self.prefix_match and isinstance(normed_value, str) and normed_value",
@@ -188,6 +213,7 @@
     },
     {
       "id": "mutant_26",
+      "file": "src/click/types.py",
       "strategy": "binary_op",
       "lineno": 302,
       "desc": "Mutated boolean op at line 302: 'self.prefix_match and isinstance(normed_value, str) and normed_value' -> 'self.prefix_match or isinstance(normed_value, str) or normed_value'",
@@ -195,6 +221,7 @@
     },
     {
       "id": "mutant_27",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 303,
       "desc": "Mutated assignment at line 303: value set to None",
@@ -202,6 +229,7 @@
     },
     {
       "id": "mutant_28",
+      "file": "src/click/types.py",
       "strategy": "binary_op",
       "lineno": 306,
       "desc": "Mutated boolean op at line 306: 'isinstance(key, str) and key.startswith(normed_value)' -> 'isinstance(key, str) or key.startswith(normed_value)'",
@@ -209,6 +237,7 @@
     },
     {
       "id": "mutant_29",
+      "file": "src/click/types.py",
       "strategy": "condition",
       "lineno": 308,
       "desc": "Inverted conditional at line 308: len(matches) == 1",
@@ -216,6 +245,7 @@
     },
     {
       "id": "mutant_30",
+      "file": "src/click/types.py",
       "strategy": "comparison",
       "lineno": 308,
       "desc": "Mutated comparison at line 308: 'len(matches) == 1' -> 'len(matches) != 1'",
@@ -223,6 +253,7 @@
     },
     {
       "id": "mutant_31",
+      "file": "src/click/types.py",
       "strategy": "constant",
       "lineno": 308,
       "desc": "Mutated integer constant at line 308: 1 -> 2",
@@ -230,6 +261,7 @@
     },
     {
       "id": "mutant_32",
+      "file": "src/click/types.py",
       "strategy": "constant",
       "lineno": 308,
       "desc": "Mutated integer constant at line 308: 1 -> 0",
@@ -237,6 +269,7 @@
     },
     {
       "id": "mutant_33",
+      "file": "src/click/types.py",
       "strategy": "return_val",
       "lineno": 309,
       "desc": "Mutated return statement at line 309: 'return matches[0]' -> 'return None'",
@@ -244,6 +277,7 @@
     },
     {
       "id": "mutant_34",
+      "file": "src/click/types.py",
       "strategy": "constant",
       "lineno": 309,
       "desc": "Mutated integer constant at line 309: 0 -> 1",
@@ -251,6 +285,7 @@
     },
     {
       "id": "mutant_35",
+      "file": "src/click/types.py",
       "strategy": "condition",
       "lineno": 310,
       "desc": "Inverted conditional at line 310: matches",
@@ -258,6 +293,7 @@
     },
     {
       "id": "mutant_36",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 311,
       "desc": "Mutated assignment at line 311: value set to None",
@@ -267,6 +303,7 @@
     },
     {
       "id": "mutant_37",
+      "file": "src/click/types.py",
       "strategy": "condition",
       "lineno": 312,
       "desc": "Skipped call statement at line 312: 'self.fail(...)' -> 'pass'",
@@ -274,6 +311,7 @@
     },
     {
       "id": "mutant_38",
+      "file": "src/click/types.py",
       "strategy": "assign",
       "lineno": 314,
       "desc": "Mutated assignment at line 314: value set to None",
@@ -283,6 +321,7 @@
     },
     {
       "id": "mutant_39",
+      "file": "src/click/types.py",
       "strategy": "condition",
       "lineno": 315,
       "desc": "Skipped call statement at line 315: 'self.fail(...)' -> 'pass'",

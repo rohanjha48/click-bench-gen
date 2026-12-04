@@ -1,4 +1,4 @@
-"""15 distinct, AST-grounded pallets/click task templates across 5 behavioral archetypes."""
+"""24 distinct, AST-grounded pallets/click task templates across 8 behavioral archetypes."""
 
 from __future__ import annotations
 
@@ -25,6 +25,15 @@ VARIATION_MATRIX: List[Dict[str, str]] = [
     {"task_id": "task_013", "archetype": "lifecycle_hooks", "difficulty": "tier_1_easy", "file": "src/click/core.py", "symbol": "Option.handle_parse_result", "failure_mode": "Eager vs non-eager callback order when expose_value=False"},
     {"task_id": "task_014", "archetype": "lifecycle_hooks", "difficulty": "tier_2_medium", "file": "src/click/core.py", "symbol": "Context.call_on_close", "failure_mode": "Callable validation & *args/**kwargs forwarding on context close"},
     {"task_id": "task_015", "archetype": "lifecycle_hooks", "difficulty": "tier_3_hard", "file": "src/click/core.py", "symbol": "Group.invoke", "failure_mode": "result_callback invocation with chain=True vs single subcommand"},
+    {"task_id": "task_016", "archetype": "help_and_formatting", "difficulty": "tier_1_easy", "file": "src/click/formatting.py", "symbol": "HelpFormatter.write_dl", "failure_mode": "Multi-file Command.format_options & HelpFormatter.write_dl option sorting + empty-row guard"},
+    {"task_id": "task_017", "archetype": "help_and_formatting", "difficulty": "tier_2_medium", "file": "src/click/formatting.py", "symbol": "join_options", "failure_mode": "Optional deduplication, whitespace normalization & empty option rejection"},
+    {"task_id": "task_018", "archetype": "help_and_formatting", "difficulty": "tier_3_hard", "file": "src/click/utils.py", "symbol": "make_default_short_help", "failure_mode": "Bugfix for oversized single-word truncation & max_length upper-bound overflow"},
+    {"task_id": "task_019", "archetype": "option_parsing_bugfix", "difficulty": "tier_1_easy", "file": "src/click/parser.py", "symbol": "OptionParser._match_long_opt", "failure_mode": "Bugfix suppressing hidden=True options from Did-You-Mean suggestions"},
+    {"task_id": "task_020", "archetype": "option_parsing_bugfix", "difficulty": "tier_2_medium", "file": "src/click/parser.py", "symbol": "OptionParser._process_opts", "failure_mode": "Bugfix rejecting empty option names before '=' (-=val / --=val) with BadOptionUsage"},
+    {"task_id": "task_021", "archetype": "option_parsing_bugfix", "difficulty": "tier_3_hard", "file": "src/click/parser.py", "symbol": "OptionParser._match_short_opt", "failure_mode": "Bugfix handling '=' in short options (-o=val value extraction & -v=val flag rejection)"},
+    {"task_id": "task_022", "archetype": "testing_and_io", "difficulty": "tier_1_easy", "file": "src/click/utils.py", "symbol": "LazyFile.close", "failure_mode": "Bugfix clearing closed underlying handle so LazyFile supports reopening"},
+    {"task_id": "task_023", "archetype": "testing_and_io", "difficulty": "tier_2_medium", "file": "src/click/testing.py", "symbol": "CliRunner.make_env", "failure_mode": "Prefix-based env stripping via unset_prefixes while keeping explicit overrides"},
+    {"task_id": "task_024", "archetype": "testing_and_io", "difficulty": "tier_3_hard", "file": "src/click/termui.py", "symbol": "_interpret_color", "failure_mode": "Hex #RGB/#RRGGBB ANSI 24-bit color support & 0-255 range validation"},
 ]
 
 
@@ -56,6 +65,12 @@ def synthesize_upgraded_task(
     difficulty: DifficultyTier,
 ) -> Tuple[str, str, List[str], List[str], str, str, str]:
     """Return (title, spec, target_files, target_symbols, sol_patch, test_patch, test_file)."""
+    if archetype == BehavioralArchetype.HELP_AND_FORMATTING:
+        return _synth_help_and_formatting(target_repo, difficulty)
+    if archetype == BehavioralArchetype.OPTION_PARSING_BUGFIX:
+        return _synth_option_parsing_bugfix(target_repo, difficulty)
+    if archetype == BehavioralArchetype.TESTING_AND_IO:
+        return _synth_testing_and_io(target_repo, difficulty)
 
     # ==================================================================
     # 1. CUSTOM_PARAM_TYPE (src/click/types.py)
@@ -1366,3 +1381,787 @@ def test_group_invoke_missing_subcommand_error():
         strict.invoke(ctx)
 '''
     return title, spec, ["src/click/core.py"], ["Group"], _diff(core_src, mod, "src/click/core.py"), _new_file_diff(test_file, test_content), test_file
+
+
+def _synth_help_and_formatting(
+    target_repo: Path, difficulty: DifficultyTier
+) -> Tuple[str, str, List[str], List[str], str, str, str]:
+    # ==================================================================
+    # 6. HELP_AND_FORMATTING (formatting.py, core.py, utils.py) - includes MULTI-FILE task_016
+    # ==================================================================
+    if True:
+        if difficulty == DifficultyTier.TIER_1_EASY:
+            fmt_src = (target_repo / "src" / "click" / "formatting.py").read_text(encoding="utf-8")
+            core_src = (target_repo / "src" / "click" / "core.py").read_text(encoding="utf-8")
+            title = "HelpFormatter.write_dl & Command.format_options: Multi-File Option Sorting & Empty Guard"
+            spec = """# Task: Multi-File Option Help Sorting & Empty-Row Guard (`formatting.py` + `core.py`)
+
+Update both `src/click/formatting.py` (`HelpFormatter.write_dl`) and `src/click/core.py` (`Command.format_options`).
+
+## Behavioral Contract
+- In `HelpFormatter.write_dl(self, rows, col_max=30, col_spacing=2, sort_keys=False)`:
+  - When `rows` is empty (`[]`), return immediately without writing anything or raising `TypeError`.
+  - When `sort_keys=True`, sort a shallow copy of `rows` by `(term.lstrip("-/ ").lower(), term)` without mutating the caller's list.
+- In `Command.format_options(self, ctx, formatter)`:
+  - When `ctx.meta.get("click.sort_help_options")` is truthy, pass `sort_keys=True` to `formatter.write_dl(...)`; otherwise preserve insertion order.
+"""
+            fmt_mod = _replace_once(
+                fmt_src,
+                "    def write_dl(\n"
+                "        self,\n"
+                "        rows: t.Sequence[t.Tuple[str, str]],\n"
+                "        col_max: int = 30,\n"
+                "        col_spacing: int = 2,\n"
+                "    ) -> None:\n",
+                "    def write_dl(\n"
+                "        self,\n"
+                "        rows: t.Sequence[t.Tuple[str, str]],\n"
+                "        col_max: int = 30,\n"
+                "        col_spacing: int = 2,\n"
+                "        sort_keys: bool = False,\n"
+                "    ) -> None:\n",
+            )
+            fmt_mod = _replace_once(
+                fmt_mod,
+                "        rows = list(rows)\n        widths = measure_table(rows)",
+                "        rows = list(rows)\n"
+                "        if not rows:\n"
+                "            return\n"
+                "        if sort_keys:\n"
+                "            rows = sorted(rows, key=lambda row: (row[0].lstrip(\"-/ \").lower(), row[0]))\n"
+                "        widths = measure_table(rows)",
+            )
+            core_mod = _replace_once(
+                core_src,
+                "        if opts:\n"
+                '            with formatter.section(_("Options")):\n'
+                "                formatter.write_dl(opts)",
+                "        if opts:\n"
+                '            sort_help = bool(ctx.meta.get("click.sort_help_options"))\n'
+                '            with formatter.section(_("Options")):\n'
+                "                if sort_help:\n"
+                "                    formatter.write_dl(opts, sort_keys=True)\n"
+                "                else:\n"
+                "                    formatter.write_dl(opts)",
+            )
+            multi_diff = _diff(fmt_src, fmt_mod, "src/click/formatting.py") + _diff(
+                core_src, core_mod, "src/click/core.py"
+            )
+            test_file = "tests/test_help_formatter_sort_options.py"
+            test_content = '''import click
+from click.formatting import HelpFormatter
+
+
+def test_help_formatter_write_dl_happy_path_and_empty():
+    hf = HelpFormatter()
+    hf.write_dl([])
+    assert hf.getvalue() == ""
+
+    original = [("--zebra", "Last"), ("-a, --alpha", "First"), ("/m", "Mid")]
+    snapshot = list(original)
+    hf.write_dl(original, sort_keys=True)
+    assert original == snapshot
+    out = hf.getvalue()
+    assert out.index("--alpha") < out.index("/m") < out.index("--zebra")
+
+
+def test_command_format_options_multi_file_meta_sorting():
+    @click.command()
+    @click.option("--zeta", help="Z help")
+    @click.option("--beta", help="B help")
+    @click.option("-a", "--alpha", help="A help")
+    def cli(zeta, beta, alpha):
+        pass
+
+    ctx_unsorted = click.Context(cli)
+    text_unsorted = cli.get_help(ctx_unsorted)
+    assert text_unsorted.index("--zeta") < text_unsorted.index("--beta") < text_unsorted.index("--alpha")
+
+    ctx_sorted = click.Context(cli)
+    ctx_sorted.meta["click.sort_help_options"] = True
+    text_sorted = cli.get_help(ctx_sorted)
+    assert text_sorted.index("--alpha") < text_sorted.index("--beta") < text_sorted.index("--zeta")
+
+
+def test_help_formatter_write_dl_default_unsorted_and_two_col_validation():
+    import pytest
+
+    hf = HelpFormatter()
+    hf.write_dl([("--z", "Z"), ("--a", "A")], sort_keys=False)
+    out = hf.getvalue()
+    assert out.index("--z") < out.index("--a")
+
+    hf_exact = HelpFormatter(width=80)
+    hf_exact.write_dl([("--short", "Desc")])
+    assert "--short  Desc" in hf_exact.getvalue()
+
+    hf_boundary = HelpFormatter(width=80)
+    term_30 = "-" * 30
+    term_31 = "-" * 31
+    hf_boundary.write_dl([(term_30, "SameLine"), (term_31, "NextLine")])
+    b_out = hf_boundary.getvalue()
+    assert f"{term_30}  SameLine" in b_out
+    assert f"{term_31}\\n" in b_out
+
+    with pytest.raises(TypeError):
+        hf.write_dl([("only_one",)])  # type: ignore[list-item]
+'''
+            return (
+                title,
+                spec,
+                ["src/click/formatting.py", "src/click/core.py"],
+                ["HelpFormatter", "Command"],
+                multi_diff,
+                _new_file_diff(test_file, test_content),
+                test_file,
+            )
+
+        if difficulty == DifficultyTier.TIER_2_MEDIUM:
+            fmt_src = (target_repo / "src" / "click" / "formatting.py").read_text(encoding="utf-8")
+            title = "join_options: Deduplication, Whitespace Normalization & Empty Validation"
+            spec = """# Task: Enhance `join_options` in `src/click/formatting.py`
+
+Extend `join_options(options, dedupe: bool = False)` in `src/click/formatting.py`.
+
+## Behavioral Contract
+- If `options` is empty (`[]` or `()`), return `("", False)` immediately.
+- When `dedupe=True`:
+  - Strip leading/trailing whitespace from each option string and raise `ValueError` if any entry is blank.
+  - Deduplicate normalized options while preserving first-seen order within the same prefix-length group.
+- Sort options by `len(split_opt(opt)[0])` and set `any_prefix_is_slash = True` when any kept option starts with `"/"`.
+"""
+            mod = _replace_once(
+                fmt_src,
+                "def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:\n"
+                '    """Given a list of option strings this joins them in the most appropriate\n'
+                "    way and returns them in the form ``(formatted_string,\n"
+                "    any_prefix_is_slash)`` where the second item in the tuple is a flag that\n"
+                "    indicates if any of the option prefixes was a slash.\n"
+                '    """\n'
+                "    rv = []\n"
+                "    any_prefix_is_slash = False\n\n"
+                "    for opt in options:\n"
+                "        prefix = split_opt(opt)[0]\n\n"
+                '        if prefix == "/":\n'
+                "            any_prefix_is_slash = True\n\n"
+                "        rv.append((len(prefix), opt))\n\n"
+                "    rv.sort(key=lambda x: x[0])\n"
+                '    return ", ".join(x[1] for x in rv), any_prefix_is_slash',
+                "def join_options(\n"
+                "    options: t.Sequence[str], dedupe: bool = False\n"
+                ") -> t.Tuple[str, bool]:\n"
+                '    """Given a list of option strings this joins them in the most appropriate\n'
+                "    way and returns them in the form ``(formatted_string,\n"
+                "    any_prefix_is_slash)`` where the second item in the tuple is a flag that\n"
+                "    indicates if any of the option prefixes was a slash.\n"
+                '    """\n'
+                "    if not options:\n"
+                '        return "", False\n\n'
+                "    rv = []\n"
+                "    seen: t.Set[str] = set()\n"
+                "    any_prefix_is_slash = False\n\n"
+                "    for opt in options:\n"
+                "        if dedupe:\n"
+                "            opt = opt.strip()\n"
+                "            if not opt:\n"
+                '                raise ValueError("Option string cannot be blank.")\n'
+                "            if opt in seen:\n"
+                "                continue\n"
+                "            seen.add(opt)\n"
+                "        prefix = split_opt(opt)[0]\n\n"
+                '        if prefix == "/":\n'
+                "            any_prefix_is_slash = True\n\n"
+                "        rv.append((len(prefix), opt))\n\n"
+                "    rv.sort(key=lambda x: x[0])\n"
+                '    return ", ".join(x[1] for x in rv), any_prefix_is_slash',
+            )
+            test_file = "tests/test_join_options_dedupe.py"
+            test_content = '''import pytest
+from click.formatting import join_options
+
+
+def test_join_options_happy_path():
+    assert join_options(["--verbose", "-v"]) == ("-v, --verbose", False)
+    assert join_options(["/h", "--help"]) == ("/h, --help", True)
+    assert join_options([]) == ("", False)
+
+
+def test_join_options_dedupe_and_whitespace_edge_cases():
+    joined, has_slash = join_options([" --verbose ", "-v", "--verbose", " -v "], dedupe=True)
+    assert joined == "-v, --verbose"
+    assert has_slash is False
+
+    s_joined, s_flag = join_options([" /help ", "/help", "--help"], dedupe=True)
+    assert s_joined == "/help, --help"
+    assert s_flag is True
+
+
+def test_join_options_blank_raises_value_error():
+    with pytest.raises(ValueError):
+        join_options(["-v", "   "], dedupe=True)
+'''
+            return title, spec, ["src/click/formatting.py"], ["join_options"], _diff(fmt_src, mod, "src/click/formatting.py"), _new_file_diff(test_file, test_content), test_file
+
+        utils_src = (target_repo / "src" / "click" / "utils.py").read_text(encoding="utf-8")
+        title = "make_default_short_help: Single-Word Truncation & max_length Bound Bugfix"
+        spec = """# Task: Fix Oversized Single-Word Truncation Bug in `make_default_short_help`
+
+Fix an upper-bound truncation bug in `make_default_short_help(help, max_length=45)` (`src/click/utils.py`).
+
+## Bug Behavior & Contract
+- Previously, if `words[0]` itself exceeded `max_length` (e.g. `make_default_short_help("Supercalifragilistic", max_length=10)`) or if `max_length < 4`, Click returned `"..."` (dropping the word or exceeding `max_length`).
+- Fix `make_default_short_help` so:
+  - If `max_length <= 0`, return `""`.
+  - When truncation occurs at the very first word (`i == 0`), return `words[0][: max_length - 3] + "..."` when `max_length >= 4`, or `words[0][:max_length]` when `max_length < 4` so `len(result) <= max_length` ALWAYS holds.
+  - Preserve all multi-word truncation, sentence-period termination, and `"\\b"` no-rewrap handling.
+"""
+        mod = _replace_once(
+            utils_src,
+            "    if not words:\n        return \"\"",
+            "    if not words or max_length <= 0:\n        return \"\"",
+        )
+        mod = _replace_once(
+            mod,
+            '    return " ".join(words[:i]) + "..."',
+            "    if i == 0:\n"
+            "        if max_length >= 4:\n"
+            '            return words[0][: max_length - 3] + "..."\n'
+            "        return words[0][:max_length]\n\n"
+            '    return " ".join(words[:i]) + "..."',
+        )
+        test_file = "tests/test_short_help_truncation_bugfix.py"
+        test_content = '''from click.utils import make_default_short_help
+
+
+def test_short_help_single_long_word_bugfix_happy_path():
+    out = make_default_short_help("Supercalifragilisticexpialidocious", max_length=10)
+    assert out == "Superca..."
+    assert len(out) <= 10
+
+
+def test_short_help_small_and_zero_max_length_edge_cases():
+    assert make_default_short_help("abcdef", max_length=3) == "abc"
+    assert make_default_short_help("abcdef", max_length=2) == "ab"
+    assert make_default_short_help("abcdef", max_length=1) == "a"
+    assert make_default_short_help("abcdef", max_length=0) == ""
+    assert make_default_short_help("abcdef", max_length=-5) == ""
+    assert make_default_short_help("\\b\\nSupercalifragilistic", max_length=10) == "Superca..."
+    assert make_default_short_help("First paragraph line.\\n\\nSecond ignored.", max_length=40) == "First paragraph line."
+
+
+def test_short_help_preserves_multi_word_and_sentence_regression():
+    assert make_default_short_help("word " * 8 + "tailwords") == ("word " * 8).rstrip() + "..."
+    assert len(make_default_short_help("word " * 8 + "tailwords")) <= 45
+    exact_45 = "x" * 45
+    assert make_default_short_help(exact_45) == exact_45
+    exact_46 = "x" * 44 + " a"
+    assert make_default_short_help(exact_46) == ("x" * 42) + "..."
+    assert make_default_short_help("123 567 90", 10) == "123 567 90"
+    assert make_default_short_help("123 567 9. aaaa", 10) == "123 567 9."
+    assert make_default_short_help("123 567 90123.", 10) == "123 567..."
+    assert make_default_short_help("123 5678 xxxxxx", 10) == "123..."
+'''
+        return title, spec, ["src/click/utils.py"], ["make_default_short_help"], _diff(utils_src, mod, "src/click/utils.py"), _new_file_diff(test_file, test_content), test_file
+
+def _synth_option_parsing_bugfix(
+    target_repo: Path, difficulty: DifficultyTier
+) -> Tuple[str, str, List[str], List[str], str, str, str]:
+    # ==================================================================
+    # 7. OPTION_PARSING_BUGFIX (parser.py - genuine parser bug fixes)
+    # ==================================================================
+    if True:
+        parser_src = (target_repo / "src" / "click" / "parser.py").read_text(encoding="utf-8")
+
+        if difficulty == DifficultyTier.TIER_1_EASY:
+            title = "OptionParser._match_long_opt: Suppress Hidden Options in Error Suggestions"
+            spec = """# Task: Suppress `hidden=True` Options in `NoSuchOption` Suggestions (`parser.py`)
+
+Fix an information-leak bug in `OptionParser._match_long_opt` (`src/click/parser.py`).
+
+## Bug Behavior & Contract
+- Previously, typing a mistyped flag close to a `hidden=True` option caused `NoSuchOption` to suggest the hidden option (`Did you mean --secret-opt?`).
+- Filter candidates passed to `difflib.get_close_matches` to exclude any option where `getattr(option.obj, "hidden", False)` is truthy.
+- Keep close-match suggestions working normally for visible (`hidden=False`) options and raise `NoSuchOption` cleanly.
+"""
+            mod = _replace_once(
+                parser_src,
+                "            possibilities = get_close_matches(opt, self._long_opt)\n"
+                "            raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)",
+                "            visible_long_opts = [\n"
+                "                name\n"
+                "                for name, option_obj in self._long_opt.items()\n"
+                '                if not getattr(option_obj.obj, "hidden", False)\n'
+                "            ]\n"
+                "            possibilities = get_close_matches(opt, visible_long_opts)\n"
+                "            raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)",
+            )
+            test_file = "tests/test_parser_hidden_suggestions_bugfix.py"
+            test_content = '''import click
+from click.testing import CliRunner
+
+
+def test_hidden_option_not_suggested_happy_path():
+    @click.command()
+    @click.option("--secret-admin", hidden=True)
+    @click.option("--verbose", is_flag=True)
+    def cli(secret_admin, verbose):
+        pass
+
+    res = CliRunner().invoke(cli, ["--secret-admi"])
+    assert res.exit_code != 0
+    assert "--secret-admin" not in res.output
+    assert "No such option: --secret-admi" in res.output
+
+
+def test_visible_option_still_suggested_edge_case():
+    @click.command()
+    @click.option("--secret-token", hidden=True)
+    @click.option("--public-token")
+    def cli(secret_token, public_token):
+        pass
+
+    res = CliRunner().invoke(cli, ["--public-toke"])
+    assert res.exit_code != 0
+    assert "Did you mean --public-token?" in res.output
+
+
+def test_explicit_hidden_option_still_invocable_regression():
+    @click.command()
+    @click.option("--secret-flag", hidden=True)
+    @click.option("--mode")
+    @click.option("--flag", is_flag=True)
+    def cli(secret_flag, mode, flag):
+        click.echo(f"val={secret_flag};mode={mode};flag={flag}")
+
+    res = CliRunner().invoke(cli, ["--secret-flag", "ok", "--mode=fast"])
+    assert res.exit_code == 0 and res.output.strip() == "val=ok;mode=fast;flag=False"
+
+    res_bad = CliRunner().invoke(cli, ["--flag=yes"])
+    assert res_bad.exit_code != 0 and "does not take a value" in res_bad.output
+'''
+            return title, spec, ["src/click/parser.py"], ["OptionParser"], _diff(parser_src, mod, "src/click/parser.py"), _new_file_diff(test_file, test_content), test_file
+
+        if difficulty == DifficultyTier.TIER_2_MEDIUM:
+            title = "OptionParser._process_opts: Reject Empty Option Names Before '='"
+            spec = """# Task: Reject Malformed `--=val` / `-=val` Empty Option Names (`parser.py`)
+
+Fix a parsing bug in `OptionParser._process_opts` (`src/click/parser.py`).
+
+## Bug Behavior & Contract
+- When an option token contains `"="` (`arg.split("=", 1)`), check if the option name after stripping prefix characters (`split_opt(long_opt)[1]`) is empty (e.g., `"--=foo"` or `"-=foo"`).
+- Previously, `"-=foo"` fell through into `_match_short_opt` treating `'='` as a short option character, while `"--=foo"` reported `NoSuchOption("--")` instead of a malformed option usage error.
+- Raise `BadOptionUsage(long_opt, f"Invalid empty option name in {arg!r}.")` whenever `split_opt(long_opt)[1] == ""` (unless `self.ignore_unknown_options` is `True`, in which case append `arg` to `state.largs`).
+"""
+            mod = _replace_once(
+                parser_src,
+                '        if "=" in arg:\n'
+                '            long_opt, explicit_value = arg.split("=", 1)\n'
+                "        else:\n"
+                "            long_opt = arg\n"
+                "        norm_long_opt = normalize_opt(long_opt, self.ctx)",
+                '        if "=" in arg:\n'
+                '            long_opt, explicit_value = arg.split("=", 1)\n'
+                "            if split_opt(long_opt)[1] == \"\":\n"
+                "                if self.ignore_unknown_options:\n"
+                "                    state.largs.append(arg)\n"
+                "                    return\n"
+                "                raise BadOptionUsage(\n"
+                "                    long_opt,\n"
+                '                    _("Invalid empty option name in {arg!r}.").format(arg=arg),\n'
+                "                )\n"
+                "        else:\n"
+                "            long_opt = arg\n"
+                "        norm_long_opt = normalize_opt(long_opt, self.ctx)",
+            )
+            test_file = "tests/test_parser_empty_opt_name_bugfix.py"
+            test_content = '''import pytest
+import click
+from click.parser import OptionParser
+
+
+def test_empty_option_name_before_equals_raises_bad_usage():
+    parser = OptionParser()
+    with pytest.raises(click.BadOptionUsage) as exc1:
+        parser.parse_args(["--=val"])
+    assert not isinstance(exc1.value, click.NoSuchOption)
+    assert "--=val" in exc1.value.message
+
+    with pytest.raises(click.BadOptionUsage) as exc2:
+        parser.parse_args(["-=val"])
+    assert not isinstance(exc2.value, click.NoSuchOption)
+    assert "-=val" in exc2.value.message
+
+
+def test_empty_option_name_ignored_when_ignore_unknown_true():
+    parser = OptionParser()
+    parser.ignore_unknown_options = True
+    opts, args, order = parser.parse_args(["--=val", "-=x"])
+    assert opts == {}
+    assert args == ["--=val", "-=x"]
+
+
+def test_valid_equals_option_still_works_regression():
+    @click.command()
+    @click.option("--mode", default="a")
+    @click.option("-v", is_flag=True)
+    def cli(mode, v):
+        return mode, v
+
+    ctx = click.Context(cli)
+    parser = cli.make_parser(ctx)
+    opts, args, _ = parser.parse_args(["--mode=a=b", "-v"])
+    assert opts["mode"] == "a=b" and opts["v"] is True and args == []
+
+    with pytest.raises(click.NoSuchOption):
+        cli.make_parser(click.Context(cli)).parse_args(["--unknown"])
+'''
+            return title, spec, ["src/click/parser.py"], ["OptionParser"], _diff(parser_src, mod, "src/click/parser.py"), _new_file_diff(test_file, test_content), test_file
+
+        title = "OptionParser._match_short_opt: Fix '-o=value' Extraction & '-flag=value' Error"
+        spec = """# Task: Consistent `=` Handling for Short Options in `_match_short_opt` (`parser.py`)
+
+Fix `=` handling in `OptionParser._match_short_opt` (`src/click/parser.py`) to match long-option `--opt=val` semantics.
+
+## Bug Behavior & Contract
+- Previously:
+  - Passing `-o=hello` for a short value option `-o` set the value to `"=hello"` instead of `"hello"`.
+  - Passing `-v=true` for a short flag `-v` (with `takes_value=False`) raised `NoSuchOption("-=")` instead of `BadOptionUsage`.
+- Fix `_match_short_opt`:
+  - When `option.takes_value` and `i < len(arg)`: if `arg[i] == "="`, inject `arg[i + 1:]` as the value (instead of keeping the `"="`).
+  - When `not option.takes_value` and `i < len(arg)` and `arg[i] == "="`: raise `BadOptionUsage(opt, f"Option {opt!r} does not take a value.")` and break cleanly.
+"""
+        mod = _replace_once(
+            parser_src,
+            "            if option.takes_value:\n"
+            "                # Any characters left in arg?  Pretend they're the\n"
+            "                # next arg, and stop consuming characters of arg.\n"
+            "                if i < len(arg):\n"
+            "                    state.rargs.insert(0, arg[i:])\n"
+            "                    stop = True\n\n"
+            "                value = self._get_value_from_state(opt, option, state)\n\n"
+            "            else:\n"
+            "                value = None",
+            "            if option.takes_value:\n"
+            "                # Any characters left in arg?  Pretend they're the\n"
+            "                # next arg, and stop consuming characters of arg.\n"
+            "                if i < len(arg):\n"
+            '                    attached = arg[i + 1 :] if arg[i] == "=" else arg[i:]\n'
+            "                    state.rargs.insert(0, attached)\n"
+            "                    stop = True\n\n"
+            "                value = self._get_value_from_state(opt, option, state)\n\n"
+            "            elif i < len(arg) and arg[i] == \"=\":\n"
+            "                raise BadOptionUsage(\n"
+            "                    opt,\n"
+            '                    _("Option {name!r} does not take a value.").format(name=opt),\n'
+            "                )\n\n"
+            "            else:\n"
+            "                value = None",
+        )
+        test_file = "tests/test_parser_short_opt_equals_bugfix.py"
+        test_content = '''import pytest
+import click
+from click.testing import CliRunner
+
+
+def test_short_option_equals_value_bugfix_happy_path():
+    @click.command()
+    @click.option("-o", "--output", default="")
+    def cli(output):
+        click.echo(f"out={output}")
+
+    res = CliRunner().invoke(cli, ["-o=report.json"])
+    assert res.exit_code == 0
+    assert res.output.strip() == "out=report.json"
+
+    res_empty = CliRunner().invoke(cli, ["-o="])
+    assert res_empty.exit_code == 0
+    assert res_empty.output.strip() == "out="
+
+
+def test_short_flag_equals_value_raises_bad_usage():
+    @click.command()
+    @click.option("-v", "--verbose", is_flag=True)
+    def cli(verbose):
+        click.echo(str(verbose))
+
+    res = CliRunner().invoke(cli, ["-v=1"])
+    assert res.exit_code != 0
+    assert "does not take a value" in res.output
+
+
+def test_short_option_clustering_and_inline_regression():
+    @click.command()
+    @click.option("-a", is_flag=True)
+    @click.option("-o")
+    def cli(a, o):
+        click.echo(f"a={a};o={o}")
+
+    res = CliRunner().invoke(cli, ["-ao=abc"])
+    assert res.exit_code == 0 and res.output.strip() == "a=True;o=abc"
+
+    res_plain = CliRunner().invoke(cli, ["-aoval"])
+    assert res_plain.exit_code == 0 and res_plain.output.strip() == "a=True;o=val"
+
+    res_sep = CliRunner().invoke(cli, ["-o", "next"])
+    assert res_sep.exit_code == 0 and res_sep.output.strip() == "a=False;o=next"
+
+    res_ox = CliRunner().invoke(cli, ["-ox"])
+    assert res_ox.exit_code == 0 and res_ox.output.strip() == "a=False;o=x"
+
+    parser = cli.make_parser(click.Context(cli))
+    with pytest.raises(click.NoSuchOption):
+        parser.parse_args(["-z"])
+
+    parser_ign = cli.make_parser(click.Context(cli))
+    parser_ign.ignore_unknown_options = True
+    opts, args, _ = parser_ign.parse_args(["-za"])
+    assert opts["a"] is True and args == ["-z"]
+'''
+        return title, spec, ["src/click/parser.py"], ["OptionParser"], _diff(parser_src, mod, "src/click/parser.py"), _new_file_diff(test_file, test_content), test_file
+
+def _synth_testing_and_io(
+    target_repo: Path, difficulty: DifficultyTier
+) -> Tuple[str, str, List[str], List[str], str, str, str]:
+    # ==================================================================
+    # 8. TESTING_AND_IO (utils.py, testing.py, termui.py)
+    # ==================================================================
+    if difficulty == DifficultyTier.TIER_1_EASY:
+        utils_src = (target_repo / "src" / "click" / "utils.py").read_text(encoding="utf-8")
+        title = "LazyFile.close: Clear Closed Handle so LazyFile Supports Reopening"
+        spec = """# Task: Reset `LazyFile._f` in `LazyFile.close()` (`src/click/utils.py`)
+
+Fix a file-handle lifecycle bug in `LazyFile.close` (`src/click/utils.py`).
+
+## Bug Behavior & Contract
+- Previously, `LazyFile.close()` closed `self._f` while leaving `self._f` pointing at the closed stream object, so a subsequent `.open()` returned the closed stream (`ValueError: I/O operation on closed file`) and `repr(lf)` continued formatting the closed stream.
+- In `LazyFile.close(self)`: close `self._f` when non-None, and when `self.name != "-"` reset `self._f = None` so future `.open()` calls cleanly reopen the file and `repr(lf)` renders `<unopened file ...>`.
+"""
+        mod = _replace_once(
+            utils_src,
+            "    def close(self) -> None:\n"
+            '        """Closes the underlying file, no matter what."""\n'
+            "        if self._f is not None:\n"
+            "            self._f.close()",
+            "    def close(self) -> None:\n"
+            '        """Closes the underlying file, no matter what."""\n'
+            "        if self._f is not None:\n"
+            "            self._f.close()\n"
+            '            if self.name != "-":\n'
+            "                self._f = None",
+        )
+        test_file = "tests/test_lazy_file_reopen_bugfix.py"
+        test_content = '''import click
+
+
+def test_lazy_file_close_resets_handle_for_reopen(tmp_path):
+    p = tmp_path / "sample.txt"
+    p.write_text("hello world", encoding="utf-8")
+
+    lf = click.utils.LazyFile(str(p), "r", encoding="utf-8")
+    f1 = lf.open()
+    assert f1.read() == "hello world"
+    lf.close()
+    assert f1.closed
+    assert lf._f is None
+    assert "unopened file" in repr(lf)
+
+    f2 = lf.open()
+    assert not f2.closed
+    assert f2.read() == "hello world"
+    lf.close()
+
+
+def test_lazy_file_context_manager_multiple_uses(tmp_path):
+    p = tmp_path / "log.txt"
+    p.write_text("line1", encoding="utf-8")
+    lf = click.utils.LazyFile(str(p), "r", encoding="utf-8")
+    with lf as fh1:
+        assert fh1.read() == "line1"
+    assert lf._f is None
+    with lf as fh2:
+        assert fh2.read() == "line1"
+
+
+def test_lazy_file_close_when_unopened_is_noop(tmp_path):
+    p = tmp_path / "unused.txt"
+    p.write_text("ok", encoding="utf-8")
+    lf = click.utils.LazyFile(str(p), "r")
+    lf.close()
+    assert lf._f is None
+'''
+        return title, spec, ["src/click/utils.py"], ["LazyFile"], _diff(utils_src, mod, "src/click/utils.py"), _new_file_diff(test_file, test_content), test_file
+
+    if difficulty == DifficultyTier.TIER_2_MEDIUM:
+        test_src = (target_repo / "src" / "click" / "testing.py").read_text(encoding="utf-8")
+        title = "CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes"
+        spec = """# Task: Prefix-Scoped Environment Unsetting in `CliRunner.make_env` (`src/click/testing.py`)
+
+Enhance `CliRunner.make_env` (`src/click/testing.py`) with optional `unset_prefixes`.
+
+## Behavioral Contract
+- Update signature to `make_env(self, overrides=None, *, unset_prefixes: t.Optional[t.Sequence[str]] = None) -> t.Mapping[str, t.Optional[str]]`.
+- If `unset_prefixes` is provided (non-empty):
+  - Reject empty prefixes in `unset_prefixes` with `ValueError`.
+  - Set any key present in `os.environ` or `self.env` matching any prefix in `unset_prefixes` to `None` in the returned dictionary (so `CliRunner.isolation()` cleanly unsets them for the invocation without permanently deleting host env vars).
+- Apply `overrides` AFTER `unset_prefixes` so explicit `overrides` always take precedence.
+"""
+        mod = _replace_once(
+            test_src,
+            "    def make_env(\n"
+            "        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None\n"
+            "    ) -> t.Mapping[str, t.Optional[str]]:\n"
+            '        """Returns the environment overrides for invoking a script."""\n'
+            "        rv = dict(self.env)\n"
+            "        if overrides:\n"
+            "            rv.update(overrides)\n"
+            "        return rv",
+            "    def make_env(\n"
+            "        self,\n"
+            "        overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None,\n"
+            "        *,\n"
+            "        unset_prefixes: t.Optional[t.Sequence[str]] = None,\n"
+            "    ) -> t.Mapping[str, t.Optional[str]]:\n"
+            '        """Returns the environment overrides for invoking a script."""\n'
+            "        rv = dict(self.env)\n"
+            "        if unset_prefixes:\n"
+            "            for pfx in unset_prefixes:\n"
+            "                if not pfx:\n"
+            '                    raise ValueError("unset_prefixes entries must be non-empty.")\n'
+            "            for key in list(os.environ.keys()) + list(rv.keys()):\n"
+            "                if any(key.startswith(pfx) for pfx in unset_prefixes):\n"
+            "                    rv[key] = None\n"
+            "        if overrides:\n"
+            "            rv.update(overrides)\n"
+            "        return rv",
+        )
+        test_file = "tests/test_cli_runner_make_env_prefixes.py"
+        test_content = '''import pytest
+import click
+from click.testing import CliRunner
+
+
+def test_make_env_unset_prefixes_happy_path(monkeypatch):
+    monkeypatch.setenv("SECRET_API_KEY", "abc")
+    monkeypatch.setenv("KEEP_VAR", "stay")
+    runner = CliRunner(env={"SECRET_LOCAL": "xyz", "APP_ENV": "dev"})
+
+    env_map = runner.make_env(unset_prefixes=("SECRET_",))
+    assert env_map["SECRET_API_KEY"] is None
+    assert env_map["SECRET_LOCAL"] is None
+    assert env_map["APP_ENV"] == "dev"
+    assert "KEEP_VAR" not in env_map
+
+
+def test_make_env_explicit_override_beats_unset_prefix(monkeypatch):
+    monkeypatch.setenv("SECRET_TOKEN", "old")
+    runner = CliRunner(env={"SECRET_OTHER": "old2"})
+
+    env_map = runner.make_env(
+        overrides={"SECRET_TOKEN": "override-val"},
+        unset_prefixes=("SECRET_",),
+    )
+    assert env_map["SECRET_TOKEN"] == "override-val"
+    assert env_map["SECRET_OTHER"] is None
+
+
+def test_make_env_blank_prefix_raises_and_isolation_restores(monkeypatch):
+    monkeypatch.setenv("TEMP_STRIP_KEY", "orig")
+    runner = CliRunner()
+    with pytest.raises(ValueError):
+        runner.make_env(unset_prefixes=("",))
+
+    @click.command()
+    @click.option("--val", envvar="TEMP_STRIP_KEY", default="unset")
+    def cli(val):
+        click.echo(val)
+
+    clean_env = runner.make_env(unset_prefixes=("TEMP_STRIP_",))
+    res = runner.invoke(cli, [], env=clean_env)
+    assert res.exit_code == 0 and res.output.strip() == "unset"
+    assert runner.invoke(cli, []).output.strip() == "orig"
+'''
+        return title, spec, ["src/click/testing.py"], ["CliRunner"], _diff(test_src, mod, "src/click/testing.py"), _new_file_diff(test_file, test_content), test_file
+
+    term_src = (target_repo / "src" / "click" / "termui.py").read_text(encoding="utf-8")
+    title = "termui._interpret_color: Hex #RGB/#RRGGBB ANSI Support & Channel Range Validation"
+    spec = """# Task: Hex Color Strings & Range Validation in `click.termui._interpret_color`
+
+Enhance `_interpret_color(color, offset=0)` (`src/click/termui.py`).
+
+## Behavioral Contract
+- Validate `int` 256-color values are within `0 <= color <= 255`; raise `KeyError` otherwise (so `click.style` surfaces `TypeError("Unknown color ...")`).
+- Validate RGB tuples/lists contain 3 integer values all within `0 <= c <= 255`; raise `KeyError` otherwise.
+- Support hex color strings (`"#RRGGBB"` and 3-digit `"#RGB"`, case-insensitive) by converting them to 24-bit ANSI `{38 + offset};2;{r};{g};{b}`, raising `KeyError` on malformed hex strings.
+- Preserve all named ANSI colors (`red`, `bright_cyan`, etc.).
+"""
+    mod = _replace_once(
+        term_src,
+        "def _interpret_color(\n"
+        "    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n"
+        ") -> str:\n"
+        "    if isinstance(color, int):\n"
+        '        return f"{38 + offset};5;{color:d}"\n\n'
+        "    if isinstance(color, (tuple, list)):\n"
+        "        r, g, b = color\n"
+        '        return f"{38 + offset};2;{r:d};{g:d};{b:d}"\n\n'
+        "    return str(_ansi_colors[color] + offset)",
+        "def _interpret_color(\n"
+        "    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n"
+        ") -> str:\n"
+        "    if isinstance(color, bool):\n"
+        "        raise KeyError(color)\n\n"
+        "    if isinstance(color, int):\n"
+        "        if color < 0 or color > 255:\n"
+        "            raise KeyError(color)\n"
+        '        return f"{38 + offset};5;{color:d}"\n\n'
+        "    if isinstance(color, (tuple, list)):\n"
+        "        if len(color) != 3 or any(isinstance(c, bool) or not isinstance(c, int) or c < 0 or c > 255 for c in color):\n"
+        "            raise KeyError(color)\n"
+        "        r, g, b = color\n"
+        '        return f"{38 + offset};2;{r:d};{g:d};{b:d}"\n\n'
+        '    if isinstance(color, str) and color.startswith("#"):\n'
+        "        hex_body = color[1:]\n"
+        "        if len(hex_body) == 3:\n"
+        '            hex_body = "".join(ch * 2 for ch in hex_body)\n'
+        "        if len(hex_body) != 6:\n"
+        "            raise KeyError(color)\n"
+        "        try:\n"
+        "            r = int(hex_body[0:2], 16)\n"
+        "            g = int(hex_body[2:4], 16)\n"
+        "            b = int(hex_body[4:6], 16)\n"
+        "        except ValueError as exc:\n"
+        "            raise KeyError(color) from exc\n"
+        '        return f"{38 + offset};2;{r};{g};{b}"\n\n'
+        "    return str(_ansi_colors[color] + offset)",
+    )
+    test_file = "tests/test_termui_hex_and_color_bounds.py"
+    test_content = '''import pytest
+import click
+from click.termui import _interpret_color
+
+
+def test_interpret_color_hex_happy_path():
+    assert _interpret_color("#ff8800") == "38;2;255;136;0"
+    assert _interpret_color("#0f8", offset=10) == "48;2;0;255;136"
+    styled = click.style("hi", fg="#112233", bg="#445566")
+    assert "\\033[38;2;17;34;51m" in styled
+    assert "\\033[48;2;68;85;102m" in styled
+
+
+def test_interpret_color_named_and_valid_bounds():
+    assert _interpret_color(0) == "38;5;0"
+    assert _interpret_color(255) == "38;5;255"
+    assert _interpret_color(120, offset=10) == "48;5;120"
+    assert _interpret_color((0, 128, 255)) == "38;2;0;128;255"
+    assert _interpret_color((1, 2, 3), offset=10) == "48;2;1;2;3"
+    assert _interpret_color("red") == "31"
+    assert "\\033[48;5;120m" in click.style("bg", bg=120)
+    assert "\\033[48;2;1;2;3m" in click.style("bg2", bg=(1, 2, 3))
+
+
+def test_interpret_color_rejects_out_of_range_and_bad_hex():
+    for bad in (-1, 256, True, (256, 0, 0), (-1, 0, 0), (1, 2), "#12", "#zzzzzz", "#1234567"):
+        with pytest.raises(TypeError):
+            click.style("x", fg=bad)  # type: ignore[arg-type]
+'''
+    return title, spec, ["src/click/termui.py"], ["_interpret_color"], _diff(term_src, mod, "src/click/termui.py"), _new_file_diff(test_file, test_content), test_file

@@ -1,0 +1,23 @@
+An implementation addressing the requested behavior to reject malformed empty option names (such as `--=val` or `-=val`) in `OptionParser._process_opts` is provided below:
+
+### File: src/click/parser.py
+<<<<<<< SEARCH
+        if "=" in arg:
+            long_opt, explicit_value = arg.split("=", 1)
+        else:
+            long_opt = arg
+        norm_long_opt = normalize_opt(long_opt, self.ctx)
+=======
+        if "=" in arg:
+            long_opt, explicit_value = arg.split("=", 1)
+        else:
+            long_opt = arg
+
+        if split_opt(long_opt)[1] == "":
+            if self.ignore_unknown_options:
+                state.largs.append(arg)
+                return
+            raise BadOptionUsage(long_opt, f"Invalid empty option name in {arg!r}.")
+
+        norm_long_opt = normalize_opt(long_opt, self.ctx)
+>>>>>>> REPLACE

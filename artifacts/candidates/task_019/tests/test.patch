@@ -1,0 +1,45 @@
+--- a/tests/test_parser_hidden_suggestions_bugfix.py
++++ b/tests/test_parser_hidden_suggestions_bugfix.py
+@@ -0,0 +1,42 @@
++import click
++from click.testing import CliRunner
++
++
++def test_hidden_option_not_suggested_happy_path():
++    @click.command()
++    @click.option("--secret-admin", hidden=True)
++    @click.option("--verbose", is_flag=True)
++    def cli(secret_admin, verbose):
++        pass
++
++    res = CliRunner().invoke(cli, ["--secret-admi"])
++    assert res.exit_code != 0
++    assert "--secret-admin" not in res.output
++    assert "No such option: --secret-admi" in res.output
++
++
++def test_visible_option_still_suggested_edge_case():
++    @click.command()
++    @click.option("--secret-token", hidden=True)
++    @click.option("--public-token")
++    def cli(secret_token, public_token):
++        pass
++
++    res = CliRunner().invoke(cli, ["--public-toke"])
++    assert res.exit_code != 0
++    assert "Did you mean --public-token?" in res.output
++
++
++def test_explicit_hidden_option_still_invocable_regression():
++    @click.command()
++    @click.option("--secret-flag", hidden=True)
++    @click.option("--mode")
++    @click.option("--flag", is_flag=True)
++    def cli(secret_flag, mode, flag):
++        click.echo(f"val={secret_flag};mode={mode};flag={flag}")
++
++    res = CliRunner().invoke(cli, ["--secret-flag", "ok", "--mode=fast"])
++    assert res.exit_code == 0 and res.output.strip() == "val=ok;mode=fast;flag=False"
++
++    res_bad = CliRunner().invoke(cli, ["--flag=yes"])
++    assert res_bad.exit_code != 0 and "does not take a value" in res_bad.output

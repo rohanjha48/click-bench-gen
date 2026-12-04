@@ -1,0 +1,24 @@
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -195,10 +195,20 @@
+         return cli.name or "root"
+ 
+     def make_env(
+-        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None
++        self,
++        overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None,
++        *,
++        unset_prefixes: t.Optional[t.Sequence[str]] = None,
+     ) -> t.Mapping[str, t.Optional[str]]:
+         """Returns the environment overrides for invoking a script."""
+         rv = dict(self.env)
++        if unset_prefixes:
++            for pfx in unset_prefixes:
++                if not pfx:
++                    raise ValueError("unset_prefixes entries must be non-empty.")
++            for key in list(os.environ.keys()) + list(rv.keys()):
++                if any(key.startswith(pfx) for pfx in unset_prefixes):
++                    rv[key] = None
+         if overrides:
+             rv.update(overrides)
+         return rv

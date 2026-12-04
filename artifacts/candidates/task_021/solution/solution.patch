@@ -1,0 +1,21 @@
+--- a/src/click/parser.py
++++ b/src/click/parser.py
+@@ -438,10 +438,17 @@
+                 # Any characters left in arg?  Pretend they're the
+                 # next arg, and stop consuming characters of arg.
+                 if i < len(arg):
+-                    state.rargs.insert(0, arg[i:])
++                    attached = arg[i + 1 :] if arg[i] == "=" else arg[i:]
++                    state.rargs.insert(0, attached)
+                     stop = True
+ 
+                 value = self._get_value_from_state(opt, option, state)
++
++            elif i < len(arg) and arg[i] == "=":
++                raise BadOptionUsage(
++                    opt,
++                    _("Option {name!r} does not take a value.").format(name=opt),
++                )
+ 
+             else:
+                 value = None

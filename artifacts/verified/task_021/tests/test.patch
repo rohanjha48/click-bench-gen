@@ -1,0 +1,61 @@
+--- a/tests/test_parser_short_opt_equals_bugfix.py
++++ b/tests/test_parser_short_opt_equals_bugfix.py
+@@ -0,0 +1,58 @@
++import pytest
++import click
++from click.testing import CliRunner
++
++
++def test_short_option_equals_value_bugfix_happy_path():
++    @click.command()
++    @click.option("-o", "--output", default="")
++    def cli(output):
++        click.echo(f"out={output}")
++
++    res = CliRunner().invoke(cli, ["-o=report.json"])
++    assert res.exit_code == 0
++    assert res.output.strip() == "out=report.json"
++
++    res_empty = CliRunner().invoke(cli, ["-o="])
++    assert res_empty.exit_code == 0
++    assert res_empty.output.strip() == "out="
++
++
++def test_short_flag_equals_value_raises_bad_usage():
++    @click.command()
++    @click.option("-v", "--verbose", is_flag=True)
++    def cli(verbose):
++        click.echo(str(verbose))
++
++    res = CliRunner().invoke(cli, ["-v=1"])
++    assert res.exit_code != 0
++    assert "does not take a value" in res.output
++
++
++def test_short_option_clustering_and_inline_regression():
++    @click.command()
++    @click.option("-a", is_flag=True)
++    @click.option("-o")
++    def cli(a, o):
++        click.echo(f"a={a};o={o}")
++
++    res = CliRunner().invoke(cli, ["-ao=abc"])
++    assert res.exit_code == 0 and res.output.strip() == "a=True;o=abc"
++
++    res_plain = CliRunner().invoke(cli, ["-aoval"])
++    assert res_plain.exit_code == 0 and res_plain.output.strip() == "a=True;o=val"
++
++    res_sep = CliRunner().invoke(cli, ["-o", "next"])
++    assert res_sep.exit_code == 0 and res_sep.output.strip() == "a=False;o=next"
++
++    res_ox = CliRunner().invoke(cli, ["-ox"])
++    assert res_ox.exit_code == 0 and res_ox.output.strip() == "a=False;o=x"
++
++    parser = cli.make_parser(click.Context(cli))
++    with pytest.raises(click.NoSuchOption):
++        parser.parse_args(["-z"])
++
++    parser_ign = cli.make_parser(click.Context(cli))
++    parser_ign.ignore_unknown_options = True
++    opts, args, _ = parser_ign.parse_args(["-za"])
++    assert opts["a"] is True and args == ["-z"]

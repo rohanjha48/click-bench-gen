@@ -2,15 +2,16 @@
   "task_id": "task_015",
   "scope": "enclosing_function_and_compact_class",
   "total_mutants": 40,
-  "killed_mutants": 39,
-  "survived_mutants": 1,
+  "killed_mutants": 38,
+  "survived_mutants": 2,
   "equivalent_survivors": 0,
-  "test_gap_survivors": 1,
-  "kill_rate": 0.975,
-  "kill_rate_pct": 97.5,
+  "test_gap_survivors": 2,
+  "kill_rate": 0.95,
+  "kill_rate_pct": 95.0,
   "mutants": [
     {
       "id": "mutant_01",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1656,
       "desc": "Inverted conditional at line 1656: self._result_callback is not None",
@@ -18,6 +19,7 @@
     },
     {
       "id": "mutant_02",
+      "file": "src/click/core.py",
       "strategy": "comparison",
       "lineno": 1656,
       "desc": "Mutated comparison at line 1656: 'self._result_callback is not None' -> 'self._result_callback is None'",
@@ -25,6 +27,7 @@
     },
     {
       "id": "mutant_03",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1657,
       "desc": "Inverted conditional at line 1657: self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')",
@@ -32,6 +35,7 @@
     },
     {
       "id": "mutant_04",
+      "file": "src/click/core.py",
       "strategy": "binary_op",
       "lineno": 1657,
       "desc": "Mutated boolean op at line 1657: 'self.chain and isinstance(value, list) and ctx.meta.get('click.filter_none_results')' -> 'self.chain or isinstance(value, list) or ctx.meta.get('click.filter_none_results')'",
@@ -39,6 +43,7 @@
     },
     {
       "id": "mutant_05",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1658,
       "desc": "Mutated assignment at line 1658: value set to None",
@@ -46,6 +51,7 @@
     },
     {
       "id": "mutant_06",
+      "file": "src/click/core.py",
       "strategy": "comparison",
       "lineno": 1658,
       "desc": "Mutated comparison at line 1658: 'v is not None' -> 'v is None'",
@@ -53,6 +59,7 @@
     },
     {
       "id": "mutant_07",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1659,
       "desc": "Inverted conditional at line 1659: isinstance(value, list)",
@@ -60,6 +67,7 @@
     },
     {
       "id": "mutant_08",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1660,
       "desc": "Mutated assignment at line 1660: value set to None",
@@ -67,6 +75,7 @@
     },
     {
       "id": "mutant_09",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1662,
       "desc": "Mutated assignment at line 1662: value set to None",
@@ -74,6 +83,7 @@
     },
     {
       "id": "mutant_10",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1662,
       "desc": "Swapped ternary branches at line 1662",
@@ -81,6 +91,7 @@
     },
     {
       "id": "mutant_11",
+      "file": "src/click/core.py",
       "strategy": "comparison",
       "lineno": 1662,
       "desc": "Mutated comparison at line 1662: 'value is None' -> 'value is not None'",
@@ -88,6 +99,7 @@
     },
     {
       "id": "mutant_12",
+      "file": "src/click/core.py",
       "strategy": "constant",
       "lineno": 1662,
       "desc": "Mutated integer constant at line 1662: 0 -> 1",
@@ -95,6 +107,7 @@
     },
     {
       "id": "mutant_13",
+      "file": "src/click/core.py",
       "strategy": "constant",
       "lineno": 1662,
       "desc": "Mutated integer constant at line 1662: 1 -> 2",
@@ -102,6 +115,7 @@
     },
     {
       "id": "mutant_14",
+      "file": "src/click/core.py",
       "strategy": "constant",
       "lineno": 1662,
       "desc": "Mutated integer constant at line 1662: 1 -> 0",
@@ -109,6 +123,7 @@
     },
     {
       "id": "mutant_15",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1663,
       "desc": "Mutated assignment at line 1663: value set to None",
@@ -116,6 +131,7 @@
     },
     {
       "id": "mutant_16",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1663,
       "desc": "Dropped **kwargs forwarding in call at line 1663",
@@ -123,6 +139,7 @@
     },
     {
       "id": "mutant_17",
+      "file": "src/click/core.py",
       "strategy": "return_val",
       "lineno": 1664,
       "desc": "Mutated return statement at line 1664: 'return value' -> 'return None'",
@@ -130,6 +147,7 @@
     },
     {
       "id": "mutant_18",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1666,
       "desc": "Inverted conditional at line 1666: not ctx.protected_args",
@@ -137,6 +155,7 @@
     },
     {
       "id": "mutant_19",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1667,
       "desc": "Inverted conditional at line 1667: self.invoke_without_command",
@@ -144,6 +163,7 @@
     },
     {
       "id": "mutant_20",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1672,
       "desc": "Mutated assignment at line 1672: value set to None",
@@ -151,6 +171,7 @@
     },
     {
       "id": "mutant_21",
+      "file": "src/click/core.py",
       "strategy": "return_val",
       "lineno": 1673,
       "desc": "Mutated return statement at line 1673: 'return _process_result([] if self.chain else rv)' -> 'return None'",
@@ -158,6 +179,7 @@
     },
     {
       "id": "mutant_22",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1673,
       "desc": "Swapped ternary branches at line 1673",
@@ -165,6 +187,7 @@
     },
     {
       "id": "mutant_23",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1674,
       "desc": "Skipped call statement at line 1674: 'ctx.fail(...)' -> 'pass'",
@@ -172,6 +195,7 @@
     },
     {
       "id": "mutant_24",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1677,
       "desc": "Mutated assignment at line 1677: value set to None",
@@ -179,6 +203,7 @@
     },
     {
       "id": "mutant_25",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1678,
       "desc": "Mutated assignment at line 1678: value set to None",
@@ -186,6 +211,7 @@
     },
     {
       "id": "mutant_26",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1679,
       "desc": "Mutated assignment at line 1679: value set to None",
@@ -193,6 +219,7 @@
     },
     {
       "id": "mutant_27",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1684,
       "desc": "Inverted conditional at line 1684: not self.chain",
@@ -200,6 +227,7 @@
     },
     {
       "id": "mutant_28",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1688,
       "desc": "Mutated assignment at line 1688: value set to None",
@@ -207,6 +235,7 @@
     },
     {
       "id": "mutant_29",
+      "file": "src/click/core.py",
       "strategy": "comparison",
       "lineno": 1689,
       "desc": "Mutated comparison at line 1689: 'cmd is not None' -> 'cmd is None'",
@@ -214,13 +243,17 @@
     },
     {
       "id": "mutant_30",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1690,
       "desc": "Mutated assignment at line 1690: value set to None",
-      "killed": true
+      "killed": false,
+      "reason": "test_gap",
+      "survival_note": "Non-equivalent assign mutant survived; add assertions covering this branch."
     },
     {
       "id": "mutant_31",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1691,
       "desc": "Skipped call statement at line 1691: 'super().invoke(...)' -> 'pass'",
@@ -230,6 +263,7 @@
     },
     {
       "id": "mutant_32",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1692,
       "desc": "Mutated assignment at line 1692: value set to None",
@@ -237,6 +271,7 @@
     },
     {
       "id": "mutant_33",
+      "file": "src/click/core.py",
       "strategy": "return_val",
       "lineno": 1694,
       "desc": "Mutated return statement at line 1694: 'return _process_result(sub_ctx.command.invoke(sub_ctx))' -> 'return None'",
@@ -244,6 +279,7 @@
     },
     {
       "id": "mutant_34",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1702,
       "desc": "Mutated assignment at line 1702: value set to None",
@@ -251,6 +287,7 @@
     },
     {
       "id": "mutant_35",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1702,
       "desc": "Swapped ternary branches at line 1702",
@@ -258,6 +295,7 @@
     },
     {
       "id": "mutant_36",
+      "file": "src/click/core.py",
       "strategy": "condition",
       "lineno": 1703,
       "desc": "Skipped call statement at line 1703: 'super().invoke(...)' -> 'pass'",
@@ -265,6 +303,7 @@
     },
     {
       "id": "mutant_37",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1708,
       "desc": "Mutated assignment at line 1708: value set to None",
@@ -272,6 +311,7 @@
     },
     {
       "id": "mutant_38",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1710,
       "desc": "Mutated assignment at line 1710: value set to None",
@@ -279,6 +319,7 @@
     },
     {
       "id": "mutant_39",
+      "file": "src/click/core.py",
       "strategy": "comparison",
       "lineno": 1711,
       "desc": "Mutated comparison at line 1711: 'cmd is not None' -> 'cmd is None'",
@@ -286,6 +327,7 @@
     },
     {
       "id": "mutant_40",
+      "file": "src/click/core.py",
       "strategy": "assign",
       "lineno": 1712,
       "desc": "Mutated assignment at line 1712: value set to None",

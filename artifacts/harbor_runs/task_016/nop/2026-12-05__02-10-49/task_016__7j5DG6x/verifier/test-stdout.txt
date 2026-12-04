@@ -1,0 +1,80 @@
+patching file tests/test_help_formatter_sort_options.py
+FFF..................................................................... [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 93%]
+.....................                                                    [100%]
+=================================== FAILURES ===================================
+______________ test_help_formatter_write_dl_happy_path_and_empty _______________
+
+    def test_help_formatter_write_dl_happy_path_and_empty():
+        hf = HelpFormatter()
+>       hf.write_dl([])
+
+tests/test_help_formatter_sort_options.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <click.formatting.HelpFormatter object at 0xffff8d5ef6d0>, rows = []
+col_max = 30, col_spacing = 2
+
+    def write_dl(
+        self,
+        rows: t.Sequence[t.Tuple[str, str]],
+        col_max: int = 30,
+        col_spacing: int = 2,
+    ) -> None:
+        """Writes a definition list into the buffer.  This is how options
+        and commands are usually formatted.
+    
+        :param rows: a list of two item tuples for the terms and values.
+        :param col_max: the maximum width of the first column.
+        :param col_spacing: the number of spaces between the first and
+                            second column.
+        """
+        rows = list(rows)
+        widths = measure_table(rows)
+        if len(widths) != 2:
+>           raise TypeError("Expected two columns for definition list")
+E           TypeError: Expected two columns for definition list
+
+src/click/formatting.py:227: TypeError
+_____________ test_command_format_options_multi_file_meta_sorting ______________
+
+    def test_command_format_options_multi_file_meta_sorting():
+        @click.command()
+        @click.option("--zeta", help="Z help")
+        @click.option("--beta", help="B help")
+        @click.option("-a", "--alpha", help="A help")
+        def cli(zeta, beta, alpha):
+            pass
+    
+        ctx_unsorted = click.Context(cli)
+        text_unsorted = cli.get_help(ctx_unsorted)
+        assert text_unsorted.index("--zeta") < text_unsorted.index("--beta") < text_unsorted.index("--alpha")
+    
+        ctx_sorted = click.Context(cli)
+        ctx_sorted.meta["click.sort_help_options"] = True
+        text_sorted = cli.get_help(ctx_sorted)
+>       assert text_sorted.index("--alpha") < text_sorted.index("--beta") < text_sorted.index("--zeta")
+E       AssertionError: assert 88 < 57
+E        +  where 88 = <built-in method index of str object at 0xffff8dbcbab0>('--alpha')
+E        +    where <built-in method index of str object at 0xffff8dbcbab0> = 'Usage:  [OPTIONS]\n\nOptions:\n  --zeta TEXT       Z help\n  --beta TEXT       B help\n  -a, --alpha TEXT  A help\n  --help            Show this message and exit.'.index
+E        +  and   57 = <built-in method index of str object at 0xffff8dbcbab0>('--beta')
+E        +    where <built-in method index of str object at 0xffff8dbcbab0> = 'Usage:  [OPTIONS]\n\nOptions:\n  --zeta TEXT       Z help\n  --beta TEXT       B help\n  -a, --alpha TEXT  A help\n  --help            Show this message and exit.'.index
+
+tests/test_help_formatter_sort_options.py:33: AssertionError
+_____ test_help_formatter_write_dl_default_unsorted_and_two_col_validation _____
+
+    def test_help_formatter_write_dl_default_unsorted_and_two_col_validation():
+        import pytest
+    
+        hf = HelpFormatter()
+>       hf.write_dl([("--z", "Z"), ("--a", "A")], sort_keys=False)
+E       TypeError: HelpFormatter.write_dl() got an unexpected keyword argument 'sort_keys'
+
+tests/test_help_formatter_sort_options.py:40: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_help_formatter_sort_options.py::test_help_formatter_write_dl_happy_path_and_empty
+FAILED tests/test_help_formatter_sort_options.py::test_command_format_options_multi_file_meta_sorting
+FAILED tests/test_help_formatter_sort_options.py::test_help_formatter_write_dl_default_unsorted_and_two_col_validation
+3 failed, 306 passed in 0.17s

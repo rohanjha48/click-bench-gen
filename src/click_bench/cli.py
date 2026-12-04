@@ -54,47 +54,98 @@ def get_config(
     return cfg
 
 
-@app.command()
-def init(
-    target_repo: Optional[Path] = typer.Option(
-        None, "--target-repo", "-t", help="Path to local pallets/click clone."
-    ),
-    seed: int = typer.Option(42, "--seed", "-s", help="Default pipeline RNG seed."),
+def _prepare_target_repo(
+    cfg: PipelineConfig,
+    repo: Optional[str],
+    commit: Optional[str],
 ) -> None:
-    """Initialize repository, verify pallets/click pinned commit, and setup artifacts."""
-    cfg = get_config(seed=seed)
-    console.print(Panel.fit("[bold cyan]Initializing pallets/click Benchmark Environment[/bold cyan]"))
+    """Resolve local or remote repository URL + commit into cfg.target_repo."""
+    import shutil
+    import subprocess
 
-    if target_repo:
-        cfg.target_repo = target_repo
+    target_commit = commit or cfg.pinned_commit
+    if repo:
+        cfg.repo_url = repo
+        repo_path = Path(repo)
+        if repo_path.exists():
+            if cfg.target_repo.resolve() != repo_path.resolve():
+                if cfg.target_repo.exists() and (repo != str(cfg.target_repo)):
+                    slug = repo_path.name.replace(" ", "_")
+                    dest = cfg.project_root / "artifacts" / "repos" / slug
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    if not dest.exists():
+                        shutil.copytree(repo_path, dest)
+                    cfg.target_repo = dest
+                else:
+                    cfg.target_repo = repo_path
+        else:
+            slug = repo.rstrip("/").split("/")[-1].removesuffix(".git") or "custom_repo"
+            dest = cfg.project_root / "artifacts" / "repos" / slug
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if not dest.exists():
+                res = subprocess.run(["git", "clone", repo, str(dest)], capture_output=True, text=True)
+                if res.returncode != 0:
+                    console.print(f"[red]Failed to clone {repo}: {res.stderr}[/red]")
+                    raise typer.Exit(code=1)
+            cfg.target_repo = dest
 
     if not cfg.target_repo.exists():
-        console.print(f"[yellow]Cloning pallets/click into {cfg.target_repo}...[/yellow]")
-        import subprocess
+        console.print(f"[yellow]Cloning {cfg.repo_url} into {cfg.target_repo}...[/yellow]")
         res = subprocess.run(
-            ["git", "clone", "https://github.com/pallets/click.git", str(cfg.target_repo)],
+            ["git", "clone", cfg.repo_url, str(cfg.target_repo)],
             capture_output=True,
             text=True,
         )
         if res.returncode != 0:
-            console.print(f"[red]Failed to clone pallets/click: {res.stderr}[/red]")
+            console.print(f"[red]Failed to clone {cfg.repo_url}: {res.stderr}[/red]")
             raise typer.Exit(code=1)
 
-    import subprocess
-    subprocess.run(
-        ["git", "-C", str(cfg.target_repo), "checkout", cfg.pinned_commit],
-        capture_output=True,
-        text=True,
-    )
+    if commit:
+        cfg.pinned_commit = target_commit
+        subprocess.run(
+            ["git", "-C", str(cfg.target_repo), "checkout", target_commit],
+            capture_output=True,
+            text=True,
+        )
+    elif cfg.repo_url == "https://github.com/pallets/click.git":
+        subprocess.run(
+            ["git", "-C", str(cfg.target_repo), "checkout", cfg.pinned_commit],
+            capture_output=True,
+            text=True,
+        )
+
+
+@app.command()
+def init(
+    target_repo: Optional[Path] = typer.Option(
+        None, "--target-repo", "-t", help="Path to local target repository clone."
+    ),
+    repo: Optional[str] = typer.Option(
+        None, "--repo", help="Git URL or local path of target pure-Python repository."
+    ),
+    commit: Optional[str] = typer.Option(
+        None, "--commit", help="Pinned git commit SHA for --repo."
+    ),
+    seed: int = typer.Option(42, "--seed", "-s", help="Default pipeline RNG seed."),
+) -> None:
+    """Initialize repository, verify pinned commit, and analyze AST structure."""
+    cfg = get_config(seed=seed)
+    console.print(Panel.fit("[bold cyan]Initializing Benchmark Repository Environment[/bold cyan]"))
+
+    if target_repo:
+        cfg.target_repo = target_repo
+    _prepare_target_repo(cfg, repo, commit)
 
     analyzer = ClickASTAnalyzer(cfg.target_repo)
     summary = analyzer.summary()
 
-    table = Table(title="pallets/click Repository Baseline Verified", border_style="cyan")
+    table = Table(title="Repository Baseline Verified", border_style="cyan")
     table.add_column("Property", style="bold")
     table.add_column("Value")
-    table.add_row("Pinned Commit", f"`{cfg.pinned_commit[:12]}` (Release 8.1.7)")
-    table.add_row("Click Modules", str(summary["modules_count"]))
+    table.add_row("Repository", cfg.repo_url)
+    table.add_row("Pinned Commit", f"`{cfg.pinned_commit[:12]}`")
+    table.add_row("Source Root", str(analyzer.src_path))
+    table.add_row("Python Modules", str(summary["modules_count"]))
     table.add_row("Classes Analyzed", str(summary["classes_count"]))
     table.add_row("Functions & Methods", f"{summary['functions_count']} fns / {summary['methods_count']} methods")
     table.add_row("Lines of Code", f"{summary['total_lines_of_code']:,} LOC")
@@ -105,15 +156,18 @@ def init(
 
 @app.command()
 def generate(
-    count: int = typer.Option(5, "--count", "-n", help="Number of tasks to synthesize."),
+    count: int = typer.Option(24, "--count", "-n", help="Number of tasks to synthesize."),
     seed: int = typer.Option(42, "--seed", "-s", help="RNG seed for deterministic synthesis."),
+    repo: Optional[str] = typer.Option(None, "--repo", help="Git URL or local path of target repository."),
+    commit: Optional[str] = typer.Option(None, "--commit", help="Pinned git commit SHA."),
 ) -> None:
-    """Statically inspect click via AST and synthesize feature tasks across archetypes."""
+    """Statically inspect target repo via AST and synthesize feature/bugfix tasks across archetypes."""
     if count < 1:
         console.print("[red]Task count must be at least 1.[/red]")
         raise typer.Exit(code=1)
 
     cfg = get_config(seed=seed)
+    _prepare_target_repo(cfg, repo, commit)
     console.print(Panel.fit(f"[bold cyan]Synthesizing {count} Tasks (Seed: {seed})[/bold cyan]"))
 
     synthesizer = TaskSynthesizer(cfg)
@@ -308,8 +362,10 @@ def _preflight_container_tools() -> None:
 
 @app.command()
 def pipeline(
-    count: int = typer.Option(5, "--count", "-n", help="Number of tasks to synthesize across archetypes."),
+    count: int = typer.Option(24, "--count", "-n", help="Number of tasks to synthesize across archetypes."),
     seed: int = typer.Option(42, "--seed", "-s", help="Seed for deterministic pipeline execution."),
+    repo: Optional[str] = typer.Option(None, "--repo", help="Git URL or local path of target pure-Python repo."),
+    commit: Optional[str] = typer.Option(None, "--commit", help="Pinned git commit SHA."),
     models: Optional[List[str]] = typer.Option(
         None,
         "--model",
@@ -329,9 +385,9 @@ def pipeline(
         f"Tasks: {count} | Seed: {seed}"
     ))
 
-    init(target_repo=None, seed=seed)
+    init(target_repo=None, repo=repo, commit=commit, seed=seed)
 
-    generate(count=count, seed=seed)
+    generate(count=count, seed=seed, repo=repo, commit=commit)
 
     validate(seed=seed)
 

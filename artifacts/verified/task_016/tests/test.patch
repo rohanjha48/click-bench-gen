@@ -1,0 +1,60 @@
+--- a/tests/test_help_formatter_sort_options.py
++++ b/tests/test_help_formatter_sort_options.py
+@@ -0,0 +1,57 @@
++import click
++from click.formatting import HelpFormatter
++
++
++def test_help_formatter_write_dl_happy_path_and_empty():
++    hf = HelpFormatter()
++    hf.write_dl([])
++    assert hf.getvalue() == ""
++
++    original = [("--zebra", "Last"), ("-a, --alpha", "First"), ("/m", "Mid")]
++    snapshot = list(original)
++    hf.write_dl(original, sort_keys=True)
++    assert original == snapshot
++    out = hf.getvalue()
++    assert out.index("--alpha") < out.index("/m") < out.index("--zebra")
++
++
++def test_command_format_options_multi_file_meta_sorting():
++    @click.command()
++    @click.option("--zeta", help="Z help")
++    @click.option("--beta", help="B help")
++    @click.option("-a", "--alpha", help="A help")
++    def cli(zeta, beta, alpha):
++        pass
++
++    ctx_unsorted = click.Context(cli)
++    text_unsorted = cli.get_help(ctx_unsorted)
++    assert text_unsorted.index("--zeta") < text_unsorted.index("--beta") < text_unsorted.index("--alpha")
++
++    ctx_sorted = click.Context(cli)
++    ctx_sorted.meta["click.sort_help_options"] = True
++    text_sorted = cli.get_help(ctx_sorted)
++    assert text_sorted.index("--alpha") < text_sorted.index("--beta") < text_sorted.index("--zeta")
++
++
++def test_help_formatter_write_dl_default_unsorted_and_two_col_validation():
++    import pytest
++
++    hf = HelpFormatter()
++    hf.write_dl([("--z", "Z"), ("--a", "A")], sort_keys=False)
++    out = hf.getvalue()
++    assert out.index("--z") < out.index("--a")
++
++    hf_exact = HelpFormatter(width=80)
++    hf_exact.write_dl([("--short", "Desc")])
++    assert "--short  Desc" in hf_exact.getvalue()
++
++    hf_boundary = HelpFormatter(width=80)
++    term_30 = "-" * 30
++    term_31 = "-" * 31
++    hf_boundary.write_dl([(term_30, "SameLine"), (term_31, "NextLine")])
++    b_out = hf_boundary.getvalue()
++    assert f"{term_30}  SameLine" in b_out
++    assert f"{term_31}\n" in b_out
++
++    with pytest.raises(TypeError):
++        hf.write_dl([("only_one",)])  # type: ignore[list-item]

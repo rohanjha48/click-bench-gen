@@ -1,0 +1,223 @@
+{
+  "task_id": "task_017",
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 26,
+  "killed_mutants": 25,
+  "survived_mutants": 1,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 1,
+  "kill_rate": 0.9615,
+  "kill_rate_pct": 96.2,
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "file": "src/click/formatting.py",
+      "strategy": "constant",
+      "lineno": 284,
+      "desc": "Flipped boolean constant at line 284: False -> True",
+      "killed": false,
+      "reason": "test_gap",
+      "survival_note": "Non-equivalent constant mutant survived; add assertions covering this branch."
+    },
+    {
+      "id": "mutant_02",
+      "file": "src/click/formatting.py",
+      "strategy": "condition",
+      "lineno": 291,
+      "desc": "Inverted conditional at line 291: not options",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "file": "src/click/formatting.py",
+      "strategy": "return_val",
+      "lineno": 292,
+      "desc": "Mutated return statement at line 292: 'return ('', False)' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "file": "src/click/formatting.py",
+      "strategy": "constant",
+      "lineno": 292,
+      "desc": "Flipped boolean constant at line 292: False -> True",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "file": "src/click/formatting.py",
+      "strategy": "assign",
+      "lineno": 294,
+      "desc": "Mutated assignment at line 294: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "file": "src/click/formatting.py",
+      "strategy": "assign",
+      "lineno": 296,
+      "desc": "Mutated assignment at line 296: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "file": "src/click/formatting.py",
+      "strategy": "constant",
+      "lineno": 296,
+      "desc": "Flipped boolean constant at line 296: False -> True",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "file": "src/click/formatting.py",
+      "strategy": "condition",
+      "lineno": 299,
+      "desc": "Inverted conditional at line 299: dedupe",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "file": "src/click/formatting.py",
+      "strategy": "assign",
+      "lineno": 300,
+      "desc": "Mutated assignment at line 300: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "file": "src/click/formatting.py",
+      "strategy": "condition",
+      "lineno": 301,
+      "desc": "Inverted conditional at line 301: not opt",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "file": "src/click/formatting.py",
+      "strategy": "condition",
+      "lineno": 302,
+      "desc": "Bypassed raise at line 302: 'raise ValueError('Option string cannot be blank.')' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "file": "src/click/formatting.py",
+      "strategy": "condition",
+      "lineno": 303,
+      "desc": "Inverted conditional at line 303: opt in seen",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "file": "src/click/formatting.py",
+      "strategy": "comparison",
+      "lineno": 303,
+      "desc": "Mutated comparison at line 303: 'opt in seen' -> 'opt not in seen'",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "file": "src/click/formatting.py",
+      "strategy": "condition",
+      "lineno": 304,
+      "desc": "Replaced continue with pass at line 304",
+      "killed": true
+    },
+    {
+      "id": "mutant_15",
+      "file": "src/click/formatting.py",
+      "strategy": "condition",
+      "lineno": 305,
+      "desc": "Skipped call statement at line 305: 'seen.add(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "file": "src/click/formatting.py",
+      "strategy": "assign",
+      "lineno": 306,
+      "desc": "Mutated assignment at line 306: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_17",
+      "file": "src/click/formatting.py",
+      "strategy": "constant",
+      "lineno": 306,
+      "desc": "Mutated integer constant at line 306: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_18",
+      "file": "src/click/formatting.py",
+      "strategy": "condition",
+      "lineno": 308,
+      "desc": "Inverted conditional at line 308: prefix == '/'",
+      "killed": true
+    },
+    {
+      "id": "mutant_19",
+      "file": "src/click/formatting.py",
+      "strategy": "comparison",
+      "lineno": 308,
+      "desc": "Mutated comparison at line 308: 'prefix == '/'' -> 'prefix != '/''",
+      "killed": true
+    },
+    {
+      "id": "mutant_20",
+      "file": "src/click/formatting.py",
+      "strategy": "assign",
+      "lineno": 309,
+      "desc": "Mutated assignment at line 309: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_21",
+      "file": "src/click/formatting.py",
+      "strategy": "constant",
+      "lineno": 309,
+      "desc": "Flipped boolean constant at line 309: True -> False",
+      "killed": true
+    },
+    {
+      "id": "mutant_22",
+      "file": "src/click/formatting.py",
+      "strategy": "condition",
+      "lineno": 313,
+      "desc": "Skipped call statement at line 313: 'rv.sort(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_23",
+      "file": "src/click/formatting.py",
+      "strategy": "constant",
+      "lineno": 313,
+      "desc": "Mutated integer constant at line 313: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_24",
+      "file": "src/click/formatting.py",
+      "strategy": "return_val",
+      "lineno": 314,
+      "desc": "Mutated return statement at line 314: 'return (', '.join((x[1] for x in rv)), any_prefix_is_slash)' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_25",
+      "file": "src/click/formatting.py",
+      "strategy": "constant",
+      "lineno": 314,
+      "desc": "Mutated integer constant at line 314: 1 -> 2",
+      "killed": true
+    },
+    {
+      "id": "mutant_26",
+      "file": "src/click/formatting.py",
+      "strategy": "constant",
+      "lineno": 314,
+      "desc": "Mutated integer constant at line 314: 1 -> 0",
+      "killed": true
+    }
+  ]
+}

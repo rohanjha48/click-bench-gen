@@ -34,6 +34,7 @@ from click_bench.sandbox import (  # noqa: E402
     ThreeGateVerificationEngine,
     _apply_unified_diff_in_memory,
     resolve_target_commit,
+    split_patch_by_file,
 )
 from click_bench.synthesizer import TaskSynthesizer, write_harbor_task_package  # noqa: E402
 from click_bench.task_templates import synthesize_upgraded_task  # noqa: E402
@@ -50,23 +51,38 @@ def compute_wide_scope_mutant_breakdown(
     cfg: PipelineConfig,
     max_mutants: int = 40,
 ) -> Dict[str, Any]:
-    """Run ASTCodeMutator across expanded enclosing scope and classify every survivor."""
-    tf = cand.target_files[0] if cand.target_files else "src/click/core.py"
-    orig_source = (cfg.target_repo / tf).read_text(encoding="utf-8")
-    sol_source = _apply_unified_diff_in_memory(orig_source, cand.solution_patch)
-    raw_lines = extract_modified_lines_from_patch(cand.solution_patch)
-    scoped_lines = expand_lines_to_enclosing_scope(
-        sol_source, raw_lines, target_symbols=cand.target_symbols
-    )
+    """Run ASTCodeMutator across expanded enclosing scope across all target_files and classify every survivor."""
+    target_files = cand.target_files or ["src/click/core.py"]
+    by_file_patches = split_patch_by_file(cand.solution_patch)
     mutator = ASTCodeMutator(seed=42)
-    mutants = mutator.generate_all_mutants(
-        sol_source,
-        filename=tf,
-        max_mutants=max_mutants,
-        target_lines=scoped_lines,
-        target_symbols=cand.target_symbols,
-        expand_scope=True,
-    )
+
+    orig_sources: Dict[str, str] = {}
+    sol_sources: Dict[str, str] = {}
+    per_file_mutants: List[Tuple[str, str, Dict[str, Any]]] = []
+    per_file_cap = max(12, max_mutants // max(1, len(target_files)))
+
+    for tf in target_files:
+        orig_src = (cfg.target_repo / tf).read_text(encoding="utf-8")
+        sol_src = _apply_unified_diff_in_memory(
+            orig_src, by_file_patches.get(tf, cand.solution_patch), target_file=tf
+        )
+        orig_sources[tf] = orig_src
+        sol_sources[tf] = sol_src
+        raw_lines = extract_modified_lines_from_patch(cand.solution_patch, target_file=tf)
+        scoped_lines = expand_lines_to_enclosing_scope(
+            sol_src, raw_lines, target_symbols=cand.target_symbols
+        )
+        muts = mutator.generate_all_mutants(
+            sol_src,
+            filename=tf,
+            max_mutants=per_file_cap,
+            target_lines=scoped_lines,
+            target_symbols=cand.target_symbols,
+            expand_scope=True,
+        )
+        for m_item in muts:
+            per_file_mutants.append((tf, sol_src, m_item))
+    per_file_mutants = per_file_mutants[:max_mutants]
 
     with tempfile.TemporaryDirectory(prefix=f"mut_{cand.task_id}_") as tmp:
         wt = Path(tmp) / "repo"
@@ -80,8 +96,9 @@ def compute_wide_scope_mutant_breakdown(
         test_file.parent.mkdir(parents=True, exist_ok=True)
         test_file.write_text(_extract_added_file(cand.test_patch), encoding="utf-8")
 
-        # Verify unmutated solution passes 100% first
-        (wt / tf).write_text(sol_source, encoding="utf-8")
+        for tf, s_src in sol_sources.items():
+            (wt / tf).write_text(s_src, encoding="utf-8")
+
         pytest_bin = Path(sys.executable).parent / "pytest"
         pytest_cmd = str(pytest_bin) if pytest_bin.exists() else sys.executable
         base_cmd = (
@@ -89,10 +106,14 @@ def compute_wide_scope_mutant_breakdown(
             if pytest_cmd != sys.executable
             else [sys.executable, "-m", "pytest"]
         )
+        import os
+        py_env = os.environ.copy()
+        py_env["PYTHONDONTWRITEBYTECODE"] = "1"
         res_base = subprocess.run(
-            [*base_cmd, "-q", "-o", f"pythonpath={src_dir}", str(test_file)],
+            [*base_cmd, "-q", "-p", "no:cacheprovider", "-o", f"pythonpath={src_dir}", str(test_file)],
             capture_output=True,
             text=True,
+            env=py_env,
             timeout=30,
         )
         if res_base.returncode != 0:
@@ -102,26 +123,29 @@ def compute_wide_scope_mutant_breakdown(
         killed = 0
         equiv_survivors = 0
         test_gap_survivors = 0
-        for mut in mutants:
+        for idx, (tf, sol_src, mut) in enumerate(per_file_mutants, 1):
             (wt / tf).write_text(mut["mutated_code"], encoding="utf-8")
             rc = subprocess.run(
-                [*base_cmd, "-q", "--tb=no", "-o", f"pythonpath={src_dir}", str(test_file)],
+                [*base_cmd, "-q", "--tb=no", "-p", "no:cacheprovider", "-o", f"pythonpath={src_dir}", str(test_file)],
                 capture_output=True,
                 text=True,
+                env=py_env,
                 timeout=25,
             ).returncode
+            (wt / tf).write_text(sol_src, encoding="utf-8")
             is_killed = rc != 0
             if is_killed:
                 killed += 1
             entry: Dict[str, Any] = {
-                "id": mut["id"],
+                "id": f"mutant_{idx:02d}",
+                "file": tf,
                 "strategy": mut["strategy"],
                 "lineno": mut["lineno"],
                 "desc": mut["description"],
                 "killed": is_killed,
             }
             if not is_killed:
-                cls_info = classify_survivor(mut, sol_source)
+                cls_info = classify_survivor(mut, sol_src)
                 entry["reason"] = cls_info["reason"]
                 entry["survival_note"] = cls_info["survival_note"]
                 if cls_info["reason"] == "equivalent_mutant":

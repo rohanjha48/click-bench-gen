@@ -1,0 +1,77 @@
+An implementation for `HelpFormatter.write_dl` in `src/click/formatting.py` and `Command.format_options` in `src/click/core.py` according to the behavioral contract:
+
+### File: `src/click/formatting.py`
+<<<<<<< SEARCH
+    def write_dl(
+        self,
+        rows: t.Sequence[t.Tuple[str, str]],
+        col_max: int = 30,
+        col_spacing: int = 2,
+    ) -> None:
+        """Writes a definition list into the buffer.  This is how options
+        and commands are usually formatted.
+
+        :param rows: a list of two item tuples for the terms and values.
+        :param col_max: the maximum width of the first column.
+        :param col_spacing: the number of spaces between the first and
+                            second column.
+        """
+        rows = list(rows)
+        widths = measure_table(rows)
+=======
+    def write_dl(
+        self,
+        rows: t.Sequence[t.Tuple[str, str]],
+        col_max: int = 30,
+        col_spacing: int = 2,
+        sort_keys: bool = False,
+    ) -> None:
+        """Writes a definition list into the buffer.  This is how options
+        and commands are usually formatted.
+
+        :param rows: a list of two item tuples for the terms and values.
+        :param col_max: the maximum width of the first column.
+        :param col_spacing: the number of spaces between the first and
+                            second column.
+        :param sort_keys: whether to sort the rows by key.
+        """
+        rows = list(rows)
+        if not rows:
+            return
+
+        if sort_keys:
+            rows = sorted(
+                rows,
+                key=lambda row: (row[0].lstrip("-/ ").lower(), row[0]),
+            )
+
+        widths = measure_table(rows)
+>>>>>>> REPLACE
+
+### File: `src/click/core.py`
+<<<<<<< SEARCH
+    def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+        """Writes all the options into the formatter if they exist."""
+        opts = []
+        for param in self.get_params(ctx):
+            rv = param.get_help_record(ctx)
+            if rv is not None:
+                opts.append(rv)
+
+        if opts:
+            with formatter.section(_("Options")):
+                formatter.write_dl(opts)
+=======
+    def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+        """Writes all the options into the formatter if they exist."""
+        opts = []
+        for param in self.get_params(ctx):
+            rv = param.get_help_record(ctx)
+            if rv is not None:
+                opts.append(rv)
+
+        if opts:
+            sort_help_options = ctx.meta.get("click.sort_help_options")
+            with formatter.section(_("Options")):
+                formatter.write_dl(opts, sort_keys=bool(sort_help_options))
+>>>>>>> REPLACE

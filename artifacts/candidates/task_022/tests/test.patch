@@ -1,0 +1,41 @@
+--- a/tests/test_lazy_file_reopen_bugfix.py
++++ b/tests/test_lazy_file_reopen_bugfix.py
+@@ -0,0 +1,38 @@
++import click
++
++
++def test_lazy_file_close_resets_handle_for_reopen(tmp_path):
++    p = tmp_path / "sample.txt"
++    p.write_text("hello world", encoding="utf-8")
++
++    lf = click.utils.LazyFile(str(p), "r", encoding="utf-8")
++    f1 = lf.open()
++    assert f1.read() == "hello world"
++    lf.close()
++    assert f1.closed
++    assert lf._f is None
++    assert "unopened file" in repr(lf)
++
++    f2 = lf.open()
++    assert not f2.closed
++    assert f2.read() == "hello world"
++    lf.close()
++
++
++def test_lazy_file_context_manager_multiple_uses(tmp_path):
++    p = tmp_path / "log.txt"
++    p.write_text("line1", encoding="utf-8")
++    lf = click.utils.LazyFile(str(p), "r", encoding="utf-8")
++    with lf as fh1:
++        assert fh1.read() == "line1"
++    assert lf._f is None
++    with lf as fh2:
++        assert fh2.read() == "line1"
++
++
++def test_lazy_file_close_when_unopened_is_noop(tmp_path):
++    p = tmp_path / "unused.txt"
++    p.write_text("ok", encoding="utf-8")
++    lf = click.utils.LazyFile(str(p), "r")
++    lf.close()
++    assert lf._f is None

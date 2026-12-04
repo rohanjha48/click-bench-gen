@@ -1,0 +1,17 @@
+{
+  "task_id": "task_016",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "help_and_formatting",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 8.447215042000607,
+  "tokens_used": 11588,
+  "attempt_seed": 44,
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "generated_patch": "<<<<<<< SEARCH\n    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n    ) -> None:\n        \"\"\"Writes a definition list into the buffer.  This is how options\n        and commands are usually formatted.\n\n        :param rows: a list of two item tuples for the terms and values.\n        :param col_max: the maximum width of the first column.\n        :param col_spacing: the number of spaces between the first and\n                            second column.\n        \"\"\"\n        rows = list(rows)\n        widths = measure_table(rows)\n=======\n    def write_dl(\n        self,\n        rows: t.Sequence[t.Tuple[str, str]],\n        col_max: int = 30,\n        col_spacing: int = 2,\n        sort_keys: bool = False,\n    ) -> None:\n        \"\"\"Writes a definition list into the buffer.  This is how options\n        and commands are usually formatted.\n\n        :param rows: a list of two item tuples for the terms and values.\n        :param col_max: the maximum width of the first column.\n        :param col_spacing: the number of spaces between the first and\n                            second column.\n        :param sort_keys: whether to sort the rows by term.\n        \"\"\"\n        rows = list(rows)\n        if not rows:\n            return\n\n        if sort_keys:\n            rows = sorted(rows, key=lambda row: (row[0].lstrip(\"-/ \").lower(), row[0]))\n\n        widths = measure_table(rows)\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

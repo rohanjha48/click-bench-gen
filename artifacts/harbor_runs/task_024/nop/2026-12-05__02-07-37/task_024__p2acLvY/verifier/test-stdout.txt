@@ -1,0 +1,42 @@
+patching file tests/test_termui_hex_and_color_bounds.py
+F.F..................................................................... [ 25%]
+........................................................................ [ 50%]
+.....................sssssssssssssssssssss.............................. [ 76%]
+....................................................................     [100%]
+=================================== FAILURES ===================================
+_____________________ test_interpret_color_hex_happy_path ______________________
+
+    def test_interpret_color_hex_happy_path():
+>       assert _interpret_color("#ff8800") == "38;2;255;136;0"
+
+tests/test_termui_hex_and_color_bounds.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+color = '#ff8800', offset = 0
+
+    def _interpret_color(
+        color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0
+    ) -> str:
+        if isinstance(color, int):
+            return f"{38 + offset};5;{color:d}"
+    
+        if isinstance(color, (tuple, list)):
+            r, g, b = color
+            return f"{38 + offset};2;{r:d};{g:d};{b:d}"
+    
+>       return str(_ansi_colors[color] + offset)
+E       KeyError: '#ff8800'
+
+src/click/termui.py:459: KeyError
+____________ test_interpret_color_rejects_out_of_range_and_bad_hex _____________
+
+    def test_interpret_color_rejects_out_of_range_and_bad_hex():
+        for bad in (-1, 256, True, (256, 0, 0), (-1, 0, 0), (1, 2), "#12", "#zzzzzz", "#1234567"):
+>           with pytest.raises(TypeError):
+E           Failed: DID NOT RAISE <class 'TypeError'>
+
+tests/test_termui_hex_and_color_bounds.py:27: Failed
+=========================== short test summary info ============================
+FAILED tests/test_termui_hex_and_color_bounds.py::test_interpret_color_hex_happy_path
+FAILED tests/test_termui_hex_and_color_bounds.py::test_interpret_color_rejects_out_of_range_and_bad_hex
+2 failed, 261 passed, 21 skipped in 0.15s
