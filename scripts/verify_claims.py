@@ -16,7 +16,14 @@ def main() -> int:
     root = Path(__file__).resolve().parent.parent
     errors: list[str] = []
 
-    # 1. Harbor lint must report 0 findings across all 15 verified tasks
+    # 1. Harbor lint & exact task-ID sets across candidates, verified, evidence, harbor_runs (zero feat_*)
+    expected_ids = {f"task_{i:03d}" for i in range(1, 16)}
+    for sub_name in ("candidates", "verified", "evidence", "harbor_runs"):
+        sub_dir = root / "artifacts" / sub_name
+        found_ids = {p.name for p in sub_dir.iterdir() if p.is_dir()} if sub_dir.is_dir() else set()
+        if found_ids != expected_ids:
+            errors.append(f"artifacts/{sub_name} task set mismatch: {sorted(found_ids)} != {sorted(expected_ids)}")
+
     task_dirs = sorted((root / "artifacts" / "verified").glob("task_*"))
     if len(task_dirs) != 15:
         errors.append(f"Expected 15 verified tasks, found {len(task_dirs)}")
@@ -70,6 +77,17 @@ def main() -> int:
         killed_muts += k_mut
         per_task_stats[tid] = (k_mut, t_mut, round(100.0 * k_mut / t_mut, 1))
 
+        # Check validation_record.json gate_3 matches mutant_breakdown.json
+        for vr_dir in (root / "artifacts" / "verified" / tid, root / "artifacts" / "candidates" / tid):
+            vr_file = vr_dir / "validation_record.json"
+            if not vr_file.is_file():
+                errors.append(f"Missing {vr_file}")
+                continue
+            vr = json.loads(vr_file.read_text(encoding="utf-8"))
+            g3d = (vr.get("gate_3") or {}).get("details") or {}
+            if g3d.get("total_mutants") != t_mut or g3d.get("killed_mutants") != k_mut:
+                errors.append(f"{vr_file} gate_3 {g3d.get('killed_mutants')}/{g3d.get('total_mutants')} != {k_mut}/{t_mut}")
+
     agg_pct = round(100.0 * killed_muts / total_muts, 1) if total_muts else 0.0
 
     # 3. Cross-check public/data/tasks.json & public/data/metrics.json
@@ -85,9 +103,19 @@ def main() -> int:
             errors.append(f"tasks.json Harbor rewards invalid for {tid}")
 
     pub_metrics = json.loads((root / "public" / "data" / "metrics.json").read_text(encoding="utf-8"))
-    gv = pub_metrics.get("gate_verification", {})
-    if gv.get("total_mutants") != total_muts or gv.get("killed_mutants") != killed_muts:
-        errors.append(f"metrics.json mutant totals {gv.get('killed_mutants')}/{gv.get('total_mutants')} != {killed_muts}/{total_muts}")
+    art_metrics = json.loads((root / "artifacts" / "reports" / "metrics.json").read_text(encoding="utf-8"))
+    for label, m_obj in (("public/data/metrics.json", pub_metrics), ("artifacts/reports/metrics.json", art_metrics)):
+        gv = m_obj.get("gate_verification", {})
+        mut_t = gv.get("mutation_testing", {})
+        if gv.get("total_mutants") != total_muts or gv.get("killed_mutants") != killed_muts:
+            errors.append(f"{label} gv totals {gv.get('killed_mutants')}/{gv.get('total_mutants')} != {killed_muts}/{total_muts}")
+        if mut_t.get("total_mutants") != total_muts or mut_t.get("killed_mutants") != killed_muts:
+            errors.append(f"{label} mutation_testing totals {mut_t.get('killed_mutants')}/{mut_t.get('total_mutants')} != {killed_muts}/{total_muts}")
+        by_task = mut_t.get("by_task", {})
+        for tid, (exp_k, exp_t, _) in per_task_stats.items():
+            t_entry = by_task.get(tid, {})
+            if t_entry.get("killed_mutants") != exp_k or t_entry.get("total_mutants") != exp_t:
+                errors.append(f"{label} by_task[{tid}] {t_entry.get('killed_mutants')}/{t_entry.get('total_mutants')} != {exp_k}/{exp_t}")
 
     # 4. Verify strict CSP & self-hosted assets & zero stale "100% Mutation Kill" claims
     headers_text = (root / "public" / "_headers").read_text(encoding="utf-8")
@@ -119,7 +147,7 @@ def main() -> int:
             if len(parts) < 2 or not parts[0].startswith("task_") or parts[1] not in allowed_top:
                 errors.append(f"Unexpected entry in harbor_click_benchmark.zip: {member}")
 
-    # 6. Verify README.md & SECURITY.md consistency
+    # 6. Verify README.md, EVALUATE.md & root Dockerfile consistency
     readme_text = (root / "README.md").read_text(encoding="utf-8")
     if agg_pct < 100.0 and "100% mutation kill" in readme_text.lower():
         errors.append("README.md falsely claims 100% mutation kill")
@@ -127,6 +155,18 @@ def main() -> int:
         errors.append("README.md still contains old branding")
     if f"{killed_muts} / {total_muts}" not in readme_text:
         errors.append(f"README.md missing exact aggregate mutant ratio '{killed_muts} / {total_muts}'")
+
+    eval_text = (root / "EVALUATE.md").read_text(encoding="utf-8")
+    if f"{killed_muts} / {total_muts}" not in eval_text or f"{agg_pct}%" not in eval_text:
+        errors.append(f"EVALUATE.md missing exact mutant metrics '{killed_muts} / {total_muts}' ({agg_pct}%)")
+
+    root_dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+    if "COPY target_repo" in root_dockerfile:
+        errors.append("Root Dockerfile must not COPY target_repo/ (not tracked in Git)")
+    task1_toml = (root / "artifacts" / "verified" / "task_001" / "task.toml").read_text(encoding="utf-8")
+    m_commit = re.search(r'base_commit\s*=\s*"([0-9a-f]{40})"', task1_toml)
+    if not m_commit or m_commit.group(1) not in root_dockerfile:
+        errors.append("Root Dockerfile missing pinned base_commit from artifacts/verified/task_001/task.toml")
 
     if errors:
         print("VERIFY_CLAIMS FAILED:")

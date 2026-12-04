@@ -37,11 +37,11 @@
       "regression_tests_passed": false
     },
     "gate_3_mutation_kill": {
-      "passed": false,
-      "mutant_tests_failed": false,
-      "mutants_total": 0,
-      "mutants_killed": 0,
-      "kill_rate": 0.0
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 4,
+      "mutants_killed": 4,
+      "kill_rate": 1.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
@@ -72,9 +72,11 @@
         "mutant_desc": "Inverted conditional at line 348: not getattr(item, 'raw', None)",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 1,
-        "killed_mutants": 1,
-        "kill_rate_pct": 100.0
+        "total_mutants": 4,
+        "killed_mutants": 4,
+        "kill_rate_pct": 100.0,
+        "survived_mutants": 0,
+        "kill_rate": 1.0
       }
     },
     "mutant_diff": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -345,7 +345,7 @@\n \n     def format_completion(self, item: CompletionItem) -> str:\n         val = str(item.value)\n-        if not getattr(item, \"raw\", None):\n+        if getattr(item, 'raw', None):\n             val = val.replace(\"\\\\\", \"\\\\\\\\\").replace(\" \", \"\\\\ \").replace(\":\", \"\\\\:\")\n         return f\"{item.type},{val}\"\n \n",

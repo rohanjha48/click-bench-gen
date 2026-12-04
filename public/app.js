@@ -362,8 +362,10 @@ async function openProofModal(taskId) {
     const killedMut = Number(g3Details.killed_mutants || 0);
     const killPct = Number(g3Details.kill_rate_pct ?? (totalMut > 0 ? (100 * killedMut) / totalMut : 0)).toFixed(1);
 
+    const modalMutHdrEl = document.getElementById("modal-mutant-header");
     if (modalArchEl) modalArchEl.textContent = archLabel;
-    if (modalKillEl) modalKillEl.textContent = `${totalMut} mutants, ${killPct}% killed`;
+    if (modalKillEl) modalKillEl.textContent = `${killedMut}/${totalMut} killed, ${killPct}%`;
+    if (modalMutHdrEl) modalMutHdrEl.textContent = `Example mutant (1 of ${totalMut})`;
     if (evBarEl) {
       const safeTid = encodeURIComponent(taskId);
       const nopR = vr.harbor_nop_reward ?? 0.0;
@@ -478,20 +480,47 @@ function renderModelBenchmark() {
   const mb = (viewerState.benchmark && viewerState.benchmark.models_benchmark) || {};
   const entries = Object.values(mb);
   if (entries.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" class="table-empty-cell">No real model benchmark runs recorded.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="table-empty-cell">No real model benchmark runs recorded.</td></tr>';
     return;
   }
+  const fmtMetric = (val, suffix, modelId, fieldName) => {
+    if (val === null || val === undefined) {
+      console.warn(`[renderModelBenchmark] ${modelId}: missing/null ${fieldName}`);
+      return "n/a";
+    }
+    return `${val}${suffix}`;
+  };
   tbody.innerHTML = entries
     .map((m) => {
+      const mid = m.model_id || "unknown";
       const simTag = m.simulated ? ' <span class="gate-badge-fail">SIMULATED</span>' : "";
+      const apiErrTag =
+        m.api_error_count !== null &&
+        m.api_error_count !== undefined &&
+        m.num_runs !== null &&
+        m.num_runs !== undefined &&
+        m.num_runs > 0 &&
+        m.api_error_count === m.num_runs
+          ? ` <span class="gate-badge-fail">API ERROR (${escapeHtml(String(m.api_error_count))}/${escapeHtml(String(m.num_runs))})</span>`
+          : "";
+      const runDate = m.run_date ? String(m.run_date).slice(0, 19).replace("T", " ") : "n/a";
+      const numRuns = fmtMetric(m.num_runs, "", mid, "num_runs");
+      const passRate = fmtMetric(m.pass_at_1_rate, "%", mid, "pass_at_1_rate");
+      const passedCount = fmtMetric(m.passed_count, "", mid, "passed_count");
+      const synValid = fmtMetric(m.syntax_valid, "%", mid, "syntax_valid");
+      const regrFree = fmtMetric(m.regression_free, "%", mid, "regression_free");
+      const avgLat = fmtMetric(m.avg_latency_seconds, "s", mid, "avg_latency_seconds");
+      const totTok = fmtMetric(m.total_tokens, "", mid, "total_tokens");
       return `
         <tr>
-          <td><span class="mono-id">${escapeHtml(m.model_id || "")}</span>${simTag}</td>
-          <td>${escapeHtml(String(m.run_date || "").slice(0, 19).replace("T", " "))}</td>
-          <td>${escapeHtml(String(m.num_runs ?? 15))}</td>
-          <td>${escapeHtml(String(m.pass_at_1_rate ?? 0))}% (${escapeHtml(String(m.passed_count ?? 0))}/${escapeHtml(String(m.num_runs ?? 15))})</td>
-          <td>${escapeHtml(String(m.avg_latency_seconds ?? 0))}s</td>
-          <td>${escapeHtml(String(m.total_tokens ?? 0))}</td>
+          <td><span class="mono-id">${escapeHtml(mid)}</span>${simTag}${apiErrTag}</td>
+          <td>${escapeHtml(runDate)}</td>
+          <td>${escapeHtml(numRuns)}</td>
+          <td>${escapeHtml(passRate)} (${escapeHtml(passedCount)}/${escapeHtml(numRuns)})</td>
+          <td>${escapeHtml(synValid)}</td>
+          <td>${escapeHtml(regrFree)}</td>
+          <td>${escapeHtml(avgLat)}</td>
+          <td>${escapeHtml(totTok)}</td>
         </tr>
       `;
     })

@@ -37,11 +37,11 @@
       "regression_tests_passed": false
     },
     "gate_3_mutation_kill": {
-      "passed": false,
-      "mutant_tests_failed": false,
-      "mutants_total": 0,
-      "mutants_killed": 0,
-      "kill_rate": 0.0
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 10,
+      "mutants_killed": 10,
+      "kill_rate": 1.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
@@ -72,9 +72,11 @@
         "mutant_desc": "Swapped ternary branches at line 190",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 1,
-        "killed_mutants": 1,
-        "kill_rate_pct": 100.0
+        "total_mutants": 10,
+        "killed_mutants": 10,
+        "kill_rate_pct": 100.0,
+        "survived_mutants": 0,
+        "kill_rate": 1.0
       }
     },
     "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -187,7 +187,7 @@\n         out = f\"{missing}{param_hint}.{msg}\"\n         envvar = getattr(self.param, \"envvar\", None) if self.param is not None else None\n         if envvar:\n-            env_str = envvar if isinstance(envvar, str) else \", \".join(str(e) for e in envvar)\n+            env_str = (', '.join((str(e) for e in envvar)) if isinstance(envvar, str) else envvar)\n             if env_str:\n                 out = f\"{out} (or set {env_str})\"\n         return out\n",

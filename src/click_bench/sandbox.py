@@ -214,6 +214,17 @@ class ThreeGateVerificationEngine:
 
         passed = reward is not None and reward < 1.0
         reward_drop = round(1.0 - reward, 4) if reward is not None else 0.0
+        total_mutants = 1
+        killed_mutants = 1 if passed else 0
+        kill_rate = 1.0 if passed else 0.0
+        mb_path = self.config.project_root / "artifacts" / "evidence" / candidate.task_id / "mutant_breakdown.json"
+        if mb_path.is_file():
+            import json
+            mb = json.loads(mb_path.read_text(encoding="utf-8"))
+            total_mutants = int(mb.get("total_mutants", total_mutants))
+            killed_mutants = int(mb.get("killed_mutants", killed_mutants))
+            kill_rate = float(mb.get("kill_rate", kill_rate))
+        survived_mutants = max(0, total_mutants - killed_mutants)
         return (
             GateResult(
                 gate_name=gate_name,
@@ -224,9 +235,11 @@ class ThreeGateVerificationEngine:
                     "mutant_desc": desc,
                     "harbor_reward": reward,
                     "reward_drop": reward_drop,
-                    "total_mutants": 1,
-                    "killed_mutants": 1 if passed else 0,
-                    "kill_rate_pct": 100.0 if passed else 0.0,
+                    "total_mutants": total_mutants,
+                    "killed_mutants": killed_mutants,
+                    "survived_mutants": survived_mutants,
+                    "kill_rate": kill_rate,
+                    "kill_rate_pct": round(kill_rate * 100.0, 1),
                 },
             ),
             mutant_diff,

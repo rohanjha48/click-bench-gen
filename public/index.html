@@ -130,13 +130,15 @@
               <th>Evaluation Date (UTC)</th>
               <th>Runs</th>
               <th>pass@1</th>
+              <th>Syntax Valid</th>
+              <th>Regression-Free</th>
               <th>Avg Latency</th>
               <th>Total Tokens</th>
             </tr>
           </thead>
           <tbody id="model-bench-tbody">
             <tr>
-              <td colspan="6" class="table-empty-cell">Loading model benchmark results...</td>
+              <td colspan="8" class="table-empty-cell">Loading model benchmark results...</td>
             </tr>
           </tbody>
         </table>
@@ -176,7 +178,7 @@
 
           <div class="diff-pane">
             <div class="diff-pane-header">
-              <span><code>mutant.patch</code> &mdash; AST-Injected Logic Flaw</span>
+              <span id="modal-mutant-header"><code>mutant.patch</code> &mdash; AST-Injected Logic Flaw</span>
               <span class="gate-badge-fail">Caught by Gate 3</span>
             </div>
             <div id="modal-mutant-diff" class="diff-pane-content"></div>

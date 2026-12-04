@@ -165,6 +165,7 @@ class BenchmarkRecord(BaseModel):
     syntax_valid: bool
     execution_time_seconds: float
     tokens_used: int = 0
+    api_error: bool = False
     error_message: Optional[str] = None
     generated_patch: Optional[str] = None
 

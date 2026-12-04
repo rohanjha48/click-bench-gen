@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -23,8 +23,11 @@ COPY src/ ./src/
 # Install python dependencies and CLI
 RUN pip install --no-cache-dir -e .
 
-# Copy repository assets and pre-verified task artifacts
-COPY target_repo/ ./target_repo/
+# Clone pinned pallets/click baseline (matching artifacts/verified/task_001/task.toml) and copy verified artifacts
+RUN git init target_repo && \
+    git -C target_repo remote add origin https://github.com/pallets/click.git && \
+    git -C target_repo fetch --depth 1 origin 874ca2bc1c30d93a4ac6e36a15ed685eafe89097 && \
+    git -C target_repo checkout FETCH_HEAD
 COPY artifacts/ ./artifacts/
 COPY scripts/ ./scripts/
 

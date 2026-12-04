@@ -37,11 +37,11 @@
       "regression_tests_passed": false
     },
     "gate_3_mutation_kill": {
-      "passed": false,
-      "mutant_tests_failed": false,
-      "mutants_total": 0,
-      "mutants_killed": 0,
-      "kill_rate": 0.0
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 8,
+      "mutants_killed": 7,
+      "kill_rate": 0.875
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
@@ -72,9 +72,11 @@
         "mutant_desc": "Inverted conditional at line 2407: ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 1,
-        "killed_mutants": 1,
-        "kill_rate_pct": 100.0
+        "total_mutants": 8,
+        "killed_mutants": 7,
+        "kill_rate_pct": 87.5,
+        "survived_mutants": 1,
+        "kill_rate": 0.875
       }
     },
     "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2404,7 +2404,7 @@\n \n                 value = None\n \n-        if ctx.meta.get(\"click.track_callbacks\") and self.callback is not None and not ctx.resilient_parsing:\n+        if not (ctx.meta.get('click.track_callbacks') and self.callback is not None and (not ctx.resilient_parsing)):\n             trace = ctx.meta.setdefault(\"click.callback_trace\", [])\n             if isinstance(trace, list) and self.name is not None:\n                 trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n",

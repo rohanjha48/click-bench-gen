@@ -37,11 +37,11 @@
       "regression_tests_passed": false
     },
     "gate_3_mutation_kill": {
-      "passed": false,
-      "mutant_tests_failed": false,
-      "mutants_total": 0,
-      "mutants_killed": 0,
-      "kill_rate": 0.0
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 6,
+      "mutants_killed": 6,
+      "kill_rate": 1.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
@@ -72,9 +72,11 @@
         "mutant_desc": "Mutated comparison at line 121: 'key not in ctx.meta' -> 'key in ctx.meta'",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 1,
-        "killed_mutants": 1,
-        "kill_rate_pct": 100.0
+        "total_mutants": 6,
+        "killed_mutants": 6,
+        "kill_rate_pct": 100.0,
+        "survived_mutants": 0,
+        "kill_rate": 1.0
       }
     },
     "mutant_diff": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -118,7 +118,7 @@\n     def decorator(f: \"t.Callable[te.Concatenate[t.Any, P], R]\") -> \"t.Callable[P, R]\":\n         def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n             ctx = get_current_context()\n-            if key not in ctx.meta:\n+            if key in ctx.meta:\n                 if required:\n                     raise RuntimeError(f\"Required context.meta key {key!r} is not set.\")\n                 obj = default\n",

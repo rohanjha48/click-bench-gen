@@ -58,6 +58,7 @@ class MetricsAggregator:
         arch_mut_counts: Dict[str, Dict[str, int]] = {}
         tier_mut_counts: Dict[str, Dict[str, int]] = {}
 
+        ev_dir = self.config.project_root / "artifacts" / "evidence"
         for v in validations:
             c = cand_map.get(v.task_id)
             arch_key = c.archetype.value if c else "unknown"
@@ -70,18 +71,27 @@ class MetricsAggregator:
 
             t_mutants = 0
             k_mutants = 0
-            # If Gate 2 passed, mutation testing was conducted in Gate 3
-            if v.gate_2.passed:
-                t_mutants = 1
-                total_mutants += 1
-                arch_mut_counts[arch_key]["total"] += 1
-                tier_mut_counts[tier_key]["total"] += 1
-
-                if v.gate_3.passed:
-                    k_mutants = 1
-                    killed_mutants += 1
-                    arch_mut_counts[arch_key]["killed"] += 1
-                    tier_mut_counts[tier_key]["killed"] += 1
+            mb_path = ev_dir / v.task_id / "mutant_breakdown.json"
+            if mb_path.is_file():
+                mb_data = json.loads(mb_path.read_text(encoding="utf-8"))
+                t_mutants = int(mb_data.get("total_mutants", 0))
+                k_mutants = int(mb_data.get("killed_mutants", 0))
+                total_mutants += t_mutants
+                killed_mutants += k_mutants
+                arch_mut_counts[arch_key]["total"] += t_mutants
+                arch_mut_counts[arch_key]["killed"] += k_mutants
+                tier_mut_counts[tier_key]["total"] += t_mutants
+                tier_mut_counts[tier_key]["killed"] += k_mutants
+            elif v.gate_2.passed:
+                g3_det = v.gate_3.details or {}
+                t_mutants = int(g3_det.get("total_mutants", 1))
+                k_mutants = int(g3_det.get("killed_mutants", 1 if v.gate_3.passed else 0))
+                total_mutants += t_mutants
+                killed_mutants += k_mutants
+                arch_mut_counts[arch_key]["total"] += t_mutants
+                arch_mut_counts[arch_key]["killed"] += k_mutants
+                tier_mut_counts[tier_key]["total"] += t_mutants
+                tier_mut_counts[tier_key]["killed"] += k_mutants
 
             mut_rate = (k_mutants / t_mutants * 100.0) if t_mutants > 0 else 0.0
             task_mutation_data[v.task_id] = {
@@ -127,18 +137,35 @@ class MetricsAggregator:
                 models_data[m] = {
                     "total_evals": 0,
                     "passed": 0,
+                    "api_errors": 0,
+                    "valid_patch_runs": 0,
+                    "valid_regr_free": 0,
+                    "valid_syntax_ok": 0,
                     "regressions": 0,
-                    "syntax_errors": 0,
                     "total_latency": 0.0,
                     "total_tokens": 0,
                 }
             models_data[m]["total_evals"] += 1
             if b.pass_at_1:
                 models_data[m]["passed"] += 1
-            if not b.regression_free:
-                models_data[m]["regressions"] += 1
-            if not b.syntax_valid:
-                models_data[m]["syntax_errors"] += 1
+            gen_patch = b.generated_patch or ""
+            is_api_err = (
+                bool(getattr(b, "api_error", False))
+                or gen_patch.startswith("# Gemini API call error:")
+                or gen_patch.startswith("# OpenAI API call error:")
+                or gen_patch.startswith("# Anthropic API call error:")
+                or "DEADLINE_EXCEEDED" in gen_patch
+            )
+            if is_api_err:
+                models_data[m]["api_errors"] += 1
+            else:
+                models_data[m]["valid_patch_runs"] += 1
+                if b.regression_free:
+                    models_data[m]["valid_regr_free"] += 1
+                else:
+                    models_data[m]["regressions"] += 1
+                if b.syntax_valid:
+                    models_data[m]["valid_syntax_ok"] += 1
             models_data[m]["total_latency"] += b.execution_time_seconds
             models_data[m]["total_tokens"] += b.tokens_used
 
@@ -163,16 +190,42 @@ class MetricsAggregator:
                 tier_model_matrix[tier_key][m]["passed"] += 1
 
         # Model Summaries
+        ev_models_root = self.config.project_root / "evidence" / "models"
         model_summaries: Dict[str, Any] = {}
         for m, stats in models_data.items():
             tot = stats["total_evals"]
-            regr_free = tot - stats["regressions"]
+            api_errs = stats["api_errors"]
+            valid_runs = stats["valid_patch_runs"]
+            clean_id = m.split(":", 1)[-1] if ":" in m else m
+            run_date = ""
+            m_ev_dir = ev_models_root / clean_id
+            if m_ev_dir.is_dir():
+                res_files = sorted(m_ev_dir.rglob("result.json"))
+                if res_files:
+                    mtime = max(p.stat().st_mtime for p in res_files)
+                    run_date = datetime.datetime.fromtimestamp(mtime, tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+            pass_rate = round((stats["passed"] / tot) * 100.0, 1) if tot else 0.0
+            regr_free_pct = round((stats["valid_regr_free"] / valid_runs) * 100.0, 1) if valid_runs > 0 else None
+            regr_break_pct = round((stats["regressions"] / valid_runs) * 100.0, 1) if valid_runs > 0 else None
+            syntax_valid_pct = round((stats["valid_syntax_ok"] / valid_runs) * 100.0, 1) if valid_runs > 0 else None
+
             model_summaries[m] = {
+                "model_id": clean_id,
+                "run_date": run_date,
+                "num_runs": tot,
+                "passed_count": stats["passed"],
+                "pass_at_1_rate": pass_rate,
+                "api_error_count": api_errs,
+                "valid_patch_runs": valid_runs,
+                "regression_free": regr_free_pct,
+                "syntax_valid": syntax_valid_pct,
+                "total_tokens": stats["total_tokens"],
                 "eval_count": tot,
-                "pass_at_1_pct": round((stats["passed"] / tot) * 100.0, 1) if tot else 0.0,
-                "regression_free_pct": round((regr_free / tot) * 100.0, 1) if tot else 100.0,
-                "regression_break_rate_pct": round((stats["regressions"] / tot) * 100.0, 1) if tot else 0.0,
-                "syntax_valid_pct": round(((tot - stats["syntax_errors"]) / tot) * 100.0, 1) if tot else 100.0,
+                "pass_at_1_pct": pass_rate,
+                "regression_free_pct": regr_free_pct,
+                "regression_break_rate_pct": regr_break_pct,
+                "syntax_valid_pct": syntax_valid_pct,
                 "avg_latency_seconds": round(stats["total_latency"] / tot, 2) if tot else 0.0,
                 "avg_tokens": int(stats["total_tokens"] / tot) if tot else 0,
             }
@@ -389,7 +442,13 @@ class BenchmarkReporter:
         model_rows_html = ""
         for m_name, stats in sorted_models:
             pass_bar_w = max(0, min(100, int(stats["pass_at_1_pct"])))
-            regr_bar_w = max(0, min(100, int(stats["regression_free_pct"])))
+            regr_val = stats.get("regression_free_pct")
+            regr_bar_w = max(0, min(100, int(regr_val))) if regr_val is not None else 0
+            regr_label = f"{regr_val}%" if regr_val is not None else "n/a"
+            regr_break_val = stats.get("regression_break_rate_pct")
+            regr_break_label = f"{regr_break_val}%" if regr_break_val is not None else "n/a"
+            syn_val = stats.get("syntax_valid_pct")
+            syn_label = f"{syn_val}%" if syn_val is not None else "n/a"
             safe_m_name = html_lib.escape(str(m_name), quote=True)
             model_rows_html += f"""
             <tr>
@@ -407,11 +466,11 @@ class BenchmarkReporter:
                         <div class="bar-outer">
                             <div class="bar-inner bar-inner-regr" style="width: {regr_bar_w}%;"></div>
                         </div>
-                        <span class="mono-val">{stats['regression_free_pct']}%</span>
+                        <span class="mono-val">{regr_label}</span>
                     </div>
                 </td>
-                <td class="num-cell">{stats['regression_break_rate_pct']}%</td>
-                <td class="num-cell">{stats['syntax_valid_pct']}%</td>
+                <td class="num-cell">{regr_break_label}</td>
+                <td class="num-cell">{syn_label}</td>
                 <td class="num-cell">{stats['avg_latency_seconds']}s</td>
                 <td class="num-cell">{stats['avg_tokens']}</td>
             </tr>

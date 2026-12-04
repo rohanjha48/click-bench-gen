@@ -175,7 +175,7 @@ def test_benchmark_deterministic_seed_and_profiles(config, monkeypatch):
         solver.solve(cand, 42)
 
 
-def test_metrics_aggregator_mutation_and_regr_rates(config):
+def test_metrics_aggregator_mutation_and_regr_rates(config, tmp_path):
     """Verify MetricsAggregator calculates mutation kill rates and regression-break rates."""
     from click_bench.config import BenchmarkRecord, GateResult, TaskValidationRecord
     from click_bench.reporter import MetricsAggregator
@@ -203,7 +203,8 @@ def test_metrics_aggregator_mutation_and_regr_rates(config):
         tokens_used=820,
     )
 
-    agg = MetricsAggregator(config)
+    iso_cfg = config.model_copy(update={"project_root": tmp_path})
+    agg = MetricsAggregator(iso_cfg)
     metrics = agg.compute_all_metrics([candidate], [val_record], [bench_record])
 
     gv = metrics["gate_verification"]
@@ -420,12 +421,20 @@ def test_discount_boundary():
     assert "Syntax error in modified_code" in res_syntax_err.json()["detail"]
 
 
-def test_generate_single_endpoint(config):
-    """Verify POST /api/generate-single synthesizes and 3-Gate verifies a feature on-demand."""
+def test_generate_single_endpoint(config, tmp_path):
+    """Verify POST /api/generate-single synthesizes and 3-Gate verifies a feature without polluting artifacts/candidates."""
     from starlette.testclient import TestClient
     from click_bench.server import create_app
 
-    app = create_app(config)
+    iso_cfg = config.model_copy(
+        update={
+            "candidates_dir": tmp_path / "candidates",
+            "verified_dir": tmp_path / "verified",
+            "worktrees_dir": tmp_path / "wt_single",
+        }
+    )
+    iso_cfg.ensure_directories()
+    app = create_app(iso_cfg)
     client = TestClient(app)
 
     res = client.post(
@@ -445,6 +454,8 @@ def test_generate_single_endpoint(config):
     assert "solution_patch" in data
     assert "test_patch" in data
     assert "validation_record" in data
+    assert not list(config.candidates_dir.glob("feat_*"))
+    assert not list((tmp_path / "candidates").glob("feat_*"))
 
 
 def test_build_static_and_deployment_configs(config):
@@ -506,7 +517,7 @@ def test_build_static_and_deployment_configs(config):
     dockerfile = project_root / "Dockerfile"
     assert dockerfile.exists()
     df_content = dockerfile.read_text(encoding="utf-8")
-    assert "FROM python:3.11-slim" in df_content
+    assert "FROM python:3.12-slim" in df_content
     assert "click-bench serve" in df_content
 
     render_file = project_root / "render.yaml"

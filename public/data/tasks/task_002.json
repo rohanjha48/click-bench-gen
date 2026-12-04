@@ -37,11 +37,11 @@
       "regression_tests_passed": false
     },
     "gate_3_mutation_kill": {
-      "passed": false,
-      "mutant_tests_failed": false,
-      "mutants_total": 0,
-      "mutants_killed": 0,
-      "kill_rate": 0.0
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 30,
+      "mutants_killed": 28,
+      "kill_rate": 0.9333
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
@@ -72,9 +72,11 @@
         "mutant_desc": "Inverted conditional at line 1098: not sep",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 1,
-        "killed_mutants": 1,
-        "kill_rate_pct": 100.0
+        "total_mutants": 30,
+        "killed_mutants": 28,
+        "kill_rate_pct": 93.3,
+        "survived_mutants": 2,
+        "kill_rate": 0.9333
       }
     },
     "mutant_diff": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1095,7 +1095,7 @@\n     name = \"key_value\"\n \n     def __init__(self, sep: str = \"=\", allow_empty_value: bool = False) -> None:\n-        if not sep:\n+        if sep:\n             raise ValueError(\"sep must be a non-empty string.\")\n         self.sep = sep\n         self.allow_empty_value = allow_empty_value\n",

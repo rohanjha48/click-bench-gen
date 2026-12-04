@@ -37,11 +37,11 @@
       "regression_tests_passed": false
     },
     "gate_3_mutation_kill": {
-      "passed": false,
-      "mutant_tests_failed": false,
-      "mutants_total": 0,
-      "mutants_killed": 0,
-      "kill_rate": 0.0
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 2,
+      "mutants_killed": 2,
+      "kill_rate": 1.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
@@ -72,9 +72,11 @@
         "mutant_desc": "Inverted conditional at line 590: not callable(f)",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 1,
-        "killed_mutants": 1,
-        "kill_rate_pct": 100.0
+        "total_mutants": 2,
+        "killed_mutants": 2,
+        "kill_rate_pct": 100.0,
+        "survived_mutants": 0,
+        "kill_rate": 1.0
       }
     },
     "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -587,7 +587,7 @@\n \n         :param f: The function to execute on teardown.\n         \"\"\"\n-        if not callable(f):\n+        if callable(f):\n             raise TypeError(\"call_on_close requires a callable.\")\n         return self._exit_stack.callback(f, *args, **kwargs)\n \n",

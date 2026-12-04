@@ -1289,8 +1289,19 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
         task_id = f"feat_{unique_id}"
         candidate = synth.generate_task(task_id, arch_enum, diff_enum, seed=req.seed)
 
-        engine = ThreeGateVerificationEngine(cfg)
-        val_record = engine.verify_candidate(candidate, promote=False)
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="click_bench_single_") as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            iso_cfg = cfg.model_copy(
+                update={
+                    "candidates_dir": tmp_path / "candidates",
+                    "verified_dir": tmp_path / "verified",
+                    "worktrees_dir": tmp_path / "worktrees",
+                }
+            )
+            iso_cfg.ensure_directories()
+            engine = ThreeGateVerificationEngine(iso_cfg)
+            val_record = engine.verify_candidate(candidate, promote=False)
 
         return {
             "success": True,

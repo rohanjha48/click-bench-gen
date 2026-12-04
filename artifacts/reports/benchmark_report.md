@@ -13,31 +13,31 @@
 
 ## 2. Mutation Testing
 
-- **Mean Mutation Kill Rate**: **100.0%** (15/15 mutants killed)
+- **Mean Mutation Kill Rate**: **94.5%** (154/163 mutants killed)
 - **Threshold**: Each task test suite must fail under syntax-valid AST mutations targeting modified lines.
 
 ### Mutation Kill Rate by Difficulty Tier
 | Difficulty Tier | Killed / Tested | Kill Rate (%) |
 |---|---|---|
-| **tier_1_easy** | `5/5` | **100.0%** |
-| **tier_2_medium** | `5/5` | **100.0%** |
-| **tier_3_hard** | `5/5` | **100.0%** |
+| **tier_1_easy** | `56/61` | **91.8%** |
+| **tier_2_medium** | `48/50` | **96.0%** |
+| **tier_3_hard** | `50/52` | **96.2%** |
 
 ### Mutation Kill Rate by Behavioral Archetype
 | Behavioral Archetype | Killed / Tested | Kill Rate (%) |
 |---|---|---|
-| **custom_param_type** | `3/3` | **100.0%** |
-| **context_passing** | `3/3` | **100.0%** |
-| **shell_completion** | `3/3` | **100.0%** |
-| **error_formatting** | `3/3` | **100.0%** |
-| **lifecycle_hooks** | `3/3` | **100.0%** |
+| **custom_param_type** | `70/76` | **92.1%** |
+| **context_passing** | `22/22` | **100.0%** |
+| **shell_completion** | `24/25` | **96.0%** |
+| **error_formatting** | `18/18` | **100.0%** |
+| **lifecycle_hooks** | `20/22` | **90.9%** |
 
 ## 3. Multi-LLM Benchmark Leaderboard
 
 | Model Family | Pass@1 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |
 |---|---|---|---|---|---|---|
-| **gemini:gemini-3.5-flash-lite** | **0.0%** | 6.7% | 93.3% | 6.7% | 5.29s | 691 |
-| **gemini:gemini-3.8-flash** | **0.0%** | 100.0% | 0.0% | 0.0% | 15.88s | 0 |
+| **gemini:gemini-3.5-flash-lite** | **0.0%** | 0.0% | 100.0% | 7.1% | 5.29s | 691 |
+| **gemini:gemini-3.8-flash** | **0.0%** | None% | None% | None% | 15.88s | 0 |
 
 ## 4. Breakdown by Behavioral Archetype (Pass@1 %)
 

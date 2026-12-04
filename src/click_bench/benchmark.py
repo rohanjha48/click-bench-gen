@@ -183,23 +183,32 @@ class ModelSolver:
             return f"# Anthropic API call error: {redact_secrets(str(e))}", 0
 
     def _call_gemini(self, candidate: TaskCandidate) -> Tuple[str, int]:
-        try:
-            from google import genai
-            from google.genai import types
-            client = genai.Client(
-                api_key=os.environ.get("GEMINI_API_KEY"),
-                http_options=types.HttpOptions(timeout=30_000),
-            )
-            actual_model = self.model_name.replace("gemini:", "")
-            prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
-            res = client.models.generate_content(model=actual_model, contents=prompt)
-            content = getattr(res, "text", None) or ""
-            usage = getattr(res, "usage_metadata", None)
-            tokens = getattr(usage, "total_token_count", 800) if usage else 800
-            patch = self._extract_diff(content)
-            return patch, tokens
-        except Exception as e:
-            return f"# Gemini API call error: {redact_secrets(str(e))}", 0
+        api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY is not set; refusing to attempt network call.")
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=60_000),
+        )
+        actual_model = self.model_name.replace("gemini:", "")
+        prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
+        last_exc: Optional[Exception] = None
+        for attempt, backoff in enumerate((2, 4, 8), start=1):
+            try:
+                res = client.models.generate_content(model=actual_model, contents=prompt)
+                content = getattr(res, "text", None) or ""
+                usage = getattr(res, "usage_metadata", None)
+                tokens = getattr(usage, "total_token_count", 800) if usage else 800
+                patch = self._extract_diff(content)
+                return patch, tokens
+            except Exception as e:
+                last_exc = e
+                if attempt < 3:
+                    time.sleep(backoff)
+        return f"# Gemini API call error: {redact_secrets(str(last_exc))}", 0
 
     def _extract_diff(self, text: str) -> str:
         """Extract diff block from LLM markdown response."""
@@ -254,6 +263,30 @@ class BenchmarkRunner:
         """Evaluate a single model on a single task in an isolated sandbox."""
         solver = ModelSolver(model_name, self.config)
         patch, tokens, elapsed = solver.solve(candidate, seed)
+
+        is_api_error = bool(
+            patch
+            and (
+                patch.startswith("# Gemini API call error:")
+                or patch.startswith("# OpenAI API call error:")
+                or patch.startswith("# Anthropic API call error:")
+            )
+        )
+        if is_api_error:
+            return BenchmarkRecord(
+                task_id=candidate.task_id,
+                model_name=model_name,
+                archetype=candidate.archetype,
+                difficulty=candidate.difficulty,
+                pass_at_1=False,
+                regression_free=False,
+                syntax_valid=False,
+                execution_time_seconds=elapsed,
+                tokens_used=tokens,
+                api_error=True,
+                error_message=patch.splitlines()[0],
+                generated_patch=patch,
+            )
 
         if not patch or not patch.strip():
             return BenchmarkRecord(

@@ -37,11 +37,11 @@
       "regression_tests_passed": false
     },
     "gate_3_mutation_kill": {
-      "passed": false,
-      "mutant_tests_failed": false,
-      "mutants_total": 0,
-      "mutants_killed": 0,
-      "kill_rate": 0.0
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 3,
+      "mutants_killed": 3,
+      "kill_rate": 1.0
     },
     "gate_1": {
       "gate_name": "Gate 1: Harbor NOP Baseline",
@@ -72,9 +72,11 @@
         "mutant_desc": "Mutated assignment at line 224: value set to None",
         "harbor_reward": 0.0,
         "reward_drop": 1.0,
-        "total_mutants": 1,
-        "killed_mutants": 1,
-        "kill_rate_pct": 100.0
+        "total_mutants": 3,
+        "killed_mutants": 3,
+        "kill_rate_pct": 100.0,
+        "survived_mutants": 0,
+        "kill_rate": 1.0
       }
     },
     "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -221,11 +221,7 @@\n \n         unique_sorted = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n         possibility_str = \", \".join(unique_sorted)\n-        suggest = ngettext(\n-            \"Did you mean {possibility}?\",\n-            \"(Possible options: {possibilities})\",\n-            len(unique_sorted),\n-        ).format(possibility=possibility_str, possibilities=possibility_str)\n+        suggest = None\n         return f\"{self.message} {suggest}\"\n \n \n",
