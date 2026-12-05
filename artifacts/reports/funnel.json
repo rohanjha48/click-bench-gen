@@ -1,7 +1,7 @@
 {
   "model": "gemini-3.5-flash-lite",
-  "ast_curated_verified": 24,
-  "ast_guided_verified": 24,
+  "ast_curated_verified": 19,
+  "ast_guided_verified": 19,
   "unguided_llm_attempts": 3,
   "unguided_llm_rejected": 3,
   "grounded_llm_attempts": 6,

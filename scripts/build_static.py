@@ -7,7 +7,7 @@ Generates a fully self-contained ./public directory containing:
   - public/data/status.json
   - public/data/ast.json
   - public/data/tasks.json
-  - public/data/tasks/<task_id>.json (all 15 tasks)
+  - public/data/tasks/<task_id>.json (all 19 in-scope tasks)
   - public/data/benchmark.json
   - public/data/metrics.json
   - public/data/presets_audit.json
@@ -93,8 +93,8 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     )
 
     # 4. Generate status.json
-    cand_count = len(list(cfg.candidates_dir.glob("task_*"))) if cfg.candidates_dir.exists() else 24
-    verified_count = len(list(cfg.verified_dir.glob("task_*"))) if cfg.verified_dir.exists() else 24
+    cand_count = len(list(cfg.candidates_dir.glob("task_*"))) if cfg.candidates_dir.exists() else 19
+    verified_count = len(list(cfg.verified_dir.glob("task_*"))) if cfg.verified_dir.exists() else 19
     has_bench = (cfg.reports_dir / "benchmark_raw.json").exists()
     has_metrics = (cfg.reports_dir / "metrics.json").exists()
 
@@ -283,6 +283,12 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
                 (tasks_dir / f"{task_id}.json").write_text(json.dumps(detail, indent=2), encoding="utf-8")
             except Exception as e:
                 logger.warning("Error processing task %s: %s", tdir.name, e)
+
+    if tasks_dir.exists():
+        valid_task_jsons = {f"{t['task_id']}.json" for t in tasks_summary}
+        for stale_tf in tasks_dir.glob("task_*.json"):
+            if stale_tf.name not in valid_task_jsons:
+                stale_tf.unlink()
 
     (data_dir / "tasks.json").write_text(json.dumps(tasks_summary, indent=2), encoding="utf-8")
     logger.info("Exported public/data/tasks.json (%d tasks) and individual task details", len(tasks_summary))
@@ -512,6 +518,11 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     # 8b. Copy raw execution evidence (Harbor logs, reward.txt, mutant.patch, mutant_breakdown.json) to public/evidence/
     evidence_src_dir = cfg.verified_dir.parent / "evidence"
     evidence_pub_dir = public_dir / "evidence"
+    if evidence_pub_dir.exists():
+        expected_ev_names = {d.name for d in evidence_src_dir.glob("task_*") if d.is_dir()} if evidence_src_dir.exists() else set()
+        for stale_ev in evidence_pub_dir.glob("task_*"):
+            if stale_ev.is_dir() and stale_ev.name not in expected_ev_names:
+                shutil.rmtree(stale_ev)
     if evidence_src_dir.exists():
         for tdir in sorted(evidence_src_dir.glob("task_*")):
             if not tdir.is_dir():
@@ -532,7 +543,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
                     shutil.copy2(src_f, dst_tdir / fname)
         logger.info("Exported public/evidence/ proof files")
 
-    # 8c. Package all 15 verified Harbor v0.25.x tasks deterministically into harbor_click_benchmark.zip
+    # 8c. Package all 19 verified Harbor v0.25.x tasks deterministically into harbor_click_benchmark.zip
     required_harbor_relpaths = [
         "instruction.md",
         "task.toml",
@@ -549,7 +560,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
         [d for d in cfg.verified_dir.iterdir() if d.is_dir() and d.name.startswith("task_")],
         key=lambda p: p.name,
     )
-    assert len(verified_task_dirs) >= 24, f"Expected >= 24 verified Harbor tasks, found {len(verified_task_dirs)}"
+    assert len(verified_task_dirs) >= 19, f"Expected >= 19 verified Harbor tasks, found {len(verified_task_dirs)}"
     for tdir in verified_task_dirs:
         for rel in required_harbor_relpaths:
             assert (tdir / rel).is_file(), f"Missing required Harbor file {tdir.name}/{rel}"

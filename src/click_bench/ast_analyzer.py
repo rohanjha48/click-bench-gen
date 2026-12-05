@@ -329,15 +329,8 @@ class ClickASTAnalyzer:
             BehavioralArchetype.HELP_AND_FORMATTING: [
                 {"module": "formatting", "symbol": "HelpFormatter", "file": "src/click/formatting.py"},
                 {"module": "formatting", "symbol": "join_options", "file": "src/click/formatting.py"},
-                {"module": "utils", "symbol": "make_default_short_help", "file": "src/click/utils.py"},
-            ],
-            BehavioralArchetype.OPTION_PARSING_BUGFIX: [
-                {"module": "parser", "symbol": "OptionParser", "file": "src/click/parser.py"},
-                {"module": "parser", "symbol": "split_opt", "file": "src/click/parser.py"},
-                {"module": "core", "symbol": "Option", "file": "src/click/core.py"},
             ],
             BehavioralArchetype.TESTING_AND_IO: [
-                {"module": "utils", "symbol": "LazyFile", "file": "src/click/utils.py"},
                 {"module": "testing", "symbol": "CliRunner", "file": "src/click/testing.py"},
                 {"module": "termui", "symbol": "_interpret_color", "file": "src/click/termui.py"},
             ],

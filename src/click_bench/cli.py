@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 from typing import List, Optional
 from dotenv import load_dotenv
@@ -156,12 +157,12 @@ def init(
 
 @app.command()
 def generate(
-    count: int = typer.Option(24, "--count", "-n", help="Number of tasks to synthesize."),
+    count: int = typer.Option(19, "--count", "-n", help="Number of tasks to synthesize."),
     seed: int = typer.Option(42, "--seed", "-s", help="RNG seed for deterministic synthesis."),
     repo: Optional[str] = typer.Option(None, "--repo", help="Git URL or local path of target repository."),
     commit: Optional[str] = typer.Option(None, "--commit", help="Pinned git commit SHA."),
 ) -> None:
-    """Statically inspect target repo via AST and synthesize feature/bugfix tasks across archetypes."""
+    """Statically inspect target repo via AST and synthesize feature tasks across archetypes."""
     if count < 1:
         console.print("[red]Task count must be at least 1.[/red]")
         raise typer.Exit(code=1)
@@ -362,7 +363,7 @@ def _preflight_container_tools() -> None:
 
 @app.command()
 def pipeline(
-    count: int = typer.Option(24, "--count", "-n", help="Number of tasks to synthesize across archetypes."),
+    count: int = typer.Option(19, "--count", "-n", help="Number of tasks to synthesize across archetypes."),
     seed: int = typer.Option(42, "--seed", "-s", help="Seed for deterministic pipeline execution."),
     repo: Optional[str] = typer.Option(None, "--repo", help="Git URL or local path of target pure-Python repo."),
     commit: Optional[str] = typer.Option(None, "--commit", help="Pinned git commit SHA."),

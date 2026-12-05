@@ -13,14 +13,13 @@ from pydantic import BaseModel, Field
 
 
 class BehavioralArchetype(str, enum.Enum):
-    """8 Behavioral Archetypes for feature-development and bug-fix tasks."""
+    """7 Behavioral Archetypes for feature-development and behavior-extension tasks."""
     CUSTOM_PARAM_TYPE = "custom_param_type"
     CONTEXT_PASSING = "context_passing"
     SHELL_COMPLETION = "shell_completion"
     ERROR_FORMATTING = "error_formatting"
     LIFECYCLE_HOOKS = "lifecycle_hooks"
     HELP_AND_FORMATTING = "help_and_formatting"
-    OPTION_PARSING_BUGFIX = "option_parsing_bugfix"
     TESTING_AND_IO = "testing_and_io"
 
     @property
@@ -32,7 +31,6 @@ class BehavioralArchetype(str, enum.Enum):
             self.ERROR_FORMATTING: "Error Formatting (ClickException & Hints)",
             self.LIFECYCLE_HOOKS: "Lifecycle Hooks (Callbacks & Teardown)",
             self.HELP_AND_FORMATTING: "Help & Formatting (Multi-File & Layout)",
-            self.OPTION_PARSING_BUGFIX: "Option Parsing Bugfixes (Parser Edge Cases)",
             self.TESTING_AND_IO: "Testing, Streams & Terminal I/O",
         }
         return titles[self]
@@ -56,13 +54,10 @@ class BehavioralArchetype(str, enum.Enum):
                 "Parameter callbacks, call_on_close teardown hooks, and Group result_callback chains."
             ),
             self.HELP_AND_FORMATTING: (
-                "HelpFormatter layout, Command option sorting across multiple files, join_options, and short-help truncation."
-            ),
-            self.OPTION_PARSING_BUGFIX: (
-                "Genuine parser bug fixes: hidden suggestion filtering, empty option-name = rejection, and short-opt = parsing."
+                "HelpFormatter layout, Command option sorting across multiple files, and join_options deduplication."
             ),
             self.TESTING_AND_IO: (
-                "LazyFile reopen lifecycle bugfix, CliRunner env prefix unsetting, and termui hex/range color validation."
+                "CliRunner env prefix unsetting and termui hex/range color validation."
             ),
         }
         return descriptions[self]

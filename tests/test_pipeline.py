@@ -89,17 +89,27 @@ def test_extract_modified_lines():
 
 
 def test_deterministic_task_synthesis(config):
-    """Verify synthesizer produces reproducible task candidates across archetypes."""
-    synth = TaskSynthesizer(config)
+    """Verify synthesizer produces reproducible task candidates across all 7 archetypes."""
+    from click_bench.task_templates import VARIATION_MATRIX
 
-    for arch in BehavioralArchetype:
-        task_a = synth.generate_task("t_a", arch, DifficultyTier.TIER_1_EASY, seed=123)
-        task_b = synth.generate_task("t_b", arch, DifficultyTier.TIER_1_EASY, seed=123)
+    synth = TaskSynthesizer(config)
+    seen_archs = set()
+
+    for row in VARIATION_MATRIX:
+        arch = BehavioralArchetype(row["archetype"])
+        if arch in seen_archs:
+            continue
+        seen_archs.add(arch)
+        tier = DifficultyTier(row["difficulty"])
+        task_a = synth.generate_task("t_a", arch, tier, seed=123)
+        task_b = synth.generate_task("t_b", arch, tier, seed=123)
 
         assert task_a.title == task_b.title
         assert task_a.solution_patch == task_b.solution_patch
         assert task_a.test_patch == task_b.test_patch
         assert task_a.archetype == arch
+
+    assert seen_archs == set(BehavioralArchetype)
 
 
 def test_git_worktree_sandbox_lifecycle(config):
@@ -118,35 +128,33 @@ def test_git_worktree_sandbox_lifecycle(config):
     assert saved_path is not None and not saved_path.exists()
 
 
-def test_stratified_task_synthesis_24_tasks(config, tmp_path):
-    """Verify synthesizer produces all 24 tasks across 8 archetypes and 3 tiers."""
+def test_stratified_task_synthesis_19_tasks(config, tmp_path):
+    """Verify synthesizer produces all 19 in-scope feature tasks across 7 archetypes preserving IDs."""
     iso_cfg = config.model_copy(update={"candidates_dir": tmp_path / "candidates"})
     iso_cfg.ensure_directories()
     synth = TaskSynthesizer(iso_cfg)
-    tasks = synth.synthesize_suite(count=24, seed=42)
-    assert len(tasks) == 24
+    tasks = synth.synthesize_suite(count=19, seed=42)
+    assert len(tasks) == 19
 
-    # Check empirical / designed tier coverage
+    expected_ids = [f"task_{i:03d}" for i in range(1, 25) if i not in (18, 19, 20, 21, 22)]
+    assert [t.task_id for t in tasks] == expected_ids
+
+    # Check template-designed tier coverage (6 easy, 7 medium, 6 hard)
     tiers = [t.difficulty for t in tasks]
-    assert tiers.count(DifficultyTier.TIER_1_EASY) == 8
-    assert tiers.count(DifficultyTier.TIER_2_MEDIUM) == 8
-    assert tiers.count(DifficultyTier.TIER_3_HARD) == 8
+    assert tiers.count(DifficultyTier.TIER_1_EASY) == 6
+    assert tiers.count(DifficultyTier.TIER_2_MEDIUM) == 7
+    assert tiers.count(DifficultyTier.TIER_3_HARD) == 6
 
-    # Check archetype distribution & exact quota-based blocks (3 per archetype)
+    # Check archetype distribution across all 7 in-scope archetypes
     archs = [t.archetype for t in tasks]
-    for arch in BehavioralArchetype:
-        assert archs.count(arch) == 3
-
-    expected_order = list(BehavioralArchetype)
-    assert len(expected_order) == 8
-    for idx, arch in enumerate(expected_order):
-        block = tasks[idx * 3 : (idx + 1) * 3]
-        assert all(t.archetype == arch for t in block)
-        assert [t.difficulty for t in block] == [
-            DifficultyTier.TIER_1_EASY,
-            DifficultyTier.TIER_2_MEDIUM,
-            DifficultyTier.TIER_3_HARD,
-        ]
+    assert len(list(BehavioralArchetype)) == 7
+    assert archs.count(BehavioralArchetype.CUSTOM_PARAM_TYPE) == 3
+    assert archs.count(BehavioralArchetype.CONTEXT_PASSING) == 3
+    assert archs.count(BehavioralArchetype.SHELL_COMPLETION) == 3
+    assert archs.count(BehavioralArchetype.ERROR_FORMATTING) == 3
+    assert archs.count(BehavioralArchetype.LIFECYCLE_HOOKS) == 3
+    assert archs.count(BehavioralArchetype.HELP_AND_FORMATTING) == 2
+    assert archs.count(BehavioralArchetype.TESTING_AND_IO) == 2
 
 
 def test_benchmark_deterministic_seed_and_profiles(config, monkeypatch):
@@ -260,7 +268,7 @@ def test_web_server_endpoints(config):
     res_tasks = client.get("/api/tasks")
     assert res_tasks.status_code == 200
     tasks_list = res_tasks.json()
-    assert len(tasks_list) == 24
+    assert len(tasks_list) == 19
     assert tasks_list[0]["task_id"] == "task_001"
 
     res_task = client.get("/api/tasks/task_001")
@@ -291,7 +299,7 @@ def test_web_server_endpoints(config):
     assert res_metrics.status_code == 200
     metrics_data = res_metrics.json()
     assert "gate_verification" in metrics_data
-    assert metrics_data["gate_verification"].get("total_tasks", metrics_data["gate_verification"].get("total_verified")) == 24
+    assert metrics_data["gate_verification"].get("total_tasks", metrics_data["gate_verification"].get("total_verified")) == 19
 
     # Admin routes require authentication by default
     res_unauth_run = client.post("/api/run/invalid_step_xyz")
@@ -581,8 +589,8 @@ def test_build_static_and_deployment_configs(config):
     assert jsonl_reports.exists() and jsonl_public.exists()
     assert jsonl_reports.read_text(encoding="utf-8") == jsonl_public.read_text(encoding="utf-8")
     jsonl_lines = [json.loads(line) for line in jsonl_public.read_text(encoding="utf-8").splitlines() if line.strip()]
-    assert len(jsonl_lines) == 24
-    assert [row["task_id"] for row in jsonl_lines] == [f"task_{i:03d}" for i in range(1, 25)]
+    assert len(jsonl_lines) == 19
+    assert [row["task_id"] for row in jsonl_lines] == [f"task_{i:03d}" for i in range(1, 25) if i not in (18, 19, 20, 21, 22)]
     for row in jsonl_lines:
         assert set(row.keys()) == {"task_id", "instruction", "base_commit", "test_patch", "reference_patch"}
         assert len(row["base_commit"]) == 40
@@ -1198,7 +1206,7 @@ def test_frontend_archive_preview_and_safe_rendering():
           const tasks = JSON.parse(fs.readFileSync("./public/data/tasks.json", "utf-8"));
           const allowed = new Set(tasks.map((t) => t.task_id));
           const parsed = await app.parseSafeHarborArchiveWithJSZip(zipBuf, allowed, JSZip);
-          assert.strictEqual(parsed.taskIds.length, 24);
+          assert.strictEqual(parsed.taskIds.length, 19);
           assert.strictEqual(parsed.skippedCount, 0);
           assert.strictEqual(parsed.missingFilesByTask.size, 0);
 

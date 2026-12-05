@@ -414,14 +414,14 @@ class BenchmarkReporter:
         models = metrics["models_benchmark"]
 
         lines = [
-            "# Feature-Task Synthesis & 3-Gate Verification Report",
+            "# Feature-Task Synthesis & Verification Report",
             f"*Seed: `{metrics['metadata']['seed']}` | Pinned Commit: `{metrics['metadata']['pinned_commit'][:7]}`*",
             "",
             "## 1. Verification Yield Funnel",
             "",
             "| Stage / Gate | Count | Percentage | Criterion |",
             "|---|---|---|---|",
-            f"| **1. Candidates Synthesized** | `{gv['candidates_generated']}` | 100.0% | 5 archetypes x 3 difficulty tiers |",
+            f"| **1. Candidates Synthesized** | `{gv['candidates_generated']}` | 100.0% | {len(syn.get('archetype_distribution', {}))} archetypes x {len(syn.get('difficulty_distribution', {}))} difficulty tiers |",
             f"| **2. Gate 1 Passed (F2P)** | `{gv['gate_1_passed']}` | {round(gv['gate_1_passed'] / max(1, gv['candidates_generated']) * 100, 1)}% | Feature tests fail on unmodified baseline |",
             f"| **3. Gate 2 Passed (Correctness)** | `{gv['gate_2_passed']}` | {round(gv['gate_2_passed'] / max(1, gv['candidates_generated']) * 100, 1)}% | Feature tests pass with 0 baseline regressions |",
             f"| **4. Gate 3 Passed (Mutation Kill)** | `{gv['gate_3_passed']}` | {round(gv['gate_3_passed'] / max(1, gv['candidates_generated']) * 100, 1)}% | AST mutant killed by feature tests |",

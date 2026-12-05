@@ -509,7 +509,7 @@ class PipelineRunManager:
         self,
         step_name: str,
         seed: int = 42,
-        count: int = 15,
+        count: int = 19,
         task_id: Optional[str] = None,
     ) -> None:
         """Trigger background execution of a specific pipeline step."""
@@ -996,7 +996,7 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
 
     @app.get("/api/tasks")
     def list_tasks() -> List[Dict[str, Any]]:
-        """List all 15 tasks with validation status, tier, and archetype metadata."""
+        """List all verified tasks with validation status, tier, and archetype metadata."""
         tasks: List[Dict[str, Any]] = []
         source_dir = cfg.verified_dir if cfg.verified_dir.exists() and any(cfg.verified_dir.glob("task_*")) else cfg.candidates_dir
 
@@ -1336,7 +1336,7 @@ def create_app(config: Optional[PipelineConfig] = None) -> FastAPI:
     def trigger_step(
         step: str,
         seed: int = Query(42, ge=0, le=2_147_483_647),
-        count: int = Query(15, ge=1, le=50),
+        count: int = Query(19, ge=1, le=50),
         task_id: Optional[str] = Query(None, pattern=r"^task_[a-zA-Z0-9_\-]+$"),
         _: AuthPrincipal = Depends(_require_admin),
     ) -> Dict[str, Any]:
