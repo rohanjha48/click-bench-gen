@@ -2025,6 +2025,70 @@ def test_heldout_validation_isolation_and_ordering(tmp_path):
     assert "HOLDS" in ho["ordering_summary"]
 
 
+def test_verify_claims_release_mode(tmp_path, monkeypatch):
+    """verify_claims warns on <PASTE_VIDEO_URL> in default mode and fails hard with --release / RELEASE=1."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    import verify_claims
+
+    # Helper behavior with placeholder present vs replaced
+    d_with = tmp_path / "with_ph"
+    d_with.mkdir()
+    (d_with / "README.md").write_text("Demo video: `<PASTE_VIDEO_URL>`\n", encoding="utf-8")
+    (d_with / "DEMO_SCRIPT.md").write_text("# Script\n", encoding="utf-8")
+
+    errs_def, warns_def = verify_claims.check_release_placeholders(d_with, release=False)
+    assert errs_def == []
+    assert any("run with --release before submitting" in w for w in warns_def)
+
+    errs_rel, warns_rel = verify_claims.check_release_placeholders(d_with, release=True)
+    assert any("<PASTE_VIDEO_URL>" in e for e in errs_rel)
+    assert warns_rel == []
+
+    (d_with / "README.md").write_text("Demo video: https://example.com/demo\n", encoding="utf-8")
+    errs_clean, warns_clean = verify_claims.check_release_placeholders(d_with, release=True)
+    assert errs_clean == [] and warns_clean == []
+
+    # Full CLI subprocess behavior on the repository root (if invoked on real workspace)
+    repo_root = Path(__file__).resolve().parent.parent
+    script_path = repo_root / "scripts" / "verify_claims.py"
+    if script_path.is_file() and (repo_root / "public" / "data" / "benchmark.json").is_file():
+        clean_env = {k: v for k, v in os.environ.items() if k != "RELEASE"}
+        res_default = subprocess.run(
+            [sys.executable, str(script_path)],
+            cwd=str(repo_root),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+        )
+        assert res_default.returncode == 0, res_default.stdout + res_default.stderr
+        assert "WARNING: demo video URL is still a placeholder; run with --release before submitting" in res_default.stdout
+
+        res_flag = subprocess.run(
+            [sys.executable, str(script_path), "--release"],
+            cwd=str(repo_root),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+        )
+        assert res_flag.returncode == 1
+        assert "<PASTE_VIDEO_URL>" in res_flag.stdout
+
+        rel_env = dict(clean_env, RELEASE="1")
+        res_env = subprocess.run(
+            [sys.executable, str(script_path)],
+            cwd=str(repo_root),
+            env=rel_env,
+            capture_output=True,
+            text=True,
+        )
+        assert res_env.returncode == 1
+        assert "<PASTE_VIDEO_URL>" in res_env.stdout
+
+
+
 
 
 

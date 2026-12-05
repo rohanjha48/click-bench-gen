@@ -22,6 +22,10 @@ In experimental live LLM synthesis (`artifacts/reports/funnel.json`), **0/3** un
 # Runs harbor lint, pytest, claims verification, and deterministic SHA256SUMS build
 ./run_factory.sh
 
+# Strict pre-submission release check (fails if <PASTE_VIDEO_URL> placeholder remains)
+.venv/bin/python scripts/verify_claims.py --release
+# or: RELEASE=1 .venv/bin/python scripts/verify_claims.py
+
 # Include live Docker Harbor nop + 3x oracle execution across all 19 verified tasks
 RUN_HARBOR_DOCKER=1 ./run_factory.sh
 ```

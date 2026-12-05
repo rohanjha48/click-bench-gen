@@ -3,18 +3,49 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
+from typing import List, Optional, Tuple
 
 
-def main() -> int:
-    root = Path(__file__).resolve().parent.parent
+def check_release_placeholders(root: Path, release: bool) -> Tuple[List[str], List[str]]:
+    """Return (errors, warnings) for unresolved submission placeholders."""
+    errs: List[str] = []
+    warns: List[str] = []
+    for p_doc in ("README.md", "DEMO_SCRIPT.md"):
+        doc_path = root / p_doc
+        if not doc_path.is_file():
+            continue
+        doc_txt = doc_path.read_text(encoding="utf-8")
+        if "<PASTE_VIDEO_URL>" in doc_txt:
+            msg = f"{p_doc} still contains '<PASTE_VIDEO_URL>': demo video URL is still a placeholder; run with --release before submitting"
+            if release:
+                errs.append(msg)
+            else:
+                warns.append("WARNING: demo video URL is still a placeholder; run with --release before submitting")
+    return errs, warns
+
+
+def main(argv: Optional[List[str]] = None, root_override: Optional[Path] = None) -> int:
+    parser = argparse.ArgumentParser(description="Fail-closed truth gate cross-checking all published claims against disk evidence.")
+    parser.add_argument(
+        "--release",
+        action="store_true",
+        help="Strict pre-submission mode: fail if demo video placeholder (<PASTE_VIDEO_URL>) is still present (also enabled by RELEASE=1).",
+    )
+    args = parser.parse_args(argv)
+    release_mode = bool(args.release or os.environ.get("RELEASE", "").strip() == "1")
+
+    root = root_override or Path(__file__).resolve().parent.parent
     errors: list[str] = []
+    warnings: list[str] = []
 
     # 1. Harbor lint & exact contiguous task-ID set (task_001..task_019)
     expected_ids = {f"task_{i:03d}" for i in range(1, 20)}
@@ -374,12 +405,11 @@ def main() -> int:
     if not demo_script.exists() or not demo_script.read_text(encoding="utf-8").strip():
         errors.append("DEMO_SCRIPT.md is missing or empty")
 
-    # 8. Strict submission & consistency guards: no video placeholder, no "line-scoped",
-    #    no "* 2.*" macOS iCloud duplicates in repo or archives, and README tier table parity.
-    for p_doc in ("README.md", "DEMO_SCRIPT.md"):
-        doc_txt = (root / p_doc).read_text(encoding="utf-8")
-        if "<PASTE_VIDEO_URL>" in doc_txt:
-            errors.append(f"{p_doc} still contains unreplaced '<PASTE_VIDEO_URL>' placeholder")
+    # 8. Strict submission & consistency guards: video placeholder (release-only fail / default loud warning),
+    #    no "line-scoped", no "* 2.*" macOS iCloud duplicates in repo or archives, and README tier table parity.
+    ph_errs, ph_warns = check_release_placeholders(root, release=release_mode)
+    errors.extend(ph_errs)
+    warnings.extend(ph_warns)
 
     scan_dirs = [root / "src", root / "scripts", root / "public"]
     scan_files = [root / f for f in ("README.md", "TECHNICAL.md", "EVALUATE.md", "DEMO_SCRIPT.md") if (root / f).is_file()]
@@ -431,6 +461,9 @@ def main() -> int:
             html_text = html_path.read_text(encoding="utf-8")
             if re.search(r"<style\b|\bstyle=", html_text, re.IGNORECASE):
                 errors.append(f"Inline style detected in {html_rel} (violates strict CSP)")
+
+    for w in warnings:
+        print(w, flush=True)
 
     if errors:
         print("VERIFY_CLAIMS FAILED:")
