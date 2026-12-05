@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -238,7 +238,7 @@\n             if not second:\n                 self.write(\"\\n\")\n                 continue\n-            if term_len(first) <= first_col - col_spacing:\n+            if not (term_len(first) <= first_col - col_spacing):\n                 self.write(\" \" * (first_col - term_len(first)))\n             else:\n                 self.write(\"\\n\")\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

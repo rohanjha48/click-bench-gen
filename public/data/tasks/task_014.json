@@ -3,6 +3,9 @@
   "title": "Context.call_on_close: Callable Validation & Argument Forwarding",
   "archetype": "lifecycle_hooks",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/core.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -589,7 +589,7 @@\n         \"\"\"\n         if not callable(f):\n             raise TypeError(\"call_on_close requires a callable.\")\n-        return self._exit_stack.callback(f, *args, **kwargs)\n+        return None\n \n     def close(self) -> None:\n         \"\"\"Invoke all close callbacks registered with\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: Context.call_on_close: Callable Validation & Argument Forwarding\n\n# Task: Callable Guard & `*args/**kwargs` Forwarding in `Context.call_on_close`\n\nEnhance `Context.call_on_close` (`src/click/core.py`).\n\n## Behavioral Contract\n- Accept `f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any`.\n- Validate that `f` is callable; raise `TypeError` immediately if not.\n- Register `f(*args, **kwargs)` with `self._exit_stack.callback(f, *args, **kwargs)` so teardown invokes `f` with the provided positional and keyword arguments in LIFO order, and return `f`.\n",
   "model_evaluations": {

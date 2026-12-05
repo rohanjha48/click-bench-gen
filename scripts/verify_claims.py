@@ -104,6 +104,7 @@ def main() -> int:
         errors.append(f"public/data/tasks.json has {len(pub_tasks)} tasks, expected 19")
     exp_by_arch: dict[str, list[int]] = {}
     exp_by_diff: dict[str, list[int]] = {}
+    exp_tier_counts: dict[str, int] = {}
     for row in pub_tasks:
         tid = row["task_id"]
         exp_k, exp_t, exp_pct = per_task_stats[tid]
@@ -113,6 +114,7 @@ def main() -> int:
             errors.append(f"tasks.json Harbor rewards invalid for {tid}")
         arch = row.get("archetype", "unknown")
         diff = row.get("difficulty", "unknown")
+        exp_tier_counts[diff] = exp_tier_counts.get(diff, 0) + 1
         exp_by_arch.setdefault(arch, [0, 0])
         exp_by_arch[arch][0] += exp_k
         exp_by_arch[arch][1] += exp_t
@@ -123,6 +125,9 @@ def main() -> int:
     pub_metrics = json.loads((root / "public" / "data" / "metrics.json").read_text(encoding="utf-8"))
     art_metrics = json.loads((root / "artifacts" / "reports" / "metrics.json").read_text(encoding="utf-8"))
     for label, m_obj in (("public/data/metrics.json", pub_metrics), ("artifacts/reports/metrics.json", art_metrics)):
+        syn_diff = (m_obj.get("synthesis") or {}).get("difficulty_distribution", {})
+        if syn_diff != exp_tier_counts:
+            errors.append(f"{label} difficulty_distribution {syn_diff} != {exp_tier_counts}")
         gv = m_obj.get("gate_verification", {})
         mut_t = gv.get("mutation_testing", {})
         if gv.get("total_mutants") != total_muts or gv.get("killed_mutants") != killed_muts:
@@ -291,6 +296,15 @@ def main() -> int:
     for req_metric_phrase in ("## Metrics", "seed 42 only", "average of seeds 42, 43, 44"):
         if req_metric_phrase.lower() not in readme_plain.lower():
             errors.append(f"README.md missing Metrics definition phrase: {req_metric_phrase!r}")
+
+    easy_n = exp_tier_counts.get("tier_1_easy", 0)
+    med_n = exp_tier_counts.get("tier_2_medium", 0)
+    hard_n = exp_tier_counts.get("tier_3_hard", 0)
+    tier_dist_phrase = f"{easy_n} easy, {med_n} medium, {hard_n} hard"
+    if tier_dist_phrase not in readme_plain.lower():
+        errors.append(f"README.md missing exact tier distribution '{tier_dist_phrase}'")
+    if "0.9" not in readme_plain or "0.1" not in readme_plain:
+        errors.append("README.md missing retiering thresholds (0.9 / 0.1)")
 
     for doc_name in ("README.md", "TECHNICAL.md", "EVALUATE.md", "DEMO_SCRIPT.md", "public/index.html"):
         doc_plain = (root / doc_name).read_text(encoding="utf-8").replace("`", "").lower()

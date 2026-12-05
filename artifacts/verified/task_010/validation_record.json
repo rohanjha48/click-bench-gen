@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -32,7 +32,7 @@\n         self.message = message\n \n     def format_message(self) -> str:\n-        return self.message\n+        return None\n \n     def __str__(self) -> str:\n         return self.message\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

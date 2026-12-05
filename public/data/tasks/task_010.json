@@ -3,6 +3,9 @@
   "title": "ClickException.show: Respect ctx.color=False & NO_COLOR",
   "archetype": "error_formatting",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/exceptions.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -32,7 +32,7 @@\n         self.message = message\n \n     def format_message(self) -> str:\n-        return self.message\n+        return None\n \n     def __str__(self) -> str:\n         return self.message\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: ClickException.show: Respect ctx.color=False & NO_COLOR\n\n# Task: Respect `ctx.color=False` and `NO_COLOR` in `ClickException.show`\n\nUpdate `ClickException.show(self, file=None)` (`src/click/exceptions.py`) to suppress ANSI escape codes when color output is disabled.\n\n## Behavioral Contract\n- Determine `color`:\n  - If `os.environ.get(\"NO_COLOR\", \"\") != \"\"` (non-empty), force `color = False`.\n  - Otherwise, if `getattr(self, \"ctx\", None)` is not `None`, use `self.ctx.color`.\n  - Otherwise `color = None`.\n- Pass `color=color` to `echo(..., file=file, color=color)` so ANSI codes are stripped when disabled.\n",
   "model_evaluations": {

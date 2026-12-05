@@ -3,6 +3,9 @@
   "title": "HelpFormatter.write_dl & Command.format_options: Multi-File Option Sorting & Empty Guard",
   "archetype": "help_and_formatting",
   "difficulty": "tier_3_hard",
+  "provisional": false,
+  "pooled_pass_rate": 0.0,
+  "pooled_valid_runs": 3,
   "target_files": [
     "src/click/formatting.py",
     "src/click/core.py"
@@ -124,7 +127,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -238,7 +238,7 @@\n             if not second:\n                 self.write(\"\\n\")\n                 continue\n-            if term_len(first) <= first_col - col_spacing:\n+            if not (term_len(first) <= first_col - col_spacing):\n                 self.write(\" \" * (first_col - term_len(first)))\n             else:\n                 self.write(\"\\n\")\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: HelpFormatter.write_dl & Command.format_options: Multi-File Option Sorting & Empty Guard\n\n# Task: Multi-File Option Help Sorting & Empty-Row Guard (`formatting.py` + `core.py`)\n\nUpdate both `src/click/formatting.py` (`HelpFormatter.write_dl`) and `src/click/core.py` (`Command.format_options`).\n\n## Behavioral Contract\n- In `HelpFormatter.write_dl(self, rows, col_max=30, col_spacing=2, sort_keys=False)`:\n  - When `rows` is empty (`[]`), return immediately without writing anything or raising `TypeError`.\n  - When `sort_keys=True`, sort a shallow copy of `rows` by `(term.lstrip(\"-/ \").lower(), term)` without mutating the caller's list.\n- In `Command.format_options(self, ctx, formatter)`:\n  - When `ctx.meta.get(\"click.sort_help_options\")` is truthy, pass `sort_keys=True` to `formatter.write_dl(...)`; otherwise preserve insertion order.\n",
   "model_evaluations": {

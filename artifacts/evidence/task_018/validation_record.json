@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/testing.py\n+++ b/src/click/testing.py\n@@ -204,7 +204,7 @@\n         rv = dict(self.env)\n         if unset_prefixes:\n             for pfx in unset_prefixes:\n-                if not pfx:\n+                if pfx:\n                     raise ValueError(\"unset_prefixes entries must be non-empty.\")\n             for key in list(os.environ.keys()) + list(rv.keys()):\n                 if any(key.startswith(pfx) for pfx in unset_prefixes):\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

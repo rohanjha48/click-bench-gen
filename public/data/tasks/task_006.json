@@ -3,6 +3,9 @@
   "title": "Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook",
   "archetype": "context_passing",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/core.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -578,7 +578,7 @@\n \n         .. versionadded:: 8.0\n         \"\"\"\n-        if not (hasattr(context_manager, \"__enter__\") and hasattr(context_manager, \"__exit__\")):\n+        if not ((hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__'))):\n             raise TypeError(\"context_manager must implement __enter__ and __exit__.\")\n         if on_exit is not None:\n             if not callable(on_exit):\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook\n\n# Task: Context-Manager Protocol Guard & `on_exit` Hook in `Context.with_resource`\n\nEnhance `Context.with_resource` (`src/click/core.py`).\n\n## Behavioral Contract\n- Accept an optional keyword-only `on_exit: t.Optional[t.Callable[[], t.Any]] = None` parameter.\n- Validate that `context_manager` implements both `__enter__` and `__exit__`; raise `TypeError` with a descriptive message if not.\n- If `on_exit` is provided, validate that it is callable (raise `TypeError` otherwise) and register it on `self._exit_stack` BEFORE entering `context_manager`, so teardown executes `context_manager.__exit__` first and `on_exit()` second (LIFO).\n- Return the value from `context_manager.__enter__()`.\n",
   "model_evaluations": {

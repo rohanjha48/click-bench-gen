@@ -3,6 +3,9 @@
   "title": "NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting",
   "archetype": "error_formatting",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/exceptions.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -226,7 +226,7 @@\n             \"(Possible options: {possibilities})\",\n             len(unique_sorted),\n         ).format(possibility=possibility_str, possibilities=possibility_str)\n-        return f\"{self.message} {suggest}\"\n+        return None\n \n \n class BadOptionUsage(UsageError):\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting\n\n# Task: Deterministic Case-Insensitive Sorting & Deduplication in `NoSuchOption.format_message`\n\nUpdate `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- When `self.possibilities` is non-empty:\n  - Deduplicate possibilities while preserving deterministic ordering.\n  - Sort possibilities using `(p.lower(), p)` so mixed-case options (e.g., `--Alpha` and `--beta`) are ordered case-insensitively and deterministically.\n  - Format singular (`\"Did you mean ...?\"`) vs plural (`\"(Possible options: ...)\"`) using the deduplicated count.\n",
   "model_evaluations": {

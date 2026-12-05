@@ -166,11 +166,12 @@ class MetricsAggregator:
                 or "API call error" in err_text
                 or "DEADLINE_EXCEEDED" in err_text
             )
+            c_match = cand_map.get(b.task_id)
             t_bucket = models_data[m]["tasks"].setdefault(
                 b.task_id,
                 {
-                    "archetype": b.archetype.value,
-                    "difficulty": b.difficulty.value,
+                    "archetype": c_match.archetype.value if c_match else b.archetype.value,
+                    "difficulty": c_match.difficulty.value if c_match else b.difficulty.value,
                     "attempts": [],
                 },
             )

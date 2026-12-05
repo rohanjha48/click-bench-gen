@@ -2,7 +2,7 @@
   "task_id": "task_005",
   "model_name": "gemini:gemini-3.5-flash",
   "archetype": "context_passing",
-  "difficulty": "tier_2_medium",
+  "difficulty": "tier_1_easy",
   "pass_at_1": true,
   "regression_free": true,
   "syntax_valid": true,

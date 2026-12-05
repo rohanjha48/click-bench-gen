@@ -3,6 +3,9 @@
   "title": "Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision",
   "archetype": "custom_param_type",
   "difficulty": "tier_3_hard",
+  "provisional": false,
+  "pooled_pass_rate": 0.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/types.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -282,7 +282,7 @@\n         normed_value = value\n         normed_choices = {choice: choice for choice in self.choices}\n \n-        if ctx is not None and ctx.token_normalize_func is not None:\n+        if not (ctx is not None and ctx.token_normalize_func is not None):\n             normed_value = ctx.token_normalize_func(value)\n             normed_choices = {\n                 ctx.token_normalize_func(normed_choice): original\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision\n\n# Task: Unambiguous Prefix Matching in `click.Choice.convert`\n\nExtend `click.Choice` (`src/click/types.py`) with an optional `prefix_match: bool = False` parameter.\n\n## Behavioral Contract\n- When `prefix_match=False` (default), exact choice matching behavior is unchanged.\n- When `prefix_match=True` and input does not match a choice exactly:\n  - Apply `ctx.token_normalize_func` (if set) and `case_sensitive` folding before prefix comparison.\n  - Non-empty inputs matching **exactly one** choice prefix resolve to the original canonical choice string.\n  - Inputs matching **multiple** choices fail with `BadParameter` reporting an ambiguous prefix and listing the matching candidates.\n  - Empty inputs or inputs matching zero choices fail with `BadParameter`.\n- Expose `prefix_match` in `Choice.to_info_dict()`.\n",
   "model_evaluations": {

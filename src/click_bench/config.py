@@ -117,6 +117,9 @@ class TaskCandidate(BaseModel):
     test_file_path: str
     ast_context: Dict[str, Any] = Field(default_factory=dict)
     empirical_metrics: Dict[str, Any] = Field(default_factory=dict)
+    provisional: bool = False
+    pooled_pass_rate: Optional[float] = None
+    pooled_valid_runs: Optional[int] = None
     seed: int
     created_at: str
 
@@ -361,6 +364,9 @@ def load_task_candidate_from_harbor_dir(task_dir: Path) -> TaskCandidate:
         test_patch=test_patch,
         test_file_path=test_file_path,
         ast_context={},
+        provisional=bool(meta.get("provisional", False)),
+        pooled_pass_rate=(float(meta["pooled_pass_rate"]) if meta.get("pooled_pass_rate") is not None else None),
+        pooled_valid_runs=(int(meta["pooled_valid_runs"]) if meta.get("pooled_valid_runs") is not None else None),
         seed=int(meta.get("seed", 42)),
         created_at=str(meta.get("created_at") or ""),
     )

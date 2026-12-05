@@ -1,7 +1,7 @@
 {
   "task_id": "task_001",
   "archetype": "custom_param_type",
-  "difficulty": "tier_3_hard",
+  "difficulty": "tier_2_medium",
   "passed_all_gates": true,
   "gate1_nop_reward": 0.0,
   "gate2_oracle_reward": 1.0,
@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1101,7 +1101,7 @@\n         if isinstance(value, bool):\n             self.fail(f\"{value!r} is not a valid duration.\", param, ctx)\n         if isinstance(value, (int, float)):\n-            if value < 0:\n+            if not (value < 0):\n                 self.fail(f\"Duration {value!r} must be non-negative.\", param, ctx)\n             return float(value)\n         if not isinstance(value, str) or not value.strip():\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

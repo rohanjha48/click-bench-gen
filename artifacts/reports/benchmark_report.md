@@ -19,9 +19,9 @@
 ### Mutation Kill Rate by Difficulty Tier
 | Difficulty Tier | Killed / Tested | Kill Rate (%) |
 |---|---|---|
-| **tier_3_hard** | `193/202` | **95.5%** |
-| **tier_1_easy** | `172/176` | **97.7%** |
-| **tier_2_medium** | `47/49` | **95.9%** |
+| **tier_2_medium** | `166/171` | **97.1%** |
+| **tier_3_hard** | `118/124` | **95.2%** |
+| **tier_1_easy** | `128/132` | **97.0%** |
 
 ### Mutation Kill Rate by Behavioral Archetype
 | Behavioral Archetype | Killed / Tested | Kill Rate (%) |
@@ -57,9 +57,9 @@
 
 | Difficulty Tier | gemini:gemini-3.5-flash (14/19 tasks, 42/57 runs [QUOTA-LIMITED]) | gemini:gemini-3.5-flash-lite (19/19 tasks, 57/57 runs) |
 |---|---|---|
-| **tier_3_hard** | 25.0% / 0.0% / 50.0% (4/6 tasks) | 0.0% / 0.0% / 0.0% (6/6 tasks) |
-| **tier_1_easy** | 100.0% / 100.0% / 100.0% (10/11 tasks) | 90.9% / 100.0% / 100.0% (11/11 tasks) |
-| **tier_2_medium** | n/a (0/2 tasks) | 33.3% / 0.0% / 100.0% (2/2 tasks) |
+| **tier_2_medium** | 75.0% / 50.0% / 100.0% (4/6 tasks) | 27.8% / 33.3% / 66.7% (6/6 tasks) |
+| **tier_3_hard** | 0.0% / 0.0% / 0.0% (2/4 tasks) | 0.0% / 0.0% / 0.0% (4/4 tasks) |
+| **tier_1_easy** | 100.0% / 100.0% / 100.0% (8/9 tasks) | 100.0% / 100.0% / 100.0% (9/9 tasks) |
 
 ## 6. System Limitations
 

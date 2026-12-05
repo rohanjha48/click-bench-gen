@@ -1832,6 +1832,73 @@ def test_metrics_aggregator_mixed_seeds_and_api_errors(config, tmp_path):
     }
 
 
+def test_retier_pooled_rules_and_provisional(config, tmp_path):
+    """Verify scripts/retier.py pooled pass-rate thresholds (>=0.9 easy, <=0.1 hard) and provisional fallback."""
+    import json
+    import sys
+    import tomllib
+    from pathlib import Path
+
+    scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    from click_bench.config import GateResult, TaskValidationRecord  # noqa: E402
+    from click_bench.synthesizer import TaskSynthesizer  # noqa: E402
+    from retier import _update_task_toml_text, compute_retier_plan  # noqa: E402
+
+    iso_verified = tmp_path / "verified"
+    iso_verified.mkdir(parents=True)
+    synth = TaskSynthesizer(config)
+    real_root = Path(__file__).resolve().parent.parent
+    import shutil
+
+    # Create 4 mini tasks copying structure cleanly from task_001..task_004
+    for tid in ("task_001", "task_002", "task_003", "task_004"):
+        shutil.copytree(real_root / "artifacts" / "verified" / tid, iso_verified / tid)
+
+    # Mock raw records testing every threshold boundary:
+    # - task_001: m1=[True, True, True] (3/3), m2=[True] (only 1 valid run -> excluded from pooling!) -> pooled 3/3 = 1.0 -> easy
+    # - task_002: m1=[True, False], m2=[True, True] -> pooled 3/4 = 0.75 -> medium
+    # - task_003: m1=[False, False, False] -> pooled 0/3 = 0.0 -> hard
+    # - task_004: m1=[False] (1 run) -> <2 pooled runs -> keep old tier & provisional=True!
+    orig_t4_tier = tomllib.loads((iso_verified / "task_004" / "task.toml").read_text(encoding="utf-8"))["metadata"]["difficulty"]
+    raw_rows = [
+        {"task_id": "task_001", "model_name": "m1", "pass_at_1": True, "api_error": False},
+        {"task_id": "task_001", "model_name": "m1", "pass_at_1": True, "api_error": False},
+        {"task_id": "task_001", "model_name": "m1", "pass_at_1": True, "api_error": False},
+        {"task_id": "task_001", "model_name": "m2", "pass_at_1": False, "api_error": False},
+        {"task_id": "task_001", "model_name": "m2", "pass_at_1": False, "api_error": True},
+        {"task_id": "task_002", "model_name": "m1", "pass_at_1": True, "api_error": False},
+        {"task_id": "task_002", "model_name": "m1", "pass_at_1": False, "api_error": False},
+        {"task_id": "task_002", "model_name": "m2", "pass_at_1": True, "api_error": False},
+        {"task_id": "task_002", "model_name": "m2", "pass_at_1": True, "api_error": False},
+        {"task_id": "task_003", "model_name": "m1", "pass_at_1": False, "api_error": False},
+        {"task_id": "task_003", "model_name": "m1", "pass_at_1": False, "api_error": False},
+        {"task_id": "task_003", "model_name": "m1", "pass_at_1": False, "api_error": False},
+        {"task_id": "task_004", "model_name": "m1", "pass_at_1": False, "api_error": False},
+        {"task_id": "task_004", "model_name": "m1", "pass_at_1": False, "api_error": True},
+    ]
+
+    plan_a = compute_retier_plan(iso_verified, raw_rows)
+    plan_b = compute_retier_plan(iso_verified, raw_rows)
+    assert plan_a == plan_b  # Deterministic
+
+    by_id = {row["task_id"]: row for row in plan_a}
+    assert by_id["task_001"]["new_tier"] == "tier_1_easy" and by_id["task_001"]["pooled_valid_runs"] == 3 and by_id["task_001"]["provisional"] is False
+    assert by_id["task_002"]["new_tier"] == "tier_2_medium" and by_id["task_002"]["pooled_pass_rate"] == 0.75
+    assert by_id["task_003"]["new_tier"] == "tier_3_hard" and by_id["task_003"]["pooled_pass_rate"] == 0.0
+    assert by_id["task_004"]["new_tier"] == orig_t4_tier and by_id["task_004"]["provisional"] is True and by_id["task_004"]["pooled_valid_runs"] == 0
+
+    # Verify TOML update records rule, thresholds, and provisional cleanly
+    updated_toml_t4 = _update_task_toml_text((iso_verified / "task_004" / "task.toml").read_text(encoding="utf-8"), by_id["task_004"])
+    parsed_t4 = tomllib.loads(updated_toml_t4)["metadata"]
+    assert parsed_t4["provisional"] is True
+    assert parsed_t4["difficulty_thresholds"]["easy_min"] == 0.9
+    assert parsed_t4["difficulty_thresholds"]["hard_max"] == 0.1
+    assert "difficulty_rule" in parsed_t4
+
+
+
 
 
 

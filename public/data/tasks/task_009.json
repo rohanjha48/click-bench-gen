@@ -3,6 +3,9 @@
   "title": "ShellComplete._resolve_incomplete: Respect -- End-of-Options Marker",
   "archetype": "shell_completion",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/shell_completion.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -565,7 +565,7 @@\n     # as a separate item, or return the split name and value. Always\n     # split and discard the \"=\" to make completion easier.\n     if \"--\" not in args:\n-        if incomplete == \"=\":\n+        if incomplete != '=':\n             incomplete = \"\"\n         elif \"=\" in incomplete and _start_of_option(ctx, incomplete):\n             name, _, incomplete = incomplete.partition(\"=\")\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: ShellComplete._resolve_incomplete: Respect -- End-of-Options Marker\n\n# Task: Respect `--` End-of-Options Marker in `_resolve_incomplete`\n\nUpdate `_resolve_incomplete` (`src/click/shell_completion.py`).\n\n## Behavioral Contract\n- When `\"--\"` is already present in `args`, do NOT split `incomplete` on `\"=\"` or treat `incomplete == \"=\"` as an option-value boundary; treat `incomplete` as a positional/argument value for the command.\n- When `\"--\"` is NOT in `args`, preserve existing `=` splitting for `--opt=val` and option-name completion when `_start_of_option(ctx, incomplete)` is true.\n",
   "model_evaluations": {

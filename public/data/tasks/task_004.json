@@ -3,6 +3,9 @@
   "title": "pass_meta_key: FC-Typed ctx.meta Injection & Missing-Key RuntimeError Guard",
   "archetype": "context_passing",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/decorators.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -118,7 +118,7 @@\n     def decorator(f: \"t.Callable[te.Concatenate[t.Any, P], R]\") -> \"t.Callable[P, R]\":\n         def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n             ctx = get_current_context()\n-            if key not in ctx.meta:\n+            if key in ctx.meta:\n                 if required:\n                     raise RuntimeError(f\"Required context.meta key {key!r} is not set.\")\n                 obj = default\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: pass_meta_key: FC-Typed ctx.meta Injection & Missing-Key RuntimeError Guard\n\n# Task: Default & Missing-Key Guard in `click.decorators.pass_meta_key`\n\nExtend `pass_meta_key` (`src/click/decorators.py`) while preserving `FC` generic decorator typing.\n\n## Behavioral Contract\n- Add optional `required: bool = True` and `default: t.Any = None` keyword arguments to `pass_meta_key(key, *, doc_description=None, required=True, default=None)`.\n- When `key` is missing from `ctx.meta`:\n  - If `required=True` (default), raise `RuntimeError` with a clear message naming `key` (instead of a raw `KeyError`).\n  - If `required=False`, pass `default` as the first argument to the wrapped function.\n- When `key` is present in `ctx.meta`, pass `ctx.meta[key]` even if its value is `None` or `False`.\n",
   "model_evaluations": {

@@ -3,6 +3,9 @@
   "title": "CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes",
   "archetype": "testing_and_io",
   "difficulty": "tier_2_medium",
+  "provisional": false,
+  "pooled_pass_rate": 0.3333,
+  "pooled_valid_runs": 3,
   "target_files": [
     "src/click/testing.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/testing.py\n+++ b/src/click/testing.py\n@@ -204,7 +204,7 @@\n         rv = dict(self.env)\n         if unset_prefixes:\n             for pfx in unset_prefixes:\n-                if not pfx:\n+                if pfx:\n                     raise ValueError(\"unset_prefixes entries must be non-empty.\")\n             for key in list(os.environ.keys()) + list(rv.keys()):\n                 if any(key.startswith(pfx) for pfx in unset_prefixes):\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes\n\n# Task: Prefix-Scoped Environment Unsetting in `CliRunner.make_env` (`src/click/testing.py`)\n\nEnhance `CliRunner.make_env` (`src/click/testing.py`) with optional `unset_prefixes`.\n\n## Behavioral Contract\n- Update signature to `make_env(self, overrides=None, *, unset_prefixes: t.Optional[t.Sequence[str]] = None) -> t.Mapping[str, t.Optional[str]]`.\n- If `unset_prefixes` is provided (non-empty):\n  - Reject empty prefixes in `unset_prefixes` with `ValueError`.\n  - Set any key present in `os.environ` or `self.env` matching any prefix in `unset_prefixes` to `None` in the returned dictionary (so `CliRunner.isolation()` cleanly unsets them for the invocation without permanently deleting host env vars).\n- Apply `overrides` AFTER `unset_prefixes` so explicit `overrides` always take precedence.\n",
   "model_evaluations": {

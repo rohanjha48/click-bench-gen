@@ -3,6 +3,9 @@
   "title": "Parameter.handle_parse_result: Eager vs Non-Eager Callback Metadata Tracking",
   "archetype": "lifecycle_hooks",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/core.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2409,7 +2409,7 @@\n             if isinstance(trace, list) and self.name is not None:\n                 trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n \n-        if self.expose_value:\n+        if not (self.expose_value):\n             ctx.params[self.name] = value  # type: ignore\n \n         return value, args\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: Parameter.handle_parse_result: Eager vs Non-Eager Callback Metadata Tracking\n\n# Task: Eager/Non-Eager Callback Order Tracking in `Parameter.handle_parse_result`\n\nUpdate `Parameter.handle_parse_result` (`src/click/core.py`) to record callback execution order on `ctx.meta` when `ctx.meta.get(\"click.track_callbacks\")` is enabled, even when `expose_value=False`.\n\n## Behavioral Contract\n- When `ctx.meta.get(\"click.track_callbacks\")` is truthy and `self.callback is not None` (and `not ctx.resilient_parsing`):\n  - Append `(self.name, bool(self.is_eager), bool(self.expose_value))` to `ctx.meta.setdefault(\"click.callback_trace\", [])`.\n- Ensure `ctx.params` is still **not** populated when `expose_value=False`, while `callback` still executes and receives the processed value.\n",
   "model_evaluations": {

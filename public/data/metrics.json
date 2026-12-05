@@ -333,9 +333,9 @@
       "testing_and_io": 2
     },
     "difficulty_distribution": {
-      "tier_3_hard": 6,
-      "tier_1_easy": 11,
-      "tier_2_medium": 2
+      "tier_2_medium": 6,
+      "tier_3_hard": 4,
+      "tier_1_easy": 9
     }
   },
   "gate_verification": {
@@ -388,19 +388,19 @@
       },
       "by_difficulty": {
         "tier_1_easy": {
-          "killed_mutants": 172,
-          "total_mutants": 176,
-          "kill_rate_pct": 97.7
+          "killed_mutants": 128,
+          "total_mutants": 132,
+          "kill_rate_pct": 97.0
         },
         "tier_2_medium": {
-          "killed_mutants": 47,
-          "total_mutants": 49,
-          "kill_rate_pct": 95.9
+          "killed_mutants": 166,
+          "total_mutants": 171,
+          "kill_rate_pct": 97.1
         },
         "tier_3_hard": {
-          "killed_mutants": 193,
-          "total_mutants": 202,
-          "kill_rate_pct": 95.5
+          "killed_mutants": 118,
+          "total_mutants": 124,
+          "kill_rate_pct": 95.2
         }
       },
       "by_task": {
@@ -519,7 +519,7 @@
   "models_benchmark": {
     "gemini:gemini-3.5-flash": {
       "model_id": "gemini-3.5-flash",
-      "run_date": "2026-12-05T11:08:10Z",
+      "run_date": "2026-12-05T11:16:24Z",
       "num_runs": 57,
       "total_runs": 57,
       "valid_runs": 42,
@@ -727,7 +727,7 @@
     },
     "gemini:gemini-3.5-flash-lite": {
       "model_id": "gemini-3.5-flash-lite",
-      "run_date": "2026-12-05T10:07:50Z",
+      "run_date": "2026-12-05T11:16:24Z",
       "num_runs": 57,
       "total_runs": 57,
       "valid_runs": 57,
@@ -978,17 +978,17 @@
     }
   },
   "difficulty_mean_pass_matrix": {
+    "tier_2_medium": {
+      "gemini:gemini-3.5-flash": 75.0,
+      "gemini:gemini-3.5-flash-lite": 27.8
+    },
     "tier_3_hard": {
-      "gemini:gemini-3.5-flash": 25.0,
+      "gemini:gemini-3.5-flash": 0.0,
       "gemini:gemini-3.5-flash-lite": 0.0
     },
     "tier_1_easy": {
       "gemini:gemini-3.5-flash": 100.0,
-      "gemini:gemini-3.5-flash-lite": 90.9
-    },
-    "tier_2_medium": {
-      "gemini:gemini-3.5-flash": null,
-      "gemini:gemini-3.5-flash-lite": 33.3
+      "gemini:gemini-3.5-flash-lite": 100.0
     }
   },
   "archetype_pass_matrix": {
@@ -1022,6 +1022,10 @@
     }
   },
   "difficulty_pass_matrix": {
+    "tier_2_medium": {
+      "gemini:gemini-3.5-flash": 50.0,
+      "gemini:gemini-3.5-flash-lite": 33.3
+    },
     "tier_3_hard": {
       "gemini:gemini-3.5-flash": 0.0,
       "gemini:gemini-3.5-flash-lite": 0.0
@@ -1029,10 +1033,6 @@
     "tier_1_easy": {
       "gemini:gemini-3.5-flash": 100.0,
       "gemini:gemini-3.5-flash-lite": 100.0
-    },
-    "tier_2_medium": {
-      "gemini:gemini-3.5-flash": null,
-      "gemini:gemini-3.5-flash-lite": 0.0
     }
   },
   "archetype_pass3_matrix": {
@@ -1066,21 +1066,21 @@
     }
   },
   "difficulty_pass3_matrix": {
+    "tier_2_medium": {
+      "gemini:gemini-3.5-flash": 100.0,
+      "gemini:gemini-3.5-flash-lite": 66.7
+    },
     "tier_3_hard": {
-      "gemini:gemini-3.5-flash": 50.0,
+      "gemini:gemini-3.5-flash": 0.0,
       "gemini:gemini-3.5-flash-lite": 0.0
     },
     "tier_1_easy": {
       "gemini:gemini-3.5-flash": 100.0,
       "gemini:gemini-3.5-flash-lite": 100.0
-    },
-    "tier_2_medium": {
-      "gemini:gemini-3.5-flash": null,
-      "gemini:gemini-3.5-flash-lite": 100.0
     }
   },
   "difficulty_coverage_matrix": {
-    "tier_3_hard": {
+    "tier_2_medium": {
       "gemini:gemini-3.5-flash": {
         "valid_tasks": 4,
         "total_tasks": 6,
@@ -1094,32 +1094,32 @@
         "total_runs": 18
       }
     },
-    "tier_1_easy": {
+    "tier_3_hard": {
       "gemini:gemini-3.5-flash": {
-        "valid_tasks": 10,
-        "total_tasks": 11,
-        "valid_runs": 30,
-        "total_runs": 33
+        "valid_tasks": 2,
+        "total_tasks": 4,
+        "valid_runs": 6,
+        "total_runs": 12
       },
       "gemini:gemini-3.5-flash-lite": {
-        "valid_tasks": 11,
-        "total_tasks": 11,
-        "valid_runs": 33,
-        "total_runs": 33
+        "valid_tasks": 4,
+        "total_tasks": 4,
+        "valid_runs": 12,
+        "total_runs": 12
       }
     },
-    "tier_2_medium": {
+    "tier_1_easy": {
       "gemini:gemini-3.5-flash": {
-        "valid_tasks": 0,
-        "total_tasks": 2,
-        "valid_runs": 0,
-        "total_runs": 6
+        "valid_tasks": 8,
+        "total_tasks": 9,
+        "valid_runs": 24,
+        "total_runs": 27
       },
       "gemini:gemini-3.5-flash-lite": {
-        "valid_tasks": 2,
-        "total_tasks": 2,
-        "valid_runs": 6,
-        "total_runs": 6
+        "valid_tasks": 9,
+        "total_tasks": 9,
+        "valid_runs": 27,
+        "total_runs": 27
       }
     }
   }

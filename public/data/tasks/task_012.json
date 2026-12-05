@@ -2,7 +2,10 @@
   "task_id": "task_012",
   "title": "MissingParameter.format_message: Envvar Fallback Hint Formatting",
   "archetype": "error_formatting",
-  "difficulty": "tier_3_hard",
+  "difficulty": "tier_2_medium",
+  "provisional": false,
+  "pooled_pass_rate": 0.1667,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/exceptions.py"
   ],
@@ -17,7 +20,7 @@
   "validation_record": {
     "task_id": "task_012",
     "archetype": "error_formatting",
-    "difficulty": "tier_3_hard",
+    "difficulty": "tier_2_medium",
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -151,7 +151,7 @@\n     def format_message(self) -> str:\n         if self.param_hint is not None:\n             param_hint: t.Optional[str] = self.param_hint\n-        elif self.param is not None:\n+        elif self.param is None:\n             param_hint = self.param.get_error_hint(self.ctx)  # type: ignore\n         else:\n             param_hint = None\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: MissingParameter.format_message: Envvar Fallback Hint Formatting\n\n# Task: Surface Environment Variable Hints in `MissingParameter.format_message`\n\nUpdate `MissingParameter.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- Preserve all existing formatting when `self.param` is `None` or `self.param.envvar` is `None`.\n- When `self.param` has a non-empty `envvar` (either a `str` or sequence of `str`):\n  - Append ` (or set <ENVVAR>)` (joining multiple envvar names with `\", \"`) to the formatted missing-parameter message.\n",
   "model_evaluations": {

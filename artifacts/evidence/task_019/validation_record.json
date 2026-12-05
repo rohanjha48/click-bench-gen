@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/termui.py\n+++ b/src/click/termui.py\n@@ -453,7 +453,7 @@\n         raise KeyError(color)\n \n     if isinstance(color, int):\n-        if color < 0 or color > 255:\n+        if not (color < 0 or color > 255):\n             raise KeyError(color)\n         return f\"{38 + offset};5;{color:d}\"\n \n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

@@ -3,6 +3,9 @@
   "title": "Group.invoke: result_callback Chain Aggregation & Empty List Guard",
   "archetype": "lifecycle_hooks",
   "difficulty": "tier_2_medium",
+  "provisional": false,
+  "pooled_pass_rate": 0.3333,
+  "pooled_valid_runs": 3,
   "target_files": [
     "src/click/core.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1664,7 +1664,7 @@\n             return value\n \n         if not ctx.protected_args:\n-            if self.invoke_without_command:\n+            if not (self.invoke_without_command):\n                 # No subcommand was invoked, so the result callback is\n                 # invoked with the group return value for regular\n                 # groups, or an empty list for chained groups.\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: Group.invoke: result_callback Chain Aggregation & Empty List Guard\n\n# Task: Result Callback Aggregation & Filter Guard in `Group.invoke`\n\nEnhance `_process_result` inside `Group.invoke` (`src/click/core.py`).\n\n## Behavioral Contract\n- When `self.chain` is `True` and `self._result_callback is not None`:\n  - If `ctx.meta.get(\"click.filter_none_results\")` is truthy and `value` is a `list`, filter out `None` elements before passing `value` to `self._result_callback`.\n  - Record `ctx.meta[\"click.last_result_count\"] = len(value)` when `isinstance(value, list)`, or `1` for single non-`None` subcommand returns (`0` for `None`).\n- Preserve standard `result_callback` invocation and return value.\n",
   "model_evaluations": {

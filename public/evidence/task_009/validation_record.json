@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -565,7 +565,7 @@\n     # as a separate item, or return the split name and value. Always\n     # split and discard the \"=\" to make completion easier.\n     if \"--\" not in args:\n-        if incomplete == \"=\":\n+        if incomplete != '=':\n             incomplete = \"\"\n         elif \"=\" in incomplete and _start_of_option(ctx, incomplete):\n             name, _, incomplete = incomplete.partition(\"=\")\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

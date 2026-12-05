@@ -1,7 +1,7 @@
 {
   "task_id": "task_002",
   "archetype": "custom_param_type",
-  "difficulty": "tier_1_easy",
+  "difficulty": "tier_2_medium",
   "passed_all_gates": true,
   "gate1_nop_reward": 0.0,
   "gate2_oracle_reward": 1.0,
@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1111,7 +1111,7 @@\n     ) -> t.Tuple[str, str]:\n         if isinstance(value, tuple) and len(value) == 2:\n             k, v = str(value[0]).strip(), str(value[1])\n-            if not k or (not v and not self.allow_empty_value):\n+            if not k or (v and not self.allow_empty_value):\n                 self.fail(f\"{value!r} is not a valid key{self.sep}value pair.\", param, ctx)\n             return (k, v)\n         if not isinstance(value, str) or self.sep not in value:\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

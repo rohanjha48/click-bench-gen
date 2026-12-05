@@ -2,7 +2,10 @@
   "task_id": "task_001",
   "title": "DurationParamType: Human-Readable Duration Parsing",
   "archetype": "custom_param_type",
-  "difficulty": "tier_3_hard",
+  "difficulty": "tier_2_medium",
+  "provisional": false,
+  "pooled_pass_rate": 0.3333,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/types.py"
   ],
@@ -17,7 +20,7 @@
   "validation_record": {
     "task_id": "task_001",
     "archetype": "custom_param_type",
-    "difficulty": "tier_3_hard",
+    "difficulty": "tier_2_medium",
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1101,7 +1101,7 @@\n         if isinstance(value, bool):\n             self.fail(f\"{value!r} is not a valid duration.\", param, ctx)\n         if isinstance(value, (int, float)):\n-            if value < 0:\n+            if not (value < 0):\n                 self.fail(f\"Duration {value!r} must be non-negative.\", param, ctx)\n             return float(value)\n         if not isinstance(value, str) or not value.strip():\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: DurationParamType: Human-Readable Duration Parsing\n\n# Task: Implement `DurationParamType` in `click.types`\n\nAdd `DurationParamType(ParamType)` to `src/click/types.py` (with `name = \"duration\"`).\n\n## Behavioral Contract\n- Accept numeric `int`/`float` inputs directly (must be `>= 0`, returned as `float`).\n- Parse string durations with optional whitespace and suffix units: `ms` (0.001s), `s` (1s), `m` (60s), `h` (3600s), `d` (86400s), or bare numeric strings (interpreted as seconds), returning `float` seconds.\n- Reject empty strings, negative durations, and unknown units via `self.fail(..., param, ctx)` (`BadParameter`).\n",
   "model_evaluations": {

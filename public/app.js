@@ -672,7 +672,8 @@ function renderTaskExplorer() {
     });
     left.appendChild(chk);
     left.appendChild(el("span", "mono-id", t.task_id));
-    left.appendChild(el("span", "arch-pill", TIER_LABELS[t.difficulty] || t.difficulty));
+    const tierTxt = (TIER_LABELS[t.difficulty] || t.difficulty) + (t.provisional ? " (provisional)" : "");
+    left.appendChild(el("span", "arch-pill", tierTxt));
     top.appendChild(left);
 
     const totalMut = Number(t.total_mutants || 0);
@@ -728,7 +729,10 @@ function renderTaskInspector() {
 
   const meta = (full.meta && full.meta.metadata) || {};
   const archEl = document.getElementById("inspector-arch-pill");
-  if (archEl) archEl.textContent = ARCHETYPE_LABELS[meta.archetype] || meta.archetype || "";
+  if (archEl) {
+    const tierSuffix = meta.difficulty ? ` · ${TIER_LABELS[meta.difficulty] || meta.difficulty}${meta.provisional ? " (provisional)" : ""}` : "";
+    archEl.textContent = `${ARCHETYPE_LABELS[meta.archetype] || meta.archetype || ""}${tierSuffix}`;
+  }
 
   const mb = (full.evidence && full.evidence.mutant_breakdown) || {};
   const totalMut = Number(mb.total_mutants !== undefined ? mb.total_mutants : (summary ? summary.total_mutants : 0));

@@ -3,6 +3,9 @@
   "title": "join_options: Deduplication, Whitespace Normalization & Empty Validation",
   "archetype": "help_and_formatting",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 3,
   "target_files": [
     "src/click/formatting.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -305,7 +305,7 @@\n             seen.add(opt)\n         prefix = split_opt(opt)[0]\n \n-        if prefix == \"/\":\n+        if prefix != '/':\n             any_prefix_is_slash = True\n \n         rv.append((len(prefix), opt))\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: join_options: Deduplication, Whitespace Normalization & Empty Validation\n\n# Task: Enhance `join_options` in `src/click/formatting.py`\n\nExtend `join_options(options, dedupe: bool = False)` in `src/click/formatting.py`.\n\n## Behavioral Contract\n- If `options` is empty (`[]` or `()`), return `(\"\", False)` immediately.\n- When `dedupe=True`:\n  - Strip leading/trailing whitespace from each option string and raise `ValueError` if any entry is blank.\n  - Deduplicate normalized options while preserving first-seen order within the same prefix-length group.\n- Sort options by `len(split_opt(opt)[0])` and set `any_prefix_is_slash = True` when any kept option starts with `\"/\"`.\n",
   "model_evaluations": {

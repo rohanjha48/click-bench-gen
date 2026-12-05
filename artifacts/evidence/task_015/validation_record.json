@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1664,7 +1664,7 @@\n             return value\n \n         if not ctx.protected_args:\n-            if self.invoke_without_command:\n+            if not (self.invoke_without_command):\n                 # No subcommand was invoked, so the result callback is\n                 # invoked with the group return value for regular\n                 # groups, or an empty list for chained groups.\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

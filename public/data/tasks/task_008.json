@@ -2,7 +2,10 @@
   "task_id": "task_008",
   "title": "BashComplete.format_completion: Safe Escaping for Spaces & Colons",
   "archetype": "shell_completion",
-  "difficulty": "tier_1_easy",
+  "difficulty": "tier_2_medium",
+  "provisional": false,
+  "pooled_pass_rate": 0.8333,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/shell_completion.py"
   ],
@@ -17,7 +20,7 @@
   "validation_record": {
     "task_id": "task_008",
     "archetype": "shell_completion",
-    "difficulty": "tier_1_easy",
+    "difficulty": "tier_2_medium",
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -345,7 +345,7 @@\n \n     def format_completion(self, item: CompletionItem) -> str:\n         val = str(item.value)\n-        if not getattr(item, \"raw\", None):\n+        if getattr(item, 'raw', None):\n             val = val.replace(\"\\\\\", \"\\\\\\\\\").replace(\" \", \"\\\\ \").replace(\":\", \"\\\\:\")\n         return f\"{item.type},{val}\"\n \n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: BashComplete.format_completion: Safe Escaping for Spaces & Colons\n\n# Task: Safe Whitespace & Colon Escaping in `BashComplete.format_completion`\n\nUpdate `BashComplete.format_completion(self, item)` (`src/click/shell_completion.py`) to escape shell-sensitive whitespace and colon characters in `item.value`.\n\n## Behavioral Contract\n- Convert `item.value` to `str`.\n- When `item.type == \"plain\"` (or any non-empty value containing spaces, tabs, or colons), escape backslashes (`\\` -> `\\\\`), spaces (` ` -> `\\ `), and colons (`:` -> `\\:`) unless `getattr(item, \"raw\", False)` is `True`.\n- Format as `f\"{item.type},{escaped_value}\"`.\n",
   "model_evaluations": {

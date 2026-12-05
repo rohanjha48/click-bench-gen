@@ -3,6 +3,9 @@
   "title": "termui._interpret_color: Hex #RGB/#RRGGBB ANSI Support & Channel Range Validation",
   "archetype": "testing_and_io",
   "difficulty": "tier_3_hard",
+  "provisional": false,
+  "pooled_pass_rate": 0.0,
+  "pooled_valid_runs": 3,
   "target_files": [
     "src/click/termui.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/termui.py\n+++ b/src/click/termui.py\n@@ -453,7 +453,7 @@\n         raise KeyError(color)\n \n     if isinstance(color, int):\n-        if color < 0 or color > 255:\n+        if not (color < 0 or color > 255):\n             raise KeyError(color)\n         return f\"{38 + offset};5;{color:d}\"\n \n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: termui._interpret_color: Hex #RGB/#RRGGBB ANSI Support & Channel Range Validation\n\n# Task: Hex Color Strings & Range Validation in `click.termui._interpret_color`\n\nEnhance `_interpret_color(color, offset=0)` (`src/click/termui.py`).\n\n## Behavioral Contract\n- Validate `int` 256-color values are within `0 <= color <= 255`; raise `KeyError` otherwise (so `click.style` surfaces `TypeError(\"Unknown color ...\")`).\n- Validate RGB tuples/lists contain 3 integer values all within `0 <= c <= 255`; raise `KeyError` otherwise.\n- Support hex color strings (`\"#RRGGBB\"` and 3-digit `\"#RGB\"`, case-insensitive) by converting them to 24-bit ANSI `{38 + offset};2;{r};{g};{b}`, raising `KeyError` on malformed hex strings.\n- Preserve all named ANSI colors (`red`, `bright_cyan`, etc.).\n",
   "model_evaluations": {
