@@ -214,17 +214,18 @@
           <div id="model-error-drawer" class="error-drawer-container" hidden></div>
 
           <div class="analytics-grid">
-            <section class="table-card analytics-card" aria-label="Mutation Score vs Difficulty">
+            <section class="table-card analytics-card analytics-card-full" aria-label="Mutation Score vs Difficulty">
               <div class="section-header-bar">
                 <span class="kpi-label">Mutation Kill Rate vs. Empirical Difficulty Tier</span>
               </div>
               <div id="mutation-difficulty-chart" class="analytics-card-body"></div>
             </section>
 
-            <section class="table-card analytics-card" aria-label="LLM Synthesis Yield Funnel">
+            <section class="table-card analytics-card analytics-card-full" aria-label="LLM Synthesis Yield Funnel">
               <div class="section-header-bar">
                 <span class="kpi-label">LLM Task Synthesis Funnel (AST+Source-Grounded Gate Drop-Off)</span>
                 <span id="synthesis-funnel-summary" class="kpi-subtext mono-count">Loading funnel...</span>
+                <span class="scroll-hint-badge" data-scroll-hint-for="funnel-attempts-scroll-wrap" hidden>Scroll horizontally &rarr;</span>
               </div>
               <div id="synthesis-funnel-body" class="analytics-card-body"></div>
             </section>

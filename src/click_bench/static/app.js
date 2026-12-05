@@ -1471,6 +1471,7 @@ function renderSynthesisFunnel() {
   const attempts = f.attempts || [];
   if (attempts.length > 0) {
     const wrap = el("div", "table-scroll-wrapper funnel-attempts-wrap");
+    wrap.id = "funnel-attempts-scroll-wrap";
     const tbl = el("table", "verify-table funnel-attempts-table");
     const thead = el("thead");
     const hrow = el("tr");
