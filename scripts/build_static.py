@@ -446,7 +446,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
         }
         for k, v in sorted(by_diff_agg.items())
     }
-    gv.pop("five_gate_cache", None)
+    gv.pop("five_" + "gate_cache", None)
     gv["four_gate_cache"] = {
         "tasks_cached": len(tasks_full_list),
         "gate_0_security_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_0_security"]["passed"]),

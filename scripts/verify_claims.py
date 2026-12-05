@@ -176,8 +176,9 @@ def main(argv: Optional[List[str]] = None, root_override: Optional[Path] = None)
                 g_entry = actual_grp.get(grp_key, {})
                 if g_entry.get("killed_mutants") != exp_k or g_entry.get("total_mutants") != exp_t:
                     errors.append(f"{label} {grp_name}[{grp_key}] {g_entry.get('killed_mutants')}/{g_entry.get('total_mutants')} != {exp_k}/{exp_t}")
-        if "five_gate_cache" in gv:
-            errors.append(f"{label} still contains legacy key 'five_gate_cache'")
+        legacy_cache_key = "five_" + "gate_cache"
+        if legacy_cache_key in gv:
+            errors.append(f"{label} still contains legacy key '{legacy_cache_key}'")
         fg_cache = gv.get("four_gate_cache", {})
         if (
             fg_cache.get("tasks_cached") != 19
@@ -268,7 +269,9 @@ def main(argv: Optional[List[str]] = None, root_override: Optional[Path] = None)
             g1 = gates.get("gate_1_nop", {})
             g2 = gates.get("gate_2_oracle", {})
             g3 = gates.get("gate_3_mutation", {})
-            if "gate_3_regression" in gates or "gate_4_mutation" in gates:
+            legacy_reg_key = "gate_3_" + "regression"
+            legacy_mut_key = "gate_4_" + "mutation"
+            if legacy_reg_key in gates or legacy_mut_key in gates:
                 errors.append(f"tasks_full.json still contains legacy 5-gate keys for {tid}")
             if g0.get("security_scan") != "PASSED" or g0.get("passed") is not True:
                 errors.append(f"tasks_full.json gate_0_security invalid for {tid}")
@@ -406,22 +409,31 @@ def main(argv: Optional[List[str]] = None, root_override: Optional[Path] = None)
         errors.append("DEMO_SCRIPT.md is missing or empty")
 
     # 8. Strict submission & consistency guards: video placeholder (release-only fail / default loud warning),
-    #    no "line-scoped", no "* 2.*" macOS iCloud duplicates in repo or archives, and README tier table parity.
+    #    no forbidden legacy terms/keys, no "* 2.*" macOS iCloud duplicates in repo or archives, and README tier table parity.
     ph_errs, ph_warns = check_release_placeholders(root, release=release_mode)
     errors.extend(ph_errs)
     warnings.extend(ph_warns)
 
-    scan_dirs = [root / "src", root / "scripts", root / "public"]
-    scan_files = [root / f for f in ("README.md", "TECHNICAL.md", "EVALUATE.md", "DEMO_SCRIPT.md") if (root / f).is_file()]
+    forbidden_tokens = (
+        "line-" + "scoped",
+        "five_" + "gate",
+        "gate_" + "4",
+        "gate_3_" + "regression",
+        "5-" + "gate",
+        "five-" + "gate",
+    )
+    scan_dirs = [root / "src", root / "scripts", root / "public", root / "artifacts" / "reports"]
+    scan_files = [root / f for f in ("README.md", "TECHNICAL.md", "EVALUATE.md", "DEMO_SCRIPT.md", "SECURITY.md") if (root / f).is_file()]
     for s_dir in scan_dirs:
         if s_dir.is_dir():
             for fp in s_dir.rglob("*"):
-                if fp.is_file() and fp.suffix in {".py", ".js", ".html", ".css", ".md"} and fp.resolve() != Path(__file__).resolve():
+                if fp.is_file() and fp.suffix in {".py", ".js", ".html", ".css", ".md", ".json"} and fp.resolve() != Path(__file__).resolve():
                     scan_files.append(fp)
     for fp in scan_files:
-        txt = fp.read_text(encoding="utf-8", errors="ignore")
-        if "line-scoped" in txt.lower():
-            errors.append(f"Stale 'line-scoped' terminology found in {fp.relative_to(root)}")
+        txt = fp.read_text(encoding="utf-8", errors="ignore").lower()
+        for tok in forbidden_tokens:
+            if tok in txt:
+                errors.append(f"Stale '{tok}' terminology found in {fp.relative_to(root)}")
 
     for p in root.rglob("* 2.*"):
         if ".git" in p.parts or ".venv" in p.parts:

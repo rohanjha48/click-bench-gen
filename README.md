@@ -3,11 +3,11 @@
 Live demo: <https://click-bench-gen.thecompactor.workers.dev> | Demo video: `<PASTE_VIDEO_URL>`  
 Documentation: [Technical Explanation](TECHNICAL.md) · [Evaluation & Docker Judge Path](EVALUATE.md) · [Walkthrough Script](DEMO_SCRIPT.md) · [Security Model](SECURITY.md)
 
-`click-bench-gen` is an AST-grounded feature-task synthesis factory and **4-gate Harbor `v0.25.0`** verification pipeline targeting `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`; the CLI also accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos). It compiles **19 isolated Docker feature tasks** (`task_001`–`task_019`) across **7 behavioral archetypes** (including multi-file extension `task_016`) with **0 `harbor lint` findings**, validates every task across `nop = 0.0` and 3× `oracle = 1.0`, kills `412 / 427` (**`96.5%`**) enclosing-scope AST mutants, calibrates empirical difficulty from live Gemini runs, and bundles a strict `'self'`-only CSP static DevTool Workbench in `./public`.
-
-> **Scope Alignment:** Per the Track 1 participant guide, five pure bug-fix tasks (`task_018`–`task_022`) from the earlier 24-task build were removed cleanly from the submitted suite and archived verbatim under [`artifacts/excluded_out_of_scope/`](artifacts/excluded_out_of_scope/README.md). The two subsequent feature tasks (`task_023`, `task_024`) were renumbered to contiguous IDs (`task_018`, `task_019`), documented in [`artifacts/task_id_map.json`](artifacts/task_id_map.json), while preserving all original patches, tests, seeds, and raw evidence bytes.
-
-In experimental live LLM synthesis (`artifacts/reports/funnel.json`), **0/3** unguided LLM proposals produced usable patches, and **5/6** AST-grounded LLM proposals were rejected by the verification gates (**1/6** accepted). Together with `19` verified curated feature tasks, the factory separates task difficulty empirically and rejects leaked or weak benchmarks automatically.
+- **What it is:** AST-grounded feature-task factory & **4-gate Harbor** verifier targeting pinned `pallets/click`.
+- **Suite & variation:** **19 isolated Docker feature tasks** across **7 behavioral archetypes** (bug fixes excluded into [`artifacts/excluded_out_of_scope/`](artifacts/excluded_out_of_scope/README.md)).
+- **Verification rigor:** **`412 / 427` (`96.5%`)** enclosing-scope AST mutants killed, **`nop = 0.0`**, **`3x oracle = 1.0`**, and **`0` `harbor lint` findings**.
+- **Model coverage:** `gemini-3.5-flash-lite` (`19/19` valid) hits `56.1%` calibration / `59.6%` held-out; `gemini-3.5-flash` is quota-limited (`14/19` calibration, `0/19` held-out).
+- **One-command quickstart:** Run `./run_factory.sh` (`scripts/verify_claims.py --release` before submission).
 
 ```bash
 # Verify in 3 commands
@@ -40,7 +40,12 @@ python3 -m venv .venv && source .venv/bin/activate && pip install -e .
 ./run_factory.sh
 ```
 
-The first `pytest` or `./run_factory.sh` run needs network access to fetch pallets/click (shallow, pinned commit) into target_repo/. Pre-populate target_repo/ to run offline. `./run_factory.sh` automatically clones `pallets/click` at pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097` into `target_repo/`. `GEMINI_API_KEY` is optional (copy `.env.example` to `.env`) and only needed to re-run live model evaluation; committed evidence is under `artifacts/benchmark_runs/`.
+The first `pytest` or `./run_factory.sh` run clones `pallets/click` at the pinned commit into `target_repo/`. Copy `.env.example` to `.env` with `GEMINI_API_KEY` only if re-running live model evaluation; archived run evidence lives under `artifacts/benchmark_runs/`.
+
+| Component | Version / Value | Notes |
+|---|---|---|
+| Target Baseline | `pallets/click` `8.1.7` (`874ca2bc1c30d93a4ac6e36a15ed685eafe89097`) | Cloned automatically by `./run_factory.sh` (or pre-populate `target_repo/` for offline tests) |
+| Harbor Runtime | `harbor` `0.25.0` | Required for `RUN_HARBOR_DOCKER=1`; `harbor lint` works without Docker |
 
 ---
 
@@ -68,19 +73,23 @@ The first `pytest` or `./run_factory.sh` run needs network access to fetch palle
 
 ## Why This Matters
 
-LLM-generated coding benchmarks routinely fail in three silent ways: leaked tests that pass without changes (`nop > 0`), flaky or under-specified patches that break regressions, or shallow assertions that let broken mutations pass (`kill rate < 85%`). In our experimental live synthesis funnel (`artifacts/reports/funnel.json`), `0/3` unguided LLM proposals produced usable patches, and even when grounded with full AST signatures and target source (`gemini-3.5-flash-lite`), `5/6` raw LLM task proposals failed automated gates (Gate Precheck `SEARCH` mismatch, Gate 0 test syntax error, Gate 2 oracle test failure, and two Gate 3 mutation-score failures at `70.0%` and `20.0%`), leaving `1/6` accepted candidate (`cand_ast_llm_005`). Pairing AST-grounded task specs with deterministic Docker Harbor execution, 3× oracle repeatability, and enclosing-scope AST mutation (`96.5%`) prevents weak benchmarks from entering evaluation suites.
+LLM-generated coding benchmarks routinely fail through leaked tests (`nop > 0`), regression-breaking patches, or shallow test assertions (`kill rate < 85%`). Pairing AST-grounded task specs with deterministic Harbor execution and enclosing-scope AST mutation (`96.5%` kill rate) filters out weak candidates before release:
+
+| Live Funnel Check (`gemini-3.5-flash-lite`) | Accepted / Attempted | Rejected Stages (`artifacts/reports/funnel.json`) |
+|---|---|---|
+| Unguided LLM Baseline | `0 / 3` | All 3 raw proposals failed verification |
+| AST + Source Grounded Proposals | `1 / 6` | Rejected at Precheck (`1`), Gate 0 (`1`), Gate 2 (`1`), and Gate 3 at `70.0%` & `20.0%` (`2`); `cand_ast_llm_005` accepted |
 
 ---
 
-## Architecture: Decoupled Local Harbor Factory & Static DevTool Workbench
+## Architecture Overview
+
+Detailed design notes, scope alignment (exclusion of bug-fix tasks `018–022` and renumbering mapped in [`artifacts/task_id_map.json`](artifacts/task_id_map.json)), and CLI arbitrary-repo support (`--repo <url> --commit <sha>`) are documented in [TECHNICAL.md](TECHNICAL.md).
 
 1. **Local Execution Factory (Docker + Harbor `0.25.0`):**
-   - Emits pure Harbor `v0.25.0` task packages (`instruction.md`, `task.toml` schema `1.4` with `environment_mode = "separate"`, full 40-char `base_commit`, `environment/Dockerfile` with shallow fetch + `.git` removal, `solution/solve.sh`, `solution/solution.patch`, `tests/test.sh`, `tests/test.patch`, `tests/fail_to_pass.json`, `tests/pass_to_pass.json`) with **0 `harbor lint` findings**.
-   - Curated tasks are authored behavioral feature specifications grounded in `pallets/click` internals (`ast_analyzer.py` + `task_templates.py`), paired with archived experimental `gemini-3.5-flash-lite` synthesis funnel telemetry (`artifacts/reports/funnel.json`).
-   - Executes real Docker runs (`harbor run -p <task> -a nop` and `-a oracle`) and archives raw `reward.txt` and stdout logs under `artifacts/harbor_runs/` and `public/evidence/`.
+   - Emits pure Harbor `v0.25.0` task packages (`instruction.md`, `task.toml` schema `1.4`, `environment/Dockerfile`, `solution/`, `tests/`) with **0 `harbor lint` findings** and archives raw `nop` / 3× `oracle` logs under `artifacts/harbor_runs/` and `public/evidence/`.
 2. **Cloudflare Workers Static DevTool Viewer (`./public`):**
-   - Configured via `wrangler.jsonc` (`"assets": { "directory": "./public" }`) with strict `'self'`-only CSP (`public/_headers`: no `'unsafe-inline'`, no `'unsafe-eval'`, zero `.innerHTML`, self-hosted `diff2html` `v3.4.56` and `JSZip` `v3.10.1` in `public/vendor/`).
-   - Displays verified metrics (`19 Verified Tasks`, `412 / 427` mutants killed `96.5%`, `Harbor NOP 0.0 / 3x Oracle 1.0`), the 7-archetype catalog, Mutation vs. Empirical Difficulty chart, Model × Tier heatmap, sortable Model Leaderboard for `gemini-3.5-flash` and `gemini-3.5-flash-lite` (`N=19`), Synthesis Funnel telemetry (`public/data/funnel.json`), and side-by-side patch vs. mutant diffs.
+   - Configured via `wrangler.jsonc` with strict `'self'`-only CSP (`public/_headers`, zero `.innerHTML`, vendored `diff2html` + `JSZip` `3.10.1`) displaying verified tasks, calibration vs. held-out metrics, and side-by-side mutant diffs.
 
 ---
 
@@ -95,17 +104,14 @@ All benchmark aggregations (`MetricsAggregator`, `artifacts/reports/metrics.json
 
 ---
 
-## Real Model Benchmark (`N=19`, seeds `42, 43, 44`)
+## Real Model Benchmark (Calibration Split: `N=19`, seeds `42, 43, 44`)
 
-Recomputed directly via `MetricsAggregator` from `artifacts/reports/benchmark_raw.json` filtered to the `19` in-scope verified tasks using `GEMINI_API_KEY` AST-guided `SEARCH/REPLACE` prompts in isolated worktrees (raw prompts, `failed_attempts/` logs, and per-run JSONs archived under `artifacts/benchmark_runs/`):
+Recomputed directly via `MetricsAggregator` from `artifacts/reports/benchmark_raw.json` using AST-guided `SEARCH/REPLACE` prompts in isolated worktrees. Because calibration seeds `42–44` are pooled by `scripts/retier.py`, **calibration tier separation holds by construction**. Never compare subset `QUOTA-LIMITED` scores directly against full-coverage runs without the coverage label (`valid tasks` / `valid runs`).
 
-- **`gemini-3.5-flash-lite` (`OK` — `19/19` valid tasks, `57/57` valid runs):** **`56.1%` mean pass over seeds** (`57.9%` seed-42 `pass@1`, `68.4%` `pass@3`), `94.7%` syntax-valid, `98.2%` regression-free across `57` non-API-error runs (`0/57` API errors), `6.73s` avg latency, `534,091` total tokens.
-- **`gemini-3.5-flash` (`QUOTA-LIMITED: 14/19 tasks valid` — `14/19` valid tasks, `42/57` valid runs):** **`78.6%` mean pass over seeds** (`71.4%` seed-42 `pass@1`, `85.7%` `pass@3`), `100.0%` syntax-valid, `100.0%` regression-free across `42` non-API-error runs covering `14/19` tasks (`15/57` runs blocked by free-tier `429 RESOURCE_EXHAUSTED` quota errors; prior failed attempt logs preserved under `failed_attempts/`), `13.31s` avg latency, `389,534` total tokens. Do not compare subset rates directly to full-coverage `19/19` models without noting the `14/19` coverage limit.
-
-| Model | Status / Valid Coverage | Mean Pass (Seeds) | pass@1 (Seed 42) | pass@3 | `tier_1_easy` (Mean / p@1 / p@3) | `tier_2_medium` (Mean / p@1 / p@3) | `tier_3_hard` (Mean / p@1 / p@3) |
-|---|---|---|---|---|---|---|---|
-| `gemini-3.5-flash-lite` | `OK` (`19/19` tasks, `57/57` runs) | **`56.1%`** | `57.9%` | `68.4%` | `100.0%` / `100.0%` / `100.0%` (`9/9`) | `27.8%` / `33.3%` / `66.7%` (`6/6`) | `0.0%` / `0.0%` / `0.0%` (`4/4`) |
-| `gemini-3.5-flash` | `QUOTA-LIMITED: 14/19 tasks valid` (`14/19` tasks, `42/57` runs) | **`78.6%`** | `71.4%` | `85.7%` | `100.0%` / `100.0%` / `100.0%` (`8/9`) | `75.0%` / `50.0%` / `100.0%` (`4/6`) | `0.0%` / `0.0%` / `0.0%` (`2/4`) |
+| Model | Status / Valid Coverage | Mean Pass (Seeds) | pass@1 (Seed 42) | pass@3 | Syntax Valid | Regression-Free | Avg Latency | Total Tokens | Valid Run Denominator | `tier_1_easy` (Mean / p@1 / p@3) | `tier_2_medium` (Mean / p@1 / p@3) | `tier_3_hard` (Mean / p@1 / p@3) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `gemini-3.5-flash-lite` | `OK` (`19/19` valid tasks, `57/57` valid runs) | **`56.1%`** | `57.9%` | `68.4%` | `94.7%` | `98.2%` | `6.73s` | `534,091` | `57 non-API-error runs` (`0` errors) | `100.0%` / `100.0%` / `100.0%` (`9/9`) | `27.8%` / `33.3%` / `66.7%` (`6/6`) | `0.0%` / `0.0%` / `0.0%` (`4/4`) |
+| `gemini-3.5-flash` | `QUOTA-LIMITED: 14/19 tasks valid` (`14/19` valid tasks, `42/57` valid runs) | **`78.6%`** | `71.4%` | `85.7%` | `100.0%` | `100.0%` | `13.31s` | `389,534` | `42 non-API-error runs` (`15` `429` errors) | `100.0%` / `100.0%` / `100.0%` (`8/9`) | `75.0%` / `50.0%` / `100.0%` (`4/6`) | `0.0%` / `0.0%` / `0.0%` (`2/4`) |
 
 *(Full declared model & tool inventory, including single-run `gemini-2.5-flash` 404 failure and earlier `evidence/models/` runs, is in [TECHNICAL.md §8](TECHNICAL.md#8-declared-models-and-development-tools).)*
 
@@ -133,11 +139,17 @@ Each task's `[metadata]` in `task.toml` records its difficulty tier computed det
   - `tier_3_hard`: pooled pass rate `<= 0.1`
   - `tier_2_medium`: `0.1 < pooled pass rate < 0.9`
   - `provisional = true`: if a task has `< 2` pooled valid runs total, keep its previous tier label and mark it `provisional` in `task.toml` and the viewer.
-- Regenerated measured distribution across the 19 in-scope tasks (`0` provisional): **9 easy, 6 medium, 4 hard** (calibrated strictly on `split="calibration"` seeds `42, 43, 44`, where seed-flaky `task_002`, `task_008`, `task_015`, `task_018` sit alongside `task_001`, `task_012` in `tier_2_medium`; per-tier mutant kill rates: `tier_1_easy` `128/132 = 97.0%`, `tier_2_medium` `166/171 = 97.1%`, `tier_3_hard` `118/124 = 95.2%`). Held-out seeds (`45, 46, 47`) never influence `retier.py`.
+- Regenerated calibration distribution (`0` provisional, seeds `42–44` only): **9 easy, 6 medium, 4 hard**. Held-out seeds (`45–47`) never influence `retier.py`.
+
+| Difficulty Tier | Task Count | Tasks Included | AST Mutants Killed / Total (Kill Rate) |
+|---|---|---|---|
+| `tier_1_easy` | `9` | `task_004..006`, `task_009..011`, `task_013`, `task_014`, `task_017` | `128 / 132` (`97.0%`) |
+| `tier_2_medium` | `6` | `task_001`, `task_002`, `task_008`, `task_012`, `task_015`, `task_018` | `166 / 171` (`97.1%`) |
+| `tier_3_hard` | `4` | `task_003`, `task_007`, `task_016`, `task_019` | `118 / 124` (`95.2%`) |
 
 ### Held-Out Validation (Out-of-Sample Seeds `45, 46, 47`)
 
-Evaluated via `scripts/run_heldout.py` on the frozen `9 easy, 6 medium, 4 hard` calibration tiers (`split="heldout"`):
+Evaluated via `scripts/run_heldout.py` on the frozen `9 easy, 6 medium, 4 hard` calibration tiers (`split="heldout"`). Held-out validation covers **only `gemini-3.5-flash-lite`** (`gemini-3.5-flash` hit daily free-tier `429` quota on `0/19` held-out tasks and `14/19` calibration tasks). Because only the Gemini family was evaluated, empirical tiers are **relative to these Gemini models**, and held-out validation tests **tier stability on fresh seeds** rather than cross-model generalization:
 
 | Model | Status / Held-Out Coverage | Mean Pass (Seeds 45–47) | pass@1 (Seed 45) | pass@3 | `tier_1_easy` | `tier_2_medium` | `tier_3_hard` | Ordering (`easy > medium > hard`) |
 |---|---|---|---|---|---|---|---|---|
@@ -189,8 +201,13 @@ Evaluated via `scripts/run_heldout.py` on the frozen `9 easy, 6 medium, 4 hard` 
 ## System Limitations
 
 - **Curated Suite (`N=19`) & CLI Scope:** The verified Harbor suite consists of 19 AST-targeted feature/behavior tasks (`task_001`–`task_019`) on `pallets/click` `8.1.7` (previous bug-fix tasks excluded in `artifacts/excluded_out_of_scope/`, ID map in `artifacts/task_id_map.json`); the CLI accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos.
-- **Difficulty Separation Across Tiers (Calibration vs. Held-Out Validation):** In `artifacts/reports/metrics.json`, tier assignment via `scripts/retier.py` (`9` easy, `6` medium, `4` hard) uses `split="calibration"` (seeds `42–44`), so on those calibration seeds `gemini-3.5-flash-lite` (`19/19`: `100.0%` easy, `27.8%` medium, `0.0%` hard) and quota-limited `gemini-3.5-flash` (`14/19`: `100.0%` on `8/9` easy, `75.0%` on `4/6` medium, `0.0%` on `2/4` hard) satisfy `easy > medium > hard` **by construction**. Out-of-sample held-out validation (`seeds 45–47`, never used by `retier.py`) tests whether that ordering generalizes: full-coverage `gemini-3.5-flash-lite` (`19/19` tasks, `57/57` runs) achieves **`100.0%` (`9/9`) on `tier_1_easy`, `27.8%` (`6/6`) on `tier_2_medium`, and `16.7%` (`4/4`) on `tier_3_hard`**, so `easy > medium > hard` **HOLDS** (`59.6%` overall mean). `gemini-3.5-flash` hit daily free-tier `429 RESOURCE_EXHAUSTED` quota limits (`0/19` held-out tasks valid) and is reported as `QUOTA-LIMITED: 0/19 tasks valid` without guessing.
-- **Model Family Coverage:** Only the Gemini model family (`gemini-3.5-flash` and `gemini-3.5-flash-lite`) was evaluated, so empirical tier boundaries reflect difficulty relative to Gemini models rather than cross-provider capabilities.
+- **Difficulty Separation (Calibration By Construction vs. Held-Out Stability):** Tiers are defined by `scripts/retier.py` on calibration runs, so calibration monotonicity holds **by construction**; out-of-sample held-out runs cover only `gemini-3.5-flash-lite` and establish **tier stability on fresh seeds**, not cross-model generalization:
+
+| Split | Model Coverage | Tier Ordering Note |
+|---|---|---|
+| Calibration (`42, 43, 44`) | `flash-lite`: `19/19` valid; `flash`: `14/19` (`QUOTA-LIMITED`) | `easy > medium > hard` holds **by construction** (used by `scripts/retier.py`) |
+| Held-out (`45, 46, 47`) | `flash-lite`: `19/19` valid (`59.6%`); `flash`: `0/19` (`429` quota) | `100.0%` easy -> `27.8%` med -> `16.7%` hard (**HOLDS**, fresh-seed stability only) |
+- **Model Family Coverage:** Only the Gemini model family (`gemini-3.5-flash` and `gemini-3.5-flash-lite`) was evaluated, so difficulty tiers are relative to these models rather than universal cross-provider boundaries.
 - **Per-File Enclosing-Scope Mutation:** `ASTCodeMutator` widens target lines to enclosing functions/compact classes per file in `target_files` (including multi-file `task_016`); simultaneous cross-file paired mutations are not combined into single mutants.
 - **$\ge 85\%$ Kill Threshold:** Tasks require $\ge 85\%$ mutant kill rate (`412 / 427` = `96.5%` aggregate); surviving mutants are classified as `equivalent_mutant` vs. `test_gap` in `mutant_breakdown.json`.
 - **Execution Boundary:** Live Harbor Docker runs execute locally via `RUN_HARBOR_DOCKER=1 ./run_factory.sh` (or `RUN_HARBOR_DOCKER=1 ./scripts/demo_pipeline.sh`); the root `Dockerfile` packages the web/static viewer, and the Cloudflare Workers deployment (`./public`) is a strictly static read-only viewer.
