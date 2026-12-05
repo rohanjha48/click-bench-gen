@@ -15,4 +15,4 @@ During pre-submission alignment review of the initial 24-task suite, five tasks 
 ## Preservation & Task ID Stability
 
 - All Harbor packages (`verified/`), candidate inputs (`candidates/`), AST mutation records and stdout logs (`evidence/`, `harbor_runs/`, `evidence_harbor/`), and per-task LLM benchmark logs (`benchmark_runs/`) for `task_018`–`task_022` are preserved verbatim in this directory for auditability.
-- Remaining verified feature tasks (`task_001`–`task_017`, `task_023`, `task_024` — **19 tasks** across **7 archetypes**) keep their original IDs so existing evidence paths and hashes stay intact; the `task_018`–`task_022` ID gap is intentional.
+- Remaining verified feature tasks (`task_001`–`task_019` contiguous — **19 tasks** across **7 archetypes**) had the two trailing `testing_and_io` tasks renumbered (`task_023 -> task_018`, `task_024 -> task_019`) as recorded in `artifacts/task_id_map.json`.

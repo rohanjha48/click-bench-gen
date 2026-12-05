@@ -3,9 +3,9 @@
 Live demo: <https://click-bench-gen.thecompactor.workers.dev> | Demo video: `<PASTE_VIDEO_URL>`  
 Documentation: [Technical Explanation](TECHNICAL.md) · [Evaluation & Docker Judge Path](EVALUATE.md) · [Walkthrough Script](DEMO_SCRIPT.md) · [Security Model](SECURITY.md)
 
-`click-bench-gen` is an AST-grounded feature-task synthesis factory and **4-gate Harbor `v0.25.0`** verification pipeline targeting `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`; the CLI also accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos). It compiles **19 isolated Docker feature tasks** (`task_001`–`task_017`, `task_023`, `task_024`) across **7 behavioral archetypes** (including multi-file extension `task_016`) with **0 `harbor lint` findings**, validates every task across `nop = 0.0` and 3× `oracle = 1.0`, kills `412 / 427` (**`96.5%`**) enclosing-scope AST mutants, calibrates empirical difficulty from live Gemini runs, and bundles a strict `'self'`-only CSP static DevTool Workbench in `./public`.
+`click-bench-gen` is an AST-grounded feature-task synthesis factory and **4-gate Harbor `v0.25.0`** verification pipeline targeting `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`; the CLI also accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos). It compiles **19 isolated Docker feature tasks** (`task_001`–`task_019`) across **7 behavioral archetypes** (including multi-file extension `task_016`) with **0 `harbor lint` findings**, validates every task across `nop = 0.0` and 3× `oracle = 1.0`, kills `412 / 427` (**`96.5%`**) enclosing-scope AST mutants, calibrates empirical difficulty from live Gemini runs, and bundles a strict `'self'`-only CSP static DevTool Workbench in `./public`.
 
-> **Scope Alignment:** Per the Track 1 participant guide, five pure bug-fix tasks (`task_018`–`task_022`) from the earlier 24-task build were removed cleanly from the submitted suite and archived verbatim under [`artifacts/excluded_out_of_scope/`](artifacts/excluded_out_of_scope/README.md). Original IDs (`task_001`–`task_017`, `task_023`, `task_024`) are preserved so all evidence hashes remain intact.
+> **Scope Alignment:** Per the Track 1 participant guide, five pure bug-fix tasks (`task_018`–`task_022`) from the earlier 24-task build were removed cleanly from the submitted suite and archived verbatim under [`artifacts/excluded_out_of_scope/`](artifacts/excluded_out_of_scope/README.md). The two subsequent feature tasks (`task_023`, `task_024`) were renumbered to contiguous IDs (`task_018`, `task_019`), documented in [`artifacts/task_id_map.json`](artifacts/task_id_map.json), while preserving all original patches, tests, seeds, and raw evidence bytes.
 
 In experimental live LLM synthesis (`artifacts/reports/funnel.json`), **0/3** unguided LLM proposals produced usable patches, and **5/6** AST-grounded LLM proposals were rejected by the verification gates (**1/6** accepted). Together with `19` verified curated feature tasks, the factory separates task difficulty empirically and rejects leaked or weak benchmarks automatically.
 
@@ -125,7 +125,7 @@ Each task's `[metadata]` in `task.toml` records empirical difficulty derived fro
 ## Task Variation Matrix (19 In-Scope `pallets/click` Feature Targets Across 7 Archetypes)
 
 <details>
-<summary>Expand full 19-task catalog (`task_001` – `task_017`, `task_023`, `task_024` across 7 behavioral archetypes)</summary>
+<summary>Expand full 19-task catalog (`task_001` – `task_019` across 7 behavioral archetypes)</summary>
 
 | Task ID | Archetype | Target File(s) | Target Symbol(s) | Feature / Behavior Specification |
 |---|---|---|---|---|
@@ -146,8 +146,8 @@ Each task's `[metadata]` in `task.toml` records empirical difficulty derived fro
 | `task_015` | `lifecycle_hooks` | `src/click/core.py` | `Group.invoke` | `result_callback` chain `None`-filtering (`click.filter_none_results`) & `click.last_result_count` |
 | `task_016` | `help_and_formatting` | `src/click/formatting.py`, `src/click/core.py` | `HelpFormatter.write_dl`, `Command.format_options` | Multi-file option help sorting (`sort_keys` + `click.sort_help_options`) & empty-row guard |
 | `task_017` | `help_and_formatting` | `src/click/formatting.py` | `join_options` | Optional `dedupe=True`, whitespace stripping & blank option validation |
-| `task_023` | `testing_and_io` | `src/click/testing.py` | `CliRunner.make_env` | Prefix-scoped env var stripping via `unset_prefixes` with override precedence |
-| `task_024` | `testing_and_io` | `src/click/termui.py` | `_interpret_color` | `#RGB`/`#RRGGBB` hex ANSI 24-bit color support & `0..255` range validation |
+| `task_018` | `testing_and_io` | `src/click/testing.py` | `CliRunner.make_env` | Prefix-scoped env var stripping via `unset_prefixes` with override precedence |
+| `task_019` | `testing_and_io` | `src/click/termui.py` | `_interpret_color` | `#RGB`/`#RRGGBB` hex ANSI 24-bit color support & `0..255` range validation |
 
 </details>
 
@@ -155,7 +155,7 @@ Each task's `[metadata]` in `task.toml` records empirical difficulty derived fro
 
 ## System Limitations
 
-- **Curated Suite (`N=19`) & CLI Scope:** The verified Harbor suite consists of 19 AST-targeted feature/behavior tasks on `pallets/click` `8.1.7` (excluding bug-fix tasks `task_018`–`022`); the CLI accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos.
+- **Curated Suite (`N=19`) & CLI Scope:** The verified Harbor suite consists of 19 AST-targeted feature/behavior tasks (`task_001`–`task_019`) on `pallets/click` `8.1.7` (previous bug-fix tasks excluded in `artifacts/excluded_out_of_scope/`, ID map in `artifacts/task_id_map.json`); the CLI accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos.
 - **Difficulty Separation Across Tiers (`difficulty_pass_matrix`):** In `artifacts/reports/metrics.json`, both `gemini-3.5-flash-lite` and `gemini-3.5-flash` achieve `100.0%` on `tier_1_easy` and `0.0%` on `tier_3_hard` (on `tier_2_medium`: `gemini-3.5-flash-lite` = `0.0%` `pass@1` / `100.0%` `pass@3`, `gemini-3.5-flash` = `null` due to API quota errors).
 - **Per-File Enclosing-Scope Mutation:** `ASTCodeMutator` widens target lines to enclosing functions/compact classes per file in `target_files` (including multi-file `task_016`); simultaneous cross-file paired mutations are not combined into single mutants.
 - **$\ge 85\%$ Kill Threshold:** Tasks require $\ge 85\%$ mutant kill rate (`412 / 427` = `96.5%` aggregate); surviving mutants are classified as `equivalent_mutant` vs. `test_gap` in `mutant_breakdown.json`.

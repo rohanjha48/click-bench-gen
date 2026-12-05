@@ -1,0 +1,17 @@
+{
+  "task_id": "task_019",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "testing_and_io",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 7.702660541002842,
+  "tokens_used": 6237,
+  "attempt_seed": 43,
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "generated_patch": "<<<<<<< SEARCH\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        r, g, b = color\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    return str(_ansi_colors[color] + offset)\n=======\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        if not (0 <= color <= 255):\n            raise KeyError(color)\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        if len(color) != 3:\n            raise KeyError(color)\n        r, g, b = color\n        if not all(isinstance(c, int) and 0 <= c <= 255 for c in (r, g, b)):\n            raise KeyError(color)\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    if isinstance(color, str) and color.startswith(\"#\"):\n        hex_str = color[1:]\n        if len(hex_str) == 3:\n            hex_str = \"\".join(c * 2 for c in hex_str)\n        if len(hex_str) != 6:\n            raise KeyError(color)\n        try:\n            r = int(hex_str[0:2], 16)\n            g = int(hex_str[2:4], 16)\n            b = int(hex_str[4:6], 16)\n        except ValueError:\n            raise KeyError(color) from None\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    try:\n        return str(_ansi_colors[color] + offset)\n    except (KeyError, TypeError):\n        raise KeyError(color) from None\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

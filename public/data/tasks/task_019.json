@@ -1,0 +1,148 @@
+{
+  "task_id": "task_019",
+  "title": "termui._interpret_color: Hex #RGB/#RRGGBB ANSI Support & Channel Range Validation",
+  "archetype": "testing_and_io",
+  "difficulty": "tier_3_hard",
+  "target_files": [
+    "src/click/termui.py"
+  ],
+  "target_symbols": [
+    "_interpret_color"
+  ],
+  "test_file_path": "tests/test_termui_hex_and_color_bounds.py",
+  "specification": "# Task: Hex Color Strings & Range Validation in `click.termui._interpret_color`\n\nEnhance `_interpret_color(color, offset=0)` (`src/click/termui.py`).\n\n## Behavioral Contract\n- Validate `int` 256-color values are within `0 <= color <= 255`; raise `KeyError` otherwise (so `click.style` surfaces `TypeError(\"Unknown color ...\")`).\n- Validate RGB tuples/lists contain 3 integer values all within `0 <= c <= 255`; raise `KeyError` otherwise.\n- Support hex color strings (`\"#RRGGBB\"` and 3-digit `\"#RGB\"`, case-insensitive) by converting them to 24-bit ANSI `{38 + offset};2;{r};{g};{b}`, raising `KeyError` on malformed hex strings.\n- Preserve all named ANSI colors (`red`, `bright_cyan`, etc.).\n",
+  "solution_patch": "--- a/src/click/termui.py\n+++ b/src/click/termui.py\n@@ -449,12 +449,33 @@\n def _interpret_color(\n     color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n ) -> str:\n+    if isinstance(color, bool):\n+        raise KeyError(color)\n+\n     if isinstance(color, int):\n+        if color < 0 or color > 255:\n+            raise KeyError(color)\n         return f\"{38 + offset};5;{color:d}\"\n \n     if isinstance(color, (tuple, list)):\n+        if len(color) != 3 or any(isinstance(c, bool) or not isinstance(c, int) or c < 0 or c > 255 for c in color):\n+            raise KeyError(color)\n         r, g, b = color\n         return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n+\n+    if isinstance(color, str) and color.startswith(\"#\"):\n+        hex_body = color[1:]\n+        if len(hex_body) == 3:\n+            hex_body = \"\".join(ch * 2 for ch in hex_body)\n+        if len(hex_body) != 6:\n+            raise KeyError(color)\n+        try:\n+            r = int(hex_body[0:2], 16)\n+            g = int(hex_body[2:4], 16)\n+            b = int(hex_body[4:6], 16)\n+        except ValueError as exc:\n+            raise KeyError(color) from exc\n+        return f\"{38 + offset};2;{r};{g};{b}\"\n \n     return str(_ansi_colors[color] + offset)\n \n",
+  "test_patch": "--- a/tests/test_termui_hex_and_color_bounds.py\n+++ b/tests/test_termui_hex_and_color_bounds.py\n@@ -0,0 +1,28 @@\n+import pytest\n+import click\n+from click.termui import _interpret_color\n+\n+\n+def test_interpret_color_hex_happy_path():\n+    assert _interpret_color(\"#ff8800\") == \"38;2;255;136;0\"\n+    assert _interpret_color(\"#0f8\", offset=10) == \"48;2;0;255;136\"\n+    styled = click.style(\"hi\", fg=\"#112233\", bg=\"#445566\")\n+    assert \"\\033[38;2;17;34;51m\" in styled\n+    assert \"\\033[48;2;68;85;102m\" in styled\n+\n+\n+def test_interpret_color_named_and_valid_bounds():\n+    assert _interpret_color(0) == \"38;5;0\"\n+    assert _interpret_color(255) == \"38;5;255\"\n+    assert _interpret_color(120, offset=10) == \"48;5;120\"\n+    assert _interpret_color((0, 128, 255)) == \"38;2;0;128;255\"\n+    assert _interpret_color((1, 2, 3), offset=10) == \"48;2;1;2;3\"\n+    assert _interpret_color(\"red\") == \"31\"\n+    assert \"\\033[48;5;120m\" in click.style(\"bg\", bg=120)\n+    assert \"\\033[48;2;1;2;3m\" in click.style(\"bg2\", bg=(1, 2, 3))\n+\n+\n+def test_interpret_color_rejects_out_of_range_and_bad_hex():\n+    for bad in (-1, 256, True, (256, 0, 0), (-1, 0, 0), (1, 2), \"#12\", \"#zzzzzz\", \"#1234567\"):\n+        with pytest.raises(TypeError):\n+            click.style(\"x\", fg=bad)  # type: ignore[arg-type]\n",
+  "mutant_patch": "--- a/src/click/termui.py\n+++ b/src/click/termui.py\n@@ -453,7 +453,7 @@\n         raise KeyError(color)\n \n     if isinstance(color, int):\n-        if color < 0 or color > 255:\n+        if not (color < 0 or color > 255):\n             raise KeyError(color)\n         return f\"{38 + offset};5;{color:d}\"\n \n",
+  "validation_record": {
+    "task_id": "task_019",
+    "archetype": "testing_and_io",
+    "difficulty": "tier_3_hard",
+    "passed_all_gates": true,
+    "gate1_nop_reward": 0.0,
+    "gate2_oracle_reward": 1.0,
+    "gate3_mutated_oracle_reward": 0.0,
+    "reward_drop": 1.0,
+    "gate_0_security": {
+      "passed": true,
+      "violations": []
+    },
+    "gate_1_fail_to_pass": {
+      "passed": true,
+      "baseline_tests_failed": true
+    },
+    "gate_2_solvability_regression": {
+      "passed": true,
+      "solution_tests_passed": true,
+      "regression_tests_passed": true
+    },
+    "gate_3_mutation_kill": {
+      "passed": true,
+      "mutant_tests_failed": true,
+      "mutants_total": 40,
+      "mutants_killed": 40,
+      "kill_rate": 1.0
+    },
+    "gate_1": {
+      "gate_name": "Gate 1: Harbor NOP Baseline",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor nop reward=0.0\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:12 0:00:00\nadhoc \u2022 nop\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 0.0    \u2502     1 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nTotal runtime: 12s\nResults written to \n/tmp/click",
+      "details": {
+        "harbor_reward": 0.0,
+        "agent": "nop"
+      }
+    },
+    "gate_2": {
+      "gate_name": "Gate 2: Harbor Oracle Solution",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor oracle rewards=[1.0, 1.0, 1.0] (3x determinism)\n3/3 Mean: 1.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:15 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503 Pass@2 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      3 \u2502          0 \u2502 1.000 \u2502  1.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 1.0    \u2502     3 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nJob Info\nT",
+      "details": {
+        "harbor_reward": 1.0,
+        "agent": "oracle",
+        "oracle_repeats": 3,
+        "oracle_runs": [
+          {
+            "run": 1,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 5829.7
+          },
+          {
+            "run": 2,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 5829.7
+          },
+          {
+            "run": 3,
+            "reward": 1.0,
+            "passed": true,
+            "duration_ms": 5829.7
+          }
+        ],
+        "oracle_all_passed": true
+      }
+    },
+    "gate_3": {
+      "gate_name": "Gate 3: AST Mutation Kill",
+      "passed": true,
+      "exit_code": 0,
+      "output": "Harbor mutated oracle reward=0.0 (drop=1.0). Inverted conditional at line 456: color < 0 or color > 255\n1/1 Mean: 0.000 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 0:00:13 0:00:00\nadhoc \u2022 oracle\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Trials \u2503 Exceptions \u2503  Mean \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502      1 \u2502          0 \u2502 0.000 \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Reward \u2503 Count \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501",
+      "details": {
+        "mutant_desc": "Inverted conditional at line 456: color < 0 or color > 255",
+        "harbor_reward": 0.0,
+        "reward_drop": 1.0,
+        "total_mutants": 40,
+        "killed_mutants": 40,
+        "survived_mutants": 0,
+        "kill_rate": 1.0,
+        "kill_rate_pct": 100.0
+      }
+    },
+    "oracle_runs": [
+      {
+        "run": 1,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 5829.7
+      },
+      {
+        "run": 2,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 5829.7
+      },
+      {
+        "run": 3,
+        "reward": 1.0,
+        "passed": true,
+        "duration_ms": 5829.7
+      }
+    ],
+    "mutant_diff": "--- a/src/click/termui.py\n+++ b/src/click/termui.py\n@@ -453,7 +453,7 @@\n         raise KeyError(color)\n \n     if isinstance(color, int):\n-        if color < 0 or color > 255:\n+        if not (color < 0 or color > 255):\n             raise KeyError(color)\n         return f\"{38 + offset};5;{color:d}\"\n \n",
+    "failure_reason": null
+  },
+  "prompt_context": "# Task Specification: termui._interpret_color: Hex #RGB/#RRGGBB ANSI Support & Channel Range Validation\n\n# Task: Hex Color Strings & Range Validation in `click.termui._interpret_color`\n\nEnhance `_interpret_color(color, offset=0)` (`src/click/termui.py`).\n\n## Behavioral Contract\n- Validate `int` 256-color values are within `0 <= color <= 255`; raise `KeyError` otherwise (so `click.style` surfaces `TypeError(\"Unknown color ...\")`).\n- Validate RGB tuples/lists contain 3 integer values all within `0 <= c <= 255`; raise `KeyError` otherwise.\n- Support hex color strings (`\"#RRGGBB\"` and 3-digit `\"#RGB\"`, case-insensitive) by converting them to 24-bit ANSI `{38 + offset};2;{r};{g};{b}`, raising `KeyError` on malformed hex strings.\n- Preserve all named ANSI colors (`red`, `bright_cyan`, etc.).\n",
+  "model_evaluations": {
+    "gemini:gemini-3.5-flash": {
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 17.231619459002104,
+      "tokens_used": 0,
+      "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h10m45.027364717s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40245s'}]}}",
+      "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h10m45.027364717s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40245s'}]}}"
+    },
+    "gemini:gemini-3.5-flash-lite": {
+      "pass_at_1": false,
+      "regression_free": true,
+      "syntax_valid": true,
+      "execution_time_seconds": 2.541626375001215,
+      "tokens_used": 6288,
+      "error_message": "Feature tests failed (exit code 1).",
+      "generated_patch": "<<<<<<< SEARCH\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        r, g, b = color\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    return str(_ansi_colors[color] + offset)\n=======\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        if not (0 <= color <= 255):\n            raise KeyError(f\"Color value {color} is not between 0 and 255.\")\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        if len(color) != 3:\n            raise KeyError(f\"RGB color tuple must have 3 elements, got {len(color)}.\")\n        r, g, b = color\n        for c in (r, g, b):\n            if not isinstance(c, int) or not (0 <= c <= 255):\n                raise KeyError(f\"RGB color value {c} is not an integer between 0 and 255.\")\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    if isinstance(color, str) and color.startswith(\"#\"):\n        hex_color = color[1:]\n        if len(hex_color) == 3:\n            hex_color = \"\".join(c * 2 for c in hex_color)\n        if len(hex_color) != 6:\n            raise KeyError(f\"Malformed hex color string {color!r}\")\n        try:\n            r = int(hex_color[0:2], 16)\n            g = int(hex_color[2:4], 16)\n            b = int(hex_color[4:6], 16)\n        except ValueError:\n            raise KeyError(f\"Malformed hex color string {color!r}\") from None\n        return f\"{38 + offset};2;{r};{g};{b}\"\n\n    return str(_ansi_colors[color] + offset)\n>>>>>>> REPLACE"
+    }
+  }
+}

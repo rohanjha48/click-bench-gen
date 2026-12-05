@@ -129,14 +129,14 @@ def test_git_worktree_sandbox_lifecycle(config):
 
 
 def test_stratified_task_synthesis_19_tasks(config, tmp_path):
-    """Verify synthesizer produces all 19 in-scope feature tasks across 7 archetypes preserving IDs."""
+    """Verify synthesizer produces all 19 contiguous feature tasks (task_001..task_019) across 7 archetypes."""
     iso_cfg = config.model_copy(update={"candidates_dir": tmp_path / "candidates"})
     iso_cfg.ensure_directories()
     synth = TaskSynthesizer(iso_cfg)
     tasks = synth.synthesize_suite(count=19, seed=42)
     assert len(tasks) == 19
 
-    expected_ids = [f"task_{i:03d}" for i in range(1, 25) if i not in (18, 19, 20, 21, 22)]
+    expected_ids = [f"task_{i:03d}" for i in range(1, 20)]
     assert [t.task_id for t in tasks] == expected_ids
 
     # Check template-designed tier coverage (6 easy, 7 medium, 6 hard)
@@ -590,7 +590,7 @@ def test_build_static_and_deployment_configs(config):
     assert jsonl_reports.read_text(encoding="utf-8") == jsonl_public.read_text(encoding="utf-8")
     jsonl_lines = [json.loads(line) for line in jsonl_public.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert len(jsonl_lines) == 19
-    assert [row["task_id"] for row in jsonl_lines] == [f"task_{i:03d}" for i in range(1, 25) if i not in (18, 19, 20, 21, 22)]
+    assert [row["task_id"] for row in jsonl_lines] == [f"task_{i:03d}" for i in range(1, 20)]
     for row in jsonl_lines:
         assert set(row.keys()) == {"task_id", "instruction", "base_commit", "test_patch", "reference_patch"}
         assert len(row["base_commit"]) == 40

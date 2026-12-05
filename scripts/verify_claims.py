@@ -16,8 +16,8 @@ def main() -> int:
     root = Path(__file__).resolve().parent.parent
     errors: list[str] = []
 
-    # 1. Harbor lint & exact task-ID sets across candidates, verified, evidence, harbor_runs (excluding out-of-scope bugfixes task_018..022)
-    expected_ids = {f"task_{i:03d}" for i in range(1, 25) if i not in (18, 19, 20, 21, 22)}
+    # 1. Harbor lint & exact contiguous task-ID set (task_001..task_019)
+    expected_ids = {f"task_{i:03d}" for i in range(1, 20)}
     for sub_name in ("candidates", "verified", "evidence", "harbor_runs"):
         sub_dir = root / "artifacts" / sub_name
         found_ids = {p.name for p in sub_dir.iterdir() if p.is_dir()} if sub_dir.is_dir() else set()

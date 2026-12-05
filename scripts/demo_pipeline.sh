@@ -29,7 +29,7 @@ metrics = json.loads((cfg.reports_dir / "metrics.json").read_text(encoding="utf-
 archs = metrics.get("synthesis", {}).get("archetype_distribution", {})
 print(f"Repo URL       : {cfg.repo_url}")
 print(f"Pinned Commit  : {cfg.pinned_commit} (click 8.1.7)")
-print(f"Verified Tasks : {len(verified)} ({verified[0]} .. {verified[-1]}; bug-fix task_018..022 excluded)")
+print(f"Verified Tasks : {len(verified)} ({verified[0]} .. {verified[-1]}; bug-fix tasks excluded in artifacts/excluded_out_of_scope/)")
 print(f"Archetypes     : {len(archs)} -> {archs}")
 EOF
 

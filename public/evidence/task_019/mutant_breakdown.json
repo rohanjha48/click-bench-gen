@@ -1,0 +1,333 @@
+{
+  "task_id": "task_019",
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 40,
+  "killed_mutants": 40,
+  "survived_mutants": 0,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 0,
+  "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 450,
+      "desc": "Mutated integer constant at line 450: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "file": "src/click/termui.py",
+      "strategy": "condition",
+      "lineno": 452,
+      "desc": "Inverted conditional at line 452: isinstance(color, bool)",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "file": "src/click/termui.py",
+      "strategy": "condition",
+      "lineno": 453,
+      "desc": "Bypassed raise at line 453: 'raise KeyError(color)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "file": "src/click/termui.py",
+      "strategy": "condition",
+      "lineno": 455,
+      "desc": "Inverted conditional at line 455: isinstance(color, int)",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "file": "src/click/termui.py",
+      "strategy": "condition",
+      "lineno": 456,
+      "desc": "Inverted conditional at line 456: color < 0 or color > 255",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "file": "src/click/termui.py",
+      "strategy": "binary_op",
+      "lineno": 456,
+      "desc": "Mutated boolean op at line 456: 'color < 0 or color > 255' -> 'color < 0 and color > 255'",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "file": "src/click/termui.py",
+      "strategy": "comparison",
+      "lineno": 456,
+      "desc": "Mutated comparison at line 456: 'color < 0' -> 'color <= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "file": "src/click/termui.py",
+      "strategy": "comparison",
+      "lineno": 456,
+      "desc": "Mutated comparison at line 456: 'color < 0' -> 'color >= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 456,
+      "desc": "Mutated integer constant at line 456: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_10",
+      "file": "src/click/termui.py",
+      "strategy": "comparison",
+      "lineno": 456,
+      "desc": "Mutated comparison at line 456: 'color > 255' -> 'color >= 255'",
+      "killed": true
+    },
+    {
+      "id": "mutant_11",
+      "file": "src/click/termui.py",
+      "strategy": "comparison",
+      "lineno": 456,
+      "desc": "Mutated comparison at line 456: 'color > 255' -> 'color <= 255'",
+      "killed": true
+    },
+    {
+      "id": "mutant_12",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 456,
+      "desc": "Mutated integer constant at line 456: 255 -> 256",
+      "killed": true
+    },
+    {
+      "id": "mutant_13",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 456,
+      "desc": "Mutated integer constant at line 456: 255 -> 254",
+      "killed": true
+    },
+    {
+      "id": "mutant_14",
+      "file": "src/click/termui.py",
+      "strategy": "condition",
+      "lineno": 457,
+      "desc": "Bypassed raise at line 457: 'raise KeyError(color)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_15",
+      "file": "src/click/termui.py",
+      "strategy": "return_val",
+      "lineno": 458,
+      "desc": "Mutated return statement at line 458: 'return f'{38 + offset};5;{color:d}'' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_16",
+      "file": "src/click/termui.py",
+      "strategy": "binary_op",
+      "lineno": 458,
+      "desc": "Mutated binary op at line 458: '38 + offset' -> '38 - offset'",
+      "killed": true
+    },
+    {
+      "id": "mutant_17",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 458,
+      "desc": "Mutated integer constant at line 458: 38 -> 39",
+      "killed": true
+    },
+    {
+      "id": "mutant_18",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 458,
+      "desc": "Mutated integer constant at line 458: 38 -> 37",
+      "killed": true
+    },
+    {
+      "id": "mutant_19",
+      "file": "src/click/termui.py",
+      "strategy": "condition",
+      "lineno": 460,
+      "desc": "Inverted conditional at line 460: isinstance(color, (tuple, list))",
+      "killed": true
+    },
+    {
+      "id": "mutant_20",
+      "file": "src/click/termui.py",
+      "strategy": "condition",
+      "lineno": 461,
+      "desc": "Inverted conditional at line 461: len(color) != 3 or any((isinstance(c, bool) or not isinstance(c, int) or c < 0 or (c > 255) for c in color))",
+      "killed": true
+    },
+    {
+      "id": "mutant_21",
+      "file": "src/click/termui.py",
+      "strategy": "binary_op",
+      "lineno": 461,
+      "desc": "Mutated boolean op at line 461: 'len(color) != 3 or any((isinstance(c, bool) or not isinstance(c, int) or c < 0 or (c > 255) for c in color))' -> 'len(color) != 3 and any((isinstance(c, bool) or not isinstance(c, int) or c < 0 or (c > 255) for c in color))'",
+      "killed": true
+    },
+    {
+      "id": "mutant_22",
+      "file": "src/click/termui.py",
+      "strategy": "comparison",
+      "lineno": 461,
+      "desc": "Mutated comparison at line 461: 'len(color) != 3' -> 'len(color) == 3'",
+      "killed": true
+    },
+    {
+      "id": "mutant_23",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 461,
+      "desc": "Mutated integer constant at line 461: 3 -> 4",
+      "killed": true
+    },
+    {
+      "id": "mutant_24",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 461,
+      "desc": "Mutated integer constant at line 461: 3 -> 2",
+      "killed": true
+    },
+    {
+      "id": "mutant_25",
+      "file": "src/click/termui.py",
+      "strategy": "binary_op",
+      "lineno": 461,
+      "desc": "Mutated boolean op at line 461: 'isinstance(c, bool) or not isinstance(c, int) or c < 0 or (c > 255)' -> 'isinstance(c, bool) and (not isinstance(c, int)) and (c < 0) and (c > 255)'",
+      "killed": true
+    },
+    {
+      "id": "mutant_26",
+      "file": "src/click/termui.py",
+      "strategy": "condition",
+      "lineno": 461,
+      "desc": "Removed negation at line 461: 'not isinstance(c, int)' -> 'isinstance(c, int)'",
+      "killed": true
+    },
+    {
+      "id": "mutant_27",
+      "file": "src/click/termui.py",
+      "strategy": "comparison",
+      "lineno": 461,
+      "desc": "Mutated comparison at line 461: 'c < 0' -> 'c <= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_28",
+      "file": "src/click/termui.py",
+      "strategy": "comparison",
+      "lineno": 461,
+      "desc": "Mutated comparison at line 461: 'c < 0' -> 'c >= 0'",
+      "killed": true
+    },
+    {
+      "id": "mutant_29",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 461,
+      "desc": "Mutated integer constant at line 461: 0 -> 1",
+      "killed": true
+    },
+    {
+      "id": "mutant_30",
+      "file": "src/click/termui.py",
+      "strategy": "comparison",
+      "lineno": 461,
+      "desc": "Mutated comparison at line 461: 'c > 255' -> 'c >= 255'",
+      "killed": true
+    },
+    {
+      "id": "mutant_31",
+      "file": "src/click/termui.py",
+      "strategy": "comparison",
+      "lineno": 461,
+      "desc": "Mutated comparison at line 461: 'c > 255' -> 'c <= 255'",
+      "killed": true
+    },
+    {
+      "id": "mutant_32",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 461,
+      "desc": "Mutated integer constant at line 461: 255 -> 256",
+      "killed": true
+    },
+    {
+      "id": "mutant_33",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 461,
+      "desc": "Mutated integer constant at line 461: 255 -> 254",
+      "killed": true
+    },
+    {
+      "id": "mutant_34",
+      "file": "src/click/termui.py",
+      "strategy": "condition",
+      "lineno": 462,
+      "desc": "Bypassed raise at line 462: 'raise KeyError(color)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_35",
+      "file": "src/click/termui.py",
+      "strategy": "assign",
+      "lineno": 463,
+      "desc": "Mutated assignment at line 463: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_36",
+      "file": "src/click/termui.py",
+      "strategy": "return_val",
+      "lineno": 464,
+      "desc": "Mutated return statement at line 464: 'return f'{38 + offset};2;{r:d};{g:d};{b:d}'' -> 'return None'",
+      "killed": true
+    },
+    {
+      "id": "mutant_37",
+      "file": "src/click/termui.py",
+      "strategy": "binary_op",
+      "lineno": 464,
+      "desc": "Mutated binary op at line 464: '38 + offset' -> '38 - offset'",
+      "killed": true
+    },
+    {
+      "id": "mutant_38",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 464,
+      "desc": "Mutated integer constant at line 464: 38 -> 39",
+      "killed": true
+    },
+    {
+      "id": "mutant_39",
+      "file": "src/click/termui.py",
+      "strategy": "constant",
+      "lineno": 464,
+      "desc": "Mutated integer constant at line 464: 38 -> 37",
+      "killed": true
+    },
+    {
+      "id": "mutant_40",
+      "file": "src/click/termui.py",
+      "strategy": "condition",
+      "lineno": 466,
+      "desc": "Inverted conditional at line 466: isinstance(color, str) and color.startswith('#')",
+      "killed": true
+    }
+  ]
+}

@@ -171,27 +171,36 @@ def compute_wide_scope_mutant_breakdown(
 
 
 def _sync_verified_and_candidate_tests(cfg: PipelineConfig, task_filter: set[str] | None) -> List[TaskCandidate]:
-    """Regenerate upgraded test.patch cleanly without modifying verified solution.patch."""
+    """Regenerate upgraded test.patch cleanly without modifying verified solution.patch or stored seeds."""
+    from click_bench.task_templates import VARIATION_MATRIX
+
     synth = TaskSynthesizer(cfg)
     cands: List[TaskCandidate] = []
-    idx = 0
-    for arch in BehavioralArchetype:
-        for tier in DifficultyTier:
-            idx += 1
-            tid = f"task_{idx:03d}"
-            cand = synth.generate_task(tid, arch, tier, seed=42 + (idx - 1) * 100)
-            cands.append(cand)
-            if task_filter and tid not in task_filter:
-                continue
-            ver_dir = cfg.verified_dir / tid
-            existing_sol = ver_dir / "solution" / "solution.patch"
-            if existing_sol.exists():
-                disk_sol = existing_sol.read_text(encoding="utf-8")
-                if disk_sol != cand.solution_patch:
-                    raise RuntimeError(f"Refusing to alter existing solution.patch on {tid}!")
-            base_commit = resolve_target_commit(cfg.target_repo, cfg.pinned_commit)
-            for dest in (cfg.candidates_dir / tid, ver_dir):
-                write_harbor_task_package(dest, cand, base_commit)
+    for idx, row in enumerate(VARIATION_MATRIX):
+        tid = row["task_id"]
+        ver_dir = cfg.verified_dir / tid
+        arch = BehavioralArchetype(row["archetype"])
+        tier = DifficultyTier(row["difficulty"])
+        if ver_dir.is_dir() and (ver_dir / "task.toml").is_file():
+            existing_cand = load_task_candidate_from_harbor_dir(ver_dir)
+            preserved_seed = existing_cand.seed
+            preserved_diff = existing_cand.difficulty
+        else:
+            preserved_seed = 42 + idx * 100
+            preserved_diff = tier
+        cand = synth.generate_task(tid, arch, tier, seed=preserved_seed)
+        cand = cand.model_copy(update={"difficulty": preserved_diff})
+        cands.append(cand)
+        if task_filter and tid not in task_filter:
+            continue
+        existing_sol = ver_dir / "solution" / "solution.patch"
+        if existing_sol.exists():
+            disk_sol = existing_sol.read_text(encoding="utf-8")
+            if disk_sol != cand.solution_patch:
+                raise RuntimeError(f"Refusing to alter existing solution.patch on {tid}!")
+        base_commit = resolve_target_commit(cfg.target_repo, cfg.pinned_commit)
+        for dest in (cfg.candidates_dir / tid, ver_dir):
+            write_harbor_task_package(dest, cand, base_commit)
     return [c for c in cands if not task_filter or c.task_id in task_filter]
 
 

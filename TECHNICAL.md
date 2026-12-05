@@ -15,7 +15,7 @@ Each verified package (`artifacts/verified/task_*/`) contains:
 - `solution/solve.sh` and `solution/solution.patch` — reference implementation unified diff
 - `tests/test.sh`, `tests/test.patch`, `tests/fail_to_pass.json`, and `tests/pass_to_pass.json` — isolated verification suite and Click regression module list
 
-All **19 shipped verified tasks** (`task_001`–`task_017`, `task_023`, `task_024`) pass `harbor lint` with `0` findings. Five pure bug-fix tasks (`task_018`–`task_022`) from an earlier 24-task build were excluded per the Track 1 guide and archived verbatim under `artifacts/excluded_out_of_scope/`.
+All **19 shipped verified tasks** (`task_001`–`task_019`) pass `harbor lint` with `0` findings. Five pure bug-fix tasks (`task_018`–`task_022` from an earlier 24-task build) were excluded per the Track 1 guide and archived verbatim under `artifacts/excluded_out_of_scope/`, and the two surviving `testing_and_io` tasks were renumbered contiguously (`task_023 -> task_018`, `task_024 -> task_019`). The full old-to-new mapping is recorded in `artifacts/task_id_map.json`; archived raw stdout logs and cached model outputs for `task_018`/`task_019` are preserved byte-for-byte under the new directories and may still mention original IDs `task_023`/`task_024`.
 
 ---
 
@@ -57,7 +57,7 @@ We also evaluated fully autonomous LLM task proposal using `gemini-3.5-flash-lit
   - `4` passed Gate 1 (`gate_1_nop_passed: 4`)
   - `3` passed Gate 2 (`gate_2_oracle_passed: 3`; `cand_ast_llm_002` rejected — generated tests failed on proposed `safecall` patch)
   - `1` passed Gate 3 (`gate_3_mutation_passed: 1`; `cand_ast_llm_004` on `UsageError` scored `14/20 = 70.0%` and `cand_ast_llm_006` on `split_opt` scored `4/20 = 20.0%`, both rejected below the `85%` mutation threshold; **`cand_ast_llm_005`** on `FloatRange` in `src/click/types.py` passed all gates).
-- **Shipped vs. experimental status:** `cand_ast_llm_005` (`FloatRange`) is retained under `artifacts/rejected/` / telemetry in `funnel.json` as experimental LLM synthesis evidence and is **not** part of the `19` curated verified tasks (`task_001`–`task_017`, `task_023`, `task_024`).
+- **Shipped vs. experimental status:** `cand_ast_llm_005` (`FloatRange`) is retained under `artifacts/rejected/` / telemetry in `funnel.json` as experimental LLM synthesis evidence and is **not** part of the `19` curated verified tasks (`task_001`–`task_019`).
 
 ---
 
@@ -77,7 +77,7 @@ We also evaluated fully autonomous LLM task proposal using `gemini-3.5-flash-lit
 The **19** verified tasks cover **7 distinct behavioral archetypes** (`custom_param_type`: 3, `context_passing`: 3, `shell_completion`: 3, `error_formatting`: 3, `lifecycle_hooks`: 3, `help_and_formatting`: 2, `testing_and_io`: 2) across `11` easy, `2` medium, and `6` hard empirically calibrated tiers:
 
 - Each task alters genuine runtime behavior across `types.py`, `decorators.py`, `core.py`, `shell_completion.py`, `exceptions.py`, `formatting.py`, `testing.py`, and `termui.py` (including multi-file coordination in `task_016` across `formatting.py` + `core.py`, protocol validation hooks, prefix matching, environment stripping, and hex ANSI encoding) — never synthetic renames or no-op formatting changes.
-- **Why bug-fix tasks were excluded (not relabeled):** Five tasks from an earlier 24-task build (`task_018` `make_default_short_help` truncation bugfix, `task_019`–`task_021` `option_parsing_bugfix`, and `task_022` `LazyFile.close` handle bugfix) fixed preexisting broken behavior rather than introducing new features or extended capabilities. Under the Track 1 participant guide rule (*"Bug-fix tasks are out of scope"*), we removed them cleanly from `artifacts/verified/`, `task_templates.py`, `config.py`, `public/`, and the test suite rather than relabeling them, moving all 5 tasks and their raw logs unchanged into `artifacts/excluded_out_of_scope/`. Original task IDs (`task_001`–`task_017`, `task_023`, `task_024`) were preserved to keep all remaining evidence hashes and paths stable.
+- **Why bug-fix tasks were excluded (not relabeled):** Five tasks from an earlier 24-task build (old `task_018` `make_default_short_help` truncation bugfix, `task_019`–`task_021` `option_parsing_bugfix`, and `task_022` `LazyFile.close` handle bugfix) fixed preexisting broken behavior rather than introducing new features or extended capabilities. Under the Track 1 participant guide rule (*"Bug-fix tasks are out of scope"*), we removed them cleanly from `artifacts/verified/`, `task_templates.py`, `config.py`, `public/`, and the test suite rather than relabeling them, moving all 5 tasks and their raw logs unchanged into `artifacts/excluded_out_of_scope/`. The two subsequent feature tasks were then renumbered contiguously (`task_023 -> task_018`, `task_024 -> task_019`; mapped in `artifacts/task_id_map.json`, leaving stored `seed` values untouched).
 
 ---
 
@@ -137,7 +137,7 @@ Recorded failures and fixes in git history and evidence reports:
 
 Programmatic check across `target_repo/src/click/*.py` (Click `8.1.7` at `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`) for all **19** shipped tasks:
 
-### A. Tasks Adding New Classes, Parameters, or `ctx.meta` Extension Keys (`9` tasks)
+### A. Tasks Adding New Classes, Parameters, or `ctx.meta` Extension Keys (`10` tasks)
 
 | Task ID | New Identifier(s) Added | Verified Absent at Target Symbol in Pinned Click `8.1.7` |
 |---|---|---|
@@ -150,9 +150,7 @@ Programmatic check across `target_repo/src/click/*.py` (Click `8.1.7` at `874ca2
 | `task_015` | `ctx.meta["click.filter_none_results"]`, `ctx.meta["click.last_result_count"]` (`src/click/core.py`) | Both `click.*` meta keys absent across all 16 Click modules |
 | `task_016` | `HelpFormatter.write_dl(..., sort_keys: bool = False)` (`formatting.py`) + `ctx.meta["click.sort_help_options"]` (`core.py`) | `sort_keys` and `click.sort_help_options` both AST-verified absent across Click `8.1.7` |
 | `task_017` | `join_options(options, dedupe: bool = False)` (`src/click/formatting.py`) | `dedupe` AST-verified absent in all Click signatures |
-| `task_023` | `CliRunner.make_env(..., *, unset_prefixes=None)` (`src/click/testing.py`) | `unset_prefixes` AST-verified absent in all Click signatures |
-
-*(Note: that is `10` tasks above — `001, 002, 003, 004, 006, 013, 015, 016, 017, 023` — adding new classes, parameters, or `ctx.meta` keys.)*
+| `task_018` | `CliRunner.make_env(..., *, unset_prefixes=None)` (`src/click/testing.py`) | `unset_prefixes` AST-verified absent in all Click signatures |
 
 ### B. Tasks Extending Existing Method/Function Behavior Without Adding New Exported Names (`9` tasks)
 
@@ -165,6 +163,6 @@ The remaining `9` tasks modify existing Click functions/methods to add new runti
 - `task_011` (`NoSuchOption.format_message` deduplicated case-insensitive sorting)
 - `task_012` (`MissingParameter.format_message` `(or set <ENVVAR>)` fallback hints)
 - `task_014` (`Context.call_on_close` callable check + `*args/**kwargs` forwarding)
-- `task_024` (`_interpret_color` `#RGB`/`#RRGGBB` hex 24-bit ANSI support + `0..255` bounds check)
+- `task_019` (`_interpret_color` `#RGB`/`#RRGGBB` hex 24-bit ANSI support + `0..255` bounds check)
 
 *(All checks above verify only pinned Click `8.1.7` at `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`; later upstream Click releases were not inspected.)*

@@ -27,8 +27,8 @@ VARIATION_MATRIX: List[Dict[str, str]] = [
     {"task_id": "task_015", "archetype": "lifecycle_hooks", "difficulty": "tier_3_hard", "file": "src/click/core.py", "symbol": "Group.invoke", "failure_mode": "result_callback invocation with chain=True vs single subcommand"},
     {"task_id": "task_016", "archetype": "help_and_formatting", "difficulty": "tier_1_easy", "file": "src/click/formatting.py", "symbol": "HelpFormatter.write_dl", "failure_mode": "Multi-file Command.format_options & HelpFormatter.write_dl option sorting + empty-row guard"},
     {"task_id": "task_017", "archetype": "help_and_formatting", "difficulty": "tier_2_medium", "file": "src/click/formatting.py", "symbol": "join_options", "failure_mode": "Optional deduplication, whitespace normalization & empty option rejection"},
-    {"task_id": "task_023", "archetype": "testing_and_io", "difficulty": "tier_2_medium", "file": "src/click/testing.py", "symbol": "CliRunner.make_env", "failure_mode": "Prefix-based env stripping via unset_prefixes while keeping explicit overrides"},
-    {"task_id": "task_024", "archetype": "testing_and_io", "difficulty": "tier_3_hard", "file": "src/click/termui.py", "symbol": "_interpret_color", "failure_mode": "Hex #RGB/#RRGGBB ANSI 24-bit color support & 0-255 range validation"},
+    {"task_id": "task_018", "archetype": "testing_and_io", "difficulty": "tier_2_medium", "file": "src/click/testing.py", "symbol": "CliRunner.make_env", "failure_mode": "Prefix-based env stripping via unset_prefixes while keeping explicit overrides"},
+    {"task_id": "task_019", "archetype": "testing_and_io", "difficulty": "tier_3_hard", "file": "src/click/termui.py", "symbol": "_interpret_color", "failure_mode": "Hex #RGB/#RRGGBB ANSI 24-bit color support & 0-255 range validation"},
 ]
 
 

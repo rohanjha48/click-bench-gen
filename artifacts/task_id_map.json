@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "description": "Mapping between original pre-exclusion task IDs (24-task build) and the contiguous 19-task Track 1 feature suite (task_001..task_019). Raw Harbor stdout logs and archived model prompt/output files retain original timestamps and original task_023/task_024 references unchanged.",
+  "contiguous_renames": {
+    "task_023": {
+      "new_task_id": "task_018",
+      "archetype": "testing_and_io",
+      "target_file": "src/click/testing.py",
+      "symbol": "CliRunner.make_env",
+      "stored_seed": 2242
+    },
+    "task_024": {
+      "new_task_id": "task_019",
+      "archetype": "testing_and_io",
+      "target_file": "src/click/termui.py",
+      "symbol": "_interpret_color",
+      "stored_seed": 2342
+    }
+  },
+  "excluded_out_of_scope": {
+    "task_018": {
+      "archived_path": "artifacts/excluded_out_of_scope/verified/task_018",
+      "original_archetype": "help_and_formatting",
+      "symbol": "make_default_short_help",
+      "reason": "Out-of-scope bugfix (single-word truncation & max_length < 4 overflow)"
+    },
+    "task_019": {
+      "archived_path": "artifacts/excluded_out_of_scope/verified/task_019",
+      "original_archetype": "option_parsing_bugfix",
+      "symbol": "OptionParser._match_long_opt",
+      "reason": "Out-of-scope bugfix (suppress hidden=True options in NoSuchOption suggestions)"
+    },
+    "task_020": {
+      "archived_path": "artifacts/excluded_out_of_scope/verified/task_020",
+      "original_archetype": "option_parsing_bugfix",
+      "symbol": "OptionParser._process_opts",
+      "reason": "Out-of-scope bugfix (reject empty option names before '=')"
+    },
+    "task_021": {
+      "archived_path": "artifacts/excluded_out_of_scope/verified/task_021",
+      "original_archetype": "option_parsing_bugfix",
+      "symbol": "OptionParser._match_short_opt",
+      "reason": "Out-of-scope bugfix (short option '=' value extraction & flag rejection)"
+    },
+    "task_022": {
+      "archived_path": "artifacts/excluded_out_of_scope/verified/task_022",
+      "original_archetype": "testing_and_io",
+      "symbol": "LazyFile.close",
+      "reason": "Out-of-scope bugfix (reset LazyFile._f on close so file can reopen)"
+    }
+  },
+  "unchanged_ids": [
+    "task_001",
+    "task_002",
+    "task_003",
+    "task_004",
+    "task_005",
+    "task_006",
+    "task_007",
+    "task_008",
+    "task_009",
+    "task_010",
+    "task_011",
+    "task_012",
+    "task_013",
+    "task_014",
+    "task_015",
+    "task_016",
+    "task_017"
+  ]
+}

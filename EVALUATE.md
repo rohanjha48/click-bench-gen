@@ -10,7 +10,7 @@ Step-by-step commands for an external evaluator or judge to verify the `click-be
 
 ## 1. Lint All 19 Verified Harbor Task Packages
 
-All 19 in-scope verified feature tasks (`task_001`–`task_017`, `task_023`, `task_024`; out-of-scope bug fixes `task_018`–`task_022` archived under `artifacts/excluded_out_of_scope/`) conform to Harbor `v0.25.x` (`schema_version = "1.4"`, `environment_mode = "separate"`, pinned `pytest==8.3.5`, full 40-char `base_commit`):
+All 19 in-scope verified feature tasks (`task_001`–`task_019`; original bug fixes archived under `artifacts/excluded_out_of_scope/`, ID map in `artifacts/task_id_map.json`) conform to Harbor `v0.25.x` (`schema_version = "1.4"`, `environment_mode = "separate"`, pinned `pytest==8.3.5`, full 40-char `base_commit`):
 
 ```bash
 .venv/bin/harbor lint artifacts/verified/task_*
@@ -64,7 +64,7 @@ RUN_HARBOR_DOCKER=1 ./scripts/demo_pipeline.sh
 
 > **Note on the root `Dockerfile`:** The repository-root `Dockerfile` builds and serves the **FastAPI web viewer and static workbench (`public/`)** via `click-bench serve`; it does **not** run Harbor containers or Docker-in-Docker verification. Use `harbor run` (or `RUN_HARBOR_DOCKER=1`) directly on a host with Docker installed.
 
-Archived raw Harbor execution logs (`reward.txt`, `test-stdout.txt`, `result.json`) across all 19 in-scope tasks (`nop` and `oracle` for `task_001`–`task_017`, `task_023`, `task_024`, plus `mutant_1` Harbor logs for `task_001`–`task_015`; full AST mutation evidence for all 19 tasks is in `artifacts/evidence/<task_id>/mutant_breakdown.json`, and 3-repeat `oracle` logs are in `artifacts/harbor_runs/<task_id>/oracle/`) are committed in the repository.
+Archived raw Harbor execution logs (`reward.txt`, `test-stdout.txt`, `result.json`) across all 19 in-scope tasks (`nop` and `oracle` for `task_001`–`task_019`, plus `mutant_1` Harbor logs for `task_001`–`task_015`; full AST mutation evidence for all 19 tasks is in `artifacts/evidence/<task_id>/mutant_breakdown.json`, and 3-repeat `oracle` logs are in `artifacts/harbor_runs/<task_id>/oracle/`) are committed in the repository (`task_018`/`task_019` archived logs correspond to prior IDs `task_023`/`task_024` per `artifacts/task_id_map.json`).
 
 ## 4. Run Automated Unit & Rubric Compliance Tests
 
@@ -72,10 +72,10 @@ Archived raw Harbor execution logs (`reward.txt`, `test-stdout.txt`, `result.jso
 .venv/bin/pytest -v
 ```
 
-`tests/test_rubric_compliance.py` verifies both alternate-solution acceptance (2 distinct alternates) and lazy/stub-solution rejection (2 distinct stubs) across all 19 in-scope tasks (`task_001`–`task_017`, `task_023`, `task_024`).
+`tests/test_rubric_compliance.py` verifies both alternate-solution acceptance (2 distinct alternates) and lazy/stub-solution rejection (2 distinct stubs) across all 19 in-scope tasks (`task_001`–`task_019`).
 
 ## 5. Measured Verification Summary (`N = 19`)
 
-- **Verified Tasks:** 19 (`task_001`–`task_017`, `task_023`, `task_024`, `0` `harbor lint` findings) across 7 behavioral archetypes (`task_018`–`task_022` archived in `artifacts/excluded_out_of_scope/`)
+- **Verified Tasks:** 19 (`task_001`–`task_019`, `0` `harbor lint` findings) across 7 behavioral archetypes (excluded bug fixes archived in `artifacts/excluded_out_of_scope/`)
 - **Harbor Baseline & Gold:** `nop = 0.0`, 3× repeatable `oracle = 1.0` across all 19 tasks
 - **Enclosing-Scope AST Mutants:** `412 / 427` killed (`96.5%` aggregate, every task `>= 86.7%`)

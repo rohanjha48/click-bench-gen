@@ -867,7 +867,7 @@
     "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_017/seed_44/raw_output.txt"
   },
   {
-    "task_id": "task_023",
+    "task_id": "task_018",
     "model_name": "gemini:gemini-3.5-flash",
     "archetype": "testing_and_io",
     "difficulty": "tier_2_medium",
@@ -880,11 +880,11 @@
     "api_error": true,
     "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m31.945589711s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40291s'}]}}",
     "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m31.945589711s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40291s'}]}}",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_023/seed_42/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_023/seed_42/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_018/seed_42/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_018/seed_42/raw_output.txt"
   },
   {
-    "task_id": "task_023",
+    "task_id": "task_018",
     "model_name": "gemini:gemini-3.5-flash",
     "archetype": "testing_and_io",
     "difficulty": "tier_2_medium",
@@ -897,11 +897,11 @@
     "api_error": true,
     "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m18.270889427s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40278s'}]}}",
     "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m18.270889427s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40278s'}]}}",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_023/seed_43/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_023/seed_43/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_018/seed_43/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_018/seed_43/raw_output.txt"
   },
   {
-    "task_id": "task_023",
+    "task_id": "task_018",
     "model_name": "gemini:gemini-3.5-flash",
     "archetype": "testing_and_io",
     "difficulty": "tier_2_medium",
@@ -914,11 +914,11 @@
     "api_error": true,
     "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m15.061973807s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40275s'}]}}",
     "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m15.061973807s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40275s'}]}}",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_023/seed_44/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_023/seed_44/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_018/seed_44/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_018/seed_44/raw_output.txt"
   },
   {
-    "task_id": "task_024",
+    "task_id": "task_019",
     "model_name": "gemini:gemini-3.5-flash",
     "archetype": "testing_and_io",
     "difficulty": "tier_3_hard",
@@ -931,11 +931,11 @@
     "api_error": true,
     "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m2.264290427s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40262s'}]}}",
     "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m2.264290427s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40262s'}]}}",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_024/seed_42/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_024/seed_42/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_019/seed_42/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_019/seed_42/raw_output.txt"
   },
   {
-    "task_id": "task_024",
+    "task_id": "task_019",
     "model_name": "gemini:gemini-3.5-flash",
     "archetype": "testing_and_io",
     "difficulty": "tier_3_hard",
@@ -948,11 +948,11 @@
     "api_error": true,
     "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h10m58.677816236s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40258s'}]}}",
     "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h10m58.677816236s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40258s'}]}}",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_024/seed_43/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_024/seed_43/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_019/seed_43/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_019/seed_43/raw_output.txt"
   },
   {
-    "task_id": "task_024",
+    "task_id": "task_019",
     "model_name": "gemini:gemini-3.5-flash",
     "archetype": "testing_and_io",
     "difficulty": "tier_3_hard",
@@ -965,8 +965,8 @@
     "api_error": true,
     "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h10m45.027364717s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40245s'}]}}",
     "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h10m45.027364717s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40245s'}]}}",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_024/seed_44/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_024/seed_44/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_019/seed_44/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash/task_019/seed_44/raw_output.txt"
   },
   {
     "task_id": "task_001",
@@ -1836,7 +1836,7 @@
     "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_017/seed_44/raw_output.txt"
   },
   {
-    "task_id": "task_023",
+    "task_id": "task_018",
     "model_name": "gemini:gemini-3.5-flash-lite",
     "archetype": "testing_and_io",
     "difficulty": "tier_2_medium",
@@ -1849,11 +1849,11 @@
     "api_error": false,
     "error_message": "Feature tests failed (exit code 1).",
     "generated_patch": "<<<<<<< SEARCH\n    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:\n        \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n        rv = dict(self.env)\n        if overrides:\n            rv.update(overrides)\n        return rv\n=======\n    def make_env(\n        self,\n        overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None,\n        *,\n        unset_prefixes: t.Optional[t.Sequence[str]] = None,\n    ) -> t.Mapping[str, t.Optional[str]]:\n        \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n        rv: t.Dict[str, t.Optional[str]] = {}\n\n        if unset_prefixes:\n            for prefix in unset_prefixes:\n                if not prefix:\n                    raise ValueError(\"Environment variable prefix cannot be empty.\")\n\n            for key in os.environ:\n                if any(key.startswith(prefix) for prefix in unset_prefixes):\n                    rv[key] = None\n\n            for key in self.env:\n                if any(key.startswith(prefix) for prefix in unset_prefixes):\n                    rv[key] = None\n\n        rv.update(self.env)\n\n        if overrides:\n            rv.update(overrides)\n\n        return rv\n>>>>>>> REPLACE",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_023/seed_42/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_023/seed_42/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_018/seed_42/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_018/seed_42/raw_output.txt"
   },
   {
-    "task_id": "task_023",
+    "task_id": "task_018",
     "model_name": "gemini:gemini-3.5-flash-lite",
     "archetype": "testing_and_io",
     "difficulty": "tier_2_medium",
@@ -1866,11 +1866,11 @@
     "api_error": false,
     "error_message": null,
     "generated_patch": "<<<<<<< SEARCH\n    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:\n        \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n        rv = dict(self.env)\n        if overrides:\n            rv.update(overrides)\n        return rv\n=======\n    def make_env(\n        self,\n        overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None,\n        *,\n        unset_prefixes: t.Optional[t.Sequence[str]] = None,\n    ) -> t.Mapping[str, t.Optional[str]]:\n        \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n        rv = dict(self.env)\n\n        if unset_prefixes:\n            for prefix in unset_prefixes:\n                if not prefix:\n                    raise ValueError(\"Environment variable prefix cannot be empty.\")\n\n            for key in list(os.environ.keys()) + list(rv.keys()):\n                if any(key.startswith(prefix) for prefix in unset_prefixes):\n                    rv[key] = None\n\n        if overrides:\n            rv.update(overrides)\n\n        return rv\n>>>>>>> REPLACE",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_023/seed_43/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_023/seed_43/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_018/seed_43/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_018/seed_43/raw_output.txt"
   },
   {
-    "task_id": "task_023",
+    "task_id": "task_018",
     "model_name": "gemini:gemini-3.5-flash-lite",
     "archetype": "testing_and_io",
     "difficulty": "tier_2_medium",
@@ -1883,11 +1883,11 @@
     "api_error": false,
     "error_message": "Feature tests failed (exit code 1).",
     "generated_patch": "<<<<<<< SEARCH\n    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:\n        \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n        rv = dict(self.env)\n        if overrides:\n            rv.update(overrides)\n        return rv\n=======\n    def make_env(\n        self,\n        overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None,\n        *,\n        unset_prefixes: t.Optional[t.Sequence[str]] = None,\n    ) -> t.Mapping[str, t.Optional[str]]:\n        \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n        rv: t.Dict[str, t.Optional[str]] = {}\n\n        if unset_prefixes:\n            for prefix in unset_prefixes:\n                if not prefix:\n                    raise ValueError(\"Environment variable prefix cannot be empty.\")\n\n            for key in os.environ:\n                if any(key.startswith(prefix) for prefix in unset_prefixes):\n                    rv[key] = None\n\n            for key in self.env:\n                if any(key.startswith(prefix) for prefix in unset_prefixes):\n                    rv[key] = None\n\n        rv.update(self.env)\n\n        if overrides:\n            rv.update(overrides)\n\n        return rv\n>>>>>>> REPLACE",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_023/seed_44/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_023/seed_44/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_018/seed_44/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_018/seed_44/raw_output.txt"
   },
   {
-    "task_id": "task_024",
+    "task_id": "task_019",
     "model_name": "gemini:gemini-3.5-flash-lite",
     "archetype": "testing_and_io",
     "difficulty": "tier_3_hard",
@@ -1900,11 +1900,11 @@
     "api_error": false,
     "error_message": "Feature tests failed (exit code 1).",
     "generated_patch": "<<<<<<< SEARCH\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        r, g, b = color\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    return str(_ansi_colors[color] + offset)\n=======\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        if not (0 <= color <= 255):\n            raise KeyError(color)\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        if len(color) != 3:\n            raise KeyError(color)\n        r, g, b = color\n        if not all(isinstance(c, int) and 0 <= c <= 255 for c in (r, g, b)):\n            raise KeyError(color)\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    if isinstance(color, str):\n        if color.startswith(\"#\"):\n            hex_str = color[1:]\n            if len(hex_str) == 3:\n                hex_str = \"\".join(c * 2 for c in hex_str)\n            if len(hex_str) == 6:\n                try:\n                    r = int(hex_str[0:2], 16)\n                    g = int(hex_str[2:4], 16)\n                    b = int(hex_str[4:6], 16)\n                    return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n                except ValueError:\n                    raise KeyError(color) from None\n            raise KeyError(color)\n\n    return str(_ansi_colors[color] + offset)\n>>>>>>> REPLACE",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_024/seed_42/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_024/seed_42/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_019/seed_42/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_019/seed_42/raw_output.txt"
   },
   {
-    "task_id": "task_024",
+    "task_id": "task_019",
     "model_name": "gemini:gemini-3.5-flash-lite",
     "archetype": "testing_and_io",
     "difficulty": "tier_3_hard",
@@ -1917,11 +1917,11 @@
     "api_error": false,
     "error_message": "Feature tests failed (exit code 1).",
     "generated_patch": "<<<<<<< SEARCH\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        r, g, b = color\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    return str(_ansi_colors[color] + offset)\n=======\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        if not (0 <= color <= 255):\n            raise KeyError(color)\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        if len(color) != 3:\n            raise KeyError(color)\n        r, g, b = color\n        if not all(isinstance(c, int) and 0 <= c <= 255 for c in (r, g, b)):\n            raise KeyError(color)\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    if isinstance(color, str) and color.startswith(\"#\"):\n        hex_str = color[1:]\n        if len(hex_str) == 3:\n            hex_str = \"\".join(c * 2 for c in hex_str)\n        if len(hex_str) != 6:\n            raise KeyError(color)\n        try:\n            r = int(hex_str[0:2], 16)\n            g = int(hex_str[2:4], 16)\n            b = int(hex_str[4:6], 16)\n        except ValueError:\n            raise KeyError(color) from None\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    try:\n        return str(_ansi_colors[color] + offset)\n    except (KeyError, TypeError):\n        raise KeyError(color) from None\n>>>>>>> REPLACE",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_024/seed_43/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_024/seed_43/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_019/seed_43/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_019/seed_43/raw_output.txt"
   },
   {
-    "task_id": "task_024",
+    "task_id": "task_019",
     "model_name": "gemini:gemini-3.5-flash-lite",
     "archetype": "testing_and_io",
     "difficulty": "tier_3_hard",
@@ -1934,7 +1934,7 @@
     "api_error": false,
     "error_message": "Feature tests failed (exit code 1).",
     "generated_patch": "<<<<<<< SEARCH\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        r, g, b = color\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    return str(_ansi_colors[color] + offset)\n=======\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        if not (0 <= color <= 255):\n            raise KeyError(f\"Color value {color} is not between 0 and 255.\")\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        if len(color) != 3:\n            raise KeyError(f\"RGB color tuple must have 3 elements, got {len(color)}.\")\n        r, g, b = color\n        for c in (r, g, b):\n            if not isinstance(c, int) or not (0 <= c <= 255):\n                raise KeyError(f\"RGB color value {c} is not an integer between 0 and 255.\")\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    if isinstance(color, str) and color.startswith(\"#\"):\n        hex_color = color[1:]\n        if len(hex_color) == 3:\n            hex_color = \"\".join(c * 2 for c in hex_color)\n        if len(hex_color) != 6:\n            raise KeyError(f\"Malformed hex color string {color!r}\")\n        try:\n            r = int(hex_color[0:2], 16)\n            g = int(hex_color[2:4], 16)\n            b = int(hex_color[4:6], 16)\n        except ValueError:\n            raise KeyError(f\"Malformed hex color string {color!r}\") from None\n        return f\"{38 + offset};2;{r};{g};{b}\"\n\n    return str(_ansi_colors[color] + offset)\n>>>>>>> REPLACE",
-    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_024/seed_44/prompt.txt",
-    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_024/seed_44/raw_output.txt"
+    "prompt_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_019/seed_44/prompt.txt",
+    "output_path": "artifacts/benchmark_runs/gemini_gemini-3.5-flash-lite/task_019/seed_44/raw_output.txt"
   }
 ]

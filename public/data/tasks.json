@@ -376,7 +376,7 @@
     "kill_rate_pct": 96.2
   },
   {
-    "task_id": "task_023",
+    "task_id": "task_018",
     "title": "CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes",
     "archetype": "testing_and_io",
     "difficulty": "tier_2_medium",
@@ -398,7 +398,7 @@
     "kill_rate_pct": 100.0
   },
   {
-    "task_id": "task_024",
+    "task_id": "task_019",
     "title": "termui._interpret_color: Hex #RGB/#RRGGBB ANSI Support & Channel Range Validation",
     "archetype": "testing_and_io",
     "difficulty": "tier_3_hard",

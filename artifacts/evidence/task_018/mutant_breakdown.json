@@ -1,0 +1,85 @@
+{
+  "task_id": "task_018",
+  "scope": "enclosing_function_and_compact_class",
+  "total_mutants": 9,
+  "killed_mutants": 9,
+  "survived_mutants": 0,
+  "equivalent_survivors": 0,
+  "test_gap_survivors": 0,
+  "kill_rate": 1.0,
+  "kill_rate_pct": 100.0,
+  "mutants": [
+    {
+      "id": "mutant_01",
+      "file": "src/click/testing.py",
+      "strategy": "assign",
+      "lineno": 204,
+      "desc": "Mutated assignment at line 204: value set to None",
+      "killed": true
+    },
+    {
+      "id": "mutant_02",
+      "file": "src/click/testing.py",
+      "strategy": "condition",
+      "lineno": 205,
+      "desc": "Inverted conditional at line 205: unset_prefixes",
+      "killed": true
+    },
+    {
+      "id": "mutant_03",
+      "file": "src/click/testing.py",
+      "strategy": "condition",
+      "lineno": 207,
+      "desc": "Inverted conditional at line 207: not pfx",
+      "killed": true
+    },
+    {
+      "id": "mutant_04",
+      "file": "src/click/testing.py",
+      "strategy": "condition",
+      "lineno": 208,
+      "desc": "Bypassed raise at line 208: 'raise ValueError('unset_prefixes entries must be non-empty.')' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_05",
+      "file": "src/click/testing.py",
+      "strategy": "binary_op",
+      "lineno": 209,
+      "desc": "Mutated binary op at line 209: 'list(os.environ.keys()) + list(rv.keys())' -> 'list(os.environ.keys()) - list(rv.keys())'",
+      "killed": true
+    },
+    {
+      "id": "mutant_06",
+      "file": "src/click/testing.py",
+      "strategy": "condition",
+      "lineno": 210,
+      "desc": "Inverted conditional at line 210: any((key.startswith(pfx) for pfx in unset_prefixes))",
+      "killed": true
+    },
+    {
+      "id": "mutant_07",
+      "file": "src/click/testing.py",
+      "strategy": "condition",
+      "lineno": 212,
+      "desc": "Inverted conditional at line 212: overrides",
+      "killed": true
+    },
+    {
+      "id": "mutant_08",
+      "file": "src/click/testing.py",
+      "strategy": "condition",
+      "lineno": 213,
+      "desc": "Skipped call statement at line 213: 'rv.update(...)' -> 'pass'",
+      "killed": true
+    },
+    {
+      "id": "mutant_09",
+      "file": "src/click/testing.py",
+      "strategy": "return_val",
+      "lineno": 214,
+      "desc": "Mutated return statement at line 214: 'return rv' -> 'return None'",
+      "killed": true
+    }
+  ]
+}
