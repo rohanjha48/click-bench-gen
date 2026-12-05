@@ -2088,6 +2088,115 @@ def test_verify_claims_release_mode(tmp_path, monkeypatch):
         assert "<PASTE_VIDEO_URL>" in res_env.stdout
 
 
+def test_calibration_and_heldout_never_mixed_in_retier_or_headline(tmp_path):
+    """Calibration (seeds 42-44) and held-out (seeds 45-47) must stay strictly isolated across retier and headline metrics."""
+    import json
+    from click_bench.config import (
+        BehavioralArchetype,
+        BenchmarkRecord,
+        DifficultyTier,
+        PipelineConfig,
+        TaskCandidate,
+    )
+    from click_bench.reporter import MetricsAggregator
+    from retier import compute_retier_plan
+
+    verified = tmp_path / "artifacts" / "verified"
+    for tid, diff_str in (("task_001", "tier_2_medium"), ("task_002", "tier_2_medium")):
+        tdir = verified / tid
+        tdir.mkdir(parents=True, exist_ok=True)
+        (tdir / "task.toml").write_text(f'[metadata]\ndifficulty = "{diff_str}"\n', encoding="utf-8")
+
+    # Calibration gives 0/3 pass on task_001 -> hard, 3/3 pass on task_002 -> easy.
+    # Held-out flips both outcomes completely (3/3 and 0/3), and uses seeds 45-47.
+    calib_rows = [
+        {"task_id": "task_001", "model_name": "gemini:m", "attempt_seed": s, "split": "calibration", "pass_at_1": False, "api_error": False}
+        for s in (42, 43, 44)
+    ] + [
+        {"task_id": "task_002", "model_name": "gemini:m", "attempt_seed": s, "split": "calibration", "pass_at_1": True, "api_error": False}
+        for s in (42, 43, 44)
+    ]
+    heldout_rows = [
+        {"task_id": "task_001", "model_name": "gemini:m", "attempt_seed": s, "split": "heldout", "pass_at_1": True, "api_error": False}
+        for s in (45, 46, 47)
+    ] + [
+        {"task_id": "task_002", "model_name": "gemini:m", "attempt_seed": s, "split": "heldout", "pass_at_1": False, "api_error": False}
+        for s in (45, 46, 47)
+    ]
+
+    plan_cal = compute_retier_plan(verified, calib_rows)
+    plan_both = compute_retier_plan(verified, calib_rows + heldout_rows)
+    assert plan_both == plan_cal
+    assert {r["task_id"]: r["new_tier"] for r in plan_both} == {
+        "task_001": "tier_3_hard",
+        "task_002": "tier_1_easy",
+    }
+
+    cands = [
+        TaskCandidate(
+            task_id="task_001",
+            title="T1",
+            archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+            difficulty=DifficultyTier.TIER_3_HARD,
+            target_files=["src/click/core.py"],
+            target_symbols=["A"],
+            specification="S",
+            solution_patch="",
+            test_patch="",
+            test_file_path="tests/t1.py",
+            seed=42,
+            created_at="2026-01-01T00:00:00Z",
+        ),
+        TaskCandidate(
+            task_id="task_002",
+            title="T2",
+            archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+            difficulty=DifficultyTier.TIER_1_EASY,
+            target_files=["src/click/core.py"],
+            target_symbols=["B"],
+            specification="S",
+            solution_patch="",
+            test_patch="",
+            test_file_path="tests/t2.py",
+            seed=42,
+            created_at="2026-01-01T00:00:00Z",
+        ),
+    ]
+    recs = []
+    for row in calib_rows + heldout_rows:
+        recs.append(
+            BenchmarkRecord(
+                task_id=row["task_id"],
+                model_name=row["model_name"],
+                archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+                difficulty=DifficultyTier.TIER_3_HARD if row["task_id"] == "task_001" else DifficultyTier.TIER_1_EASY,
+                attempt_seed=row["attempt_seed"],
+                split=row["split"],
+                syntax_valid=True,
+                regression_free=row["pass_at_1"],
+                regression_tests_passed=10 if row["pass_at_1"] else 9,
+                regression_tests_total=10,
+                feature_tests_passed=1 if row["pass_at_1"] else 0,
+                feature_tests_total=1,
+                pass_at_1=row["pass_at_1"],
+                execution_time_seconds=1.0,
+            )
+        )
+
+    agg = MetricsAggregator(PipelineConfig(project_root=tmp_path))
+    m_cal = agg.compute_all_metrics(cands, [], [r for r in recs if r.split == "calibration"])
+    m_both = agg.compute_all_metrics(cands, [], recs)
+    assert m_both["models_benchmark"] == m_cal["models_benchmark"]
+    assert m_both["difficulty_mean_pass_matrix"] == m_cal["difficulty_mean_pass_matrix"]
+    # Calibration has 50.0% overall (0% hard, 100% easy); held-out inverted (100% hard, 0% easy)
+    assert m_both["models_benchmark"]["gemini:m"]["mean_pass_rate"] == 50.0
+    assert m_both["difficulty_mean_pass_matrix"]["tier_1_easy"]["gemini:m"] == 100.0
+    assert m_both["difficulty_mean_pass_matrix"]["tier_3_hard"]["gemini:m"] == 0.0
+    assert m_both["heldout_validation"]["models"]["gemini:m"]["by_tier"]["tier_1_easy"]["mean_pass_rate"] == 0.0
+    assert m_both["heldout_validation"]["models"]["gemini:m"]["by_tier"]["tier_3_hard"]["mean_pass_rate"] == 100.0
+
+
+
 
 
 
