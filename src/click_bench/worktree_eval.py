@@ -85,11 +85,51 @@ class GitWorktreeSandbox:
             self.worktree_path,
             ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc"),
         )
-        subprocess.run(["git", "init", "-b", "main"], cwd=str(self.worktree_path), capture_output=True, timeout=30)
-        subprocess.run(["git", "config", "user.email", "bench@test.local"], cwd=str(self.worktree_path), capture_output=True, timeout=30)
-        subprocess.run(["git", "config", "user.name", "ClickBench"], cwd=str(self.worktree_path), capture_output=True, timeout=30)
-        subprocess.run(["git", "add", "."], cwd=str(self.worktree_path), capture_output=True, timeout=30)
-        subprocess.run(["git", "commit", "-m", "baseline"], cwd=str(self.worktree_path), capture_output=True, timeout=30)
+        init_res = subprocess.run(
+            ["git", "init", "-b", "main"],
+            cwd=str(self.worktree_path),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if init_res.returncode != 0:
+            raise RuntimeError(
+                f"Failed to initialize fallback worktree git repo at {self.worktree_path}: "
+                f"{(init_res.stderr or init_res.stdout).strip()}"
+            )
+        add_res = subprocess.run(
+            ["git", "add", "."],
+            cwd=str(self.worktree_path),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if add_res.returncode != 0:
+            raise RuntimeError(
+                f"Failed to stage baseline files in worktree {self.worktree_path}: "
+                f"{(add_res.stderr or add_res.stdout).strip()}"
+            )
+        commit_res = subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=click-bench",
+                "-c",
+                "user.email=click-bench@example.invalid",
+                "commit",
+                "-m",
+                "baseline",
+            ],
+            cwd=str(self.worktree_path),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if commit_res.returncode != 0:
+            raise RuntimeError(
+                f"Failed to create baseline commit in worktree {self.worktree_path}: "
+                f"{(commit_res.stderr or commit_res.stdout).strip()}"
+            )
 
         return self.worktree_path
 

@@ -34,7 +34,7 @@ python3 -m venv .venv && source .venv/bin/activate && pip install -e .
 ./run_factory.sh
 ```
 
-`./run_factory.sh` automatically clones `pallets/click` at pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097` into `target_repo/`. `GEMINI_API_KEY` is optional (copy `.env.example` to `.env`) and only needed to re-run live model evaluation; committed evidence is under `artifacts/benchmark_runs/`.
+The first `pytest` or `./run_factory.sh` run needs network access to fetch pallets/click (shallow, pinned commit) into target_repo/. Pre-populate target_repo/ to run offline. `./run_factory.sh` automatically clones `pallets/click` at pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097` into `target_repo/`. `GEMINI_API_KEY` is optional (copy `.env.example` to `.env`) and only needed to re-run live model evaluation; committed evidence is under `artifacts/benchmark_runs/`.
 
 ---
 
