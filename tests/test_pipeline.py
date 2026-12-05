@@ -1750,6 +1750,89 @@ def test_rate_limit_retry_pacing_and_coverage_metrics(config, tmp_path, monkeypa
     assert (run2_dir / "failed_attempts" / "attempt_1" / "result.json").exists()
 
 
+def test_metrics_aggregator_mixed_seeds_and_api_errors(config, tmp_path):
+    """Verify pass@1 (seed 42), mean_pass_rate (over valid seeds), pass@3, and api_error exclusions."""
+    from click_bench.config import BenchmarkRecord, GateResult, TaskValidationRecord
+    from click_bench.reporter import MetricsAggregator
+    from click_bench.synthesizer import TaskSynthesizer
+
+    iso_cfg = config.model_copy(update={"project_root": tmp_path})
+    synth = TaskSynthesizer(config)
+    cand1 = synth.generate_task("task_001", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
+    cand2 = synth.generate_task("task_002", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
+    cand3 = synth.generate_task("task_003", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_3_HARD, 42)
+    vr_base = TaskValidationRecord(
+        task_id="task_001",
+        passed_all_gates=True,
+        gate_1=GateResult(gate_name="Gate 1", passed=True, exit_code=0, output="OK"),
+        gate_2=GateResult(gate_name="Gate 2", passed=True, exit_code=0, output="OK"),
+        gate_3=GateResult(gate_name="Gate 3", passed=True, exit_code=0, output="OK"),
+    )
+    validations = [vr_base.model_copy(update={"task_id": tid}) for tid in ("task_001", "task_002", "task_003")]
+
+    def _rec(cand, seed, passed, api_error=False):
+        return BenchmarkRecord(
+            task_id=cand.task_id,
+            model_name="gemini:test-model",
+            archetype=cand.archetype,
+            difficulty=cand.difficulty,
+            pass_at_1=passed,
+            regression_free=not api_error,
+            syntax_valid=not api_error,
+            execution_time_seconds=1.0,
+            tokens_used=0 if api_error else 100,
+            attempt_seed=seed,
+            api_error=api_error,
+            failure_category="api_error" if api_error else (None if passed else "test_failure"),
+        )
+
+    # Mixed seeds:
+    # - task_001 (easy): seed 42=FAIL, seed 43=PASS, seed 44=api_error -> p1=0, task_mean=0.5, p3=1, valid_runs=2
+    # - task_002 (easy): seed 42=api_error, seed 43=PASS, seed 44=FAIL -> excluded from seed42 p1 den!, task_mean=0.5, p3=1, valid_runs=2
+    # - task_003 (hard): all 3 seeds api_error -> valid_tasks=2/3, valid_runs=4/9, excluded from all denominators
+    records = [
+        _rec(cand1, 42, False),
+        _rec(cand1, 43, True),
+        _rec(cand1, 44, False, api_error=True),
+        _rec(cand2, 42, False, api_error=True),
+        _rec(cand2, 43, True),
+        _rec(cand2, 44, False),
+        _rec(cand3, 42, False, api_error=True),
+        _rec(cand3, 43, False, api_error=True),
+        _rec(cand3, 44, False, api_error=True),
+    ]
+
+    metrics = MetricsAggregator(iso_cfg).compute_all_metrics([cand1, cand2, cand3], validations, records)
+    ms = metrics["models_benchmark"]["gemini:test-model"]
+
+    assert ms["total_tasks"] == 3
+    assert ms["valid_tasks"] == 2
+    assert ms["seed42_valid_tasks"] == 1
+    assert ms["total_runs"] == 9
+    assert ms["valid_runs"] == 4
+    assert ms["api_error_count"] == 5
+    # Headline: average of (0.5, 0.5) = 50.0%
+    assert ms["mean_pass_rate"] == 50.0
+    # Seed-42 pass@1: only task_001 had valid seed 42 (FAIL -> 0/1 = 0.0%)
+    assert ms["pass_at_1_rate"] == 0.0
+    # pass@3: both valid tasks passed at least once (2/2 = 100.0%)
+    assert ms["pass_at_3_rate"] == 100.0
+    assert ms["status_badge"] == "QUOTA-LIMITED: 2/3 tasks valid"
+
+    # Tier breakdown: easy=(0.5+0.5)/2=50.0% mean, 0.0% seed-42 p@1, 100.0% p@3; hard=None across all
+    assert metrics["difficulty_mean_pass_matrix"]["tier_1_easy"]["gemini:test-model"] == 50.0
+    assert metrics["difficulty_pass_matrix"]["tier_1_easy"]["gemini:test-model"] == 0.0
+    assert metrics["difficulty_pass3_matrix"]["tier_1_easy"]["gemini:test-model"] == 100.0
+    assert metrics["difficulty_mean_pass_matrix"]["tier_3_hard"]["gemini:test-model"] is None
+    assert metrics["difficulty_coverage_matrix"]["tier_1_easy"]["gemini:test-model"] == {
+        "valid_tasks": 2,
+        "total_tasks": 2,
+        "valid_runs": 4,
+        "total_runs": 6,
+    }
+
+
+
 
 
 

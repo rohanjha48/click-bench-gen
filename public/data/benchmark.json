@@ -5,6 +5,12 @@
     "seed": 42,
     "dropped_dead_models": []
   },
+  "metric_definitions": {
+    "mean_pass_rate": "Average of valid seeds (42, 43, 44) per task, then mean across valid tasks or tier.",
+    "pass_at_1_rate": "First attempt (seed 42 only) across valid seed-42 tasks.",
+    "pass_at_3_rate": "At least one of the 3 seeds (42, 43, 44) passes across valid tasks.",
+    "api_error_handling": "api_error runs are excluded from pass-rate denominators and counted separately."
+  },
   "models": [
     "gemini:gemini-3.5-flash",
     "gemini:gemini-3.5-flash-lite"
@@ -20,12 +26,15 @@
       "total_tasks": 19,
       "valid_tasks": 14,
       "primary_valid_tasks": 14,
+      "seed42_valid_tasks": 14,
       "valid_tasks_label": "14/19",
       "valid_runs_label": "42/57",
       "coverage_pct": 73.7,
       "is_quota_limited": true,
       "passed_count": 10,
       "pass_at_3_count": 12,
+      "mean_pass_rate": 78.6,
+      "mean_pass_rate_pct": 78.6,
       "pass_at_1_rate": 71.4,
       "pass_at_3_rate": 85.7,
       "api_error_count": 15,
@@ -225,12 +234,15 @@
       "total_tasks": 19,
       "valid_tasks": 19,
       "primary_valid_tasks": 19,
+      "seed42_valid_tasks": 19,
       "valid_tasks_label": "19/19",
       "valid_runs_label": "57/57",
       "coverage_pct": 100.0,
       "is_quota_limited": false,
       "passed_count": 11,
       "pass_at_3_count": 13,
+      "mean_pass_rate": 56.1,
+      "mean_pass_rate_pct": 56.1,
       "pass_at_1_rate": 57.9,
       "pass_at_3_rate": 68.4,
       "api_error_count": 0,
@@ -428,6 +440,50 @@
       "avg_tokens": 9370
     }
   },
+  "archetype_mean_pass_matrix": {
+    "custom_param_type": {
+      "gemini:gemini-3.5-flash": 55.6,
+      "gemini:gemini-3.5-flash-lite": 11.1
+    },
+    "context_passing": {
+      "gemini:gemini-3.5-flash": 100.0,
+      "gemini:gemini-3.5-flash-lite": 100.0
+    },
+    "shell_completion": {
+      "gemini:gemini-3.5-flash": 66.7,
+      "gemini:gemini-3.5-flash-lite": 55.6
+    },
+    "error_formatting": {
+      "gemini:gemini-3.5-flash": 77.8,
+      "gemini:gemini-3.5-flash-lite": 66.7
+    },
+    "lifecycle_hooks": {
+      "gemini:gemini-3.5-flash": 100.0,
+      "gemini:gemini-3.5-flash-lite": 77.8
+    },
+    "help_and_formatting": {
+      "gemini:gemini-3.5-flash": null,
+      "gemini:gemini-3.5-flash-lite": 50.0
+    },
+    "testing_and_io": {
+      "gemini:gemini-3.5-flash": null,
+      "gemini:gemini-3.5-flash-lite": 16.7
+    }
+  },
+  "difficulty_mean_pass_matrix": {
+    "tier_3_hard": {
+      "gemini:gemini-3.5-flash": 25.0,
+      "gemini:gemini-3.5-flash-lite": 0.0
+    },
+    "tier_1_easy": {
+      "gemini:gemini-3.5-flash": 100.0,
+      "gemini:gemini-3.5-flash-lite": 90.9
+    },
+    "tier_2_medium": {
+      "gemini:gemini-3.5-flash": null,
+      "gemini:gemini-3.5-flash-lite": 33.3
+    }
+  },
   "archetype_pass_matrix": {
     "custom_param_type": {
       "gemini:gemini-3.5-flash": 33.3,
@@ -514,6 +570,50 @@
     "tier_2_medium": {
       "gemini:gemini-3.5-flash": null,
       "gemini:gemini-3.5-flash-lite": 100.0
+    }
+  },
+  "difficulty_coverage_matrix": {
+    "tier_3_hard": {
+      "gemini:gemini-3.5-flash": {
+        "valid_tasks": 4,
+        "total_tasks": 6,
+        "valid_runs": 12,
+        "total_runs": 18
+      },
+      "gemini:gemini-3.5-flash-lite": {
+        "valid_tasks": 6,
+        "total_tasks": 6,
+        "valid_runs": 18,
+        "total_runs": 18
+      }
+    },
+    "tier_1_easy": {
+      "gemini:gemini-3.5-flash": {
+        "valid_tasks": 10,
+        "total_tasks": 11,
+        "valid_runs": 30,
+        "total_runs": 33
+      },
+      "gemini:gemini-3.5-flash-lite": {
+        "valid_tasks": 11,
+        "total_tasks": 11,
+        "valid_runs": 33,
+        "total_runs": 33
+      }
+    },
+    "tier_2_medium": {
+      "gemini:gemini-3.5-flash": {
+        "valid_tasks": 0,
+        "total_tasks": 2,
+        "valid_runs": 0,
+        "total_runs": 6
+      },
+      "gemini:gemini-3.5-flash-lite": {
+        "valid_tasks": 2,
+        "total_tasks": 2,
+        "valid_runs": 6,
+        "total_runs": 6
+      }
     }
   },
   "gate_verification": {

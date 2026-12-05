@@ -157,6 +157,8 @@ def main() -> int:
     models_bench = pub_bench.get("models_benchmark", {})
     if models_bench != pub_metrics.get("models_benchmark", {}):
         errors.append("public/data/benchmark.json models_benchmark does not match public/data/metrics.json")
+    if not pub_bench.get("metric_definitions") or not pub_metrics.get("metric_definitions"):
+        errors.append("Missing metric_definitions in benchmark.json or metrics.json")
     for m_key, m_stats in models_bench.items():
         n_runs = int(m_stats.get("num_runs", 0))
         api_errs = int(m_stats.get("api_error_count", 0))
@@ -171,6 +173,8 @@ def main() -> int:
             errors.append(f"benchmark.json {m_key}: valid_runs/total_runs ({valid_runs}/{total_runs}) != {real_cnt}/{n_runs}")
         if total_tasks != 19 or not (0 <= valid_tasks <= total_tasks):
             errors.append(f"benchmark.json {m_key}: invalid valid_tasks/total_tasks ({valid_tasks}/{total_tasks})")
+        if valid_tasks > 0 and m_stats.get("mean_pass_rate") is None:
+            errors.append(f"benchmark.json {m_key}: mean_pass_rate is null despite {valid_tasks} valid tasks")
         expected_ql = bool(api_errs > 0 or valid_tasks < total_tasks)
         if bool(m_stats.get("is_quota_limited")) != expected_ql:
             errors.append(f"benchmark.json {m_key}: is_quota_limited mismatch")
@@ -268,6 +272,7 @@ def main() -> int:
         if not m_stats:
             continue
         for tok_val in (
+            f"{m_stats['mean_pass_rate']}%",
             f"{m_stats['pass_at_1_rate']}%",
             f"{m_stats['pass_at_3_rate']}%",
             f"{m_stats['syntax_valid']}%",
@@ -282,6 +287,15 @@ def main() -> int:
                 errors.append(f"README.md missing {model_tag} benchmark stat '{tok_val}'")
         if m_stats.get("is_quota_limited") and m_stats.get("status_badge") not in readme_plain:
             errors.append(f"README.md missing quota badge {m_stats.get('status_badge')!r} for {model_tag}")
+
+    for req_metric_phrase in ("## Metrics", "seed 42 only", "average of seeds 42, 43, 44"):
+        if req_metric_phrase.lower() not in readme_plain.lower():
+            errors.append(f"README.md missing Metrics definition phrase: {req_metric_phrase!r}")
+
+    for doc_name in ("README.md", "TECHNICAL.md", "EVALUATE.md", "DEMO_SCRIPT.md", "public/index.html"):
+        doc_plain = (root / doc_name).read_text(encoding="utf-8").replace("`", "").lower()
+        if "both models pass 100" in doc_plain or "both gemini models pass 100" in doc_plain:
+            errors.append(f"{doc_name} contains outdated 'both models pass 100%' claim")
 
     eval_text = (root / "EVALUATE.md").read_text(encoding="utf-8")
     if f"{killed_muts} / {total_muts}" not in eval_text or f"{agg_pct}%" not in eval_text:

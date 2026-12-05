@@ -56,7 +56,7 @@ The first `pytest` or `./run_factory.sh` run needs network access to fetch palle
 |---|---|---|
 | **Working Implementation (25%)** | `src/click_bench/{cli,sandbox,mutator,worktree_eval}.py`, `src/click_bench/static/{index.html,style.css,app.js}`, `run_factory.sh` | `.venv/bin/harbor lint artifacts/verified/task_*` (`0` findings), `.venv/bin/pytest -q`, deterministic `public/SHA256SUMS.txt` |
 | **Accuracy & Validation (25%)** | `src/click_bench/{security,sandbox,mutator}.py`, `scripts/verify_claims.py` | `19/19` Docker `nop=0.0`, `3x oracle=[1.0, 1.0, 1.0]`, `412 / 427` AST mutants killed across all 19 tasks (`96.5%`); Harbor `mutant_1` logs for `task_001`–`015`; `artifacts/benchmark_runs/` |
-| **Meaningful Variation (20%)** | `src/click_bench/{task_templates,config,ast_analyzer}.py` | `19` feature tasks across `7` archetypes, multi-file `task_016`; `11` easy, `2` medium, `6` hard — both Gemini models pass `100.0%` of `tier_1_easy` and `0.0%` of `tier_3_hard` |
+| **Meaningful Variation (20%)** | `src/click_bench/{task_templates,config,ast_analyzer}.py` | `19` feature tasks across `7` archetypes, multi-file `task_016`; `11` easy, `2` medium, `6` hard — `flash-lite` (`19/19` valid): `90.9%` easy / `33.3%` med / `0.0%` hard mean over seeds (`100.0%`/`0.0%`/`0.0%` seed-42 `pass@1`); `flash` (`14/19` valid, `QUOTA-LIMITED`): `100.0%` easy / `n/a` med / `25.0%` hard mean (`100.0%`/`n/a`/`0.0%` seed-42 `pass@1`) |
 | **Originality & Engineering (15%)** | `src/click_bench/mutator.py`, `src/click_bench/synthesizer.py`, `public/_headers` | `PYTHONDONTWRITEBYTECODE=1` stale-`.pyc` isolation, zero-`innerHTML` CSP viewer, `artifacts/reports/funnel.json` (`1/6` AST+LLM vs `0/3` unguided) |
 | **Practical Impact & Clarity (15%)** | `README.md`, `TECHNICAL.md`, `DEMO_SCRIPT.md`, `EVALUATE.md`, `scripts/{demo_pipeline,package_submission}.sh` | Reproducible `./run_factory.sh` + `./scripts/demo_pipeline.sh` + clean `<5 MB` zip packager + static Cloudflare DevTool explorer |
 
@@ -80,12 +80,28 @@ LLM-generated coding benchmarks routinely fail in three silent ways: leaked test
 
 ---
 
-## Real Model Benchmark (`N=19`, `pass@1` & `pass@3` across seeds `42, 43, 44`)
+## Metrics
 
-Recomputed directly via `MetricsAggregator` from `artifacts/reports/benchmark_raw.json` filtered to the `19` in-scope verified tasks using `GEMINI_API_KEY` AST-guided `SEARCH/REPLACE` prompts in isolated worktrees (excluding API errors from pass-rate denominators; raw prompts and per-run JSONs archived under `artifacts/benchmark_runs/`):
+All benchmark aggregations (`MetricsAggregator`, `artifacts/reports/metrics.json`, `public/data/benchmark.json`, the static viewer, and `scripts/verify_claims.py`) share these exact definitions:
 
-- **`gemini-3.5-flash-lite` (`OK` — `19/19` valid tasks, `57/57` valid runs):** `57.9%` `pass@1`, `68.4%` `pass@3`, `94.7%` syntax-valid, `98.2%` regression-free across `57` non-API-error runs (`0/57` API errors), `6.73s` avg latency, `534,091` total tokens.
-- **`gemini-3.5-flash` (`QUOTA-LIMITED: 14/19 tasks valid` — `14/19` valid tasks, `42/57` valid runs):** `71.4%` `pass@1`, `85.7%` `pass@3`, `100.0%` syntax-valid, `100.0%` regression-free across `42` non-API-error runs covering `14/19` tasks (`15/57` runs blocked by free-tier `429 RESOURCE_EXHAUSTED` quota errors; failed attempt logs archived under `failed_attempts/`), `13.3s` avg latency, `389,534` total tokens. Do not compare subset rates directly to full-coverage `19/19` models without noting the `14/19` coverage limit.
+- **`mean pass rate over seeds` (headline):** average of seeds `42, 43, 44` per task, then averaged across valid tasks (or per tier).
+- **`pass@1` (first attempt):** result of seed `42` only (across tasks where seed `42` is valid).
+- **`pass@3`:** at least one of the 3 seeds (`42, 43, 44`) passes (across tasks with at least one valid seed).
+- **`api_error` runs:** excluded from pass-rate denominators and counted separately alongside explicit `valid tasks / total tasks` and `valid runs / total runs` coverage.
+
+---
+
+## Real Model Benchmark (`N=19`, seeds `42, 43, 44`)
+
+Recomputed directly via `MetricsAggregator` from `artifacts/reports/benchmark_raw.json` filtered to the `19` in-scope verified tasks using `GEMINI_API_KEY` AST-guided `SEARCH/REPLACE` prompts in isolated worktrees (raw prompts, `failed_attempts/` logs, and per-run JSONs archived under `artifacts/benchmark_runs/`):
+
+- **`gemini-3.5-flash-lite` (`OK` — `19/19` valid tasks, `57/57` valid runs):** **`56.1%` mean pass over seeds** (`57.9%` seed-42 `pass@1`, `68.4%` `pass@3`), `94.7%` syntax-valid, `98.2%` regression-free across `57` non-API-error runs (`0/57` API errors), `6.73s` avg latency, `534,091` total tokens.
+- **`gemini-3.5-flash` (`QUOTA-LIMITED: 14/19 tasks valid` — `14/19` valid tasks, `42/57` valid runs):** **`78.6%` mean pass over seeds** (`71.4%` seed-42 `pass@1`, `85.7%` `pass@3`), `100.0%` syntax-valid, `100.0%` regression-free across `42` non-API-error runs covering `14/19` tasks (`15/57` runs blocked by free-tier `429 RESOURCE_EXHAUSTED` quota errors; prior failed attempt logs preserved under `failed_attempts/`), `13.3s` avg latency, `389,534` total tokens. Do not compare subset rates directly to full-coverage `19/19` models without noting the `14/19` coverage limit.
+
+| Model | Status / Valid Coverage | Mean Pass (Seeds) | pass@1 (Seed 42) | pass@3 | `tier_1_easy` (Mean / p@1 / p@3) | `tier_2_medium` (Mean / p@1 / p@3) | `tier_3_hard` (Mean / p@1 / p@3) |
+|---|---|---|---|---|---|---|---|
+| `gemini-3.5-flash-lite` | `OK` (`19/19` tasks, `57/57` runs) | **`56.1%`** | `57.9%` | `68.4%` | `90.9%` / `100.0%` / `100.0%` (`11/11`) | `33.3%` / `0.0%` / `100.0%` (`2/2`) | `0.0%` / `0.0%` / `0.0%` (`6/6`) |
+| `gemini-3.5-flash` | `QUOTA-LIMITED: 14/19 tasks valid` (`14/19` tasks, `42/57` runs) | **`78.6%`** | `71.4%` | `85.7%` | `100.0%` / `100.0%` / `100.0%` (`10/11`) | `n/a` (`0/2`) | `25.0%` / `0.0%` / `50.0%` (`4/6`) |
 
 *(Full declared model & tool inventory, including single-run `gemini-2.5-flash` 404 failure and earlier `evidence/models/` runs, is in [TECHNICAL.md §8](TECHNICAL.md#8-declared-models-and-development-tools).)*
 
@@ -156,7 +172,7 @@ Each task's `[metadata]` in `task.toml` records empirical difficulty derived fro
 ## System Limitations
 
 - **Curated Suite (`N=19`) & CLI Scope:** The verified Harbor suite consists of 19 AST-targeted feature/behavior tasks (`task_001`–`task_019`) on `pallets/click` `8.1.7` (previous bug-fix tasks excluded in `artifacts/excluded_out_of_scope/`, ID map in `artifacts/task_id_map.json`); the CLI accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos.
-- **Difficulty Separation Across Tiers (`difficulty_pass_matrix`):** In `artifacts/reports/metrics.json`, both `gemini-3.5-flash-lite` and `gemini-3.5-flash` achieve `100.0%` on `tier_1_easy` and `0.0%` on `tier_3_hard` (on `tier_2_medium`: `gemini-3.5-flash-lite` = `0.0%` `pass@1` / `100.0%` `pass@3`, `gemini-3.5-flash` = `null` due to API quota errors).
+- **Difficulty Separation Across Tiers (`difficulty_mean_pass_matrix` / `difficulty_pass_matrix`):** In `artifacts/reports/metrics.json`, full-coverage `gemini-3.5-flash-lite` (`19/19` valid tasks) achieves **`90.9%` mean pass over seeds** (`100.0%` seed-42 `pass@1`, `100.0%` `pass@3`) on `tier_1_easy` (`11/11`), `33.3%` mean (`0.0%` seed-42 `pass@1`, `100.0%` `pass@3`) on `tier_2_medium` (`2/2`), and `0.0%` across all metrics on `tier_3_hard` (`6/6`). Quota-limited `gemini-3.5-flash` (`14/19` valid tasks) achieves `100.0%` on valid `tier_1_easy` (`10/11`), `n/a` on `tier_2_medium` (`0/2` valid), and `25.0%` mean (`0.0%` seed-42 `pass@1`, `50.0%` `pass@3`) on valid `tier_3_hard` (`4/6`).
 - **Per-File Enclosing-Scope Mutation:** `ASTCodeMutator` widens target lines to enclosing functions/compact classes per file in `target_files` (including multi-file `task_016`); simultaneous cross-file paired mutations are not combined into single mutants.
 - **$\ge 85\%$ Kill Threshold:** Tasks require $\ge 85\%$ mutant kill rate (`412 / 427` = `96.5%` aggregate); surviving mutants are classified as `equivalent_mutant` vs. `test_gap` in `mutant_breakdown.json`.
 - **Execution Boundary:** Live Harbor Docker runs execute locally via `RUN_HARBOR_DOCKER=1 ./run_factory.sh` (or `RUN_HARBOR_DOCKER=1 ./scripts/demo_pipeline.sh`); the root `Dockerfile` packages the web/static viewer, and the Cloudflare Workers deployment (`./public`) is a strictly static read-only viewer.

@@ -490,12 +490,16 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     benchmark_payload = {
         "has_benchmark": bool(models_bench),
         "metadata": metrics_data.get("metadata", {}),
+        "metric_definitions": metrics_data.get("metric_definitions", {}),
         "models": list(models_bench.keys()),
         "models_benchmark": models_bench,
+        "archetype_mean_pass_matrix": metrics_data.get("archetype_mean_pass_matrix", {}),
+        "difficulty_mean_pass_matrix": metrics_data.get("difficulty_mean_pass_matrix", {}),
         "archetype_pass_matrix": metrics_data.get("archetype_pass_matrix", {}),
         "difficulty_pass_matrix": metrics_data.get("difficulty_pass_matrix", {}),
         "archetype_pass3_matrix": metrics_data.get("archetype_pass3_matrix", {}),
         "difficulty_pass3_matrix": metrics_data.get("difficulty_pass3_matrix", {}),
+        "difficulty_coverage_matrix": metrics_data.get("difficulty_coverage_matrix", {}),
         "gate_verification": metrics_data.get("gate_verification", {}),
         "records": bench_records,
     }
