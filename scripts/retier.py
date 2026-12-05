@@ -239,6 +239,7 @@ def apply_retier(
     BenchmarkReporter(cfg).generate_reports(candidates, validations, updated_records, ast_summary)
 
     if rebuild_static:
+        # pyrefly: ignore[missing-import]
         from build_static import build_static_bundle  # noqa: E402
 
         build_static_bundle(cfg.project_root)
