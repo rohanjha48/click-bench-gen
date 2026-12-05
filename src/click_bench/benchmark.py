@@ -26,7 +26,29 @@ from click_bench.security import redact_secrets
 from click_bench.worktree_eval import GitWorktreeSandbox
 
 
-_TRANSIENT_HTTP_TOKENS = ("429", "503", "504", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "DEADLINE_EXCEEDED", "timeout")
+_TRANSIENT_HTTP_TOKENS = ("429", "503", "504", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "DEADLINE_EXCEEDED", "TIMEOUT", "TIMED OUT")
+_PERMANENT_HTTP_TOKENS = (
+    "API_KEY_INVALID",
+    "INVALID API KEY",
+    "PERMISSION_DENIED",
+    "UNAUTHENTICATED",
+    "UNAUTHORIZED",
+    "FORBIDDEN",
+    "NOT_FOUND",
+    "MODEL NOT FOUND",
+)
+
+
+@dataclass
+class ProviderCallResult:
+    """Structured outcome from a provider API call (API errors never masquerade as patch text)."""
+
+    text: str = ""
+    tokens: int = 0
+    is_api_error: bool = False
+    error_message: Optional[str] = None
+    status_code: Optional[int] = None
+    retries_attempted: int = 0
 
 
 def _get_task_seed(model_name: str, task_id: str, seed: int) -> int:
@@ -46,9 +68,52 @@ def _strip_outer_newlines(text: str) -> str:
     return "\n".join(lines)
 
 
-def _is_transient_api_error(exc: Exception) -> bool:
+def _extract_http_status_and_retry_after(exc: Exception) -> Tuple[Optional[int], Optional[float]]:
+    """Extract numeric HTTP status code and optional Retry-After delay (seconds) from SDK exceptions."""
+    status_code: Optional[int] = None
+    for attr in ("code", "status_code", "status"):
+        val = getattr(exc, attr, None)
+        if isinstance(val, int) and 100 <= val <= 599:
+            status_code = val
+            break
+    if status_code is None:
+        m_status = re.search(r"\b(400|401|403|404|408|429|500|502|503|504)\b", str(exc))
+        if m_status:
+            status_code = int(m_status.group(1))
+
+    retry_after: Optional[float] = None
+    resp = getattr(exc, "response", None)
+    headers = getattr(exc, "headers", None) or (getattr(resp, "headers", None) if resp is not None else None)
+    if headers and hasattr(headers, "get"):
+        ra_raw = headers.get("retry-after") or headers.get("Retry-After")
+        if ra_raw is not None:
+            try:
+                retry_after = max(0.0, float(str(ra_raw).strip()))
+            except ValueError:
+                retry_after = None
+    if retry_after is None:
+        m_ra = re.search(r"retry[-_\s]*after\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)", str(exc), re.IGNORECASE)
+        if m_ra:
+            retry_after = max(0.0, float(m_ra.group(1)))
+    return status_code, retry_after
+
+
+def _is_permanent_api_error(exc: Exception, status_code: Optional[int] = None) -> bool:
+    """Return True for invalid credentials, bad model names, or permission failures (never retried)."""
+    if status_code in (400, 401, 403, 404):
+        return True
     msg = str(exc).upper()
-    return any(tok.upper() in msg for tok in _TRANSIENT_HTTP_TOKENS)
+    return any(tok in msg for tok in _PERMANENT_HTTP_TOKENS)
+
+
+def _is_transient_api_error(exc: Exception, status_code: Optional[int] = None) -> bool:
+    """Return True only for transient throttling/availability/timeout failures."""
+    if _is_permanent_api_error(exc, status_code):
+        return False
+    if status_code in (429, 503, 504, 408):
+        return True
+    msg = str(exc).upper()
+    return any(tok in msg for tok in _TRANSIENT_HTTP_TOKENS)
 
 
 @dataclass
@@ -61,18 +126,19 @@ class EditBlock:
 
 
 def extract_edit_blocks(text: str, default_files: Optional[List[str]] = None) -> List[EditBlock]:
-    """Extract structured SEARCH/REPLACE edit blocks without stripping first-line indentation."""
+    """Extract structured SEARCH/REPLACE edit blocks handling fenced blocks and backticked file headers."""
     fallback_file = default_files[0] if default_files else ""
     normalized = text.replace("\r\n", "\n")
 
-    # Match optional ### File: <path> headers followed by SEARCH/REPLACE blocks
-    header_re = re.compile(r"^\s*(?:###\s*File:\s*|File:\s*)([^\s`]+)\s*$", re.MULTILINE)
+    # Match optional ### File: `path` headers (with optional backticks or quotes)
+    header_re = re.compile(r'^\s*(?:###\s*File:\s*|File:\s*)[`"\']?([^`\s"\']+)[`"\']?\s*$', re.MULTILINE)
+    # Support both `<<<<<<< SEARCH` and bare `SEARCH` markers observed in model outputs
     block_re = re.compile(
-        r"<{5,7}\s*SEARCH\s*\n(.*?)\n={5,7}\s*\n(.*?)\n>{5,7}\s*REPLACE",
+        r"(?:<{5,7}\s*)?SEARCH\s*\n(.*?)\n={5,7}\s*\n(.*?)\n>{5,7}\s*REPLACE",
         re.DOTALL,
     )
 
-    headers = [(m.start(), m.group(1).strip()) for m in header_re.finditer(normalized)]
+    headers = [(m.start(), m.group(1).strip().strip("`\"'")) for m in header_re.finditer(normalized)]
     blocks: List[EditBlock] = []
     for match in block_re.finditer(normalized):
         search_raw = _strip_outer_newlines(match.group(1))
@@ -146,7 +212,18 @@ def apply_edit_blocks(repo_root: Path, blocks: List[EditBlock]) -> Tuple[bool, s
             return False, f"Empty SEARCH block for {rel_path}"
 
         if block.search in content:
-            updated = content.replace(block.search, block.replace, 1)
+            search_lines_v = block.search.splitlines()
+            replace_lines_v = block.replace.splitlines()
+            orig_indent_v = _detect_common_indent(search_lines_v)
+            rep_indent_v = _detect_common_indent(replace_lines_v)
+            replacement_text = block.replace
+            if orig_indent_v == "" and rep_indent_v:
+                # Remove accidental common indentation from top-level replacement blocks
+                replacement_text = "\n".join(
+                    "" if not rl.strip() else (rl[len(rep_indent_v):] if rl.startswith(rep_indent_v) else rl.lstrip(" \t"))
+                    for rl in replace_lines_v
+                )
+            updated = content.replace(block.search, replacement_text, 1)
             target_path.write_text(updated, encoding="utf-8")
             continue
 
@@ -322,9 +399,24 @@ def validate_unified_diff(patch: str) -> Tuple[bool, str]:
 class ModelSolver:
     """Solver interface for real LLM APIs (requires API keys; no simulation)."""
 
-    def __init__(self, model_name: str, config: PipelineConfig):
+    def __init__(
+        self,
+        model_name: str,
+        config: PipelineConfig,
+        max_attempts: int = 4,
+        retry_budget_seconds: float = 45.0,
+        max_backoff_seconds: float = 12.0,
+        sleep_fn: Any = None,
+        monotonic_fn: Any = None,
+    ):
         self.model_name = model_name
         self.config = config
+        self.max_attempts = max(1, max_attempts)
+        self.retry_budget_seconds = max(0.0, float(retry_budget_seconds))
+        self.max_backoff_seconds = max(0.1, float(max_backoff_seconds))
+        self._sleep = sleep_fn or time.sleep
+        self._monotonic = monotonic_fn or time.monotonic
+        self.last_call_result: Optional[ProviderCallResult] = None
 
     def solve(
         self,
@@ -337,19 +429,20 @@ class ModelSolver:
         Returns:
             (extracted_output, tokens_used, elapsed_seconds, prompt_used)
         """
-        t0 = time.perf_counter()
+        t0 = self._monotonic()
         task_seed = _get_task_seed(self.model_name, candidate.task_id, seed)
         temp = (0.0 if seed == 42 else 0.35) if temperature is None else temperature
+        self.last_call_result = None
 
         if self.model_name.startswith("openai:") and os.environ.get("OPENAI_API_KEY"):
             patch, tokens, prompt = self._call_openai(candidate, task_seed, temp)
-            elapsed = max(0.01, time.perf_counter() - t0)
+            elapsed = max(0.01, self._monotonic() - t0)
         elif self.model_name.startswith("anthropic:") and os.environ.get("ANTHROPIC_API_KEY"):
             patch, tokens, prompt = self._call_anthropic(candidate, temp)
-            elapsed = max(0.01, time.perf_counter() - t0)
+            elapsed = max(0.01, self._monotonic() - t0)
         elif self.model_name.startswith("gemini:") and os.environ.get("GEMINI_API_KEY"):
             patch, tokens, prompt = self._call_gemini(candidate, task_seed, temp)
-            elapsed = max(0.01, time.perf_counter() - t0)
+            elapsed = max(0.01, self._monotonic() - t0)
         else:
             raise RuntimeError(
                 f"Real API key required for model '{self.model_name}'. "
@@ -383,9 +476,20 @@ class ModelSolver:
             res = client.chat.completions.create(**kwargs)
             content = res.choices[0].message.content or ""
             tokens = res.usage.total_tokens if res.usage else 800
-            return self._extract_diff(content), tokens, prompt
+            extracted = self._extract_diff(content)
+            self.last_call_result = ProviderCallResult(text=extracted, tokens=tokens)
+            return extracted, tokens, prompt
         except Exception as e:
-            return f"# OpenAI API call error: {redact_secrets(str(e))}", 0, prompt
+            status_code, _ = _extract_http_status_and_retry_after(e)
+            err_msg = f"OpenAI API call error: {redact_secrets(str(e))}"
+            self.last_call_result = ProviderCallResult(
+                text="",
+                tokens=0,
+                is_api_error=True,
+                error_message=err_msg,
+                status_code=status_code,
+            )
+            return "", 0, prompt
 
     def _call_anthropic(self, candidate: TaskCandidate, temperature: float) -> Tuple[str, int, str]:
         prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
@@ -403,9 +507,20 @@ class ModelSolver:
             )
             content = res.content[0].text if res.content else ""
             tokens = (res.usage.input_tokens + res.usage.output_tokens) if res.usage else 800
-            return self._extract_diff(content), tokens, prompt
+            extracted = self._extract_diff(content)
+            self.last_call_result = ProviderCallResult(text=extracted, tokens=tokens)
+            return extracted, tokens, prompt
         except Exception as e:
-            return f"# Anthropic API call error: {redact_secrets(str(e))}", 0, prompt
+            status_code, _ = _extract_http_status_and_retry_after(e)
+            err_msg = f"Anthropic API call error: {redact_secrets(str(e))}"
+            self.last_call_result = ProviderCallResult(
+                text="",
+                tokens=0,
+                is_api_error=True,
+                error_message=err_msg,
+                status_code=status_code,
+            )
+            return "", 0, prompt
 
     def _call_gemini(self, candidate: TaskCandidate, task_seed: int, temperature: float) -> Tuple[str, int, str]:
         api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -418,12 +533,32 @@ class ModelSolver:
             api_key=api_key,
             http_options=types.HttpOptions(timeout=60_000),
         )
+        return self._call_gemini_with_client(client, candidate, task_seed, temperature)
+
+    def _call_gemini_with_client(
+        self,
+        client: Any,
+        candidate: TaskCandidate,
+        task_seed: int,
+        temperature: float,
+    ) -> Tuple[str, int, str]:
+        from google.genai import types
+
         actual_model = self.model_name.replace("gemini:", "")
         prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
         rng = random.Random(task_seed)
         last_exc: Optional[Exception] = None
-        use_thinking_budget_zero = actual_model in {"gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3.7-flash"}
-        for attempt in range(1, 5):
+        last_status: Optional[int] = None
+        retries_attempted = 0
+        budget_start = self._monotonic()
+        use_thinking_budget_zero = actual_model in {
+            "gemini-3.5-flash",
+            "gemini-3.1-flash-lite",
+            "gemini-3.6-flash",
+            "gemini-3.7-flash",
+        }
+
+        for attempt in range(1, self.max_attempts + 1):
             try:
                 cfg_kwargs: Dict[str, Any] = {
                     "temperature": temperature,
@@ -441,23 +576,58 @@ class ModelSolver:
                 content = getattr(res, "text", None) or ""
                 usage = getattr(res, "usage_metadata", None)
                 tokens = int(getattr(usage, "total_token_count", 0) or 0) if usage else 0
-                return self._extract_diff(content), tokens, prompt
+                extracted = self._extract_diff(content)
+                self.last_call_result = ProviderCallResult(
+                    text=extracted,
+                    tokens=tokens,
+                    is_api_error=False,
+                    retries_attempted=retries_attempted,
+                )
+                return extracted, tokens, prompt
             except Exception as e:
                 last_exc = e
-                if use_thinking_budget_zero and "INVALID_ARGUMENT" in str(e).upper():
+                last_status, retry_after = _extract_http_status_and_retry_after(e)
+                if (
+                    use_thinking_budget_zero
+                    and "INVALID_ARGUMENT" in str(e).upper()
+                    and "THINKING" in str(e).upper()
+                ):
                     use_thinking_budget_zero = False
                     continue
-                if attempt < 4 and _is_transient_api_error(e):
-                    time.sleep((2 ** attempt) + rng.uniform(0.1, 0.9))
-                else:
+                if attempt >= self.max_attempts or not _is_transient_api_error(e, last_status):
                     break
-        return f"# Gemini API call error: {redact_secrets(str(last_exc))}", 0, prompt
+                elapsed_budget = self._monotonic() - budget_start
+                remaining_budget = self.retry_budget_seconds - elapsed_budget
+                if remaining_budget <= 0:
+                    break
+                exp_delay = min(self.max_backoff_seconds, (2 ** (attempt - 1)) + rng.uniform(0.1, 0.9))
+                delay = exp_delay if retry_after is None else min(self.max_backoff_seconds, max(exp_delay, retry_after))
+                if delay > remaining_budget:
+                    break
+                retries_attempted += 1
+                self._sleep(delay)
+
+        err_msg = f"Gemini API call error: {redact_secrets(str(last_exc))}"
+        self.last_call_result = ProviderCallResult(
+            text="",
+            tokens=0,
+            is_api_error=True,
+            error_message=err_msg,
+            status_code=last_status,
+            retries_attempted=retries_attempted,
+        )
+        return "", 0, prompt
 
     def _extract_diff(self, text: str) -> str:
-        """Extract SEARCH/REPLACE blocks or unified diffs without stripping first-line leading spaces."""
+        """Extract normalized SEARCH/REPLACE blocks or unified diffs without stripping first-line leading spaces."""
         blocks = extract_edit_blocks(text)
         if blocks:
-            return _strip_outer_newlines(text)
+            parts = []
+            for blk in blocks:
+                parts.append(
+                    f"### File: {blk.file_path}\n<<<<<<< SEARCH\n{blk.search}\n=======\n{blk.replace}\n>>>>>>> REPLACE"
+                )
+            return "\n\n".join(parts)
 
         fenced_blocks = re.findall(
             r"```(?:diff|patch|python|py)?\s*\n(.*?)```",
@@ -466,8 +636,12 @@ class ModelSolver:
         )
         for block in fenced_blocks:
             cleaned = _strip_outer_newlines(block)
-            if "<<<<<<< SEARCH" in cleaned and ">>>>>>> REPLACE" in cleaned:
-                return cleaned
+            inner_blocks = extract_edit_blocks(cleaned)
+            if inner_blocks:
+                return "\n\n".join(
+                    f"### File: {b.file_path}\n<<<<<<< SEARCH\n{b.search}\n=======\n{b.replace}\n>>>>>>> REPLACE"
+                    for b in inner_blocks
+                )
             if "--- a/" in cleaned and "+++ b/" in cleaned:
                 start = cleaned.find("diff --git")
                 if start == -1:
@@ -548,16 +722,25 @@ class BenchmarkRunner:
         else:
             patch, tokens, elapsed, prompt = solved
 
+        call_res = solver.last_call_result
         is_api_error = bool(
-            patch
-            and (
-                patch.startswith("# Gemini API call error:")
-                or patch.startswith("# OpenAI API call error:")
-                or patch.startswith("# Anthropic API call error:")
-                or "DEADLINE_EXCEEDED" in patch
+            (call_res and call_res.is_api_error)
+            or (
+                patch
+                and (
+                    patch.startswith("# Gemini API call error:")
+                    or patch.startswith("# OpenAI API call error:")
+                    or patch.startswith("# Anthropic API call error:")
+                    or "DEADLINE_EXCEEDED" in patch
+                )
             )
         )
         if is_api_error:
+            err_msg = (
+                call_res.error_message
+                if call_res and call_res.error_message
+                else (patch.splitlines()[0] if patch else "Provider API call error")
+            )
             rec = BenchmarkRecord(
                 task_id=candidate.task_id,
                 model_name=model_name,
@@ -570,11 +753,14 @@ class BenchmarkRunner:
                 tokens_used=tokens,
                 attempt_seed=seed,
                 api_error=True,
-                error_message=patch.splitlines()[0],
-                generated_patch=patch,
+                error_message=err_msg,
+                failure_category="api_error",
+                error_status_code=call_res.status_code if call_res else None,
+                api_retry_count=call_res.retries_attempted if call_res else 0,
+                generated_patch=None,
             )
             if save_artifacts:
-                p_rel, o_rel = self._save_run_artifact(model_name, candidate.task_id, seed, prompt, patch, rec)
+                p_rel, o_rel = self._save_run_artifact(model_name, candidate.task_id, seed, prompt, err_msg, rec)
                 rec.prompt_path = p_rel
                 rec.output_path = o_rel
             return rec
@@ -592,10 +778,11 @@ class BenchmarkRunner:
                 tokens_used=tokens,
                 attempt_seed=seed,
                 error_message="Empty edit output generated.",
-                generated_patch=patch,
+                failure_category="invalid_patch",
+                generated_patch=None,
             )
             if save_artifacts:
-                p_rel, o_rel = self._save_run_artifact(model_name, candidate.task_id, seed, prompt, patch, rec)
+                p_rel, o_rel = self._save_run_artifact(model_name, candidate.task_id, seed, prompt, "", rec)
                 rec.prompt_path = p_rel
                 rec.output_path = o_rel
             return rec
@@ -615,6 +802,7 @@ class BenchmarkRunner:
                 tokens_used=tokens,
                 attempt_seed=seed,
                 error_message=diff_err,
+                failure_category="invalid_patch",
                 generated_patch=patch,
             )
             if save_artifacts:
@@ -643,6 +831,7 @@ class BenchmarkRunner:
                     tokens_used=tokens,
                     attempt_seed=seed,
                     error_message=f"Failed to apply patch: {msg_sol}",
+                    failure_category="invalid_patch",
                     generated_patch=patch,
                 )
                 if save_artifacts:
@@ -671,6 +860,7 @@ class BenchmarkRunner:
                             tokens_used=tokens,
                             attempt_seed=seed,
                             error_message=f"Syntax error in modified file {target_file}: {e}",
+                            failure_category="syntax_failure",
                             generated_patch=patch,
                         )
                         if save_artifacts:
@@ -687,10 +877,13 @@ class BenchmarkRunner:
             regression_free = code_regr == 0
 
             err_msg = None
+            fail_cat = None
             if not pass_at_1:
                 err_msg = f"Feature tests failed (exit code {code_feature})."
+                fail_cat = "test_failure"
             elif not regression_free:
                 err_msg = f"Regressions detected on existing tests (exit code {code_regr})."
+                fail_cat = "regression_failure"
 
             rec = BenchmarkRecord(
                 task_id=candidate.task_id,
@@ -704,6 +897,7 @@ class BenchmarkRunner:
                 tokens_used=tokens,
                 attempt_seed=seed,
                 error_message=err_msg,
+                failure_category=fail_cat,
                 generated_patch=patch,
             )
             if save_artifacts:

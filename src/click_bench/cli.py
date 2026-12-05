@@ -459,5 +459,53 @@ def serve(
     uvicorn.run(fastapi_app, host=host, port=port, reload=reload, server_header=False)
 
 
+@app.command("smoke-test-provider")
+def smoke_test_provider(
+    model: str = typer.Option(
+        "gemini:gemini-3.5-flash-lite",
+        "--model",
+        "-m",
+        help="Provider-prefixed model ID to smoke test using env API credentials.",
+    ),
+    task_id: str = typer.Option(
+        "task_001",
+        "--task",
+        help="Verified task ID used for the optional live single-call smoke test.",
+    ),
+    seed: int = typer.Option(42, "--seed", "-s", help="Deterministic seed for prompt/eval."),
+) -> None:
+    """Optional live single-task provider smoke test (reads API key strictly from environment variables)."""
+    from click_bench.benchmark import BenchmarkRunner
+    from click_bench.config import load_task_candidate_from_harbor_dir
+
+    key_var = "GEMINI_API_KEY"
+    if model.startswith("openai:"):
+        key_var = "OPENAI_API_KEY"
+    elif model.startswith("anthropic:"):
+        key_var = "ANTHROPIC_API_KEY"
+    if not os.environ.get(key_var, "").strip():
+        console.print(f"[red]{key_var} is not set in environment; skipping live provider call.[/red]")
+        console.print("[dim]Workbench and build_static.py work offline from cached data without API keys.[/dim]")
+        raise typer.Exit(code=1)
+
+    cfg = get_config(seed=seed)
+    tdir = cfg.verified_dir / task_id
+    if not tdir.exists():
+        console.print(f"[red]Verified task not found: {tdir}[/red]")
+        raise typer.Exit(code=1)
+
+    cand = load_task_candidate_from_harbor_dir(tdir)
+    runner = BenchmarkRunner(cfg)
+    rec = runner.evaluate_model_on_task(model, cand, seed=seed, save_artifacts=False)
+    console.print(
+        f"model={rec.model_name} task={rec.task_id} pass@1={rec.pass_at_1} "
+        f"api_error={rec.api_error} category={rec.failure_category} "
+        f"status_code={rec.error_status_code} retries={rec.api_retry_count} "
+        f"latency={rec.execution_time_seconds:.2f}s tokens={rec.tokens_used}"
+    )
+    if rec.error_message:
+        console.print(f"[yellow]diagnostic:[/yellow] {rec.error_message}")
+
+
 if __name__ == "__main__":
     app()

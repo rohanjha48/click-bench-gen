@@ -19,9 +19,9 @@
       </div>
       <div class="header-actions">
         <a class="btn-header-link" href="./SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt</a>
-        <a id="btn-download-harbor-zip" class="btn-download-cta" href="./harbor_click_benchmark.zip" download="harbor_click_benchmark.zip">
-          Download Harbor Benchmark (.zip)
-        </a>
+        <button type="button" id="btn-preview-harbor-zip" class="btn-download-cta" data-archive-url="./harbor_click_benchmark.zip">
+          Preview Harbor Archive (.zip)
+        </button>
       </div>
     </div>
   </header>
@@ -29,11 +29,20 @@
   <!-- Architecture Banner -->
   <div class="disclaimer-banner" role="note" aria-label="Architecture Disclaimer">
     <div class="disclaimer-banner-inner">
-      Architecture Note: The 3-Gate validation engine executes locally via Harbor v0.25.x CLI in isolated Docker containers (`nop` 0.0 -> `oracle` 1.0 -> line-scoped AST mutants). This workbench is the static viewer for the verified benchmark.
+      Architecture Note: The 4-Gate validation engine executes locally via Harbor v0.25.x CLI in isolated Docker containers (Gate 0 AST security -> NOP 0.0 -> 3x Oracle 1.0 + regression -> enclosing-scope AST mutants). This static workbench displays archived evidence and replay logs (no live container or API execution).
     </div>
   </div>
 
   <main class="main-container workbench-main">
+
+    <!-- Visible Fetch / JSON Error Banner (Hidden unless data load fails) -->
+    <div id="workbench-error-banner" class="workbench-error-banner" role="alert" hidden>
+      <div class="workbench-error-text">
+        <strong>Unable to load benchmark data:</strong>
+        <span id="workbench-error-message">Unknown error.</span>
+      </div>
+      <button type="button" id="btn-retry-load" class="btn-primary-small">Retry Load</button>
+    </div>
 
     <!-- Executive Scorecard (Top 3 KPI Cards) -->
     <section class="scorecard-grid" aria-label="Executive Scorecard">
@@ -104,7 +113,7 @@
           <code id="explorer-cli-preview" class="cli-preview-code">harbor run -p artifacts/verified/task_001 -a oracle -k 1</code>
           <div class="sidebar-footer-btns">
             <button type="button" id="btn-copy-cli" class="btn-secondary">Copy CLI</button>
-            <button type="button" id="btn-export-selected-zip" class="btn-primary-small" disabled>Export Selected Harbor .zip (0)</button>
+            <button type="button" id="btn-export-selected-zip" class="btn-primary-small" disabled>Preview Selected Tasks (0)</button>
           </div>
         </div>
       </aside>
@@ -112,9 +121,9 @@
       <!-- Right Main Pane (1fr): 3 Decoupled Modes (Task Inspector, Model Leaderboard, Interactive Terminal) -->
       <section class="ide-main-pane">
         <nav class="workbench-tabs" role="tablist" aria-label="Main Pane Modes">
-          <button type="button" id="tab-btn-inspector" class="workbench-tab active" role="tab" aria-selected="true" data-tab="inspector">Task Inspector</button>
-          <button type="button" id="tab-btn-leaderboard" class="workbench-tab" role="tab" aria-selected="false" data-tab="leaderboard">Model Leaderboard</button>
-          <button type="button" id="tab-btn-terminal" class="workbench-tab" role="tab" aria-selected="false" data-tab="terminal">Interactive Terminal</button>
+          <button type="button" id="tab-btn-inspector" class="workbench-tab active" role="tab" aria-selected="true" aria-controls="panel-inspector" data-tab="inspector">Task Inspector</button>
+          <button type="button" id="tab-btn-leaderboard" class="workbench-tab" role="tab" aria-selected="false" aria-controls="panel-leaderboard" data-tab="leaderboard">Model Leaderboard</button>
+          <button type="button" id="tab-btn-terminal" class="workbench-tab" role="tab" aria-selected="false" aria-controls="panel-terminal" data-tab="terminal">Interactive Terminal</button>
         </nav>
 
         <!-- MODE 1: Task Inspector (File Tree, Code Viewer, Side-by-Side Diffs) -->
@@ -226,18 +235,19 @@
           </section>
         </section>
 
-        <!-- MODE 3: Interactive Terminal (Decoupled 3-Gate Execution Stream) -->
+        <!-- MODE 3: Interactive Terminal (Archived Harbor Replay Stream, Read-Only) -->
         <section id="panel-terminal" class="workbench-panel" role="tabpanel" aria-labelledby="tab-btn-terminal" hidden>
-          <section class="table-card" aria-label="3-Gate Execution Terminal">
+          <section class="table-card" aria-label="Archived Gate Log Replay Terminal">
             <div class="section-header-bar replay-header">
               <div class="replay-tabs" role="tablist" aria-label="Gate Log Selector">
+                <span class="terminal-replay-badge" title="Replays archived stdout from artifacts/evidence; does not run Docker locally">ARCHIVED REPLAY (READ-ONLY)</span>
                 <label for="terminal-task-select" class="kpi-label">Task:</label>
                 <select id="terminal-task-select" class="workbench-select workbench-select-compact"></select>
-                <button type="button" id="btn-replay-3gate" class="btn-primary-small">Replay Logs</button>
+                <button type="button" id="btn-replay-3gate" class="btn-primary-small">Replay Archived Logs</button>
                 <button type="button" id="btn-replay-fast-forward" class="btn-secondary">Skip Animation / Fast Forward</button>
-                <button type="button" class="replay-tab active" data-gate="nop">Gate 1: Harbor NOP (reward: 0)</button>
-                <button type="button" class="replay-tab" data-gate="oracle">Gate 2: Harbor Oracle (reward: 1)</button>
-                <button type="button" class="replay-tab" data-gate="mutants">Gate 3: Mutation Breakdown</button>
+                <button type="button" class="replay-tab active" role="tab" aria-selected="true" data-gate="nop">Gate 1: Harbor NOP (reward: 0)</button>
+                <button type="button" class="replay-tab" role="tab" aria-selected="false" data-gate="oracle">Gate 2: Harbor Oracle (reward: 1)</button>
+                <button type="button" class="replay-tab" role="tab" aria-selected="false" data-gate="mutants">Gate 3: Mutation Breakdown</button>
               </div>
               <div class="replay-cmd-wrap">
                 <code id="replay-harbor-cmd" class="cli-preview-code">harbor run -p artifacts/verified/task_001 -a nop -k 1</code>
@@ -276,9 +286,8 @@
         <div id="artifact-preview-body" class="preview-modal-content"></div>
       </div>
       <footer class="exploit-modal-footer">
-        <span id="preview-footer-summary" class="kpi-subtext mono-count">Parsed strictly in memory — zero forced downloads</span>
+        <span id="preview-footer-summary" class="kpi-subtext mono-count">Parsed strictly in memory via JSZip v3.10.1 — read-only preview (no download)</span>
         <div class="sidebar-footer-btns">
-          <button type="button" id="btn-download-preview-zip" class="btn-secondary">Download .zip Copy</button>
           <button type="button" id="btn-footer-close-preview" class="btn-primary-small">Close</button>
         </div>
       </footer>
@@ -286,6 +295,7 @@
   </div>
 
   <script src="./vendor/diff2html.min.js"></script>
+  <script src="./vendor/jszip.min.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
