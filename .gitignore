@@ -49,7 +49,7 @@ htmlcov/
 *.tar.gz
 *.whl
 
-# Operating System artifacts
+# Operating System & IDE artifacts
 .DS_Store
 .DS_Store?
 ._*
@@ -58,6 +58,8 @@ htmlcov/
 ehthumbs.db
 Thumbs.db
 __MACOSX/
+.idea/
+* 2.*
 
 # Temporary sandboxes, vendored target repo, and local worktrees
 target_repo/

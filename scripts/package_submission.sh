@@ -85,6 +85,7 @@ out_zip = Path("${OUTPUT_ZIP}").resolve()
 
 EXCLUDE_DIRS = {
     ".git",
+    ".idea",
     ".venv",
     ".wrangler",
     "__pycache__",
@@ -96,6 +97,7 @@ EXCLUDE_DIRS = {
     "node_modules",
     "__MACOSX",
     "htmlcov",
+    "target_repo",
 }
 EXCLUDE_FILES = {".DS_Store", ".env", "click-bench-gen-clean.zip"}
 
@@ -105,11 +107,16 @@ with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslev
         if any(part in EXCLUDE_DIRS for part in rel_parts):
             continue
         # Skip raw Docker container /app workspace snapshots cached inside Harbor trial directories
-        if len(rel_parts) >= 3 and rel_parts[:2] == ("artifacts", "harbor_runs") and "artifacts" in rel_parts[2:]:
+        if "harbor_runs" in rel_parts and "artifacts" in rel_parts[rel_parts.index("harbor_runs") + 1:]:
+            continue
+        # Skip heavy archived excluded bug-fix trial dumps and retry-attempt subdirs (all retained in Git)
+        if len(rel_parts) >= 3 and rel_parts[:2] == ("artifacts", "excluded_out_of_scope") and rel_parts[2] in ("harbor_runs", "benchmark_runs"):
             continue
         if len(rel_parts) >= 3 and rel_parts[:2] == ("artifacts", "benchmark_runs") and rel_parts[2] == "gemini_gemini-2.5-flash":
             continue
-        if file_path.name in EXCLUDE_FILES or file_path.name.startswith("._"):
+        if "failed_attempts" in rel_parts:
+            continue
+        if file_path.name in EXCLUDE_FILES or file_path.name.startswith("._") or " 2." in file_path.name:
             continue
         if (file_path.name.startswith(".env.") and file_path.name != ".env.example") or file_path.name.startswith(".dev.vars"):
             continue
@@ -126,7 +133,7 @@ with zipfile.ZipFile(out_zip, "r") as zf_check:
     assert zf_check.testzip() is None, "Corrupt member inside submission zip"
     for member in zf_check.namelist():
         base = os.path.basename(member)
-        if base == ".env" or (base.startswith(".env.") and base != ".env.example") or "/.wrangler/" in member or "/.venv/" in member or "/.git/" in member:
+        if base == ".env" or (base.startswith(".env.") and base != ".env.example") or "/.wrangler/" in member or "/.venv/" in member or "/.git/" in member or "/.idea/" in member or " 2." in base:
             print(f"ERROR: Forbidden path packaged in submission zip: {member}", file=sys.stderr)
             sys.exit(1)
         if member not in allow_regex_files and not member.endswith(".zip"):
