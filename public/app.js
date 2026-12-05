@@ -450,6 +450,7 @@ function renderWorkbench() {
   renderHeldoutValidation();
   renderSynthesisFunnel();
   renderArtifactPreviewModal();
+  updateScrollHints();
 }
 
 /* ============================================================================
@@ -526,7 +527,19 @@ function renderTokenizedCode(container, content, language) {
 function renderKPIs() {
   const yieldEl = document.getElementById("kpi-yield-headline");
   const valEl = document.getElementById("kpi-validity-headline");
+  const valSubEl = document.getElementById("kpi-validity-subtext");
+  const archMutEl = document.getElementById("arch-mutation-scope-text");
   const safetyEl = document.getElementById("kpi-safety-headline");
+  const mutMeta = (workbenchState.metrics && workbenchState.metrics.gate_verification && workbenchState.metrics.gate_verification.mutation_testing)
+    || (workbenchState.benchmark && workbenchState.benchmark.gate_verification && workbenchState.benchmark.gate_verification.mutation_testing)
+    || {};
+  const mutScope = String(mutMeta.mutation_scope || "Enclosing-scope AST mutants");
+  if (archMutEl) {
+    archMutEl.textContent = mutScope.toLowerCase();
+  }
+  if (valSubEl) {
+    valSubEl.textContent = `${mutScope} tested against task pytest suites.`;
+  }
   const summary = workbenchState.cachedAnalysis;
   if (!summary) return;
   if (yieldEl) {
@@ -538,6 +551,16 @@ function renderKPIs() {
   if (safetyEl && summary.totalTasks > 0) {
     safetyEl.textContent = `${summary.dockerPct}% Deterministic Harbor NOP 0.0 -> Oracle 1.0`;
   }
+}
+
+function updateScrollHints() {
+  document.querySelectorAll("[data-scroll-hint-for]").forEach((badge) => {
+    const targetId = badge.getAttribute("data-scroll-hint-for");
+    const target = targetId ? document.getElementById(targetId) : null;
+    if (!target) return;
+    const overflows = target.scrollWidth > target.clientWidth + 4;
+    badge.hidden = !overflows;
+  });
 }
 
 function switchTab(modeName) {
@@ -552,6 +575,7 @@ function switchTab(modeName) {
     panel.classList.toggle("active", isAct);
     panel.hidden = !isAct;
   });
+  updateScrollHints();
 }
 
 /* ============================================================================
@@ -1841,6 +1865,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.querySelectorAll(".workbench-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
+  window.addEventListener("resize", updateScrollHints);
 
   document.querySelectorAll(".filter-pill").forEach((pill) => {
     pill.addEventListener("click", () => {

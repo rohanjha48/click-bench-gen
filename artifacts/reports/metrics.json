@@ -499,7 +499,8 @@
           "total_mutants": 40,
           "kill_rate_pct": 100.0
         }
-      }
+      },
+      "mutation_scope": "Enclosing-scope AST mutants"
     },
     "total_mutants": 427,
     "killed_mutants": 412,

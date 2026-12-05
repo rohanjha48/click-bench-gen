@@ -488,6 +488,10 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
             m_stats["syntax_valid_pct"] = None
             m_stats["avg_tokens"] = None
 
+    gv_mut = (metrics_data.get("gate_verification") or {}).get("mutation_testing") or {}
+    if isinstance(gv_mut, dict) and not gv_mut.get("mutation_scope"):
+        gv_mut["mutation_scope"] = "Enclosing-scope AST mutants"
+
     (data_dir / "metrics.json").write_text(json.dumps(metrics_data, indent=2), encoding="utf-8")
     if metrics_file.exists():
         metrics_file.write_text(json.dumps(metrics_data, indent=2), encoding="utf-8")

@@ -29,7 +29,7 @@
   <!-- Architecture Banner -->
   <div class="disclaimer-banner" role="note" aria-label="Architecture Disclaimer">
     <div class="disclaimer-banner-inner">
-      Architecture Note: The 4-Gate validation engine executes locally via Harbor v0.25.x CLI in isolated Docker containers (Gate 0 AST security -> NOP 0.0 -> 3x Oracle 1.0 + regression -> enclosing-scope AST mutants). This static workbench displays archived evidence and replay logs (no live container or API execution).
+      Architecture Note: The 4-Gate validation engine executes locally via Harbor v0.25.x CLI in isolated Docker containers (Gate 0 AST security -> NOP 0.0 -> 3x Oracle 1.0 + regression -> <span id="arch-mutation-scope-text">enclosing-scope AST mutants</span>). This static workbench displays archived evidence and replay logs (no live container or API execution).
     </div>
   </div>
 
@@ -55,7 +55,7 @@
       <div class="kpi-card">
         <div class="kpi-label">Validity</div>
         <div id="kpi-validity-headline" class="kpi-headline">Loading Mutant Kill Ratio...</div>
-        <div class="kpi-subtext">Line-scoped AST mutants tested against task pytest suites.</div>
+        <div id="kpi-validity-subtext" class="kpi-subtext">Enclosing-scope AST mutants tested against task pytest suites.</div>
       </div>
 
       <div class="kpi-card">
@@ -182,8 +182,9 @@
             <div class="section-header-bar leaderboard-header-bar">
               <span class="kpi-label">Real Model Benchmark Evaluation</span>
               <span class="leaderboard-caption">Headline = Mean Pass over seeds 42/43/44; pass@1 = seed 42 only; pass@3 = any seed passes (api_error runs excluded).</span>
+              <span class="scroll-hint-badge" data-scroll-hint-for="leaderboard-scroll-wrap" hidden>Scroll horizontally &rarr;</span>
             </div>
-            <div class="table-scroll table-scroll-wrapper">
+            <div id="leaderboard-scroll-wrap" class="table-scroll table-scroll-wrapper">
               <table class="verify-table leaderboard-table">
                 <thead>
                   <tr>
@@ -220,9 +221,18 @@
               <div id="mutation-difficulty-chart" class="analytics-card-body"></div>
             </section>
 
-            <section class="table-card analytics-card" aria-label="Model by Tier Heatmap">
+            <section class="table-card analytics-card" aria-label="LLM Synthesis Yield Funnel">
               <div class="section-header-bar">
-                <span class="kpi-label">Model &times; Difficulty Tier Breakdown (Mean Over Seeds / Seed-42 pass@1 / pass@3)</span>
+                <span class="kpi-label">LLM Task Synthesis Funnel (AST+Source-Grounded Gate Drop-Off)</span>
+                <span id="synthesis-funnel-summary" class="kpi-subtext mono-count">Loading funnel...</span>
+              </div>
+              <div id="synthesis-funnel-body" class="analytics-card-body"></div>
+            </section>
+
+            <section class="table-card analytics-card analytics-card-full" aria-label="Model by Tier Heatmap">
+              <div class="section-header-bar">
+                <span class="kpi-label">Model &times; Difficulty Tier Breakdown (Calibration Seeds 42–44: Mean / p@1 / p@3)</span>
+                <span class="scroll-hint-badge" data-scroll-hint-for="model-tier-heatmap" hidden>Scroll horizontally &rarr;</span>
               </div>
               <div id="model-tier-heatmap" class="analytics-card-body table-scroll-wrapper"></div>
             </section>
@@ -232,16 +242,9 @@
             <div class="section-header-bar">
               <span class="kpi-label">Held-Out Validation (Out-of-Sample Seeds 45–47 on Frozen Calibration Tiers)</span>
               <span id="heldout-ordering-summary" class="kpi-subtext mono-count">Loading held-out validation...</span>
+              <span class="scroll-hint-badge" data-scroll-hint-for="heldout-validation-body" hidden>Scroll horizontally &rarr;</span>
             </div>
             <div id="heldout-validation-body" class="analytics-card-body table-scroll-wrapper"></div>
-          </section>
-
-          <section class="table-card analytics-card" aria-label="LLM Synthesis Yield Funnel">
-            <div class="section-header-bar">
-              <span class="kpi-label">LLM Task Synthesis Funnel (AST+Source-Grounded Gate Drop-Off)</span>
-              <span id="synthesis-funnel-summary" class="kpi-subtext mono-count">Loading funnel...</span>
-            </div>
-            <div id="synthesis-funnel-body" class="analytics-card-body"></div>
           </section>
         </section>
 

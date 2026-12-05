@@ -232,6 +232,49 @@ code {
 .leaderboard-table {
   width: 100%;
   min-width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.leaderboard-table thead th:first-child,
+.heatmap-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  background: var(--canvas);
+  box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.12);
+}
+
+.leaderboard-table tbody td:first-child,
+.heatmap-table tbody td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+}
+
+.leaderboard-table tbody tr:nth-child(even) td:first-child,
+.heatmap-table tbody tr:nth-child(even) td:first-child {
+  background: var(--canvas);
+}
+
+.leaderboard-table tbody tr:hover td:first-child,
+.heatmap-table tbody tr:hover td:first-child {
+  background: var(--row-hover);
+}
+
+.scroll-hint-badge {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--royal-blue, #1d4ed8);
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
 }
 
 table.verify-table {
@@ -1580,6 +1623,7 @@ body {
 }
 
 .analytics-card-full {
+  grid-column: 1 / -1;
   margin-bottom: 14px;
 }
 
