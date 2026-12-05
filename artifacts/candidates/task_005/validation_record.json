@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -667,7 +667,7 @@\n         \"\"\"\n         node: t.Optional[\"Context\"] = self\n         while node is not None:\n-            if node.default_map is not None and name in node.default_map:\n+            if not (node.default_map is not None and name in node.default_map):\n                 value = node.default_map[name]\n                 if call and callable(value):\n                     return value()\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

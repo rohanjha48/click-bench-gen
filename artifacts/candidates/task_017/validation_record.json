@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -305,7 +305,7 @@\n             seen.add(opt)\n         prefix = split_opt(opt)[0]\n \n-        if prefix == \"/\":\n+        if prefix != '/':\n             any_prefix_is_slash = True\n \n         rv.append((len(prefix), opt))\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

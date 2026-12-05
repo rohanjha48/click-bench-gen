@@ -1,0 +1,832 @@
+You are a principal Python engineer working on the pallets/click repository.
+Implement the specification cleanly against the exact target source provided below.
+
+# Task: Eager/Non-Eager Callback Order Tracking in `Parameter.handle_parse_result`
+
+Update `Parameter.handle_parse_result` (`src/click/core.py`) to record callback execution order on `ctx.meta` when `ctx.meta.get("click.track_callbacks")` is enabled, even when `expose_value=False`.
+
+## Behavioral Contract
+- When `ctx.meta.get("click.track_callbacks")` is truthy and `self.callback is not None` (and `not ctx.resilient_parsing`):
+  - Append `(self.name, bool(self.is_eager), bool(self.expose_value))` to `ctx.meta.setdefault("click.callback_trace", [])`.
+- Ensure `ctx.params` is still **not** populated when `expose_value=False`, while `callback` still executes and receives the processed value.
+
+
+## Target Source Code (line numbers on left are for reading only; do NOT include line numbers in SEARCH/REPLACE)
+### Source Context: `src/click/core.py` (3042 lines total)
+```python
+# Lines 1-45
+1: import enum
+2: import errno
+3: import inspect
+4: import os
+5: import sys
+6: import typing as t
+7: from collections import abc
+8: from contextlib import contextmanager
+9: from contextlib import ExitStack
+10: from functools import update_wrapper
+11: from gettext import gettext as _
+12: from gettext import ngettext
+13: from itertools import repeat
+14: from types import TracebackType
+15: 
+16: from . import types
+17: from .exceptions import Abort
+18: from .exceptions import BadParameter
+19: from .exceptions import ClickException
+20: from .exceptions import Exit
+21: from .exceptions import MissingParameter
+22: from .exceptions import UsageError
+23: from .formatting import HelpFormatter
+24: from .formatting import join_options
+25: from .globals import pop_context
+26: from .globals import push_context
+27: from .parser import _flag_needs_value
+28: from .parser import OptionParser
+29: from .parser import split_opt
+30: from .termui import confirm
+31: from .termui import prompt
+32: from .termui import style
+33: from .utils import _detect_program_name
+34: from .utils import _expand_args
+35: from .utils import echo
+36: from .utils import make_default_short_help
+37: from .utils import make_str
+38: from .utils import PacifyFlushWrapper
+39: 
+40: if t.TYPE_CHECKING:
+41:     import typing_extensions as te
+42:     from .shell_completion import CompletionItem
+43: 
+44: F = t.TypeVar("F", bound=t.Callable[..., t.Any])
+45: V = t.TypeVar("V")
+
+...
+
+# Lines 418-623
+418:         #: Controls if styling output is wanted or not.
+419:         self.color: t.Optional[bool] = color
+420: 
+421:         if show_default is None and parent is not None:
+422:             show_default = parent.show_default
+423: 
+424:         #: Show option default values when formatting help text.
+425:         self.show_default: t.Optional[bool] = show_default
+426: 
+427:         self._close_callbacks: t.List[t.Callable[[], t.Any]] = []
+428:         self._depth = 0
+429:         self._parameter_source: t.Dict[str, ParameterSource] = {}
+430:         self._exit_stack = ExitStack()
+431: 
+432:     def to_info_dict(self) -> t.Dict[str, t.Any]:
+433:         """Gather information that could be useful for a tool generating
+434:         user-facing documentation. This traverses the entire CLI
+435:         structure.
+436: 
+437:         .. code-block:: python
+438: 
+439:             with Context(cli) as ctx:
+440:                 info = ctx.to_info_dict()
+441: 
+442:         .. versionadded:: 8.0
+443:         """
+444:         return {
+445:             "command": self.command.to_info_dict(self),
+446:             "info_name": self.info_name,
+447:             "allow_extra_args": self.allow_extra_args,
+448:             "allow_interspersed_args": self.allow_interspersed_args,
+449:             "ignore_unknown_options": self.ignore_unknown_options,
+450:             "auto_envvar_prefix": self.auto_envvar_prefix,
+451:         }
+452: 
+453:     def __enter__(self) -> "Context":
+454:         self._depth += 1
+455:         push_context(self)
+456:         return self
+457: 
+458:     def __exit__(
+459:         self,
+460:         exc_type: t.Optional[t.Type[BaseException]],
+461:         exc_value: t.Optional[BaseException],
+462:         tb: t.Optional[TracebackType],
+463:     ) -> None:
+464:         self._depth -= 1
+465:         if self._depth == 0:
+466:             self.close()
+467:         pop_context()
+468: 
+469:     @contextmanager
+470:     def scope(self, cleanup: bool = True) -> t.Iterator["Context"]:
+471:         """This helper method can be used with the context object to promote
+472:         it to the current thread local (see :func:`get_current_context`).
+473:         The default behavior of this is to invoke the cleanup functions which
+474:         can be disabled by setting `cleanup` to `False`.  The cleanup
+475:         functions are typically used for things such as closing file handles.
+476: 
+477:         If the cleanup is intended the context object can also be directly
+478:         used as a context manager.
+479: 
+480:         Example usage::
+481: 
+482:             with ctx.scope():
+483:                 assert get_current_context() is ctx
+484: 
+485:         This is equivalent::
+486: 
+487:             with ctx:
+488:                 assert get_current_context() is ctx
+489: 
+490:         .. versionadded:: 5.0
+491: 
+492:         :param cleanup: controls if the cleanup functions should be run or
+493:                         not.  The default is to run these functions.  In
+494:                         some situations the context only wants to be
+495:                         temporarily pushed in which case this can be disabled.
+496:                         Nested pushes automatically defer the cleanup.
+497:         """
+498:         if not cleanup:
+499:             self._depth += 1
+500:         try:
+501:             with self as rv:
+502:                 yield rv
+503:         finally:
+504:             if not cleanup:
+505:                 self._depth -= 1
+506: 
+507:     @property
+508:     def meta(self) -> t.Dict[str, t.Any]:
+509:         """This is a dictionary which is shared with all the contexts
+510:         that are nested.  It exists so that click utilities can store some
+511:         state here if they need to.  It is however the responsibility of
+512:         that code to manage this dictionary well.
+513: 
+514:         The keys are supposed to be unique dotted strings.  For instance
+515:         module paths are a good choice for it.  What is stored in there is
+516:         irrelevant for the operation of click.  However what is important is
+517:         that code that places data here adheres to the general semantics of
+518:         the system.
+519: 
+520:         Example usage::
+521: 
+522:             LANG_KEY = f'{__name__}.lang'
+523: 
+524:             def set_language(value):
+525:                 ctx = get_current_context()
+526:                 ctx.meta[LANG_KEY] = value
+527: 
+528:             def get_language():
+529:                 return get_current_context().meta.get(LANG_KEY, 'en_US')
+530: 
+531:         .. versionadded:: 5.0
+532:         """
+533:         return self._meta
+534: 
+535:     def make_formatter(self) -> HelpFormatter:
+536:         """Creates the :class:`~click.HelpFormatter` for the help and
+537:         usage output.
+538: 
+539:         To quickly customize the formatter class used without overriding
+540:         this method, set the :attr:`formatter_class` attribute.
+541: 
+542:         .. versionchanged:: 8.0
+543:             Added the :attr:`formatter_class` attribute.
+544:         """
+545:         return self.formatter_class(
+546:             width=self.terminal_width, max_width=self.max_content_width
+547:         )
+548: 
+549:     def with_resource(self, context_manager: t.ContextManager[V]) -> V:
+550:         """Register a resource as if it were used in a ``with``
+551:         statement. The resource will be cleaned up when the context is
+552:         popped.
+553: 
+554:         Uses :meth:`contextlib.ExitStack.enter_context`. It calls the
+555:         resource's ``__enter__()`` method and returns the result. When
+556:         the context is popped, it closes the stack, which calls the
+557:         resource's ``__exit__()`` method.
+558: 
+559:         To register a cleanup function for something that isn't a
+560:         context manager, use :meth:`call_on_close`. Or use something
+561:         from :mod:`contextlib` to turn it into a context manager first.
+562: 
+563:         .. code-block:: python
+564: 
+565:             @click.group()
+566:             @click.option("--name")
+567:             @click.pass_context
+568:             def cli(ctx):
+569:                 ctx.obj = ctx.with_resource(connect_db(name))
+570: 
+571:         :param context_manager: The context manager to enter.
+572:         :return: Whatever ``context_manager.__enter__()`` returns.
+573: 
+574:         .. versionadded:: 8.0
+575:         """
+576:         return self._exit_stack.enter_context(context_manager)
+577: 
+578:     def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
+579:         """Register a function to be called when the context tears down.
+580: 
+581:         This can be used to close resources opened during the script
+582:         execution. Resources that support Python's context manager
+583:         protocol which would be used in a ``with`` statement should be
+584:         registered with :meth:`with_resource` instead.
+585: 
+586:         :param f: The function to execute on teardown.
+587:         """
+588:         return self._exit_stack.callback(f)
+589: 
+590:     def close(self) -> None:
+591:         """Invoke all close callbacks registered with
+592:         :meth:`call_on_close`, and exit all context managers entered
+593:         with :meth:`with_resource`.
+594:         """
+595:         self._exit_stack.close()
+596:         # In case the context is reused, create a new exit stack.
+597:         self._exit_stack = ExitStack()
+598: 
+599:     @property
+600:     def command_path(self) -> str:
+601:         """The computed command path.  This is used for the ``usage``
+602:         information on the help page.  It's automatically created by
+603:         combining the info names of the chain of contexts to the root.
+604:         """
+605:         rv = ""
+606:         if self.info_name is not None:
+607:             rv = self.info_name
+608:         if self.parent is not None:
+609:             parent_command_path = [self.parent.command_path]
+610: 
+611:             if isinstance(self.parent.command, Command):
+612:                 for param in self.parent.command.get_params(self):
+613:                     parent_command_path.extend(param.get_usage_pieces(self))
+614: 
+615:             rv = f"{' '.join(parent_command_path)} {rv}"
+616:         return rv.lstrip()
+617: 
+618:     def find_root(self) -> "Context":
+619:         """Finds the outermost context."""
+620:         node = self
+621:         while node.parent is not None:
+622:             node = node.parent
+623:         return node
+
+...
+
+# Lines 1998-2536
+1998: 
+1999:         return sorted(rv)
+2000: 
+2001: 
+2002: def _check_iter(value: t.Any) -> t.Iterator[t.Any]:
+2003:     """Check if the value is iterable but not a string. Raises a type
+2004:     error, or return an iterator over the value.
+2005:     """
+2006:     if isinstance(value, str):
+2007:         raise TypeError
+2008: 
+2009:     return iter(value)
+2010: 
+2011: 
+2012: class Parameter:
+2013:     r"""A parameter to a command comes in two versions: they are either
+2014:     :class:`Option`\s or :class:`Argument`\s.  Other subclasses are currently
+2015:     not supported by design as some of the internals for parsing are
+2016:     intentionally not finalized.
+2017: 
+2018:     Some settings are supported by both options and arguments.
+2019: 
+2020:     :param param_decls: the parameter declarations for this option or
+2021:                         argument.  This is a list of flags or argument
+2022:                         names.
+2023:     :param type: the type that should be used.  Either a :class:`ParamType`
+2024:                  or a Python type.  The latter is converted into the former
+2025:                  automatically if supported.
+2026:     :param required: controls if this is optional or not.
+2027:     :param default: the default value if omitted.  This can also be a callable,
+2028:                     in which case it's invoked when the default is needed
+2029:                     without any arguments.
+2030:     :param callback: A function to further process or validate the value
+2031:         after type conversion. It is called as ``f(ctx, param, value)``
+2032:         and must return the value. It is called for all sources,
+2033:         including prompts.
+2034:     :param nargs: the number of arguments to match.  If not ``1`` the return
+2035:                   value is a tuple instead of single value.  The default for
+2036:                   nargs is ``1`` (except if the type is a tuple, then it's
+2037:                   the arity of the tuple). If ``nargs=-1``, all remaining
+2038:                   parameters are collected.
+2039:     :param metavar: how the value is represented in the help page.
+2040:     :param expose_value: if this is `True` then the value is passed onwards
+2041:                          to the command callback and stored on the context,
+2042:                          otherwise it's skipped.
+2043:     :param is_eager: eager values are processed before non eager ones.  This
+2044:                      should not be set for arguments or it will inverse the
+2045:                      order of processing.
+2046:     :param envvar: a string or list of strings that are environment variables
+2047:                    that should be checked.
+2048:     :param shell_complete: A function that returns custom shell
+2049:         completions. Used instead of the param's type completion if
+2050:         given. Takes ``ctx, param, incomplete`` and must return a list
+2051:         of :class:`~click.shell_completion.CompletionItem` or a list of
+2052:         strings.
+2053: 
+2054:     .. versionchanged:: 8.0
+2055:         ``process_value`` validates required parameters and bounded
+2056:         ``nargs``, and invokes the parameter callback before returning
+2057:         the value. This allows the callback to validate prompts.
+2058:         ``full_process_value`` is removed.
+2059: 
+2060:     .. versionchanged:: 8.0
+2061:         ``autocompletion`` is renamed to ``shell_complete`` and has new
+2062:         semantics described above. The old name is deprecated and will
+2063:         be removed in 8.1, until then it will be wrapped to match the
+2064:         new requirements.
+2065: 
+2066:     .. versionchanged:: 8.0
+2067:         For ``multiple=True, nargs>1``, the default must be a list of
+2068:         tuples.
+2069: 
+2070:     .. versionchanged:: 8.0
+2071:         Setting a default is no longer required for ``nargs>1``, it will
+2072:         default to ``None``. ``multiple=True`` or ``nargs=-1`` will
+2073:         default to ``()``.
+2074: 
+2075:     .. versionchanged:: 7.1
+2076:         Empty environment variables are ignored rather than taking the
+2077:         empty string value. This makes it possible for scripts to clear
+2078:         variables if they can't unset them.
+2079: 
+2080:     .. versionchanged:: 2.0
+2081:         Changed signature for parameter callback to also be passed the
+2082:         parameter. The old callback format will still work, but it will
+2083:         raise a warning to give you a chance to migrate the code easier.
+2084:     """
+2085: 
+2086:     param_type_name = "parameter"
+2087: 
+2088:     def __init__(
+2089:         self,
+2090:         param_decls: t.Optional[t.Sequence[str]] = None,
+2091:         type: t.Optional[t.Union[types.ParamType, t.Any]] = None,
+2092:         required: bool = False,
+2093:         default: t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]] = None,
+2094:         callback: t.Optional[t.Callable[[Context, "Parameter", t.Any], t.Any]] = None,
+2095:         nargs: t.Optional[int] = None,
+2096:         multiple: bool = False,
+2097:         metavar: t.Optional[str] = None,
+2098:         expose_value: bool = True,
+2099:         is_eager: bool = False,
+2100:         envvar: t.Optional[t.Union[str, t.Sequence[str]]] = None,
+2101:         shell_complete: t.Optional[
+2102:             t.Callable[
+2103:                 [Context, "Parameter", str],
+2104:                 t.Union[t.List["CompletionItem"], t.List[str]],
+2105:             ]
+2106:         ] = None,
+2107:     ) -> None:
+2108:         self.name: t.Optional[str]
+2109:         self.opts: t.List[str]
+2110:         self.secondary_opts: t.List[str]
+2111:         self.name, self.opts, self.secondary_opts = self._parse_decls(
+2112:             param_decls or (), expose_value
+2113:         )
+2114:         self.type: types.ParamType = types.convert_type(type, default)
+2115: 
+2116:         # Default nargs to what the type tells us if we have that
+2117:         # information available.
+2118:         if nargs is None:
+2119:             if self.type.is_composite:
+2120:                 nargs = self.type.arity
+2121:             else:
+2122:                 nargs = 1
+2123: 
+2124:         self.required = required
+2125:         self.callback = callback
+2126:         self.nargs = nargs
+2127:         self.multiple = multiple
+2128:         self.expose_value = expose_value
+2129:         self.default = default
+2130:         self.is_eager = is_eager
+2131:         self.metavar = metavar
+2132:         self.envvar = envvar
+2133:         self._custom_shell_complete = shell_complete
+2134: 
+2135:         if __debug__:
+2136:             if self.type.is_composite and nargs != self.type.arity:
+2137:                 raise ValueError(
+2138:                     f"'nargs' must be {self.type.arity} (or None) for"
+2139:                     f" type {self.type!r}, but it was {nargs}."
+2140:                 )
+2141: 
+2142:             # Skip no default or callable default.
+2143:             check_default = default if not callable(default) else None
+2144: 
+2145:             if check_default is not None:
+2146:                 if multiple:
+2147:                     try:
+2148:                         # Only check the first value against nargs.
+2149:                         check_default = next(_check_iter(check_default), None)
+2150:                     except TypeError:
+2151:                         raise ValueError(
+2152:                             "'default' must be a list when 'multiple' is true."
+2153:                         ) from None
+2154: 
+2155:                 # Can be None for multiple with empty default.
+2156:                 if nargs != 1 and check_default is not None:
+2157:                     try:
+2158:                         _check_iter(check_default)
+2159:                     except TypeError:
+2160:                         if multiple:
+2161:                             message = (
+2162:                                 "'default' must be a list of lists when 'multiple' is"
+2163:                                 " true and 'nargs' != 1."
+2164:                             )
+2165:                         else:
+2166:                             message = "'default' must be a list when 'nargs' != 1."
+2167: 
+2168:                         raise ValueError(message) from None
+2169: 
+2170:                     if nargs > 1 and len(check_default) != nargs:
+2171:                         subject = "item length" if multiple else "length"
+2172:                         raise ValueError(
+2173:                             f"'default' {subject} must match nargs={nargs}."
+2174:                         )
+2175: 
+2176:     def to_info_dict(self) -> t.Dict[str, t.Any]:
+2177:         """Gather information that could be useful for a tool generating
+2178:         user-facing documentation.
+2179: 
+2180:         Use :meth:`click.Context.to_info_dict` to traverse the entire
+2181:         CLI structure.
+2182: 
+2183:         .. versionadded:: 8.0
+2184:         """
+2185:         return {
+2186:             "name": self.name,
+2187:             "param_type_name": self.param_type_name,
+2188:             "opts": self.opts,
+2189:             "secondary_opts": self.secondary_opts,
+2190:             "type": self.type.to_info_dict(),
+2191:             "required": self.required,
+2192:             "nargs": self.nargs,
+2193:             "multiple": self.multiple,
+2194:             "default": self.default,
+2195:             "envvar": self.envvar,
+2196:         }
+2197: 
+2198:     def __repr__(self) -> str:
+2199:         return f"<{self.__class__.__name__} {self.name}>"
+2200: 
+2201:     def _parse_decls(
+2202:         self, decls: t.Sequence[str], expose_value: bool
+2203:     ) -> t.Tuple[t.Optional[str], t.List[str], t.List[str]]:
+2204:         raise NotImplementedError()
+2205: 
+2206:     @property
+2207:     def human_readable_name(self) -> str:
+2208:         """Returns the human readable name of this parameter.  This is the
+2209:         same as the name for options, but the metavar for arguments.
+2210:         """
+2211:         return self.name  # type: ignore
+2212: 
+2213:     def make_metavar(self) -> str:
+2214:         if self.metavar is not None:
+2215:             return self.metavar
+2216: 
+2217:         metavar = self.type.get_metavar(self)
+2218: 
+2219:         if metavar is None:
+2220:             metavar = self.type.name.upper()
+2221: 
+2222:         if self.nargs != 1:
+2223:             metavar += "..."
+2224: 
+2225:         return metavar
+2226: 
+2227:     @t.overload
+2228:     def get_default(
+2229:         self, ctx: Context, call: "te.Literal[True]" = True
+2230:     ) -> t.Optional[t.Any]:
+2231:         ...
+2232: 
+2233:     @t.overload
+2234:     def get_default(
+2235:         self, ctx: Context, call: bool = ...
+2236:     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:
+2237:         ...
+2238: 
+2239:     def get_default(
+2240:         self, ctx: Context, call: bool = True
+2241:     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:
+2242:         """Get the default for the parameter. Tries
+2243:         :meth:`Context.lookup_default` first, then the local default.
+2244: 
+2245:         :param ctx: Current context.
+2246:         :param call: If the default is a callable, call it. Disable to
+2247:             return the callable instead.
+2248: 
+2249:         .. versionchanged:: 8.0.2
+2250:             Type casting is no longer performed when getting a default.
+2251: 
+2252:         .. versionchanged:: 8.0.1
+2253:             Type casting can fail in resilient parsing mode. Invalid
+2254:             defaults will not prevent showing help text.
+2255: 
+2256:         .. versionchanged:: 8.0
+2257:             Looks at ``ctx.default_map`` first.
+2258: 
+2259:         .. versionchanged:: 8.0
+2260:             Added the ``call`` parameter.
+2261:         """
+2262:         value = ctx.lookup_default(self.name, call=False)  # type: ignore
+2263: 
+2264:         if value is None:
+2265:             value = self.default
+2266: 
+2267:         if call and callable(value):
+2268:             value = value()
+2269: 
+2270:         return value
+2271: 
+2272:     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:
+2273:         raise NotImplementedError()
+2274: 
+2275:     def consume_value(
+2276:         self, ctx: Context, opts: t.Mapping[str, t.Any]
+2277:     ) -> t.Tuple[t.Any, ParameterSource]:
+2278:         value = opts.get(self.name)  # type: ignore
+2279:         source = ParameterSource.COMMANDLINE
+2280: 
+2281:         if value is None:
+2282:             value = self.value_from_envvar(ctx)
+2283:             source = ParameterSource.ENVIRONMENT
+2284: 
+2285:         if value is None:
+2286:             value = ctx.lookup_default(self.name)  # type: ignore
+2287:             source = ParameterSource.DEFAULT_MAP
+2288: 
+2289:         if value is None:
+2290:             value = self.get_default(ctx)
+2291:             source = ParameterSource.DEFAULT
+2292: 
+2293:         return value, source
+2294: 
+2295:     def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
+2296:         """Convert and validate a value against the option's
+2297:         :attr:`type`, :attr:`multiple`, and :attr:`nargs`.
+2298:         """
+2299:         if value is None:
+2300:             return () if self.multiple or self.nargs == -1 else None
+2301: 
+2302:         def check_iter(value: t.Any) -> t.Iterator[t.Any]:
+2303:             try:
+2304:                 return _check_iter(value)
+2305:             except TypeError:
+2306:                 # This should only happen when passing in args manually,
+2307:                 # the parser should construct an iterable when parsing
+2308:                 # the command line.
+2309:                 raise BadParameter(
+2310:                     _("Value must be an iterable."), ctx=ctx, param=self
+2311:                 ) from None
+2312: 
+2313:         if self.nargs == 1 or self.type.is_composite:
+2314: 
+2315:             def convert(value: t.Any) -> t.Any:
+2316:                 return self.type(value, param=self, ctx=ctx)
+2317: 
+2318:         elif self.nargs == -1:
+2319: 
+2320:             def convert(value: t.Any) -> t.Any:  # t.Tuple[t.Any, ...]
+2321:                 return tuple(self.type(x, self, ctx) for x in check_iter(value))
+2322: 
+2323:         else:  # nargs > 1
+2324: 
+2325:             def convert(value: t.Any) -> t.Any:  # t.Tuple[t.Any, ...]
+2326:                 value = tuple(check_iter(value))
+2327: 
+2328:                 if len(value) != self.nargs:
+2329:                     raise BadParameter(
+2330:                         ngettext(
+2331:                             "Takes {nargs} values but 1 was given.",
+2332:                             "Takes {nargs} values but {len} were given.",
+2333:                             len(value),
+2334:                         ).format(nargs=self.nargs, len=len(value)),
+2335:                         ctx=ctx,
+2336:                         param=self,
+2337:                     )
+2338: 
+2339:                 return tuple(self.type(x, self, ctx) for x in value)
+2340: 
+2341:         if self.multiple:
+2342:             return tuple(convert(x) for x in check_iter(value))
+2343: 
+2344:         return convert(value)
+2345: 
+2346:     def value_is_missing(self, value: t.Any) -> bool:
+2347:         if value is None:
+2348:             return True
+2349: 
+2350:         if (self.nargs != 1 or self.multiple) and value == ():
+2351:             return True
+2352: 
+2353:         return False
+2354: 
+2355:     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
+2356:         value = self.type_cast_value(ctx, value)
+2357: 
+2358:         if self.required and self.value_is_missing(value):
+2359:             raise MissingParameter(ctx=ctx, param=self)
+2360: 
+2361:         if self.callback is not None:
+2362:             value = self.callback(ctx, self, value)
+2363: 
+2364:         return value
+2365: 
+2366:     def resolve_envvar_value(self, ctx: Context) -> t.Optional[str]:
+2367:         if self.envvar is None:
+2368:             return None
+2369: 
+2370:         if isinstance(self.envvar, str):
+2371:             rv = os.environ.get(self.envvar)
+2372: 
+2373:             if rv:
+2374:                 return rv
+2375:         else:
+2376:             for envvar in self.envvar:
+2377:                 rv = os.environ.get(envvar)
+2378: 
+2379:                 if rv:
+2380:                     return rv
+2381: 
+2382:         return None
+2383: 
+2384:     def value_from_envvar(self, ctx: Context) -> t.Optional[t.Any]:
+2385:         rv: t.Optional[t.Any] = self.resolve_envvar_value(ctx)
+2386: 
+2387:         if rv is not None and self.nargs != 1:
+2388:             rv = self.type.split_envvar_value(rv)
+2389: 
+2390:         return rv
+2391: 
+2392:     def handle_parse_result(
+2393:         self, ctx: Context, opts: t.Mapping[str, t.Any], args: t.List[str]
+2394:     ) -> t.Tuple[t.Any, t.List[str]]:
+2395:         with augment_usage_errors(ctx, param=self):
+2396:             value, source = self.consume_value(ctx, opts)
+2397:             ctx.set_parameter_source(self.name, source)  # type: ignore
+2398: 
+2399:             try:
+2400:                 value = self.process_value(ctx, value)
+2401:             except Exception:
+2402:                 if not ctx.resilient_parsing:
+2403:                     raise
+2404: 
+2405:                 value = None
+2406: 
+2407:         if self.expose_value:
+2408:             ctx.params[self.name] = value  # type: ignore
+2409: 
+2410:         return value, args
+2411: 
+2412:     def get_help_record(self, ctx: Context) -> t.Optional[t.Tuple[str, str]]:
+2413:         pass
+2414: 
+2415:     def get_usage_pieces(self, ctx: Context) -> t.List[str]:
+2416:         return []
+2417: 
+2418:     def get_error_hint(self, ctx: Context) -> str:
+2419:         """Get a stringified version of the param for use in error messages to
+2420:         indicate which param caused the error.
+2421:         """
+2422:         hint_list = self.opts or [self.human_readable_name]
+2423:         return " / ".join(f"'{x}'" for x in hint_list)
+2424: 
+2425:     def shell_complete(self, ctx: Context, incomplete: str) -> t.List["CompletionItem"]:
+2426:         """Return a list of completions for the incomplete value. If a
+2427:         ``shell_complete`` function was given during init, it is used.
+2428:         Otherwise, the :attr:`type`
+2429:         :meth:`~click.types.ParamType.shell_complete` function is used.
+2430: 
+2431:         :param ctx: Invocation context for this command.
+2432:         :param incomplete: Value being completed. May be empty.
+2433: 
+2434:         .. versionadded:: 8.0
+2435:         """
+2436:         if self._custom_shell_complete is not None:
+2437:             results = self._custom_shell_complete(ctx, self, incomplete)
+2438: 
+2439:             if results and isinstance(results[0], str):
+2440:                 from click.shell_completion import CompletionItem
+2441: 
+2442:                 results = [CompletionItem(c) for c in results]
+2443: 
+2444:             return t.cast(t.List["CompletionItem"], results)
+2445: 
+2446:         return self.type.shell_complete(ctx, self, incomplete)
+2447: 
+2448: 
+2449: class Option(Parameter):
+2450:     """Options are usually optional values on the command line and
+2451:     have some extra features that arguments don't have.
+2452: 
+2453:     All other parameters are passed onwards to the parameter constructor.
+2454: 
+2455:     :param show_default: Show the default value for this option in its
+2456:         help text. Values are not shown by default, unless
+2457:         :attr:`Context.show_default` is ``True``. If this value is a
+2458:         string, it shows that string in parentheses instead of the
+2459:         actual value. This is particularly useful for dynamic options.
+2460:         For single option boolean flags, the default remains hidden if
+2461:         its value is ``False``.
+2462:     :param show_envvar: Controls if an environment variable should be
+2463:         shown on the help page. Normally, environment variables are not
+2464:         shown.
+2465:     :param prompt: If set to ``True`` or a non empty string then the
+2466:         user will be prompted for input. If set to ``True`` the prompt
+2467:         will be the option name capitalized.
+2468:     :param confirmation_prompt: Prompt a second time to confirm the
+2469:         value if it was prompted for. Can be set to a string instead of
+2470:         ``True`` to customize the message.
+2471:     :param prompt_required: If set to ``False``, the user will be
+2472:         prompted for input only when the option was specified as a flag
+2473:         without a value.
+2474:     :param hide_input: If this is ``True`` then the input on the prompt
+2475:         will be hidden from the user. This is useful for password input.
+2476:     :param is_flag: forces this option to act as a flag.  The default is
+2477:                     auto detection.
+2478:     :param flag_value: which value should be used for this flag if it's
+2479:                        enabled.  This is set to a boolean automatically if
+2480:                        the option string contains a slash to mark two options.
+2481:     :param multiple: if this is set to `True` then the argument is accepted
+2482:                      multiple times and recorded.  This is similar to ``nargs``
+2483:                      in how it works but supports arbitrary number of
+2484:                      arguments.
+2485:     :param count: this flag makes an option increment an integer.
+2486:     :param allow_from_autoenv: if this is enabled then the value of this
+2487:                                parameter will be pulled from an environment
+2488:                                variable in case a prefix is defined on the
+2489:                                context.
+2490:     :param help: the help string.
+2491:     :param hidden: hide this option from help outputs.
+2492:     :param attrs: Other command arguments described in :class:`Parameter`.
+2493: 
+2494:     .. versionchanged:: 8.1.0
+2495:         Help text indentation is cleaned here instead of only in the
+2496:         ``@option`` decorator.
+2497: 
+2498:     .. versionchanged:: 8.1.0
+2499:         The ``show_default`` parameter overrides
+2500:         ``Context.show_default``.
+2501: 
+2502:     .. versionchanged:: 8.1.0
+2503:         The default of a single option boolean flag is not shown if the
+2504:         default value is ``False``.
+2505: 
+2506:     .. versionchanged:: 8.0.1
+2507:         ``type`` is detected from ``flag_value`` if given.
+2508:     """
+2509: 
+2510:     param_type_name = "option"
+2511: 
+2512:     def __init__(
+2513:         self,
+2514:         param_decls: t.Optional[t.Sequence[str]] = None,
+2515:         show_default: t.Union[bool, str, None] = None,
+2516:         prompt: t.Union[bool, str] = False,
+2517:         confirmation_prompt: t.Union[bool, str] = False,
+2518:         prompt_required: bool = True,
+2519:         hide_input: bool = False,
+2520:         is_flag: t.Optional[bool] = None,
+2521:         flag_value: t.Optional[t.Any] = None,
+2522:         multiple: bool = False,
+2523:         count: bool = False,
+2524:         allow_from_autoenv: bool = True,
+2525:         type: t.Optional[t.Union[types.ParamType, t.Any]] = None,
+2526:         help: t.Optional[str] = None,
+2527:         hidden: bool = False,
+2528:         show_choices: bool = True,
+2529:         show_envvar: bool = False,
+2530:         **attrs: t.Any,
+2531:     ) -> None:
+2532:         if help:
+2533:             help = inspect.cleandoc(help)
+2534: 
+2535:         default_is_missing = "default" not in attrs
+2536:         super().__init__(param_decls, type=type, multiple=multiple, **attrs)
+```
+
+## Required Output Format
+Return ONLY one or more `SEARCH/REPLACE` blocks modifying the target file(s) under `src/click/`.
+Each `SEARCH` block MUST match exact existing verbatim lines (including exact indentation) from the target file above:
+
+### File: src/click/core.py
+<<<<<<< SEARCH
+exact existing lines from target file
+=======
+updated replacement lines
+>>>>>>> REPLACE
+
+Constraints:
+- Do NOT return line numbers inside SEARCH or REPLACE blocks.
+- Maintain existing backward compatibility and indentation.
+- Never omit required edge cases or type signatures from the specification.

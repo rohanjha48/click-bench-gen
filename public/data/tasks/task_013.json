@@ -3,6 +3,9 @@
   "title": "Parameter.handle_parse_result: Eager vs Non-Eager Callback Metadata Tracking",
   "archetype": "lifecycle_hooks",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/core.py"
   ],
@@ -122,18 +125,19 @@
       }
     ],
     "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2409,7 +2409,7 @@\n             if isinstance(trace, list) and self.name is not None:\n                 trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n \n-        if self.expose_value:\n+        if not (self.expose_value):\n             ctx.params[self.name] = value  # type: ignore\n \n         return value, args\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: Parameter.handle_parse_result: Eager vs Non-Eager Callback Metadata Tracking\n\n# Task: Eager/Non-Eager Callback Order Tracking in `Parameter.handle_parse_result`\n\nUpdate `Parameter.handle_parse_result` (`src/click/core.py`) to record callback execution order on `ctx.meta` when `ctx.meta.get(\"click.track_callbacks\")` is enabled, even when `expose_value=False`.\n\n## Behavioral Contract\n- When `ctx.meta.get(\"click.track_callbacks\")` is truthy and `self.callback is not None` (and `not ctx.resilient_parsing`):\n  - Append `(self.name, bool(self.is_eager), bool(self.expose_value))` to `ctx.meta.setdefault(\"click.callback_trace\", [])`.\n- Ensure `ctx.params` is still **not** populated when `expose_value=False`, while `callback` still executes and receives the processed value.\n",
   "model_evaluations": {
     "gemini:gemini-3.5-flash": {
-      "pass_at_1": false,
-      "regression_free": false,
-      "syntax_valid": false,
-      "execution_time_seconds": 16.681433708999975,
-      "tokens_used": 0,
-      "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 12h41m29.976298688s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '45689s'}]}}",
-      "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 12h41m29.976298688s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '45689s'}]}}"
+      "pass_at_1": true,
+      "regression_free": true,
+      "syntax_valid": true,
+      "execution_time_seconds": 3.402131625000038,
+      "tokens_used": 12302,
+      "error_message": null,
+      "generated_patch": "### File: src/click/core.py\n<<<<<<< SEARCH\n    def handle_parse_result(\n        self, ctx: Context, opts: t.Mapping[str, t.Any], args: t.List[str]\n    ) -> t.Tuple[t.Any, t.List[str]]:\n        with augment_usage_errors(ctx, param=self):\n            value, source = self.consume_value(ctx, opts)\n            ctx.set_parameter_source(self.name, source)  # type: ignore\n\n            try:\n                value = self.process_value(ctx, value)\n            except Exception:\n                if not ctx.resilient_parsing:\n                    raise\n\n                value = None\n\n        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore\n\n        return value, args\n=======\n    def handle_parse_result(\n        self, ctx: Context, opts: t.Mapping[str, t.Any], args: t.List[str]\n    ) -> t.Tuple[t.Any, t.List[str]]:\n        with augment_usage_errors(ctx, param=self):\n            value, source = self.consume_value(ctx, opts)\n            ctx.set_parameter_source(self.name, source)  # type: ignore\n\n            try:\n                value = self.process_value(ctx, value)\n            except Exception:\n                if not ctx.resilient_parsing:\n                    raise\n\n                value = None\n\n        if (\n            ctx.meta.get(\"click.track_callbacks\")\n            and self.callback is not None\n            and not ctx.resilient_parsing\n        ):\n            ctx.meta.setdefault(\"click.callback_trace\", []).append(\n                (self.name, bool(self.is_eager), bool(self.expose_value))\n            )\n\n        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore\n\n        return value, args\n>>>>>>> REPLACE"
     },
     "gemini:gemini-3.5-flash-lite": {
       "pass_at_1": true,

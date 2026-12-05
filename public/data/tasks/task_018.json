@@ -3,6 +3,9 @@
   "title": "CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes",
   "archetype": "testing_and_io",
   "difficulty": "tier_2_medium",
+  "provisional": false,
+  "pooled_pass_rate": 0.3333,
+  "pooled_valid_runs": 3,
   "target_files": [
     "src/click/testing.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/testing.py\n+++ b/src/click/testing.py\n@@ -204,7 +204,7 @@\n         rv = dict(self.env)\n         if unset_prefixes:\n             for pfx in unset_prefixes:\n-                if not pfx:\n+                if pfx:\n                     raise ValueError(\"unset_prefixes entries must be non-empty.\")\n             for key in list(os.environ.keys()) + list(rv.keys()):\n                 if any(key.startswith(pfx) for pfx in unset_prefixes):\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes\n\n# Task: Prefix-Scoped Environment Unsetting in `CliRunner.make_env` (`src/click/testing.py`)\n\nEnhance `CliRunner.make_env` (`src/click/testing.py`) with optional `unset_prefixes`.\n\n## Behavioral Contract\n- Update signature to `make_env(self, overrides=None, *, unset_prefixes: t.Optional[t.Sequence[str]] = None) -> t.Mapping[str, t.Optional[str]]`.\n- If `unset_prefixes` is provided (non-empty):\n  - Reject empty prefixes in `unset_prefixes` with `ValueError`.\n  - Set any key present in `os.environ` or `self.env` matching any prefix in `unset_prefixes` to `None` in the returned dictionary (so `CliRunner.isolation()` cleanly unsets them for the invocation without permanently deleting host env vars).\n- Apply `overrides` AFTER `unset_prefixes` so explicit `overrides` always take precedence.\n",
   "model_evaluations": {
@@ -130,10 +134,10 @@
       "pass_at_1": false,
       "regression_free": false,
       "syntax_valid": false,
-      "execution_time_seconds": 16.87985970799855,
+      "execution_time_seconds": 0.3883452500012936,
       "tokens_used": 0,
-      "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m15.061973807s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40275s'}]}}",
-      "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11h11m15.061973807s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40275s'}]}}"
+      "error_message": "Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 20h52m4.3699465s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '75124s'}]}}",
+      "generated_patch": null
     },
     "gemini:gemini-3.5-flash-lite": {
       "pass_at_1": false,

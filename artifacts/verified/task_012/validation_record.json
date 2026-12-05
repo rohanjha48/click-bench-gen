@@ -1,7 +1,7 @@
 {
   "task_id": "task_012",
   "archetype": "error_formatting",
-  "difficulty": "tier_3_hard",
+  "difficulty": "tier_2_medium",
   "passed_all_gates": true,
   "gate1_nop_reward": 0.0,
   "gate2_oracle_reward": 1.0,
@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -151,7 +151,7 @@\n     def format_message(self) -> str:\n         if self.param_hint is not None:\n             param_hint: t.Optional[str] = self.param_hint\n-        elif self.param is not None:\n+        elif self.param is None:\n             param_hint = self.param.get_error_hint(self.ctx)  # type: ignore\n         else:\n             param_hint = None\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

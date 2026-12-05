@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2409,7 +2409,7 @@\n             if isinstance(trace, list) and self.name is not None:\n                 trace.append((self.name, bool(self.is_eager), bool(self.expose_value)))\n \n-        if self.expose_value:\n+        if not (self.expose_value):\n             ctx.params[self.name] = value  # type: ignore\n \n         return value, args\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

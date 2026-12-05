@@ -2,7 +2,10 @@
   "task_id": "task_012",
   "title": "MissingParameter.format_message: Envvar Fallback Hint Formatting",
   "archetype": "error_formatting",
-  "difficulty": "tier_3_hard",
+  "difficulty": "tier_2_medium",
+  "provisional": false,
+  "pooled_pass_rate": 0.1667,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/exceptions.py"
   ],
@@ -17,7 +20,7 @@
   "validation_record": {
     "task_id": "task_012",
     "archetype": "error_formatting",
-    "difficulty": "tier_3_hard",
+    "difficulty": "tier_2_medium",
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
@@ -122,18 +125,19 @@
       }
     ],
     "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -151,7 +151,7 @@\n     def format_message(self) -> str:\n         if self.param_hint is not None:\n             param_hint: t.Optional[str] = self.param_hint\n-        elif self.param is not None:\n+        elif self.param is None:\n             param_hint = self.param.get_error_hint(self.ctx)  # type: ignore\n         else:\n             param_hint = None\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: MissingParameter.format_message: Envvar Fallback Hint Formatting\n\n# Task: Surface Environment Variable Hints in `MissingParameter.format_message`\n\nUpdate `MissingParameter.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- Preserve all existing formatting when `self.param` is `None` or `self.param.envvar` is `None`.\n- When `self.param` has a non-empty `envvar` (either a `str` or sequence of `str`):\n  - Append ` (or set <ENVVAR>)` (joining multiple envvar names with `\", \"`) to the formatted missing-parameter message.\n",
   "model_evaluations": {
     "gemini:gemini-3.5-flash": {
-      "pass_at_1": false,
-      "regression_free": false,
-      "syntax_valid": false,
-      "execution_time_seconds": 16.356819541999357,
-      "tokens_used": 0,
-      "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 12h41m41.911953868s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '45701s'}]}}",
-      "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 12h41m41.911953868s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '45701s'}]}}"
+      "pass_at_1": true,
+      "regression_free": true,
+      "syntax_valid": true,
+      "execution_time_seconds": 5.2663347919988155,
+      "tokens_used": 4362,
+      "error_message": null,
+      "generated_patch": "### File: src/click/exceptions.py\n<<<<<<< SEARCH\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        return f\"{missing}{param_hint}.{msg}\"\n=======\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        envvar = getattr(self.param, \"envvar\", None)\n        if envvar:\n            if isinstance(envvar, str):\n                envvar_str = envvar\n            else:\n                envvar_str = \", \".join(envvar)\n            envvar_hint = _(\" (or set {envvar})\").format(envvar=envvar_str)\n        else:\n            envvar_hint = \"\"\n\n        return f\"{missing}{param_hint}.{envvar_hint}{msg}\"\n>>>>>>> REPLACE"
     },
     "gemini:gemini-3.5-flash-lite": {
       "pass_at_1": false,

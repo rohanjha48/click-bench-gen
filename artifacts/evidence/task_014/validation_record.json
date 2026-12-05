@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -589,7 +589,7 @@\n         \"\"\"\n         if not callable(f):\n             raise TypeError(\"call_on_close requires a callable.\")\n-        return self._exit_stack.callback(f, *args, **kwargs)\n+        return None\n \n     def close(self) -> None:\n         \"\"\"Invoke all close callbacks registered with\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

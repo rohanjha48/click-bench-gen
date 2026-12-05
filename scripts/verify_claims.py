@@ -104,6 +104,7 @@ def main() -> int:
         errors.append(f"public/data/tasks.json has {len(pub_tasks)} tasks, expected 19")
     exp_by_arch: dict[str, list[int]] = {}
     exp_by_diff: dict[str, list[int]] = {}
+    exp_tier_counts: dict[str, int] = {}
     for row in pub_tasks:
         tid = row["task_id"]
         exp_k, exp_t, exp_pct = per_task_stats[tid]
@@ -113,6 +114,7 @@ def main() -> int:
             errors.append(f"tasks.json Harbor rewards invalid for {tid}")
         arch = row.get("archetype", "unknown")
         diff = row.get("difficulty", "unknown")
+        exp_tier_counts[diff] = exp_tier_counts.get(diff, 0) + 1
         exp_by_arch.setdefault(arch, [0, 0])
         exp_by_arch[arch][0] += exp_k
         exp_by_arch[arch][1] += exp_t
@@ -123,6 +125,9 @@ def main() -> int:
     pub_metrics = json.loads((root / "public" / "data" / "metrics.json").read_text(encoding="utf-8"))
     art_metrics = json.loads((root / "artifacts" / "reports" / "metrics.json").read_text(encoding="utf-8"))
     for label, m_obj in (("public/data/metrics.json", pub_metrics), ("artifacts/reports/metrics.json", art_metrics)):
+        syn_diff = (m_obj.get("synthesis") or {}).get("difficulty_distribution", {})
+        if syn_diff != exp_tier_counts:
+            errors.append(f"{label} difficulty_distribution {syn_diff} != {exp_tier_counts}")
         gv = m_obj.get("gate_verification", {})
         mut_t = gv.get("mutation_testing", {})
         if gv.get("total_mutants") != total_muts or gv.get("killed_mutants") != killed_muts:
@@ -157,12 +162,29 @@ def main() -> int:
     models_bench = pub_bench.get("models_benchmark", {})
     if models_bench != pub_metrics.get("models_benchmark", {}):
         errors.append("public/data/benchmark.json models_benchmark does not match public/data/metrics.json")
+    if not pub_bench.get("metric_definitions") or not pub_metrics.get("metric_definitions"):
+        errors.append("Missing metric_definitions in benchmark.json or metrics.json")
     for m_key, m_stats in models_bench.items():
         n_runs = int(m_stats.get("num_runs", 0))
         api_errs = int(m_stats.get("api_error_count", 0))
         real_cnt = int(m_stats.get("real_patch_count", -1))
+        valid_runs = int(m_stats.get("valid_runs", -1))
+        total_runs = int(m_stats.get("total_runs", -1))
+        valid_tasks = int(m_stats.get("valid_tasks", -1))
+        total_tasks = int(m_stats.get("total_tasks", -1))
         if real_cnt + api_errs != n_runs:
             errors.append(f"benchmark.json {m_key}: real_patch_count ({real_cnt}) + api_error_count ({api_errs}) != num_runs ({n_runs})")
+        if valid_runs != real_cnt or total_runs != n_runs:
+            errors.append(f"benchmark.json {m_key}: valid_runs/total_runs ({valid_runs}/{total_runs}) != {real_cnt}/{n_runs}")
+        if total_tasks != 19 or not (0 <= valid_tasks <= total_tasks):
+            errors.append(f"benchmark.json {m_key}: invalid valid_tasks/total_tasks ({valid_tasks}/{total_tasks})")
+        if valid_tasks > 0 and m_stats.get("mean_pass_rate") is None:
+            errors.append(f"benchmark.json {m_key}: mean_pass_rate is null despite {valid_tasks} valid tasks")
+        expected_ql = bool(api_errs > 0 or valid_tasks < total_tasks)
+        if bool(m_stats.get("is_quota_limited")) != expected_ql:
+            errors.append(f"benchmark.json {m_key}: is_quota_limited mismatch")
+        if expected_ql and not str(m_stats.get("status_badge", "")).startswith(f"QUOTA-LIMITED: {valid_tasks}/{total_tasks}"):
+            errors.append(f"benchmark.json {m_key}: unexpected status_badge {m_stats.get('status_badge')!r}")
         if real_cnt == 0 and (m_stats.get("syntax_valid") is not None or m_stats.get("regression_free") is not None):
             errors.append(f"benchmark.json {m_key}: expected null syntax_valid/regression_free when real_patch_count == 0")
 
@@ -255,6 +277,7 @@ def main() -> int:
         if not m_stats:
             continue
         for tok_val in (
+            f"{m_stats['mean_pass_rate']}%",
             f"{m_stats['pass_at_1_rate']}%",
             f"{m_stats['pass_at_3_rate']}%",
             f"{m_stats['syntax_valid']}%",
@@ -262,9 +285,31 @@ def main() -> int:
             f"{m_stats['avg_latency_seconds']}s",
             f"{int(m_stats['total_tokens']):,}",
             f"{int(m_stats['real_patch_count'])} non-API-error runs",
+            f"{m_stats['valid_tasks_label']} valid tasks",
+            f"{m_stats['valid_runs_label']} valid runs",
         ):
             if tok_val not in readme_plain:
                 errors.append(f"README.md missing {model_tag} benchmark stat '{tok_val}'")
+        if m_stats.get("is_quota_limited") and m_stats.get("status_badge") not in readme_plain:
+            errors.append(f"README.md missing quota badge {m_stats.get('status_badge')!r} for {model_tag}")
+
+    for req_metric_phrase in ("## Metrics", "seed 42 only", "average of seeds 42, 43, 44"):
+        if req_metric_phrase.lower() not in readme_plain.lower():
+            errors.append(f"README.md missing Metrics definition phrase: {req_metric_phrase!r}")
+
+    easy_n = exp_tier_counts.get("tier_1_easy", 0)
+    med_n = exp_tier_counts.get("tier_2_medium", 0)
+    hard_n = exp_tier_counts.get("tier_3_hard", 0)
+    tier_dist_phrase = f"{easy_n} easy, {med_n} medium, {hard_n} hard"
+    if tier_dist_phrase not in readme_plain.lower():
+        errors.append(f"README.md missing exact tier distribution '{tier_dist_phrase}'")
+    if "0.9" not in readme_plain or "0.1" not in readme_plain:
+        errors.append("README.md missing retiering thresholds (0.9 / 0.1)")
+
+    for doc_name in ("README.md", "TECHNICAL.md", "EVALUATE.md", "DEMO_SCRIPT.md", "public/index.html"):
+        doc_plain = (root / doc_name).read_text(encoding="utf-8").replace("`", "").lower()
+        if "both models pass 100" in doc_plain or "both gemini models pass 100" in doc_plain:
+            errors.append(f"{doc_name} contains outdated 'both models pass 100%' claim")
 
     eval_text = (root / "EVALUATE.md").read_text(encoding="utf-8")
     if f"{killed_muts} / {total_muts}" not in eval_text or f"{agg_pct}%" not in eval_text:

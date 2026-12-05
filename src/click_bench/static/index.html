@@ -181,7 +181,7 @@
           <section class="table-card" aria-label="Real Model Benchmark Evaluation">
             <div class="section-header-bar leaderboard-header-bar">
               <span class="kpi-label">Real Model Benchmark Evaluation</span>
-              <span class="leaderboard-caption">Runs = 19 tasks &times; 3 seeds (57 attempts); pass@1 / pass@3 reflect valid attempts excluding API rate-limit errors.</span>
+              <span class="leaderboard-caption">Headline = Mean Pass over seeds 42/43/44; pass@1 = seed 42 only; pass@3 = any seed passes (api_error runs excluded).</span>
             </div>
             <div class="table-scroll table-scroll-wrapper">
               <table class="verify-table leaderboard-table">
@@ -189,10 +189,12 @@
                   <tr>
                     <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="model_id">Model ID</button></th>
                     <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="run_date">Run Date (UTC)</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="valid_tasks" title="Valid tasks and valid non-API-error runs over suite totals">Coverage</button></th>
                     <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="num_runs" title="Total task x seed attempts (19 tasks x 3 seeds)">Runs</button></th>
-                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="passed_count" title="Passing runs among evaluated attempts">Passed</button></th>
-                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="pass_at_1_rate" title="Task-level pass@1 across real evaluated tasks">pass@1</button></th>
-                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="pass_at_3_rate" title="Task-level pass@3 across real evaluated tasks">pass@3</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="passed_count" title="Seed-42 passing runs (and valid non-API-error run count)">Seed-42 Passed</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="mean_pass_rate" title="Headline: average over valid seeds 42, 43, 44 per task, then mean across valid tasks">Mean Pass (Seeds)</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="pass_at_1_rate" title="First attempt (seed 42 only) across valid seed-42 tasks">pass@1 (Seed 42)</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="pass_at_3_rate" title="At least one valid seed (42, 43, 44) passes">pass@3</button></th>
                     <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="syntax_valid">Syntax Valid</button></th>
                     <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="regression_free">Regression Free</button></th>
                     <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="avg_latency_seconds">Avg Latency</button></th>
@@ -202,7 +204,7 @@
                 </thead>
                 <tbody id="model-bench-tbody">
                   <tr>
-                    <td colspan="11" class="table-empty-cell">Loading model benchmark results...</td>
+                    <td colspan="13" class="table-empty-cell">Loading model benchmark results...</td>
                   </tr>
                 </tbody>
               </table>
@@ -220,7 +222,7 @@
 
             <section class="table-card analytics-card" aria-label="Model by Tier Heatmap">
               <div class="section-header-bar">
-                <span class="kpi-label">Model &times; Empirical Tier Heatmap (pass@1 / pass@3)</span>
+                <span class="kpi-label">Model &times; Difficulty Tier Breakdown (Mean Over Seeds / Seed-42 pass@1 / pass@3)</span>
               </div>
               <div id="model-tier-heatmap" class="analytics-card-body table-scroll-wrapper"></div>
             </section>

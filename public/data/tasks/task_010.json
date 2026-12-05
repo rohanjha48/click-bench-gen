@@ -3,6 +3,9 @@
   "title": "ClickException.show: Respect ctx.color=False & NO_COLOR",
   "archetype": "error_formatting",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/exceptions.py"
   ],
@@ -122,18 +125,19 @@
       }
     ],
     "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -32,7 +32,7 @@\n         self.message = message\n \n     def format_message(self) -> str:\n-        return self.message\n+        return None\n \n     def __str__(self) -> str:\n         return self.message\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: ClickException.show: Respect ctx.color=False & NO_COLOR\n\n# Task: Respect `ctx.color=False` and `NO_COLOR` in `ClickException.show`\n\nUpdate `ClickException.show(self, file=None)` (`src/click/exceptions.py`) to suppress ANSI escape codes when color output is disabled.\n\n## Behavioral Contract\n- Determine `color`:\n  - If `os.environ.get(\"NO_COLOR\", \"\") != \"\"` (non-empty), force `color = False`.\n  - Otherwise, if `getattr(self, \"ctx\", None)` is not `None`, use `self.ctx.color`.\n  - Otherwise `color = None`.\n- Pass `color=color` to `echo(..., file=file, color=color)` so ANSI codes are stripped when disabled.\n",
   "model_evaluations": {
     "gemini:gemini-3.5-flash": {
-      "pass_at_1": false,
-      "regression_free": false,
-      "syntax_valid": false,
-      "execution_time_seconds": 16.961756667000373,
-      "tokens_used": 0,
-      "error_message": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 12h42m3.876608036s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '45723s'}]}}",
-      "generated_patch": "# Gemini API call error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 12h42m3.876608036s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '45723s'}]}}"
+      "pass_at_1": true,
+      "regression_free": true,
+      "syntax_valid": true,
+      "execution_time_seconds": 5.138492999998562,
+      "tokens_used": 4412,
+      "error_message": null,
+      "generated_patch": "### File: src/click/exceptions.py\n<<<<<<< SEARCH\nimport typing as t\nfrom gettext import gettext as _\n=======\nimport os\nimport typing as t\nfrom gettext import gettext as _\n>>>>>>> REPLACE\n\n### File: src/click/exceptions.py\n<<<<<<< SEARCH\n    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n        if file is None:\n            file = get_text_stderr()\n\n        echo(_(\"Error: {message}\").format(message=self.format_message()), file=file)\n=======\n    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n        if file is None:\n            file = get_text_stderr()\n\n        if os.environ.get(\"NO_COLOR\", \"\") != \"\":\n            color: t.Optional[bool] = False\n        elif getattr(self, \"ctx\", None) is not None:\n            color = self.ctx.color  # type: ignore[union-attr]\n        else:\n            color = None\n\n        echo(\n            _(\"Error: {message}\").format(message=self.format_message()),\n            file=file,\n            color=color,\n        )\n>>>>>>> REPLACE"
     },
     "gemini:gemini-3.5-flash-lite": {
       "pass_at_1": true,

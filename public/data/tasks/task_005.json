@@ -3,6 +3,9 @@
   "title": "Context.lookup_default: Hierarchical default_map Precedence",
   "archetype": "context_passing",
   "difficulty": "tier_1_easy",
+  "provisional": false,
+  "pooled_pass_rate": 1.0,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/core.py"
   ],
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -667,7 +667,7 @@\n         \"\"\"\n         node: t.Optional[\"Context\"] = self\n         while node is not None:\n-            if node.default_map is not None and name in node.default_map:\n+            if not (node.default_map is not None and name in node.default_map):\n                 value = node.default_map[name]\n                 if call and callable(value):\n                     return value()\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: Context.lookup_default: Hierarchical default_map Precedence\n\n# Task: Hierarchical `default_map` Precedence in `Context.lookup_default`\n\nEnhance `Context.lookup_default(self, name: str, call: bool = True)` (`src/click/core.py`) to support parent `default_map` fallback when a child context does not define `name`.\n\n## Behavioral Contract\n- If `self.default_map` contains `name`, return it (calling it if `call=True` and `callable(value)`), preserving exact local precedence even if the mapped value is `None` or falsy.\n- If `name` is not in `self.default_map` (or `self.default_map is None`), walk `self.parent` up the context chain and check each ancestor's `default_map` for `name` (applying `call` if callable).\n- Return `None` if no context in the chain defines `name` in `default_map`.\n",
   "model_evaluations": {

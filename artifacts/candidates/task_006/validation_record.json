@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -578,7 +578,7 @@\n \n         .. versionadded:: 8.0\n         \"\"\"\n-        if not (hasattr(context_manager, \"__enter__\") and hasattr(context_manager, \"__exit__\")):\n+        if not ((hasattr(context_manager, '__enter__') or hasattr(context_manager, '__exit__'))):\n             raise TypeError(\"context_manager must implement __enter__ and __exit__.\")\n         if on_exit is not None:\n             if not callable(on_exit):\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

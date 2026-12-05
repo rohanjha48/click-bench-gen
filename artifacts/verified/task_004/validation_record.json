@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -118,7 +118,7 @@\n     def decorator(f: \"t.Callable[te.Concatenate[t.Any, P], R]\") -> \"t.Callable[P, R]\":\n         def new_func(*args: \"P.args\", **kwargs: \"P.kwargs\") -> R:\n             ctx = get_current_context()\n-            if key not in ctx.meta:\n+            if key in ctx.meta:\n                 if required:\n                     raise RuntimeError(f\"Required context.meta key {key!r} is not set.\")\n                 obj = default\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

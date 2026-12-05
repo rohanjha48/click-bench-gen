@@ -3,7 +3,10 @@
     "task_id": "task_001",
     "title": "DurationParamType: Human-Readable Duration Parsing",
     "archetype": "custom_param_type",
-    "difficulty": "tier_3_hard",
+    "difficulty": "tier_2_medium",
+    "provisional": false,
+    "pooled_pass_rate": 0.3333,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/types.py"
     ],
@@ -25,7 +28,10 @@
     "task_id": "task_002",
     "title": "KeyValueParamType: Structured Key-Value Pair Parsing",
     "archetype": "custom_param_type",
-    "difficulty": "tier_1_easy",
+    "difficulty": "tier_2_medium",
+    "provisional": false,
+    "pooled_pass_rate": 0.6667,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/types.py"
     ],
@@ -48,6 +54,9 @@
     "title": "Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision",
     "archetype": "custom_param_type",
     "difficulty": "tier_3_hard",
+    "provisional": false,
+    "pooled_pass_rate": 0.0,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/types.py"
     ],
@@ -70,6 +79,9 @@
     "title": "pass_meta_key: FC-Typed ctx.meta Injection & Missing-Key RuntimeError Guard",
     "archetype": "context_passing",
     "difficulty": "tier_1_easy",
+    "provisional": false,
+    "pooled_pass_rate": 1.0,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/decorators.py"
     ],
@@ -92,6 +104,9 @@
     "title": "Context.lookup_default: Hierarchical default_map Precedence",
     "archetype": "context_passing",
     "difficulty": "tier_1_easy",
+    "provisional": false,
+    "pooled_pass_rate": 1.0,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/core.py"
     ],
@@ -114,6 +129,9 @@
     "title": "Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook",
     "archetype": "context_passing",
     "difficulty": "tier_1_easy",
+    "provisional": false,
+    "pooled_pass_rate": 1.0,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/core.py"
     ],
@@ -136,6 +154,9 @@
     "title": "ShellComplete.get_completions: Hidden Option Suppression",
     "archetype": "shell_completion",
     "difficulty": "tier_3_hard",
+    "provisional": false,
+    "pooled_pass_rate": 0.0,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/shell_completion.py"
     ],
@@ -157,7 +178,10 @@
     "task_id": "task_008",
     "title": "BashComplete.format_completion: Safe Escaping for Spaces & Colons",
     "archetype": "shell_completion",
-    "difficulty": "tier_1_easy",
+    "difficulty": "tier_2_medium",
+    "provisional": false,
+    "pooled_pass_rate": 0.8333,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/shell_completion.py"
     ],
@@ -180,6 +204,9 @@
     "title": "ShellComplete._resolve_incomplete: Respect -- End-of-Options Marker",
     "archetype": "shell_completion",
     "difficulty": "tier_1_easy",
+    "provisional": false,
+    "pooled_pass_rate": 1.0,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/shell_completion.py"
     ],
@@ -202,6 +229,9 @@
     "title": "ClickException.show: Respect ctx.color=False & NO_COLOR",
     "archetype": "error_formatting",
     "difficulty": "tier_1_easy",
+    "provisional": false,
+    "pooled_pass_rate": 1.0,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/exceptions.py"
     ],
@@ -224,6 +254,9 @@
     "title": "NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting",
     "archetype": "error_formatting",
     "difficulty": "tier_1_easy",
+    "provisional": false,
+    "pooled_pass_rate": 1.0,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/exceptions.py"
     ],
@@ -245,7 +278,10 @@
     "task_id": "task_012",
     "title": "MissingParameter.format_message: Envvar Fallback Hint Formatting",
     "archetype": "error_formatting",
-    "difficulty": "tier_3_hard",
+    "difficulty": "tier_2_medium",
+    "provisional": false,
+    "pooled_pass_rate": 0.1667,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/exceptions.py"
     ],
@@ -268,6 +304,9 @@
     "title": "Parameter.handle_parse_result: Eager vs Non-Eager Callback Metadata Tracking",
     "archetype": "lifecycle_hooks",
     "difficulty": "tier_1_easy",
+    "provisional": false,
+    "pooled_pass_rate": 1.0,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/core.py"
     ],
@@ -290,6 +329,9 @@
     "title": "Context.call_on_close: Callable Validation & Argument Forwarding",
     "archetype": "lifecycle_hooks",
     "difficulty": "tier_1_easy",
+    "provisional": false,
+    "pooled_pass_rate": 1.0,
+    "pooled_valid_runs": 6,
     "target_files": [
       "src/click/core.py"
     ],
@@ -312,6 +354,9 @@
     "title": "Group.invoke: result_callback Chain Aggregation & Empty List Guard",
     "archetype": "lifecycle_hooks",
     "difficulty": "tier_2_medium",
+    "provisional": false,
+    "pooled_pass_rate": 0.3333,
+    "pooled_valid_runs": 3,
     "target_files": [
       "src/click/core.py"
     ],
@@ -334,6 +379,9 @@
     "title": "HelpFormatter.write_dl & Command.format_options: Multi-File Option Sorting & Empty Guard",
     "archetype": "help_and_formatting",
     "difficulty": "tier_3_hard",
+    "provisional": false,
+    "pooled_pass_rate": 0.0,
+    "pooled_valid_runs": 3,
     "target_files": [
       "src/click/formatting.py",
       "src/click/core.py"
@@ -358,6 +406,9 @@
     "title": "join_options: Deduplication, Whitespace Normalization & Empty Validation",
     "archetype": "help_and_formatting",
     "difficulty": "tier_1_easy",
+    "provisional": false,
+    "pooled_pass_rate": 1.0,
+    "pooled_valid_runs": 3,
     "target_files": [
       "src/click/formatting.py"
     ],
@@ -380,6 +431,9 @@
     "title": "CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes",
     "archetype": "testing_and_io",
     "difficulty": "tier_2_medium",
+    "provisional": false,
+    "pooled_pass_rate": 0.3333,
+    "pooled_valid_runs": 3,
     "target_files": [
       "src/click/testing.py"
     ],
@@ -402,6 +456,9 @@
     "title": "termui._interpret_color: Hex #RGB/#RRGGBB ANSI Support & Channel Range Validation",
     "archetype": "testing_and_io",
     "difficulty": "tier_3_hard",
+    "provisional": false,
+    "pooled_pass_rate": 0.0,
+    "pooled_valid_runs": 3,
     "target_files": [
       "src/click/termui.py"
     ],

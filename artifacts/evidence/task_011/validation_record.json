@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/exceptions.py\n+++ b/src/click/exceptions.py\n@@ -226,7 +226,7 @@\n             \"(Possible options: {possibilities})\",\n             len(unique_sorted),\n         ).format(possibility=possibility_str, possibilities=possibility_str)\n-        return f\"{self.message} {suggest}\"\n+        return None\n \n \n class BadOptionUsage(UsageError):\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

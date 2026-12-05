@@ -672,7 +672,8 @@ function renderTaskExplorer() {
     });
     left.appendChild(chk);
     left.appendChild(el("span", "mono-id", t.task_id));
-    left.appendChild(el("span", "arch-pill", TIER_LABELS[t.difficulty] || t.difficulty));
+    const tierTxt = (TIER_LABELS[t.difficulty] || t.difficulty) + (t.provisional ? " (provisional)" : "");
+    left.appendChild(el("span", "arch-pill", tierTxt));
     top.appendChild(left);
 
     const totalMut = Number(t.total_mutants || 0);
@@ -728,7 +729,10 @@ function renderTaskInspector() {
 
   const meta = (full.meta && full.meta.metadata) || {};
   const archEl = document.getElementById("inspector-arch-pill");
-  if (archEl) archEl.textContent = ARCHETYPE_LABELS[meta.archetype] || meta.archetype || "";
+  if (archEl) {
+    const tierSuffix = meta.difficulty ? ` · ${TIER_LABELS[meta.difficulty] || meta.difficulty}${meta.provisional ? " (provisional)" : ""}` : "";
+    archEl.textContent = `${ARCHETYPE_LABELS[meta.archetype] || meta.archetype || ""}${tierSuffix}`;
+  }
 
   const mb = (full.evidence && full.evidence.mutant_breakdown) || {};
   const totalMut = Number(mb.total_mutants !== undefined ? mb.total_mutants : (summary ? summary.total_mutants : 0));
@@ -996,8 +1000,10 @@ function sortLeaderboardEntries(entries, sortBy, sortDir) {
   if (!sortBy) return list;
   const dir = sortDir === "asc" ? 1 : -1;
   const numericCols = new Set([
+    "valid_tasks",
     "num_runs",
     "passed_count",
+    "mean_pass_rate",
     "pass_at_1_rate",
     "pass_at_3_rate",
     "syntax_valid",
@@ -1048,7 +1054,7 @@ function renderModelBenchmark() {
   if (!workbenchState.benchmark) {
     const tr = el("tr");
     const td = el("td", "table-empty-cell", "Model leaderboard unavailable: ./data/benchmark.json failed to load. Click Retry Load above.");
-    td.colSpan = 11;
+    td.colSpan = 13;
     tr.appendChild(td);
     tbody.replaceChildren(tr);
     return;
@@ -1063,7 +1069,7 @@ function renderModelBenchmark() {
   if (entries.length === 0) {
     const tr = el("tr");
     const td = el("td", "table-empty-cell", "No real model benchmark runs recorded.");
-    td.colSpan = 11;
+    td.colSpan = 13;
     tr.appendChild(td);
     tbody.replaceChildren(tr);
     return;
@@ -1072,36 +1078,52 @@ function renderModelBenchmark() {
   const frag = document.createDocumentFragment();
   for (const m of entries) {
     const mid = m.model_id || "unknown";
+    const totalTasks = Number(m.total_tasks ?? m.task_count ?? 19);
+    const validTasks = Number(m.valid_tasks ?? totalTasks);
+    const totalRuns = Number(m.total_runs ?? m.num_runs ?? 0);
+    const validRuns = Number(m.valid_runs ?? m.real_patch_count ?? totalRuns);
+    const isQuotaLimited = Boolean(m.is_quota_limited || m.api_error_flagged || (totalRuns > 0 && m.api_error_count > 0) || validTasks < totalTasks);
     const tr = el("tr");
 
     const tdModel = el("td");
     tdModel.appendChild(el("span", "mono-id", mid));
-    if (m.api_error_flagged || (m.num_runs > 0 && m.api_error_count > 0)) {
+    if (isQuotaLimited) {
       tdModel.appendChild(document.createTextNode(" "));
-      const badgeLabel = m.status_badge || `API ERROR (${m.api_error_count}/${m.num_runs})`;
+      const badgeLabel = m.status_badge || `QUOTA-LIMITED: ${validTasks}/${totalTasks} tasks valid`;
       tdModel.appendChild(el("span", "gate-badge-fail", badgeLabel));
     }
     tr.appendChild(tdModel);
 
     const runDate = m.run_date ? String(m.run_date).slice(0, 19).replace("T", " ") : "n/a";
     tr.appendChild(el("td", "", runDate));
+
+    const covText = `${validTasks}/${totalTasks} tasks · ${validRuns}/${totalRuns} runs`;
+    const tdCov = el("td", "mono-count", covText);
+    tdCov.title = `${validTasks} of ${totalTasks} tasks evaluated with valid runs (${validRuns} of ${totalRuns} runs non-error)`;
+    tr.appendChild(tdCov);
+
     const tdRuns = el("td", "", fmtMetric(m.num_runs, "", mid, "num_runs"));
-    tdRuns.title = `${m.num_runs ?? 0} total attempts across ${m.task_count ?? 19} tasks`;
+    tdRuns.title = `${m.num_runs ?? 0} total attempts across ${totalTasks} tasks`;
     tr.appendChild(tdRuns);
 
     const tdPassed = el("td", "", fmtMetric(m.passed_count, "", mid, "passed_count"));
     if (m.passed_count !== null && m.passed_count !== undefined) {
-      const validRuns = m.valid_patch_runs ?? m.real_patch_count ?? m.num_runs;
-      tdPassed.title = `${m.passed_count} passing runs out of ${validRuns} non-API-error attempts (${m.num_runs ?? 0} total attempts)`;
+      const seed42Valid = m.seed42_valid_tasks ?? validTasks;
+      tdPassed.title = `${m.passed_count} seed-42 passing tasks out of ${seed42Valid} valid seed-42 tasks (${validRuns}/${totalRuns} total non-API-error runs)`;
     }
     tr.appendChild(tdPassed);
 
+    const meanVal = m.mean_pass_rate !== undefined ? m.mean_pass_rate : m.pass_at_1_rate;
+    const tdMean = el("td", "mono-count", fmtMetric(meanVal, "%", mid, "mean_pass_rate"));
+    tdMean.title = "Headline metric: mean pass rate over valid seeds (42, 43, 44) per task, then averaged across valid tasks";
+    tr.appendChild(tdMean);
+
     const tdP1 = el("td", "", fmtMetric(m.pass_at_1_rate, "%", mid, "pass_at_1_rate"));
-    tdP1.title = "Task pass@1 on real evaluated tasks (excluding API rate-limit errors)";
+    tdP1.title = "First-attempt pass@1 (seed 42 only, excluding API rate-limit errors)";
     tr.appendChild(tdP1);
 
     const tdP3 = el("td", "", fmtMetric(m.pass_at_3_rate !== undefined ? m.pass_at_3_rate : null, "%", mid, "pass_at_3_rate"));
-    tdP3.title = "Task pass@3 on real evaluated tasks (excluding API rate-limit errors)";
+    tdP3.title = "At least one of the 3 valid seeds (42, 43, 44) passes";
     tr.appendChild(tdP3);
 
     tr.appendChild(el("td", "", fmtMetric(m.syntax_valid, "%", mid, "syntax_valid")));
@@ -1214,8 +1236,10 @@ function renderModelTierHeatmap() {
   const container = document.getElementById("model-tier-heatmap");
   if (!container) return;
   const bench = workbenchState.benchmark || {};
+  const mMean = bench.difficulty_mean_pass_matrix || {};
   const m1 = bench.difficulty_pass_matrix || {};
   const m3 = bench.difficulty_pass3_matrix || {};
+  const mCov = bench.difficulty_coverage_matrix || {};
   const models = Object.keys(bench.models_benchmark || m1 || {});
   const tiers = ["tier_1_easy", "tier_2_medium", "tier_3_hard"];
 
@@ -1227,26 +1251,45 @@ function renderModelTierHeatmap() {
   const tbl = el("table", "verify-table heatmap-table");
   const thead = el("thead");
   const hdrRow = el("tr");
-  hdrRow.appendChild(el("th", "", "Model"));
+  hdrRow.appendChild(el("th", "", "Model (Valid Coverage)"));
   for (const tKey of tiers) {
-    hdrRow.appendChild(el("th", "", `${TIER_LABELS[tKey] || tKey} (p@1 / p@3)`));
+    hdrRow.appendChild(el("th", "", `${TIER_LABELS[tKey] || tKey} (mean / p@1 / p@3)`));
   }
   thead.appendChild(hdrRow);
   tbl.appendChild(thead);
 
   const tbody = el("tbody");
+  const modelsBench = bench.models_benchmark || {};
   for (const mid of models) {
     const tr = el("tr");
-    tr.appendChild(el("td", "mono-id", mid));
+    const mStats = modelsBench[mid] || {};
+    const totalTasks = Number(mStats.total_tasks ?? mStats.task_count ?? 19);
+    const validTasks = Number(mStats.valid_tasks ?? totalTasks);
+    const totalRuns = Number(mStats.total_runs ?? mStats.num_runs ?? 0);
+    const validRuns = Number(mStats.valid_runs ?? mStats.real_patch_count ?? totalRuns);
+    const tdModel = el("td");
+    tdModel.appendChild(el("div", "mono-id", mid));
+    tdModel.appendChild(el("div", "kpi-subtext mono-count", `${validTasks}/${totalTasks} tasks · ${validRuns}/${totalRuns} runs`));
+    if (mStats.is_quota_limited || validTasks < totalTasks || (mStats.api_error_count || 0) > 0) {
+      tdModel.appendChild(
+        el("span", "gate-badge-fail", mStats.status_badge || `QUOTA-LIMITED: ${validTasks}/${totalTasks} tasks valid`)
+      );
+    }
+    tr.appendChild(tdModel);
     for (const tKey of tiers) {
-      const p1 = m1[mid] && m1[mid][tKey] !== undefined ? m1[mid][tKey] : null;
-      const p3 = m3[mid] && m3[mid][tKey] !== undefined ? m3[mid][tKey] : null;
-      const valNum = p1 === null ? null : Number(p1);
+      const mv = mMean[tKey] && mMean[tKey][mid] !== undefined ? mMean[tKey][mid] : null;
+      const p1 = m1[tKey] && m1[tKey][mid] !== undefined ? m1[tKey][mid] : null;
+      const p3 = m3[tKey] && m3[tKey][mid] !== undefined ? m3[tKey][mid] : null;
+      const cov = mCov[tKey] && mCov[tKey][mid] ? mCov[tKey][mid] : null;
+      const valNum = mv !== null ? Number(mv) : (p1 !== null ? Number(p1) : null);
       let heatCls = "heatmap-cell heat-na";
       if (valNum !== null) {
         heatCls = valNum >= 70 ? "heatmap-cell heat-high" : valNum >= 40 ? "heatmap-cell heat-mid" : "heatmap-cell heat-low";
       }
-      const txt = p1 === null ? "n/a" : `${p1}% / ${p3 !== null ? p3 + "%" : "n/a"}`;
+      const covTxt = cov ? ` (${cov.valid_tasks}/${cov.total_tasks})` : "";
+      const txt = valNum === null
+        ? `n/a${covTxt}`
+        : `${mv !== null ? mv + "%" : "n/a"} / ${p1 !== null ? p1 + "%" : "n/a"} / ${p3 !== null ? p3 + "%" : "n/a"}${covTxt}`;
       tr.appendChild(el("td", heatCls, txt));
     }
     tbody.appendChild(tr);

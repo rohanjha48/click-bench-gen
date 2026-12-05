@@ -126,10 +126,15 @@ class MetricsAggregator:
                 "kill_rate_pct": round(rate, 1),
             }
 
-        # Model Benchmark Aggregations (pass@1 over primary seed, pass@3 over all seeds, API errors excluded from denominators)
+        # Model Benchmark Aggregations:
+        # - pass@1: first attempt (seed 42 only), excluding api_error
+        # - mean_pass_rate: per-task mean over valid seeds (42, 43, 44), then averaged over tasks/tiers
+        # - pass@3: at least one valid seed passes
+        # - api_error runs are excluded from pass-rate denominators and counted separately
         models_data: Dict[str, Dict[str, Any]] = {}
         arch_model_matrix: Dict[str, Dict[str, Dict[str, int]]] = {}
         tier_model_matrix: Dict[str, Dict[str, Dict[str, int]]] = {}
+        tier_coverage_matrix: Dict[str, Dict[str, Dict[str, int]]] = {}
 
         for b in benchmarks:
             m = b.model_name
@@ -161,11 +166,12 @@ class MetricsAggregator:
                 or "API call error" in err_text
                 or "DEADLINE_EXCEEDED" in err_text
             )
+            c_match = cand_map.get(b.task_id)
             t_bucket = models_data[m]["tasks"].setdefault(
                 b.task_id,
                 {
-                    "archetype": b.archetype.value,
-                    "difficulty": b.difficulty.value,
+                    "archetype": c_match.archetype.value if c_match else b.archetype.value,
+                    "difficulty": c_match.difficulty.value if c_match else b.difficulty.value,
                     "attempts": [],
                 },
             )
@@ -223,6 +229,8 @@ class MetricsAggregator:
         bench_runs_root = self.config.project_root / "artifacts" / "benchmark_runs"
         model_summaries: Dict[str, Any] = {}
         dropped_models: List[str] = []
+        arch_mean_matrix: Dict[str, Dict[str, Optional[float]]] = {}
+        tier_mean_matrix: Dict[str, Dict[str, Optional[float]]] = {}
         arch_pass3_matrix: Dict[str, Dict[str, Optional[float]]] = {}
         tier_pass3_matrix: Dict[str, Dict[str, Optional[float]]] = {}
 
@@ -245,23 +253,34 @@ class MetricsAggregator:
                         run_date = datetime.datetime.fromtimestamp(mtime, tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                         break
 
-            # Per-task primary pass@1 and multi-seed pass@3 (excluding API errors from denominators)
+            # Per-task seed-42 pass@1, seed-averaged mean pass rate, and multi-seed pass@3 (excluding API errors)
             primary_valid = 0
             primary_passed = 0
             pass3_valid = 0
             pass3_passed = 0
-            per_arch: Dict[str, Dict[str, int]] = {}
-            per_tier: Dict[str, Dict[str, int]] = {}
+            task_mean_sum = 0.0
+            per_arch: Dict[str, Dict[str, Any]] = {}
+            per_tier: Dict[str, Dict[str, Any]] = {}
 
             for tid, tinfo in stats["tasks"].items():
                 attempts = sorted(tinfo["attempts"], key=lambda a: a["seed"])
                 arch_k = tinfo["archetype"]
                 tier_k = tinfo["difficulty"]
-                per_arch.setdefault(arch_k, {"p1_pass": 0, "p1_den": 0, "p3_pass": 0, "p3_den": 0})
-                per_tier.setdefault(tier_k, {"p1_pass": 0, "p1_den": 0, "p3_pass": 0, "p3_den": 0})
+                per_arch.setdefault(
+                    arch_k,
+                    {"p1_pass": 0, "p1_den": 0, "p3_pass": 0, "p3_den": 0, "mean_sum": 0.0, "mean_den": 0},
+                )
+                per_tier.setdefault(
+                    tier_k,
+                    {"p1_pass": 0, "p1_den": 0, "p3_pass": 0, "p3_den": 0, "mean_sum": 0.0, "mean_den": 0, "total_tasks": 0, "valid_runs": 0, "total_runs": 0},
+                )
+                per_tier[tier_k]["total_tasks"] += 1
+                per_tier[tier_k]["total_runs"] += len(attempts)
 
                 non_err_attempts = [a for a in attempts if not a["api_error"]]
-                primary = attempts[0]
+                per_tier[tier_k]["valid_runs"] += len(non_err_attempts)
+
+                primary = next((a for a in attempts if a["seed"] == 42), attempts[0])
                 if not primary["api_error"]:
                     primary_valid += 1
                     per_arch[arch_k]["p1_den"] += 1
@@ -272,8 +291,14 @@ class MetricsAggregator:
                         per_tier[tier_k]["p1_pass"] += 1
 
                 if non_err_attempts:
+                    task_mean = sum(1.0 if a["passed"] else 0.0 for a in non_err_attempts) / len(non_err_attempts)
+                    task_mean_sum += task_mean
                     pass3_valid += 1
+                    per_arch[arch_k]["mean_sum"] += task_mean
+                    per_arch[arch_k]["mean_den"] += 1
                     per_arch[arch_k]["p3_den"] += 1
+                    per_tier[tier_k]["mean_sum"] += task_mean
+                    per_tier[tier_k]["mean_den"] += 1
                     per_tier[tier_k]["p3_den"] += 1
                     if any(a["passed"] for a in non_err_attempts):
                         pass3_passed += 1
@@ -282,11 +307,30 @@ class MetricsAggregator:
 
             for a_k, ac in per_arch.items():
                 arch_model_matrix.setdefault(a_k, {})[m] = {"passed": ac["p1_pass"], "total": ac["p1_den"]}
+                arch_mean_matrix.setdefault(a_k, {})[m] = round((ac["mean_sum"] / ac["mean_den"]) * 100.0, 1) if ac["mean_den"] > 0 else None
                 arch_pass3_matrix.setdefault(a_k, {})[m] = round((ac["p3_pass"] / ac["p3_den"]) * 100.0, 1) if ac["p3_den"] > 0 else None
             for t_k, tc in per_tier.items():
                 tier_model_matrix.setdefault(t_k, {})[m] = {"passed": tc["p1_pass"], "total": tc["p1_den"]}
+                tier_mean_matrix.setdefault(t_k, {})[m] = round((tc["mean_sum"] / tc["mean_den"]) * 100.0, 1) if tc["mean_den"] > 0 else None
                 tier_pass3_matrix.setdefault(t_k, {})[m] = round((tc["p3_pass"] / tc["p3_den"]) * 100.0, 1) if tc["p3_den"] > 0 else None
+                tier_coverage_matrix.setdefault(t_k, {})[m] = {
+                    "valid_tasks": tc["mean_den"],
+                    "total_tasks": tier_dist.get(t_k, tc["total_tasks"]),
+                    "valid_runs": tc["valid_runs"],
+                    "total_runs": tc["total_runs"],
+                }
 
+            total_suite_tasks = len(candidates) if candidates else len(stats["tasks"])
+            valid_tasks_count = pass3_valid
+            is_quota_limited = bool(api_errs > 0 or valid_tasks_count < total_suite_tasks)
+            coverage_pct = round((valid_tasks_count / total_suite_tasks) * 100.0, 1) if total_suite_tasks > 0 else 0.0
+            status_badge = (
+                f"QUOTA-LIMITED: {valid_tasks_count}/{total_suite_tasks} tasks valid"
+                if is_quota_limited
+                else "OK"
+            )
+
+            mean_pass_rate = round((task_mean_sum / pass3_valid) * 100.0, 1) if pass3_valid > 0 else None
             pass_rate = round((primary_passed / primary_valid) * 100.0, 1) if primary_valid > 0 else None
             pass3_rate = round((pass3_passed / pass3_valid) * 100.0, 1) if pass3_valid > 0 else None
             regr_free_pct = round((stats["valid_regr_free"] / valid_runs) * 100.0, 1) if valid_runs > 0 else None
@@ -297,14 +341,26 @@ class MetricsAggregator:
                 "model_id": clean_id,
                 "run_date": run_date,
                 "num_runs": tot,
-                "task_count": len(stats["tasks"]),
+                "total_runs": tot,
+                "valid_runs": valid_runs,
+                "task_count": total_suite_tasks,
+                "total_tasks": total_suite_tasks,
+                "valid_tasks": valid_tasks_count,
+                "primary_valid_tasks": primary_valid,
+                "seed42_valid_tasks": primary_valid,
+                "valid_tasks_label": f"{valid_tasks_count}/{total_suite_tasks}",
+                "valid_runs_label": f"{valid_runs}/{tot}",
+                "coverage_pct": coverage_pct,
+                "is_quota_limited": is_quota_limited,
                 "passed_count": primary_passed,
                 "pass_at_3_count": pass3_passed,
+                "mean_pass_rate": mean_pass_rate,
+                "mean_pass_rate_pct": mean_pass_rate,
                 "pass_at_1_rate": pass_rate,
                 "pass_at_3_rate": pass3_rate,
                 "api_error_count": api_errs,
                 "api_error_flagged": api_errs > 0,
-                "status_badge": f"API ERROR ({api_errs}/{tot})" if api_errs > 0 else "OK",
+                "status_badge": status_badge,
                 "real_patch_count": valid_runs,
                 "valid_patch_runs": valid_runs,
                 "error_details": stats["error_details"],
@@ -363,10 +419,19 @@ class MetricsAggregator:
                 },
             },
             "models_benchmark": model_summaries,
+            "metric_definitions": {
+                "mean_pass_rate": "Average of valid seeds (42, 43, 44) per task, then mean across valid tasks or tier.",
+                "pass_at_1_rate": "First attempt (seed 42 only) across valid seed-42 tasks.",
+                "pass_at_3_rate": "At least one of the 3 seeds (42, 43, 44) passes across valid tasks.",
+                "api_error_handling": "api_error runs are excluded from pass-rate denominators and counted separately.",
+            },
+            "archetype_mean_pass_matrix": arch_mean_matrix,
+            "difficulty_mean_pass_matrix": tier_mean_matrix,
             "archetype_pass_matrix": formatted_arch_matrix,
             "difficulty_pass_matrix": formatted_tier_matrix,
             "archetype_pass3_matrix": arch_pass3_matrix,
             "difficulty_pass3_matrix": tier_pass3_matrix,
+            "difficulty_coverage_matrix": tier_coverage_matrix,
         }
 
 
@@ -454,53 +519,92 @@ class BenchmarkReporter:
             "",
             "## 3. Multi-LLM Benchmark Leaderboard",
             "",
-            "| Model Family | Pass@1 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |",
-            "|---|---|---|---|---|---|---|",
+            "| Model Family | Valid Coverage | Status | Mean Pass Over Seeds (%) | Pass@1 Seed 42 (%) | Pass@3 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |",
+            "|---|---|---|---|---|---|---|---|---|---|---|",
         ])
 
-        sorted_models = sorted(models.items(), key=lambda kv: kv[1].get("pass_at_1_pct") if kv[1].get("pass_at_1_pct") is not None else -1.0, reverse=True)
+        sorted_models = sorted(
+            models.items(),
+            key=lambda kv: kv[1].get("mean_pass_rate") if kv[1].get("mean_pass_rate") is not None else -1.0,
+            reverse=True,
+        )
         for m_name, stats in sorted_models:
+            vt = stats.get("valid_tasks_label") or f"{stats.get('valid_tasks', stats.get('task_count', 0))}/{stats.get('total_tasks', stats.get('task_count', 0))}"
+            vr = stats.get("valid_runs_label") or f"{stats.get('valid_runs', stats.get('real_patch_count', 0))}/{stats.get('total_runs', stats.get('num_runs', 0))}"
+            cov_str = f"{vt} tasks; {vr} runs"
+            status_str = stats.get("status_badge") or "OK"
+            mp_str = f"{stats['mean_pass_rate']}%" if stats.get("mean_pass_rate") is not None else "n/a"
+            p1_str = f"{stats['pass_at_1_pct']}%" if stats.get("pass_at_1_pct") is not None else "n/a"
+            p3_str = f"{stats['pass_at_3_pct']}%" if stats.get("pass_at_3_pct") is not None else "n/a"
             reg_str = f"{stats['regression_free_pct']}%" if stats.get("regression_free_pct") is not None else "n/a"
             brk_str = f"{stats['regression_break_rate_pct']}%" if stats.get("regression_break_rate_pct") is not None else "n/a"
             syn_str = f"{stats['syntax_valid_pct']}%" if stats.get("syntax_valid_pct") is not None else "n/a"
             lat_str = f"{stats['avg_latency_seconds']}s" if stats.get("avg_latency_seconds") is not None else "n/a"
             tok_str = f"{stats['avg_tokens']}" if stats.get("avg_tokens") is not None else "n/a"
             lines.append(
-                f"| **{m_name}** | **{stats['pass_at_1_pct']}%** | {reg_str} | {brk_str} | {syn_str} | {lat_str} | {tok_str} |"
+                f"| **{m_name}** | {cov_str} | {status_str} | **{mp_str}** | {p1_str} | {p3_str} | {reg_str} | {brk_str} | {syn_str} | {lat_str} | {tok_str} |"
             )
 
         lines.extend([
             "",
-            "## 4. Breakdown by Behavioral Archetype (Pass@1 %)",
+            "## 4. Breakdown by Behavioral Archetype (Mean Pass Over Seeds / Seed-42 Pass@1 / Pass@3)",
             "",
         ])
 
+        def _model_col_header(m_key: str) -> str:
+            ms = models.get(m_key, {})
+            vt = ms.get("valid_tasks_label") or f"{ms.get('valid_tasks', ms.get('task_count', 0))}/{ms.get('total_tasks', ms.get('task_count', 0))}"
+            vr = ms.get("valid_runs_label") or f"{ms.get('valid_runs', ms.get('real_patch_count', 0))}/{ms.get('total_runs', ms.get('num_runs', 0))}"
+            tag = " [QUOTA-LIMITED]" if ms.get("is_quota_limited") else ""
+            return f"{m_key} ({vt} tasks, {vr} runs{tag})"
+
+        arch_mean = metrics.get("archetype_mean_pass_matrix", {})
         arch_matrix = metrics.get("archetype_pass_matrix", {})
+        arch_p3 = metrics.get("archetype_pass3_matrix", {})
         if arch_matrix:
             all_m = list(models.keys())
-            header = "| Behavioral Archetype | " + " | ".join(all_m) + " |"
+            header = "| Behavioral Archetype | " + " | ".join(_model_col_header(m) for m in all_m) + " |"
             sep = "|---|" + "|".join(["---"] * len(all_m)) + "|"
             lines.append(header)
             lines.append(sep)
             for arch_name, m_scores in arch_matrix.items():
-                row_vals = [f"{m_scores.get(m, 0.0)}%" for m in all_m]
+                row_vals = []
+                for m in all_m:
+                    mv = (arch_mean.get(arch_name) or {}).get(m)
+                    p1 = m_scores.get(m)
+                    p3 = (arch_p3.get(arch_name) or {}).get(m)
+                    row_vals.append(
+                        f"{mv}% / {p1}% / {p3}%" if mv is not None else "n/a"
+                    )
                 lines.append(f"| **{arch_name}** | " + " | ".join(row_vals) + " |")
 
         lines.extend([
             "",
-            "## 5. Breakdown by Difficulty Tier (Pass@1 %)",
+            "## 5. Breakdown by Difficulty Tier (Mean Pass Over Seeds / Seed-42 Pass@1 / Pass@3)",
             "",
         ])
 
+        tier_mean = metrics.get("difficulty_mean_pass_matrix", {})
         tier_matrix = metrics.get("difficulty_pass_matrix", {})
+        tier_p3 = metrics.get("difficulty_pass3_matrix", {})
+        tier_cov = metrics.get("difficulty_coverage_matrix", {})
         if tier_matrix:
             all_m = list(models.keys())
-            header = "| Difficulty Tier | " + " | ".join(all_m) + " |"
+            header = "| Difficulty Tier | " + " | ".join(_model_col_header(m) for m in all_m) + " |"
             sep = "|---|" + "|".join(["---"] * len(all_m)) + "|"
             lines.append(header)
             lines.append(sep)
             for tier_name, m_scores in tier_matrix.items():
-                row_vals = [f"{m_scores.get(m, 0.0)}%" for m in all_m]
+                row_vals = []
+                for m in all_m:
+                    mv = (tier_mean.get(tier_name) or {}).get(m)
+                    p1 = m_scores.get(m)
+                    p3 = (tier_p3.get(tier_name) or {}).get(m)
+                    cov = (tier_cov.get(tier_name) or {}).get(m) or {}
+                    cov_s = f" ({cov.get('valid_tasks', 0)}/{cov.get('total_tasks', 0)} tasks)" if cov else ""
+                    row_vals.append(
+                        f"{mv}% / {p1}% / {p3}%{cov_s}" if mv is not None else f"n/a{cov_s}"
+                    )
                 lines.append(f"| **{tier_name}** | " + " | ".join(row_vals) + " |")
 
         lines.extend([
@@ -535,10 +639,19 @@ class BenchmarkReporter:
         syn = metrics["synthesis"]
         models = metrics["models_benchmark"]
 
-        sorted_models = sorted(models.items(), key=lambda kv: kv[1]["pass_at_1_pct"], reverse=True)
+        sorted_models = sorted(
+            models.items(),
+            key=lambda kv: kv[1].get("pass_at_1_pct") if kv[1].get("pass_at_1_pct") is not None else -1.0,
+            reverse=True,
+        )
         model_rows_html = ""
         for m_name, stats in sorted_models:
-            pass_bar_w = max(0, min(100, int(stats["pass_at_1_pct"])))
+            p1_val = stats.get("pass_at_1_pct")
+            pass_bar_w = max(0, min(100, int(p1_val))) if p1_val is not None else 0
+            p1_label = f"{p1_val}%" if p1_val is not None else "n/a"
+            vt = stats.get("valid_tasks_label") or f"{stats.get('valid_tasks', stats.get('task_count', 0))}/{stats.get('total_tasks', stats.get('task_count', 0))}"
+            vr = stats.get("valid_runs_label") or f"{stats.get('valid_runs', stats.get('real_patch_count', 0))}/{stats.get('total_runs', stats.get('num_runs', 0))}"
+            cov_html = html_lib.escape(f"{vt} tasks · {vr} runs", quote=True)
             regr_val = stats.get("regression_free_pct")
             regr_bar_w = max(0, min(100, int(regr_val))) if regr_val is not None else 0
             regr_label = f"{regr_val}%" if regr_val is not None else "n/a"
@@ -552,16 +665,16 @@ class BenchmarkReporter:
             tok_label = f"{tok_val}" if tok_val is not None else "n/a"
             status_badge = html_lib.escape(str(stats.get("status_badge") or ""), quote=True)
             safe_m_name = html_lib.escape(str(m_name), quote=True)
-            badge_html = f' <span class="badge-api-err">{status_badge}</span>' if stats.get("api_error_flagged") else ""
+            badge_html = f' <span class="badge-api-err">{status_badge}</span>' if (stats.get("is_quota_limited") or stats.get("api_error_flagged")) else ""
             model_rows_html += f"""
             <tr>
-                <td><span class="mono-bold">{safe_m_name}</span>{badge_html}</td>
+                <td><span class="mono-bold">{safe_m_name}</span><div class="mono-val">{cov_html}</div>{badge_html}</td>
                 <td>
                     <div class="bar-cell">
                         <div class="bar-outer">
                             <div class="bar-inner" style="width: {pass_bar_w}%;"></div>
                         </div>
-                        <span class="mono-val">{stats['pass_at_1_pct']}%</span>
+                        <span class="mono-val">{p1_label}</span>
                     </div>
                 </td>
                 <td>
@@ -604,18 +717,25 @@ class BenchmarkReporter:
             """
 
         # Tier & Archetype breakdown HTML
+        def _html_model_th(m_key: str) -> str:
+            ms = models.get(m_key, {})
+            vt = ms.get("valid_tasks_label") or f"{ms.get('valid_tasks', ms.get('task_count', 0))}/{ms.get('total_tasks', ms.get('task_count', 0))}"
+            vr = ms.get("valid_runs_label") or f"{ms.get('valid_runs', ms.get('real_patch_count', 0))}/{ms.get('total_runs', ms.get('num_runs', 0))}"
+            tag = " · QUOTA-LIMITED" if ms.get("is_quota_limited") else ""
+            return f"<th>{html_lib.escape(f'{m_key} ({vt} tasks, {vr} runs{tag})', quote=True)}</th>"
+
         arch_matrix = metrics.get("archetype_pass_matrix", {})
-        arch_headers = "".join([f"<th>{html_lib.escape(str(m), quote=True)}</th>" for m in models.keys()])
+        arch_headers = "".join([_html_model_th(str(m)) for m in models.keys()])
         arch_rows = ""
         for a_k, m_scores in arch_matrix.items():
-            cells = "".join([f"<td class='num-cell'>{m_scores.get(m, 0.0)}%</td>" for m in models.keys()])
+            cells = "".join([f"<td class='num-cell'>{m_scores.get(m) if m_scores.get(m) is not None else 'n/a'}{'%' if m_scores.get(m) is not None else ''}</td>" for m in models.keys()])
             arch_rows += f"<tr><td><strong>{html_lib.escape(str(a_k), quote=True)}</strong></td>{cells}</tr>"
 
         tier_matrix = metrics.get("difficulty_pass_matrix", {})
-        tier_headers = "".join([f"<th>{html_lib.escape(str(m), quote=True)}</th>" for m in models.keys()])
+        tier_headers = "".join([_html_model_th(str(m)) for m in models.keys()])
         tier_rows = ""
         for t_k, m_scores in tier_matrix.items():
-            cells = "".join([f"<td class='num-cell'>{m_scores.get(m, 0.0)}%</td>" for m in models.keys()])
+            cells = "".join([f"<td class='num-cell'>{m_scores.get(m) if m_scores.get(m) is not None else 'n/a'}{'%' if m_scores.get(m) is not None else ''}</td>" for m in models.keys()])
             tier_rows += f"<tr><td><strong>{html_lib.escape(str(t_k), quote=True)}</strong></td>{cells}</tr>"
 
         yield_pct = gv.get("verification_yield_pct", 0.0)

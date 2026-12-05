@@ -2,7 +2,10 @@
   "task_id": "task_002",
   "title": "KeyValueParamType: Structured Key-Value Pair Parsing",
   "archetype": "custom_param_type",
-  "difficulty": "tier_1_easy",
+  "difficulty": "tier_2_medium",
+  "provisional": false,
+  "pooled_pass_rate": 0.6667,
+  "pooled_valid_runs": 6,
   "target_files": [
     "src/click/types.py"
   ],
@@ -17,7 +20,7 @@
   "validation_record": {
     "task_id": "task_002",
     "archetype": "custom_param_type",
-    "difficulty": "tier_1_easy",
+    "difficulty": "tier_2_medium",
     "passed_all_gates": true,
     "gate1_nop_reward": 0.0,
     "gate2_oracle_reward": 1.0,
@@ -122,7 +125,8 @@
       }
     ],
     "mutant_diff": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1111,7 +1111,7 @@\n     ) -> t.Tuple[str, str]:\n         if isinstance(value, tuple) and len(value) == 2:\n             k, v = str(value[0]).strip(), str(value[1])\n-            if not k or (not v and not self.allow_empty_value):\n+            if not k or (v and not self.allow_empty_value):\n                 self.fail(f\"{value!r} is not a valid key{self.sep}value pair.\", param, ctx)\n             return (k, v)\n         if not isinstance(value, str) or self.sep not in value:\n",
-    "failure_reason": null
+    "failure_reason": null,
+    "provisional": false
   },
   "prompt_context": "# Task Specification: KeyValueParamType: Structured Key-Value Pair Parsing\n\n# Task: Implement `KeyValueParamType` in `click.types`\n\nAdd `KeyValueParamType(ParamType)` to `src/click/types.py` (with `name = \"key_value\"`).\n\n## Behavioral Contract\n- Accept `sep: str = \"=\"` and `allow_empty_value: bool = False` in `__init__`.\n- Pass through an existing 2-tuple `(str, str)` when the key is non-empty (and value is non-empty unless `allow_empty_value=True`).\n- Split string inputs on the first occurrence of `self.sep`, stripping whitespace from the key.\n- Fail with `BadParameter` if `self.sep` is missing, the key is empty, or the value is empty when `allow_empty_value=False`.\n- Expose `\"sep\"` and `\"allow_empty_value\"` in `to_info_dict()`.\n",
   "model_evaluations": {

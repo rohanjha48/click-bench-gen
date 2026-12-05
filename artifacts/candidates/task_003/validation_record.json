@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -282,7 +282,7 @@\n         normed_value = value\n         normed_choices = {choice: choice for choice in self.choices}\n \n-        if ctx is not None and ctx.token_normalize_func is not None:\n+        if not (ctx is not None and ctx.token_normalize_func is not None):\n             normed_value = ctx.token_normalize_func(value)\n             normed_choices = {\n                 ctx.token_normalize_func(normed_choice): original\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

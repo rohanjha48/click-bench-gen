@@ -106,5 +106,6 @@
     }
   ],
   "mutant_diff": "--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -274,7 +274,7 @@\n         obj, incomplete = _resolve_incomplete(ctx, args, incomplete)\n         items = obj.shell_complete(ctx, incomplete)\n         if not incomplete.startswith(\"--\"):\n-            return [item for item in items if item.type != \"hidden\"]\n+            return None\n         if hasattr(ctx.command, \"get_params\"):\n             seen = {i.value for i in items}\n             for p in ctx.command.get_params(ctx):\n",
-  "failure_reason": null
+  "failure_reason": null,
+  "provisional": false
 }

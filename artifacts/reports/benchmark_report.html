@@ -367,7 +367,31 @@
                 <tbody>
                     
             <tr>
-                <td><span class="mono-bold">gemini:gemini-3.5-flash-lite</span></td>
+                <td><span class="mono-bold">gemini:gemini-3.5-flash</span><div class="mono-val">14/19 tasks · 42/57 runs</div> <span class="badge-api-err">QUOTA-LIMITED: 14/19 tasks valid</span></td>
+                <td>
+                    <div class="bar-cell">
+                        <div class="bar-outer">
+                            <div class="bar-inner" style="width: 71%;"></div>
+                        </div>
+                        <span class="mono-val">71.4%</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="bar-cell">
+                        <div class="bar-outer">
+                            <div class="bar-inner bar-inner-regr" style="width: 100%;"></div>
+                        </div>
+                        <span class="mono-val">100.0%</span>
+                    </div>
+                </td>
+                <td class="num-cell">0.0%</td>
+                <td class="num-cell">100.0%</td>
+                <td class="num-cell">13.3s</td>
+                <td class="num-cell">9274</td>
+            </tr>
+            
+            <tr>
+                <td><span class="mono-bold">gemini:gemini-3.5-flash-lite</span><div class="mono-val">19/19 tasks · 57/57 runs</div></td>
                 <td>
                     <div class="bar-cell">
                         <div class="bar-outer">
@@ -390,30 +414,6 @@
                 <td class="num-cell">9370</td>
             </tr>
             
-            <tr>
-                <td><span class="mono-bold">gemini:gemini-3.5-flash</span> <span class="badge-api-err">API ERROR (38/57)</span></td>
-                <td>
-                    <div class="bar-cell">
-                        <div class="bar-outer">
-                            <div class="bar-inner" style="width: 57%;"></div>
-                        </div>
-                        <span class="mono-val">57.1%</span>
-                    </div>
-                </td>
-                <td>
-                    <div class="bar-cell">
-                        <div class="bar-outer">
-                            <div class="bar-inner bar-inner-regr" style="width: 100%;"></div>
-                        </div>
-                        <span class="mono-val">100.0%</span>
-                    </div>
-                </td>
-                <td class="num-cell">0.0%</td>
-                <td class="num-cell">100.0%</td>
-                <td class="num-cell">22.44s</td>
-                <td class="num-cell">11116</td>
-            </tr>
-            
                 </tbody>
             </table>
         </div>
@@ -425,11 +425,11 @@
                 <thead>
                     <tr>
                         <th>Behavioral Archetype</th>
-                        <th>gemini:gemini-3.5-flash</th><th>gemini:gemini-3.5-flash-lite</th>
+                        <th>gemini:gemini-3.5-flash (14/19 tasks, 42/57 runs · QUOTA-LIMITED)</th><th>gemini:gemini-3.5-flash-lite (19/19 tasks, 57/57 runs)</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr><td><strong>custom_param_type</strong></td><td class='num-cell'>33.3%</td><td class='num-cell'>33.3%</td></tr><tr><td><strong>context_passing</strong></td><td class='num-cell'>100.0%</td><td class='num-cell'>100.0%</td></tr><tr><td><strong>shell_completion</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>66.7%</td></tr><tr><td><strong>error_formatting</strong></td><td class='num-cell'>None%</td><td class='num-cell'>66.7%</td></tr><tr><td><strong>lifecycle_hooks</strong></td><td class='num-cell'>None%</td><td class='num-cell'>66.7%</td></tr><tr><td><strong>help_and_formatting</strong></td><td class='num-cell'>None%</td><td class='num-cell'>50.0%</td></tr><tr><td><strong>testing_and_io</strong></td><td class='num-cell'>None%</td><td class='num-cell'>0.0%</td></tr>
+                    <tr><td><strong>custom_param_type</strong></td><td class='num-cell'>33.3%</td><td class='num-cell'>33.3%</td></tr><tr><td><strong>context_passing</strong></td><td class='num-cell'>100.0%</td><td class='num-cell'>100.0%</td></tr><tr><td><strong>shell_completion</strong></td><td class='num-cell'>66.7%</td><td class='num-cell'>66.7%</td></tr><tr><td><strong>error_formatting</strong></td><td class='num-cell'>66.7%</td><td class='num-cell'>66.7%</td></tr><tr><td><strong>lifecycle_hooks</strong></td><td class='num-cell'>100.0%</td><td class='num-cell'>66.7%</td></tr><tr><td><strong>help_and_formatting</strong></td><td class='num-cell'>n/a</td><td class='num-cell'>50.0%</td></tr><tr><td><strong>testing_and_io</strong></td><td class='num-cell'>n/a</td><td class='num-cell'>0.0%</td></tr>
                 </tbody>
             </table>
         </div>
@@ -440,11 +440,11 @@
                 <thead>
                     <tr>
                         <th>Difficulty Tier</th>
-                        <th>gemini:gemini-3.5-flash</th><th>gemini:gemini-3.5-flash-lite</th>
+                        <th>gemini:gemini-3.5-flash (14/19 tasks, 42/57 runs · QUOTA-LIMITED)</th><th>gemini:gemini-3.5-flash-lite (19/19 tasks, 57/57 runs)</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr><td><strong>tier_3_hard</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>tier_1_easy</strong></td><td class='num-cell'>100.0%</td><td class='num-cell'>100.0%</td></tr><tr><td><strong>tier_2_medium</strong></td><td class='num-cell'>None%</td><td class='num-cell'>0.0%</td></tr>
+                    <tr><td><strong>tier_2_medium</strong></td><td class='num-cell'>50.0%</td><td class='num-cell'>33.3%</td></tr><tr><td><strong>tier_3_hard</strong></td><td class='num-cell'>0.0%</td><td class='num-cell'>0.0%</td></tr><tr><td><strong>tier_1_easy</strong></td><td class='num-cell'>100.0%</td><td class='num-cell'>100.0%</td></tr>
                 </tbody>
             </table>
         </div>
@@ -471,7 +471,7 @@
                 <td><code>task_001</code></td>
                 <td><strong>DurationParamType: Human-Readable Duration Parsing</strong></td>
                 <td><span class="pill">custom_param_type</span></td>
-                <td><span class="pill pill-tier">tier_3_hard</span></td>
+                <td><span class="pill pill-tier">tier_2_medium</span></td>
                 <td class="center-cell mono-val">PASS</td>
                 <td class="center-cell mono-val">PASS</td>
                 <td class="center-cell mono-val">PASS</td>
@@ -482,7 +482,7 @@
                 <td><code>task_002</code></td>
                 <td><strong>KeyValueParamType: Structured Key-Value Pair Parsing</strong></td>
                 <td><span class="pill">custom_param_type</span></td>
-                <td><span class="pill pill-tier">tier_1_easy</span></td>
+                <td><span class="pill pill-tier">tier_2_medium</span></td>
                 <td class="center-cell mono-val">PASS</td>
                 <td class="center-cell mono-val">PASS</td>
                 <td class="center-cell mono-val">PASS</td>
@@ -548,7 +548,7 @@
                 <td><code>task_008</code></td>
                 <td><strong>BashComplete.format_completion: Safe Escaping for Spaces &amp; Colons</strong></td>
                 <td><span class="pill">shell_completion</span></td>
-                <td><span class="pill pill-tier">tier_1_easy</span></td>
+                <td><span class="pill pill-tier">tier_2_medium</span></td>
                 <td class="center-cell mono-val">PASS</td>
                 <td class="center-cell mono-val">PASS</td>
                 <td class="center-cell mono-val">PASS</td>
@@ -592,7 +592,7 @@
                 <td><code>task_012</code></td>
                 <td><strong>MissingParameter.format_message: Envvar Fallback Hint Formatting</strong></td>
                 <td><span class="pill">error_formatting</span></td>
-                <td><span class="pill pill-tier">tier_3_hard</span></td>
+                <td><span class="pill pill-tier">tier_2_medium</span></td>
                 <td class="center-cell mono-val">PASS</td>
                 <td class="center-cell mono-val">PASS</td>
                 <td class="center-cell mono-val">PASS</td>

@@ -333,7 +333,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_001\"\ntitle = \"DurationParamType: Human-Readable Duration Parsing\"\narchetype = \"custom_param_type\"\ndifficulty = \"tier_3_hard\"\ndesign_difficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.875\nloc_changed = 39\nfiles_touched = 1\nast_branches = 14\ncomplexity_index = 74.0\npass_at_1_mean = 0.0\npass_at_3_mean = 0.5\nseed = 42\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/types.py\"]\ntarget_symbols = [\"DurationParamType\"]\nast_anchor = \"src/click/types.py:DurationParamType\"\ntest_file_path = \"tests/test_duration_param_type.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_001\"\ntitle = \"DurationParamType: Human-Readable Duration Parsing\"\narchetype = \"custom_param_type\"\ndifficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_2_medium\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 0.3333\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.875\nloc_changed = 39\nfiles_touched = 1\nast_branches = 14\ncomplexity_index = 74.0\npass_at_1_mean = 0.0\npass_at_3_mean = 0.5\nseed = 42\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/types.py\"]\ntarget_symbols = [\"DurationParamType\"]\nast_anchor = \"src/click/types.py:DurationParamType\"\ntest_file_path = \"tests/test_duration_param_type.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -445,14 +445,24 @@
         "base_commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
         "complexity_index": 74.0,
         "design_difficulty": "tier_1_easy",
-        "difficulty": "tier_3_hard",
+        "difficulty": "tier_2_medium",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.875,
-        "empirical_difficulty": "tier_3_hard",
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
+        "empirical_difficulty": "tier_2_medium",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 39,
         "pass_at_1_mean": 0.0,
         "pass_at_3_mean": 0.5,
+        "pooled_pass_rate": 0.3333,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 42,
         "target_files": [
@@ -821,7 +831,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_002\"\ntitle = \"KeyValueParamType: Structured Key-Value Pair Parsing\"\narchetype = \"custom_param_type\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.2\nloc_changed = 36\nfiles_touched = 1\nast_branches = 11\ncomplexity_index = 63.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 142\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/types.py\"]\ntarget_symbols = [\"KeyValueParamType\"]\nast_anchor = \"src/click/types.py:KeyValueParamType\"\ntest_file_path = \"tests/test_key_value_param_type.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_002\"\ntitle = \"KeyValueParamType: Structured Key-Value Pair Parsing\"\narchetype = \"custom_param_type\"\ndifficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_2_medium\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 0.6667\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_2_medium\"\ndifficulty_score = 0.2\nloc_changed = 36\nfiles_touched = 1\nast_branches = 11\ncomplexity_index = 63.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 142\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/types.py\"]\ntarget_symbols = [\"KeyValueParamType\"]\nast_anchor = \"src/click/types.py:KeyValueParamType\"\ntest_file_path = \"tests/test_key_value_param_type.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -933,14 +943,24 @@
         "base_commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
         "complexity_index": 63.5,
         "design_difficulty": "tier_2_medium",
-        "difficulty": "tier_1_easy",
+        "difficulty": "tier_2_medium",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.2,
-        "empirical_difficulty": "tier_1_easy",
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
+        "empirical_difficulty": "tier_2_medium",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 36,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 0.6667,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 142,
         "target_files": [
@@ -1307,7 +1327,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_003\"\ntitle = \"Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision\"\narchetype = \"custom_param_type\"\ndifficulty = \"tier_3_hard\"\ndesign_difficulty = \"tier_3_hard\"\nempirical_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.9367\nloc_changed = 21\nfiles_touched = 1\nast_branches = 8\ncomplexity_index = 41.0\npass_at_1_mean = 0.0\npass_at_3_mean = 0.0\nseed = 242\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/types.py\"]\ntarget_symbols = [\"Choice\"]\nast_anchor = \"src/click/types.py:Choice\"\ntest_file_path = \"tests/test_choice_prefix_match.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_003\"\ntitle = \"Choice.convert: Case-Insensitive Normalization & Ambiguous Prefix Collision\"\narchetype = \"custom_param_type\"\ndifficulty = \"tier_3_hard\"\nempirical_difficulty = \"tier_3_hard\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 0.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.9367\nloc_changed = 21\nfiles_touched = 1\nast_branches = 8\ncomplexity_index = 41.0\npass_at_1_mean = 0.0\npass_at_3_mean = 0.0\nseed = 242\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/types.py\"]\ntarget_symbols = [\"Choice\"]\nast_anchor = \"src/click/types.py:Choice\"\ntest_file_path = \"tests/test_choice_prefix_match.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -1420,13 +1440,23 @@
         "complexity_index": 41.0,
         "design_difficulty": "tier_3_hard",
         "difficulty": "tier_3_hard",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.9367,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_3_hard",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 21,
         "pass_at_1_mean": 0.0,
         "pass_at_3_mean": 0.0,
+        "pooled_pass_rate": 0.0,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 242,
         "target_files": [
@@ -1611,7 +1641,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_004\"\ntitle = \"pass_meta_key: FC-Typed ctx.meta Injection & Missing-Key RuntimeError Guard\"\narchetype = \"context_passing\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.06\nloc_changed = 13\nfiles_touched = 1\nast_branches = 2\ncomplexity_index = 18.0\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 342\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/decorators.py\"]\ntarget_symbols = [\"pass_meta_key\"]\nast_anchor = \"src/click/decorators.py:pass_meta_key\"\ntest_file_path = \"tests/test_pass_meta_key_guard.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_004\"\ntitle = \"pass_meta_key: FC-Typed ctx.meta Injection & Missing-Key RuntimeError Guard\"\narchetype = \"context_passing\"\ndifficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 1.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.06\nloc_changed = 13\nfiles_touched = 1\nast_branches = 2\ncomplexity_index = 18.0\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 342\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/decorators.py\"]\ntarget_symbols = [\"pass_meta_key\"]\nast_anchor = \"src/click/decorators.py:pass_meta_key\"\ntest_file_path = \"tests/test_pass_meta_key_guard.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -1724,13 +1754,23 @@
         "complexity_index": 18.0,
         "design_difficulty": "tier_1_easy",
         "difficulty": "tier_1_easy",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.06,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_1_easy",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 13,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 1.0,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 342,
         "target_files": [
@@ -1875,7 +1915,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_005\"\ntitle = \"Context.lookup_default: Hierarchical default_map Precedence\"\narchetype = \"context_passing\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.0917\nloc_changed = 15\nfiles_touched = 1\nast_branches = 5\ncomplexity_index = 27.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 442\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/core.py\"]\ntarget_symbols = [\"Context\"]\nast_anchor = \"src/click/core.py:Context\"\ntest_file_path = \"tests/test_context_lookup_default_hierarchy.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_005\"\ntitle = \"Context.lookup_default: Hierarchical default_map Precedence\"\narchetype = \"context_passing\"\ndifficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 1.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_2_medium\"\ndifficulty_score = 0.0917\nloc_changed = 15\nfiles_touched = 1\nast_branches = 5\ncomplexity_index = 27.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 442\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/core.py\"]\ntarget_symbols = [\"Context\"]\nast_anchor = \"src/click/core.py:Context\"\ntest_file_path = \"tests/test_context_lookup_default_hierarchy.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -1988,13 +2028,23 @@
         "complexity_index": 27.5,
         "design_difficulty": "tier_2_medium",
         "difficulty": "tier_1_easy",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.0917,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_1_easy",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 15,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 1.0,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 442,
         "target_files": [
@@ -2115,7 +2165,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_006\"\ntitle = \"Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook\"\narchetype = \"context_passing\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_3_hard\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.085\nloc_changed = 13\nfiles_touched = 1\nast_branches = 5\ncomplexity_index = 25.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 542\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/core.py\"]\ntarget_symbols = [\"Context\"]\nast_anchor = \"src/click/core.py:Context\"\ntest_file_path = \"tests/test_context_with_resource_hook.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_006\"\ntitle = \"Context.with_resource: Protocol Validation & LIFO on_exit Teardown Hook\"\narchetype = \"context_passing\"\ndifficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 1.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.085\nloc_changed = 13\nfiles_touched = 1\nast_branches = 5\ncomplexity_index = 25.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 542\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/core.py\"]\ntarget_symbols = [\"Context\"]\nast_anchor = \"src/click/core.py:Context\"\ntest_file_path = \"tests/test_context_with_resource_hook.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -2228,13 +2278,23 @@
         "complexity_index": 25.5,
         "design_difficulty": "tier_3_hard",
         "difficulty": "tier_1_easy",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.085,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_1_easy",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 13,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 1.0,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 542,
         "target_files": [
@@ -2407,7 +2467,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_007\"\ntitle = \"ShellComplete.get_completions: Hidden Option Suppression\"\narchetype = \"shell_completion\"\ndifficulty = \"tier_3_hard\"\ndesign_difficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.9017\nloc_changed = 13\nfiles_touched = 1\nast_branches = 7\ncomplexity_index = 30.5\npass_at_1_mean = 0.0\npass_at_3_mean = 0.0\nseed = 642\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/shell_completion.py\"]\ntarget_symbols = [\"ShellComplete\"]\nast_anchor = \"src/click/shell_completion.py:ShellComplete\"\ntest_file_path = \"tests/test_shell_completion_hidden_filter.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_007\"\ntitle = \"ShellComplete.get_completions: Hidden Option Suppression\"\narchetype = \"shell_completion\"\ndifficulty = \"tier_3_hard\"\nempirical_difficulty = \"tier_3_hard\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 0.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.9017\nloc_changed = 13\nfiles_touched = 1\nast_branches = 7\ncomplexity_index = 30.5\npass_at_1_mean = 0.0\npass_at_3_mean = 0.0\nseed = 642\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/shell_completion.py\"]\ntarget_symbols = [\"ShellComplete\"]\nast_anchor = \"src/click/shell_completion.py:ShellComplete\"\ntest_file_path = \"tests/test_shell_completion_hidden_filter.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -2520,13 +2580,23 @@
         "complexity_index": 30.5,
         "design_difficulty": "tier_1_easy",
         "difficulty": "tier_3_hard",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.9017,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_3_hard",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 13,
         "pass_at_1_mean": 0.0,
         "pass_at_3_mean": 0.0,
+        "pooled_pass_rate": 0.0,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 642,
         "target_files": [
@@ -2607,7 +2677,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_008\"\ntitle = \"BashComplete.format_completion: Safe Escaping for Spaces & Colons\"\narchetype = \"shell_completion\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.025\nloc_changed = 5\nfiles_touched = 1\nast_branches = 1\ncomplexity_index = 7.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 742\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/shell_completion.py\"]\ntarget_symbols = [\"BashComplete\"]\nast_anchor = \"src/click/shell_completion.py:BashComplete\"\ntest_file_path = \"tests/test_bash_complete_escaping.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_008\"\ntitle = \"BashComplete.format_completion: Safe Escaping for Spaces & Colons\"\narchetype = \"shell_completion\"\ndifficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_2_medium\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 0.8333\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_2_medium\"\ndifficulty_score = 0.025\nloc_changed = 5\nfiles_touched = 1\nast_branches = 1\ncomplexity_index = 7.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 742\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/shell_completion.py\"]\ntarget_symbols = [\"BashComplete\"]\nast_anchor = \"src/click/shell_completion.py:BashComplete\"\ntest_file_path = \"tests/test_bash_complete_escaping.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -2719,14 +2789,24 @@
         "base_commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
         "complexity_index": 7.5,
         "design_difficulty": "tier_2_medium",
-        "difficulty": "tier_1_easy",
+        "difficulty": "tier_2_medium",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.025,
-        "empirical_difficulty": "tier_1_easy",
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
+        "empirical_difficulty": "tier_2_medium",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 5,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 0.8333,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 742,
         "target_files": [
@@ -2929,7 +3009,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_009\"\ntitle = \"ShellComplete._resolve_incomplete: Respect -- End-of-Options Marker\"\narchetype = \"shell_completion\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_3_hard\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.07\nloc_changed = 11\nfiles_touched = 1\nast_branches = 4\ncomplexity_index = 21.0\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 842\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/shell_completion.py\"]\ntarget_symbols = [\"_resolve_incomplete\"]\nast_anchor = \"src/click/shell_completion.py:_resolve_incomplete\"\ntest_file_path = \"tests/test_resolve_incomplete_double_dash.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_009\"\ntitle = \"ShellComplete._resolve_incomplete: Respect -- End-of-Options Marker\"\narchetype = \"shell_completion\"\ndifficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 1.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.07\nloc_changed = 11\nfiles_touched = 1\nast_branches = 4\ncomplexity_index = 21.0\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 842\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/shell_completion.py\"]\ntarget_symbols = [\"_resolve_incomplete\"]\nast_anchor = \"src/click/shell_completion.py:_resolve_incomplete\"\ntest_file_path = \"tests/test_resolve_incomplete_double_dash.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -3042,13 +3122,23 @@
         "complexity_index": 21.0,
         "design_difficulty": "tier_3_hard",
         "difficulty": "tier_1_easy",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.07,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_1_easy",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 11,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 1.0,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 842,
         "target_files": [
@@ -3227,7 +3317,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_010\"\ntitle = \"ClickException.show: Respect ctx.color=False & NO_COLOR\"\narchetype = \"error_formatting\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.0417\nloc_changed = 10\nfiles_touched = 1\nast_branches = 1\ncomplexity_index = 12.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 942\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/exceptions.py\"]\ntarget_symbols = [\"ClickException\"]\nast_anchor = \"src/click/exceptions.py:ClickException\"\ntest_file_path = \"tests/test_click_exception_no_color.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_010\"\ntitle = \"ClickException.show: Respect ctx.color=False & NO_COLOR\"\narchetype = \"error_formatting\"\ndifficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 1.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.0417\nloc_changed = 10\nfiles_touched = 1\nast_branches = 1\ncomplexity_index = 12.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 942\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/exceptions.py\"]\ntarget_symbols = [\"ClickException\"]\nast_anchor = \"src/click/exceptions.py:ClickException\"\ntest_file_path = \"tests/test_click_exception_no_color.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -3340,13 +3430,23 @@
         "complexity_index": 12.5,
         "design_difficulty": "tier_1_easy",
         "difficulty": "tier_1_easy",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.0417,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_1_easy",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 10,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 1.0,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 942,
         "target_files": [
@@ -3491,7 +3591,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_011\"\ntitle = \"NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting\"\narchetype = \"error_formatting\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.0167\nloc_changed = 5\nfiles_touched = 1\nast_branches = 0\ncomplexity_index = 5.0\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 1042\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/exceptions.py\"]\ntarget_symbols = [\"NoSuchOption\"]\nast_anchor = \"src/click/exceptions.py:NoSuchOption\"\ntest_file_path = \"tests/test_no_such_option_sorting.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_011\"\ntitle = \"NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting\"\narchetype = \"error_formatting\"\ndifficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 1.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_2_medium\"\ndifficulty_score = 0.0167\nloc_changed = 5\nfiles_touched = 1\nast_branches = 0\ncomplexity_index = 5.0\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 1042\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/exceptions.py\"]\ntarget_symbols = [\"NoSuchOption\"]\nast_anchor = \"src/click/exceptions.py:NoSuchOption\"\ntest_file_path = \"tests/test_no_such_option_sorting.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -3604,13 +3704,23 @@
         "complexity_index": 5.0,
         "design_difficulty": "tier_2_medium",
         "difficulty": "tier_1_easy",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.0167,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_1_easy",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 5,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 1.0,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 1042,
         "target_files": [
@@ -3983,7 +4093,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_012\"\ntitle = \"MissingParameter.format_message: Envvar Fallback Hint Formatting\"\narchetype = \"error_formatting\"\ndifficulty = \"tier_3_hard\"\ndesign_difficulty = \"tier_3_hard\"\nempirical_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.8433\nloc_changed = 8\nfiles_touched = 1\nast_branches = 2\ncomplexity_index = 13.0\npass_at_1_mean = 0.0\npass_at_3_mean = 0.0\nseed = 1142\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/exceptions.py\"]\ntarget_symbols = [\"MissingParameter\"]\nast_anchor = \"src/click/exceptions.py:MissingParameter\"\ntest_file_path = \"tests/test_missing_parameter_envvar_hint.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_012\"\ntitle = \"MissingParameter.format_message: Envvar Fallback Hint Formatting\"\narchetype = \"error_formatting\"\ndifficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_2_medium\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 0.1667\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.8433\nloc_changed = 8\nfiles_touched = 1\nast_branches = 2\ncomplexity_index = 13.0\npass_at_1_mean = 0.0\npass_at_3_mean = 0.0\nseed = 1142\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/exceptions.py\"]\ntarget_symbols = [\"MissingParameter\"]\nast_anchor = \"src/click/exceptions.py:MissingParameter\"\ntest_file_path = \"tests/test_missing_parameter_envvar_hint.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -4095,14 +4205,24 @@
         "base_commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
         "complexity_index": 13.0,
         "design_difficulty": "tier_3_hard",
-        "difficulty": "tier_3_hard",
+        "difficulty": "tier_2_medium",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.8433,
-        "empirical_difficulty": "tier_3_hard",
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
+        "empirical_difficulty": "tier_2_medium",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 8,
         "pass_at_1_mean": 0.0,
         "pass_at_3_mean": 0.0,
+        "pooled_pass_rate": 0.1667,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 1142,
         "target_files": [
@@ -4281,7 +4401,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_013\"\ntitle = \"Parameter.handle_parse_result: Eager vs Non-Eager Callback Metadata Tracking\"\narchetype = \"lifecycle_hooks\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.0583\nloc_changed = 5\nfiles_touched = 1\nast_branches = 5\ncomplexity_index = 17.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 1242\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/core.py\"]\ntarget_symbols = [\"Parameter\"]\nast_anchor = \"src/click/core.py:Parameter\"\ntest_file_path = \"tests/test_parameter_callback_trace.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_013\"\ntitle = \"Parameter.handle_parse_result: Eager vs Non-Eager Callback Metadata Tracking\"\narchetype = \"lifecycle_hooks\"\ndifficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 1.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.0583\nloc_changed = 5\nfiles_touched = 1\nast_branches = 5\ncomplexity_index = 17.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 1242\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/core.py\"]\ntarget_symbols = [\"Parameter\"]\nast_anchor = \"src/click/core.py:Parameter\"\ntest_file_path = \"tests/test_parameter_callback_trace.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -4394,13 +4514,23 @@
         "complexity_index": 17.5,
         "design_difficulty": "tier_1_easy",
         "difficulty": "tier_1_easy",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.0583,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_1_easy",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 5,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 1.0,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 1242,
         "target_files": [
@@ -4489,7 +4619,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_014\"\ntitle = \"Context.call_on_close: Callable Validation & Argument Forwarding\"\narchetype = \"lifecycle_hooks\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.035\nloc_changed = 8\nfiles_touched = 1\nast_branches = 1\ncomplexity_index = 10.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 1342\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/core.py\"]\ntarget_symbols = [\"Context\"]\nast_anchor = \"src/click/core.py:Context\"\ntest_file_path = \"tests/test_context_call_on_close_args.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_014\"\ntitle = \"Context.call_on_close: Callable Validation & Argument Forwarding\"\narchetype = \"lifecycle_hooks\"\ndifficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\nprovisional = false\npooled_valid_runs = 6\npooled_pass_rate = 1.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_2_medium\"\ndifficulty_score = 0.035\nloc_changed = 8\nfiles_touched = 1\nast_branches = 1\ncomplexity_index = 10.5\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 1342\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/core.py\"]\ntarget_symbols = [\"Context\"]\nast_anchor = \"src/click/core.py:Context\"\ntest_file_path = \"tests/test_context_call_on_close_args.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -4602,13 +4732,23 @@
         "complexity_index": 10.5,
         "design_difficulty": "tier_2_medium",
         "difficulty": "tier_1_easy",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.035,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_1_easy",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 8,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 1.0,
+        "pooled_valid_runs": 6,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 1342,
         "target_files": [
@@ -4981,7 +5121,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_015\"\ntitle = \"Group.invoke: result_callback Chain Aggregation & Empty List Guard\"\narchetype = \"lifecycle_hooks\"\ndifficulty = \"tier_2_medium\"\ndesign_difficulty = \"tier_3_hard\"\nempirical_difficulty = \"tier_2_medium\"\ndifficulty_score = 0.6033\nloc_changed = 6\nfiles_touched = 1\nast_branches = 4\ncomplexity_index = 16.0\npass_at_1_mean = 0.0\npass_at_3_mean = 1.0\nseed = 1442\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/core.py\"]\ntarget_symbols = [\"Group\"]\nast_anchor = \"src/click/core.py:Group\"\ntest_file_path = \"tests/test_group_invoke_result_callback.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_015\"\ntitle = \"Group.invoke: result_callback Chain Aggregation & Empty List Guard\"\narchetype = \"lifecycle_hooks\"\ndifficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_2_medium\"\nprovisional = false\npooled_valid_runs = 3\npooled_pass_rate = 0.3333\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.6033\nloc_changed = 6\nfiles_touched = 1\nast_branches = 4\ncomplexity_index = 16.0\npass_at_1_mean = 0.0\npass_at_3_mean = 1.0\nseed = 1442\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/core.py\"]\ntarget_symbols = [\"Group\"]\nast_anchor = \"src/click/core.py:Group\"\ntest_file_path = \"tests/test_group_invoke_result_callback.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -5094,13 +5234,23 @@
         "complexity_index": 16.0,
         "design_difficulty": "tier_3_hard",
         "difficulty": "tier_2_medium",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.6033,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_2_medium",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 6,
         "pass_at_1_mean": 0.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 0.3333,
+        "pooled_valid_runs": 3,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 1442,
         "target_files": [
@@ -5391,7 +5541,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_016\"\ntitle = \"HelpFormatter.write_dl & Command.format_options: Multi-File Option Sorting & Empty Guard\"\narchetype = \"help_and_formatting\"\ndifficulty = \"tier_3_hard\"\ndesign_difficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.9117\nloc_changed = 11\nfiles_touched = 2\nast_branches = 3\ncomplexity_index = 33.5\npass_at_1_mean = 0.0\npass_at_3_mean = 0.0\nseed = 1542\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/formatting.py\", \"src/click/core.py\"]\ntarget_symbols = [\"HelpFormatter\", \"Command\"]\nast_anchor = \"src/click/formatting.py:HelpFormatter\"\ntest_file_path = \"tests/test_help_formatter_sort_options.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_016\"\ntitle = \"HelpFormatter.write_dl & Command.format_options: Multi-File Option Sorting & Empty Guard\"\narchetype = \"help_and_formatting\"\ndifficulty = \"tier_3_hard\"\nempirical_difficulty = \"tier_3_hard\"\nprovisional = false\npooled_valid_runs = 3\npooled_pass_rate = 0.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.9117\nloc_changed = 11\nfiles_touched = 2\nast_branches = 3\ncomplexity_index = 33.5\npass_at_1_mean = 0.0\npass_at_3_mean = 0.0\nseed = 1542\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/formatting.py\", \"src/click/core.py\"]\ntarget_symbols = [\"HelpFormatter\", \"Command\"]\nast_anchor = \"src/click/formatting.py:HelpFormatter\"\ntest_file_path = \"tests/test_help_formatter_sort_options.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -5503,13 +5653,23 @@
         "complexity_index": 33.5,
         "design_difficulty": "tier_1_easy",
         "difficulty": "tier_3_hard",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.9117,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_3_hard",
         "files_touched": 2,
         "license": "BSD-3-Clause",
         "loc_changed": 11,
         "pass_at_1_mean": 0.0,
         "pass_at_3_mean": 0.0,
+        "pooled_pass_rate": 0.0,
+        "pooled_valid_runs": 3,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 1542,
         "target_files": [
@@ -5770,7 +5930,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_017\"\ntitle = \"join_options: Deduplication, Whitespace Normalization & Empty Validation\"\narchetype = \"help_and_formatting\"\ndifficulty = \"tier_1_easy\"\ndesign_difficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_1_easy\"\ndifficulty_score = 0.0833\nloc_changed = 15\nfiles_touched = 1\nast_branches = 4\ncomplexity_index = 25.0\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 1642\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/formatting.py\"]\ntarget_symbols = [\"join_options\"]\nast_anchor = \"src/click/formatting.py:join_options\"\ntest_file_path = \"tests/test_join_options_dedupe.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_017\"\ntitle = \"join_options: Deduplication, Whitespace Normalization & Empty Validation\"\narchetype = \"help_and_formatting\"\ndifficulty = \"tier_1_easy\"\nempirical_difficulty = \"tier_1_easy\"\nprovisional = false\npooled_valid_runs = 3\npooled_pass_rate = 1.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_2_medium\"\ndifficulty_score = 0.0833\nloc_changed = 15\nfiles_touched = 1\nast_branches = 4\ncomplexity_index = 25.0\npass_at_1_mean = 1.0\npass_at_3_mean = 1.0\nseed = 1642\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/formatting.py\"]\ntarget_symbols = [\"join_options\"]\nast_anchor = \"src/click/formatting.py:join_options\"\ntest_file_path = \"tests/test_join_options_dedupe.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -5882,13 +6042,23 @@
         "complexity_index": 25.0,
         "design_difficulty": "tier_2_medium",
         "difficulty": "tier_1_easy",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.0833,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_1_easy",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 15,
         "pass_at_1_mean": 1.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 1.0,
+        "pooled_valid_runs": 3,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 1642,
         "target_files": [
@@ -6009,7 +6179,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_018\"\ntitle = \"CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes\"\narchetype = \"testing_and_io\"\ndifficulty = \"tier_2_medium\"\ndesign_difficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_2_medium\"\ndifficulty_score = 0.6317\nloc_changed = 12\nfiles_touched = 1\nast_branches = 5\ncomplexity_index = 24.5\npass_at_1_mean = 0.0\npass_at_3_mean = 1.0\nseed = 2242\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/testing.py\"]\ntarget_symbols = [\"CliRunner\"]\nast_anchor = \"src/click/testing.py:CliRunner\"\ntest_file_path = \"tests/test_cli_runner_make_env_prefixes.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_018\"\ntitle = \"CliRunner.make_env: Prefix-Scoped Environment Stripping via unset_prefixes\"\narchetype = \"testing_and_io\"\ndifficulty = \"tier_2_medium\"\nempirical_difficulty = \"tier_2_medium\"\nprovisional = false\npooled_valid_runs = 3\npooled_pass_rate = 0.3333\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_2_medium\"\ndifficulty_score = 0.6317\nloc_changed = 12\nfiles_touched = 1\nast_branches = 5\ncomplexity_index = 24.5\npass_at_1_mean = 0.0\npass_at_3_mean = 1.0\nseed = 2242\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/testing.py\"]\ntarget_symbols = [\"CliRunner\"]\nast_anchor = \"src/click/testing.py:CliRunner\"\ntest_file_path = \"tests/test_cli_runner_make_env_prefixes.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -6121,13 +6291,23 @@
         "complexity_index": 24.5,
         "design_difficulty": "tier_2_medium",
         "difficulty": "tier_2_medium",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.6317,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_2_medium",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 12,
         "pass_at_1_mean": 0.0,
         "pass_at_3_mean": 1.0,
+        "pooled_pass_rate": 0.3333,
+        "pooled_valid_runs": 3,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 2242,
         "target_files": [
@@ -6496,7 +6676,7 @@
         "path": "instruction.md"
       },
       {
-        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_019\"\ntitle = \"termui._interpret_color: Hex #RGB/#RRGGBB ANSI Support & Channel Range Validation\"\narchetype = \"testing_and_io\"\ndifficulty = \"tier_3_hard\"\ndesign_difficulty = \"tier_3_hard\"\nempirical_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.9867\nloc_changed = 21\nfiles_touched = 1\nast_branches = 14\ncomplexity_index = 56.0\npass_at_1_mean = 0.0\npass_at_3_mean = 0.0\nseed = 2342\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/termui.py\"]\ntarget_symbols = [\"_interpret_color\"]\nast_anchor = \"src/click/termui.py:_interpret_color\"\ntest_file_path = \"tests/test_termui_hex_and_color_bounds.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
+        "content": "schema_version = \"1.4\"\nartifacts = [\"/app/src\"]\n\n[metadata]\ntask_id = \"task_019\"\ntitle = \"termui._interpret_color: Hex #RGB/#RRGGBB ANSI Support & Channel Range Validation\"\narchetype = \"testing_and_io\"\ndifficulty = \"tier_3_hard\"\nempirical_difficulty = \"tier_3_hard\"\nprovisional = false\npooled_valid_runs = 3\npooled_pass_rate = 0.0000\ndifficulty_rule = \"mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional\"\ndifficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }\ndesign_difficulty = \"tier_3_hard\"\ndifficulty_score = 0.9867\nloc_changed = 21\nfiles_touched = 1\nast_branches = 14\ncomplexity_index = 56.0\npass_at_1_mean = 0.0\npass_at_3_mean = 0.0\nseed = 2342\nrepo_url = \"https://github.com/pallets/click.git\"\nbase_commit = \"874ca2bc1c30d93a4ac6e36a15ed685eafe89097\"\nlicense = \"BSD-3-Clause\"\ntarget_files = [\"src/click/termui.py\"]\ntarget_symbols = [\"_interpret_color\"]\nast_anchor = \"src/click/termui.py:_interpret_color\"\ntest_file_path = \"tests/test_termui_hex_and_color_bounds.py\"\n\n[verifier]\ntimeout_sec = 900.0\nenvironment_mode = \"separate\"\n\n[agent]\ntimeout_sec = 900.0\n\n[environment]\nbuild_timeout_sec = 600.0\n",
         "language": "toml",
         "path": "task.toml"
       },
@@ -6608,13 +6788,23 @@
         "complexity_index": 56.0,
         "design_difficulty": "tier_3_hard",
         "difficulty": "tier_3_hard",
+        "difficulty_rule": "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional",
         "difficulty_score": 0.9867,
+        "difficulty_thresholds": {
+          "easy_min": 0.9,
+          "hard_max": 0.1,
+          "min_model_valid_runs": 2,
+          "min_pooled_valid_runs": 2
+        },
         "empirical_difficulty": "tier_3_hard",
         "files_touched": 1,
         "license": "BSD-3-Clause",
         "loc_changed": 21,
         "pass_at_1_mean": 0.0,
         "pass_at_3_mean": 0.0,
+        "pooled_pass_rate": 0.0,
+        "pooled_valid_runs": 3,
+        "provisional": false,
         "repo_url": "https://github.com/pallets/click.git",
         "seed": 2342,
         "target_files": [

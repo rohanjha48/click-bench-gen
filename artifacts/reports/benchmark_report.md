@@ -19,9 +19,9 @@
 ### Mutation Kill Rate by Difficulty Tier
 | Difficulty Tier | Killed / Tested | Kill Rate (%) |
 |---|---|---|
-| **tier_3_hard** | `193/202` | **95.5%** |
-| **tier_1_easy** | `172/176` | **97.7%** |
-| **tier_2_medium** | `47/49` | **95.9%** |
+| **tier_2_medium** | `166/171` | **97.1%** |
+| **tier_3_hard** | `118/124` | **95.2%** |
+| **tier_1_easy** | `128/132` | **97.0%** |
 
 ### Mutation Kill Rate by Behavioral Archetype
 | Behavioral Archetype | Killed / Tested | Kill Rate (%) |
@@ -36,30 +36,30 @@
 
 ## 3. Multi-LLM Benchmark Leaderboard
 
-| Model Family | Pass@1 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |
-|---|---|---|---|---|---|---|
-| **gemini:gemini-3.5-flash-lite** | **57.9%** | 98.2% | 1.8% | 94.7% | 6.73s | 9370 |
-| **gemini:gemini-3.5-flash** | **57.1%** | 100.0% | 0.0% | 100.0% | 22.44s | 11116 |
+| Model Family | Valid Coverage | Status | Mean Pass Over Seeds (%) | Pass@1 Seed 42 (%) | Pass@3 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **gemini:gemini-3.5-flash** | 14/19 tasks; 42/57 runs | QUOTA-LIMITED: 14/19 tasks valid | **78.6%** | 71.4% | 85.7% | 100.0% | 0.0% | 100.0% | 13.3s | 9274 |
+| **gemini:gemini-3.5-flash-lite** | 19/19 tasks; 57/57 runs | OK | **56.1%** | 57.9% | 68.4% | 98.2% | 1.8% | 94.7% | 6.73s | 9370 |
 
-## 4. Breakdown by Behavioral Archetype (Pass@1 %)
+## 4. Breakdown by Behavioral Archetype (Mean Pass Over Seeds / Seed-42 Pass@1 / Pass@3)
 
-| Behavioral Archetype | gemini:gemini-3.5-flash | gemini:gemini-3.5-flash-lite |
+| Behavioral Archetype | gemini:gemini-3.5-flash (14/19 tasks, 42/57 runs [QUOTA-LIMITED]) | gemini:gemini-3.5-flash-lite (19/19 tasks, 57/57 runs) |
 |---|---|---|
-| **custom_param_type** | 33.3% | 33.3% |
-| **context_passing** | 100.0% | 100.0% |
-| **shell_completion** | 0.0% | 66.7% |
-| **error_formatting** | None% | 66.7% |
-| **lifecycle_hooks** | None% | 66.7% |
-| **help_and_formatting** | None% | 50.0% |
-| **testing_and_io** | None% | 0.0% |
+| **custom_param_type** | 55.6% / 33.3% / 66.7% | 11.1% / 33.3% / 33.3% |
+| **context_passing** | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% |
+| **shell_completion** | 66.7% / 66.7% / 66.7% | 55.6% / 66.7% / 66.7% |
+| **error_formatting** | 77.8% / 66.7% / 100.0% | 66.7% / 66.7% / 66.7% |
+| **lifecycle_hooks** | 100.0% / 100.0% / 100.0% | 77.8% / 66.7% / 100.0% |
+| **help_and_formatting** | n/a | 50.0% / 50.0% / 50.0% |
+| **testing_and_io** | n/a | 16.7% / 0.0% / 50.0% |
 
-## 5. Breakdown by Difficulty Tier (Pass@1 %)
+## 5. Breakdown by Difficulty Tier (Mean Pass Over Seeds / Seed-42 Pass@1 / Pass@3)
 
-| Difficulty Tier | gemini:gemini-3.5-flash | gemini:gemini-3.5-flash-lite |
+| Difficulty Tier | gemini:gemini-3.5-flash (14/19 tasks, 42/57 runs [QUOTA-LIMITED]) | gemini:gemini-3.5-flash-lite (19/19 tasks, 57/57 runs) |
 |---|---|---|
-| **tier_3_hard** | 0.0% | 0.0% |
-| **tier_1_easy** | 100.0% | 100.0% |
-| **tier_2_medium** | None% | 0.0% |
+| **tier_2_medium** | 75.0% / 50.0% / 100.0% (4/6 tasks) | 27.8% / 33.3% / 66.7% (6/6 tasks) |
+| **tier_3_hard** | 0.0% / 0.0% / 0.0% (2/4 tasks) | 0.0% / 0.0% / 0.0% (4/4 tasks) |
+| **tier_1_easy** | 100.0% / 100.0% / 100.0% (8/9 tasks) | 100.0% / 100.0% / 100.0% (9/9 tasks) |
 
 ## 6. System Limitations
 

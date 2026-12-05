@@ -6,8 +6,13 @@ task_id = "task_017"
 title = "join_options: Deduplication, Whitespace Normalization & Empty Validation"
 archetype = "help_and_formatting"
 difficulty = "tier_1_easy"
-design_difficulty = "tier_2_medium"
 empirical_difficulty = "tier_1_easy"
+provisional = false
+pooled_valid_runs = 3
+pooled_pass_rate = 1.0000
+difficulty_rule = "mean pass rate over valid (non-api_error) runs pooled across models with >= 2 valid runs: >= 0.9 -> tier_1_easy; <= 0.1 -> tier_3_hard; else -> tier_2_medium; < 2 pooled runs retains old tier as provisional"
+difficulty_thresholds = { easy_min = 0.9, hard_max = 0.1, min_model_valid_runs = 2, min_pooled_valid_runs = 2 }
+design_difficulty = "tier_2_medium"
 difficulty_score = 0.0833
 loc_changed = 15
 files_touched = 1

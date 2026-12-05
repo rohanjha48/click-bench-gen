@@ -68,16 +68,34 @@ def _strip_outer_newlines(text: str) -> str:
     return "\n".join(lines)
 
 
+def _parse_duration_seconds(raw: str) -> Optional[float]:
+    """Parse durations like '45788s', '12.5s', '1m30s', or '12h43m8.44s' into seconds."""
+    text = raw.strip()
+    if not text:
+        return None
+    if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", text):
+        return max(0.0, float(text))
+    pattern = re.findall(r"([0-9]+(?:\.[0-9]+)?)\s*(h|m|s|ms)\b", text, flags=re.IGNORECASE)
+    if not pattern:
+        return None
+    total = 0.0
+    multipliers = {"h": 3600.0, "m": 60.0, "s": 1.0, "ms": 0.001}
+    for num_str, unit in pattern:
+        total += float(num_str) * multipliers[unit.lower()]
+    return max(0.0, total)
+
+
 def _extract_http_status_and_retry_after(exc: Exception) -> Tuple[Optional[int], Optional[float]]:
-    """Extract numeric HTTP status code and optional Retry-After delay (seconds) from SDK exceptions."""
+    """Extract numeric HTTP status code and optional retry-delay hint (seconds) from SDK exceptions."""
     status_code: Optional[int] = None
     for attr in ("code", "status_code", "status"):
         val = getattr(exc, attr, None)
         if isinstance(val, int) and 100 <= val <= 599:
             status_code = val
             break
+    exc_text = str(exc)
     if status_code is None:
-        m_status = re.search(r"\b(400|401|403|404|408|429|500|502|503|504)\b", str(exc))
+        m_status = re.search(r"\b(400|401|403|404|408|429|500|502|503|504)\b", exc_text)
         if m_status:
             status_code = int(m_status.group(1))
 
@@ -87,14 +105,20 @@ def _extract_http_status_and_retry_after(exc: Exception) -> Tuple[Optional[int],
     if headers and hasattr(headers, "get"):
         ra_raw = headers.get("retry-after") or headers.get("Retry-After")
         if ra_raw is not None:
-            try:
-                retry_after = max(0.0, float(str(ra_raw).strip()))
-            except ValueError:
-                retry_after = None
+            retry_after = _parse_duration_seconds(str(ra_raw))
     if retry_after is None:
-        m_ra = re.search(r"retry[-_\s]*after\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)", str(exc), re.IGNORECASE)
+        m_ra = re.search(r"retry[-_\s]*after\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)", exc_text, re.IGNORECASE)
         if m_ra:
             retry_after = max(0.0, float(m_ra.group(1)))
+    if retry_after is None:
+        # Match Google RPC RetryInfo {'retryDelay': '45s'} or 'retryDelay': '12.5s' or 'Please retry in 1m2.5s.'
+        m_body_delay = re.search(r"['\"]?retry[-_]?delay['\"]?\s*[:=]\s*['\"]?([0-9hms\.]+)['\"]?", exc_text, re.IGNORECASE)
+        if m_body_delay:
+            retry_after = _parse_duration_seconds(m_body_delay.group(1))
+    if retry_after is None:
+        m_please = re.search(r"please\s+retry\s+in\s+([0-9]+(?:\.[0-9]+)?(?:h|m|s|ms)(?:[0-9\.]+(?:h|m|s|ms))*)", exc_text, re.IGNORECASE)
+        if m_please:
+            retry_after = _parse_duration_seconds(m_please.group(1))
     return status_code, retry_after
 
 
@@ -403,17 +427,39 @@ class ModelSolver:
         self,
         model_name: str,
         config: PipelineConfig,
-        max_attempts: int = 4,
-        retry_budget_seconds: float = 45.0,
-        max_backoff_seconds: float = 12.0,
+        max_attempts: Optional[int] = None,
+        retry_budget_seconds: Optional[float] = None,
+        max_backoff_seconds: Optional[float] = None,
+        max_retries: Optional[int] = None,
         sleep_fn: Any = None,
         monotonic_fn: Any = None,
     ):
         self.model_name = model_name
         self.config = config
-        self.max_attempts = max(1, max_attempts)
-        self.retry_budget_seconds = max(0.0, float(retry_budget_seconds))
-        self.max_backoff_seconds = max(0.1, float(max_backoff_seconds))
+        if max_retries is not None:
+            resolved_attempts = max(1, int(max_retries) + 1)
+        elif max_attempts is not None:
+            resolved_attempts = max(1, int(max_attempts))
+        else:
+            resolved_attempts = max(1, int(getattr(config, "provider_max_retries", 3)) + 1)
+        self.max_attempts = resolved_attempts
+        self.max_retries = max(0, resolved_attempts - 1)
+        self.retry_budget_seconds = max(
+            0.0,
+            float(
+                retry_budget_seconds
+                if retry_budget_seconds is not None
+                else getattr(config, "provider_retry_budget_seconds", 45.0)
+            ),
+        )
+        self.max_backoff_seconds = max(
+            0.1,
+            float(
+                max_backoff_seconds
+                if max_backoff_seconds is not None
+                else getattr(config, "provider_max_backoff_seconds", 15.0)
+            ),
+        )
         self._sleep = sleep_fn or time.sleep
         self._monotonic = monotonic_fn or time.monotonic
         self.last_call_result: Optional[ProviderCallResult] = None
@@ -423,6 +469,7 @@ class ModelSolver:
         candidate: TaskCandidate,
         seed: int,
         temperature: Optional[float] = None,
+        prompt_override: Optional[str] = None,
     ) -> Tuple[str, int, float, str]:
         """Generate edits for candidate task.
 
@@ -435,13 +482,13 @@ class ModelSolver:
         self.last_call_result = None
 
         if self.model_name.startswith("openai:") and os.environ.get("OPENAI_API_KEY"):
-            patch, tokens, prompt = self._call_openai(candidate, task_seed, temp)
+            patch, tokens, prompt = self._call_openai(candidate, task_seed, temp, prompt_override=prompt_override)
             elapsed = max(0.01, self._monotonic() - t0)
         elif self.model_name.startswith("anthropic:") and os.environ.get("ANTHROPIC_API_KEY"):
-            patch, tokens, prompt = self._call_anthropic(candidate, temp)
+            patch, tokens, prompt = self._call_anthropic(candidate, temp, task_seed=task_seed, prompt_override=prompt_override)
             elapsed = max(0.01, self._monotonic() - t0)
         elif self.model_name.startswith("gemini:") and os.environ.get("GEMINI_API_KEY"):
-            patch, tokens, prompt = self._call_gemini(candidate, task_seed, temp)
+            patch, tokens, prompt = self._call_gemini(candidate, task_seed, temp, prompt_override=prompt_override)
             elapsed = max(0.01, self._monotonic() - t0)
         else:
             raise RuntimeError(
@@ -451,54 +498,119 @@ class ModelSolver:
 
         return patch, tokens, elapsed, prompt
 
-    def _call_openai(self, candidate: TaskCandidate, task_seed: int, temperature: float) -> Tuple[str, int, str]:
-        prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
-        try:
-            # pyrefly: ignore[missing-import]
-            import openai
+    def _execute_with_retry(
+        self,
+        provider_label: str,
+        task_seed: int,
+        call_fn: Any,
+        on_exception_hook: Any = None,
+    ) -> Tuple[str, int]:
+        """Run a provider call with capped exponential backoff + jitter on 429/503/504/408 errors."""
+        rng = random.Random(task_seed)
+        last_exc: Optional[Exception] = None
+        last_status: Optional[int] = None
+        retries_attempted = 0
+        total_slept = 0.0
+        budget_start = self._monotonic()
 
-            client = openai.OpenAI(api_key=os.environ.get("OPENAI_API_KEY"), timeout=45.0)
-            actual_model = self.model_name.replace("openai:", "")
-            kwargs: Dict[str, Any] = {
-                "model": actual_model,
-                "messages": [
-                    {"role": "system", "content": "You are a senior systems programmer. Return only SEARCH/REPLACE blocks."},
-                    {"role": "user", "content": prompt},
-                ],
-                "seed": task_seed,
-            }
-            if actual_model.startswith("o1") or actual_model.startswith("o3"):
-                kwargs["max_completion_tokens"] = 4096
-            else:
-                kwargs["temperature"] = temperature
-                kwargs["max_tokens"] = 4096
+        for attempt in range(1, self.max_attempts + 1):
+            try:
+                content, tokens = call_fn()
+                extracted = self._extract_diff(content)
+                self.last_call_result = ProviderCallResult(
+                    text=extracted,
+                    tokens=tokens,
+                    is_api_error=False,
+                    retries_attempted=retries_attempted,
+                )
+                return extracted, tokens
+            except Exception as e:
+                last_exc = e
+                last_status, retry_after = _extract_http_status_and_retry_after(e)
+                if on_exception_hook is not None and on_exception_hook(e):
+                    continue
+                if attempt >= self.max_attempts or not _is_transient_api_error(e, last_status):
+                    break
+                elapsed_budget = max(total_slept, self._monotonic() - budget_start)
+                remaining_budget = self.retry_budget_seconds - elapsed_budget
+                if remaining_budget <= 0:
+                    break
+                exp_delay = min(self.max_backoff_seconds, (2 ** (attempt - 1)) + rng.uniform(0.1, 0.9))
+                if retry_after is not None:
+                    if retry_after > remaining_budget:
+                        break
+                    delay = max(exp_delay, retry_after)
+                else:
+                    delay = exp_delay
+                delay = min(delay, remaining_budget)
+                if delay <= 0:
+                    break
+                retries_attempted += 1
+                total_slept += delay
+                self._sleep(delay)
 
+        err_msg = f"{provider_label} API call error: {redact_secrets(str(last_exc))}"
+        self.last_call_result = ProviderCallResult(
+            text="",
+            tokens=0,
+            is_api_error=True,
+            error_message=err_msg,
+            status_code=last_status,
+            retries_attempted=retries_attempted,
+        )
+        return "", 0
+
+    def _call_openai(
+        self,
+        candidate: TaskCandidate,
+        task_seed: int,
+        temperature: float,
+        prompt_override: Optional[str] = None,
+    ) -> Tuple[str, int, str]:
+        prompt = prompt_override if prompt_override is not None else ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
+        # pyrefly: ignore[missing-import]
+        import openai
+
+        client = openai.OpenAI(api_key=os.environ.get("OPENAI_API_KEY"), timeout=45.0)
+        actual_model = self.model_name.replace("openai:", "")
+        kwargs: Dict[str, Any] = {
+            "model": actual_model,
+            "messages": [
+                {"role": "system", "content": "You are a senior systems programmer. Return only SEARCH/REPLACE blocks."},
+                {"role": "user", "content": prompt},
+            ],
+            "seed": task_seed,
+        }
+        if actual_model.startswith("o1") or actual_model.startswith("o3"):
+            kwargs["max_completion_tokens"] = 4096
+        else:
+            kwargs["temperature"] = temperature
+            kwargs["max_tokens"] = 4096
+
+        def _invoke() -> Tuple[str, int]:
             res = client.chat.completions.create(**kwargs)
             content = res.choices[0].message.content or ""
             tokens = res.usage.total_tokens if res.usage else 800
-            extracted = self._extract_diff(content)
-            self.last_call_result = ProviderCallResult(text=extracted, tokens=tokens)
-            return extracted, tokens, prompt
-        except Exception as e:
-            status_code, _ = _extract_http_status_and_retry_after(e)
-            err_msg = f"OpenAI API call error: {redact_secrets(str(e))}"
-            self.last_call_result = ProviderCallResult(
-                text="",
-                tokens=0,
-                is_api_error=True,
-                error_message=err_msg,
-                status_code=status_code,
-            )
-            return "", 0, prompt
+            return content, tokens
 
-    def _call_anthropic(self, candidate: TaskCandidate, temperature: float) -> Tuple[str, int, str]:
-        prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
-        try:
-            # pyrefly: ignore[missing-import]
-            import anthropic
+        extracted, tokens = self._execute_with_retry("OpenAI", task_seed, _invoke)
+        return extracted, tokens, prompt
 
-            client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"), timeout=45.0)
-            actual_model = self.model_name.replace("anthropic:", "")
+    def _call_anthropic(
+        self,
+        candidate: TaskCandidate,
+        temperature: float,
+        task_seed: int = 42,
+        prompt_override: Optional[str] = None,
+    ) -> Tuple[str, int, str]:
+        prompt = prompt_override if prompt_override is not None else ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
+        # pyrefly: ignore[missing-import]
+        import anthropic
+
+        client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"), timeout=45.0)
+        actual_model = self.model_name.replace("anthropic:", "")
+
+        def _invoke() -> Tuple[str, int]:
             res = client.messages.create(
                 model=actual_model,
                 max_tokens=4096,
@@ -507,22 +619,18 @@ class ModelSolver:
             )
             content = res.content[0].text if res.content else ""
             tokens = (res.usage.input_tokens + res.usage.output_tokens) if res.usage else 800
-            extracted = self._extract_diff(content)
-            self.last_call_result = ProviderCallResult(text=extracted, tokens=tokens)
-            return extracted, tokens, prompt
-        except Exception as e:
-            status_code, _ = _extract_http_status_and_retry_after(e)
-            err_msg = f"Anthropic API call error: {redact_secrets(str(e))}"
-            self.last_call_result = ProviderCallResult(
-                text="",
-                tokens=0,
-                is_api_error=True,
-                error_message=err_msg,
-                status_code=status_code,
-            )
-            return "", 0, prompt
+            return content, tokens
 
-    def _call_gemini(self, candidate: TaskCandidate, task_seed: int, temperature: float) -> Tuple[str, int, str]:
+        extracted, tokens = self._execute_with_retry("Anthropic", task_seed, _invoke)
+        return extracted, tokens, prompt
+
+    def _call_gemini(
+        self,
+        candidate: TaskCandidate,
+        task_seed: int,
+        temperature: float,
+        prompt_override: Optional[str] = None,
+    ) -> Tuple[str, int, str]:
         api_key = os.environ.get("GEMINI_API_KEY", "").strip()
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not set; refusing to attempt network call.")
@@ -533,7 +641,13 @@ class ModelSolver:
             api_key=api_key,
             http_options=types.HttpOptions(timeout=60_000),
         )
-        return self._call_gemini_with_client(client, candidate, task_seed, temperature)
+        return self._call_gemini_with_client(
+            client,
+            candidate,
+            task_seed,
+            temperature,
+            prompt_override=prompt_override,
+        )
 
     def _call_gemini_with_client(
         self,
@@ -541,82 +655,52 @@ class ModelSolver:
         candidate: TaskCandidate,
         task_seed: int,
         temperature: float,
+        prompt_override: Optional[str] = None,
     ) -> Tuple[str, int, str]:
         from google.genai import types
 
         actual_model = self.model_name.replace("gemini:", "")
-        prompt = ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
-        rng = random.Random(task_seed)
-        last_exc: Optional[Exception] = None
-        last_status: Optional[int] = None
-        retries_attempted = 0
-        budget_start = self._monotonic()
-        use_thinking_budget_zero = actual_model in {
-            "gemini-3.5-flash",
-            "gemini-3.1-flash-lite",
-            "gemini-3.6-flash",
-            "gemini-3.7-flash",
+        prompt = prompt_override if prompt_override is not None else ModelPromptBuilder.build_prompt(candidate, self.config.target_repo)
+        state = {
+            "use_thinking_budget_zero": actual_model in {
+                "gemini-3.5-flash",
+                "gemini-3.1-flash-lite",
+                "gemini-3.6-flash",
+                "gemini-3.7-flash",
+            }
         }
 
-        for attempt in range(1, self.max_attempts + 1):
-            try:
-                cfg_kwargs: Dict[str, Any] = {
-                    "temperature": temperature,
-                    "seed": task_seed,
-                    "max_output_tokens": 4096,
-                }
-                if use_thinking_budget_zero:
-                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
-                cfg_obj = types.GenerateContentConfig(**cfg_kwargs)
-                res = client.models.generate_content(
-                    model=actual_model,
-                    contents=prompt,
-                    config=cfg_obj,
-                )
-                content = getattr(res, "text", None) or ""
-                usage = getattr(res, "usage_metadata", None)
-                tokens = int(getattr(usage, "total_token_count", 0) or 0) if usage else 0
-                extracted = self._extract_diff(content)
-                self.last_call_result = ProviderCallResult(
-                    text=extracted,
-                    tokens=tokens,
-                    is_api_error=False,
-                    retries_attempted=retries_attempted,
-                )
-                return extracted, tokens, prompt
-            except Exception as e:
-                last_exc = e
-                last_status, retry_after = _extract_http_status_and_retry_after(e)
-                if (
-                    use_thinking_budget_zero
-                    and "INVALID_ARGUMENT" in str(e).upper()
-                    and "THINKING" in str(e).upper()
-                ):
-                    use_thinking_budget_zero = False
-                    continue
-                if attempt >= self.max_attempts or not _is_transient_api_error(e, last_status):
-                    break
-                elapsed_budget = self._monotonic() - budget_start
-                remaining_budget = self.retry_budget_seconds - elapsed_budget
-                if remaining_budget <= 0:
-                    break
-                exp_delay = min(self.max_backoff_seconds, (2 ** (attempt - 1)) + rng.uniform(0.1, 0.9))
-                delay = exp_delay if retry_after is None else min(self.max_backoff_seconds, max(exp_delay, retry_after))
-                if delay > remaining_budget:
-                    break
-                retries_attempted += 1
-                self._sleep(delay)
+        def _invoke() -> Tuple[str, int]:
+            cfg_kwargs: Dict[str, Any] = {
+                "temperature": temperature,
+                "seed": task_seed,
+                "max_output_tokens": 4096,
+            }
+            if state["use_thinking_budget_zero"]:
+                cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+            cfg_obj = types.GenerateContentConfig(**cfg_kwargs)
+            res = client.models.generate_content(
+                model=actual_model,
+                contents=prompt,
+                config=cfg_obj,
+            )
+            content = getattr(res, "text", None) or ""
+            usage = getattr(res, "usage_metadata", None)
+            tokens = int(getattr(usage, "total_token_count", 0) or 0) if usage else 0
+            return content, tokens
 
-        err_msg = f"Gemini API call error: {redact_secrets(str(last_exc))}"
-        self.last_call_result = ProviderCallResult(
-            text="",
-            tokens=0,
-            is_api_error=True,
-            error_message=err_msg,
-            status_code=last_status,
-            retries_attempted=retries_attempted,
-        )
-        return "", 0, prompt
+        def _on_exc(exc: Exception) -> bool:
+            if (
+                state["use_thinking_budget_zero"]
+                and "INVALID_ARGUMENT" in str(exc).upper()
+                and "THINKING" in str(exc).upper()
+            ):
+                state["use_thinking_budget_zero"] = False
+                return True
+            return False
+
+        extracted, tokens = self._execute_with_retry("Gemini", task_seed, _invoke, on_exception_hook=_on_exc)
+        return extracted, tokens, prompt
 
     def _extract_diff(self, text: str) -> str:
         """Extract normalized SEARCH/REPLACE blocks or unified diffs without stripping first-line leading spaces."""
@@ -668,8 +752,64 @@ class ModelSolver:
 class BenchmarkRunner:
     """Evaluates multiple LLM models on verified benchmark task suites."""
 
-    def __init__(self, config: PipelineConfig):
+    def __init__(
+        self,
+        config: PipelineConfig,
+        inter_request_delay_seconds: Optional[float] = None,
+        rate_limited_models: Optional[List[str]] = None,
+        rate_limited_delay_seconds: Optional[float] = None,
+        rate_limited_max_concurrency: Optional[int] = None,
+        sleep_fn: Any = None,
+    ):
         self.config = config
+        self.inter_request_delay_seconds = max(
+            0.0,
+            float(
+                inter_request_delay_seconds
+                if inter_request_delay_seconds is not None
+                else getattr(config, "provider_inter_request_delay_seconds", 0.0)
+            ),
+        )
+        self.rate_limited_models = list(
+            rate_limited_models
+            if rate_limited_models is not None
+            else getattr(config, "rate_limited_models", ["gemini:gemini-3.5-flash", "gemini-3.5-flash"])
+        )
+        self.rate_limited_delay_seconds = max(
+            0.0,
+            float(
+                rate_limited_delay_seconds
+                if rate_limited_delay_seconds is not None
+                else getattr(config, "rate_limited_request_delay_seconds", 4.5)
+            ),
+        )
+        self.rate_limited_max_concurrency = max(
+            1,
+            int(
+                rate_limited_max_concurrency
+                if rate_limited_max_concurrency is not None
+                else getattr(config, "rate_limited_max_concurrency", 1)
+            ),
+        )
+        self._sleep = sleep_fn or time.sleep
+
+    def is_rate_limited_model(self, model_name: str) -> bool:
+        """Return True if model_name is configured as rate-limited."""
+        clean = model_name.split(":", 1)[-1].lower()
+        lower = model_name.lower()
+        return any(m.lower() in (lower, clean) for m in self.rate_limited_models)
+
+    def effective_concurrency(self, model_name: str, requested_workers: int) -> int:
+        """Cap concurrency for rate-limited models (default 1)."""
+        if self.is_rate_limited_model(model_name):
+            return min(max(1, requested_workers), self.rate_limited_max_concurrency)
+        return max(1, requested_workers)
+
+    def request_delay_for_model(self, model_name: str) -> float:
+        """Return inter-request delay in seconds for the given model."""
+        if self.is_rate_limited_model(model_name):
+            return max(self.inter_request_delay_seconds, self.rate_limited_delay_seconds)
+        return self.inter_request_delay_seconds
 
     def load_verified_tasks(self) -> List[TaskCandidate]:
         """Load all verified tasks from verified_dir."""
@@ -712,10 +852,11 @@ class BenchmarkRunner:
         candidate: TaskCandidate,
         seed: int = 42,
         save_artifacts: bool = False,
+        prompt_override: Optional[str] = None,
     ) -> BenchmarkRecord:
         """Evaluate a single model on a single task in an isolated sandbox."""
         solver = ModelSolver(model_name, self.config)
-        solved = solver.solve(candidate, seed)
+        solved = solver.solve(candidate, seed) if prompt_override is None else solver.solve(candidate, seed, prompt_override=prompt_override)
         if len(solved) == 3:  # Support monkeypatched 3-tuple solves in unit tests
             patch, tokens, elapsed = solved  # type: ignore[misc]
             prompt = ""
@@ -914,6 +1055,7 @@ class BenchmarkRunner:
         seeds: Optional[List[int]] = None,
         save_artifacts: bool = True,
         max_workers: int = 4,
+        inter_request_delay_seconds: Optional[float] = None,
     ) -> List[BenchmarkRecord]:
         """Execute pass@1 and pass@k benchmark across models and verified tasks."""
         models = models or [
@@ -923,14 +1065,28 @@ class BenchmarkRunner:
         eval_seeds = seeds or [seed, seed + 1, seed + 2]
         tasks = tasks or self.load_verified_tasks()
 
-        jobs = [(model, task, run_seed) for model in models for task in tasks for run_seed in eval_seeds]
-        with ThreadPoolExecutor(max_workers=max_workers) as pool:
-            results = list(
-                pool.map(
-                    lambda job: self.evaluate_model_on_task(job[0], job[1], job[2], save_artifacts=save_artifacts),
-                    jobs,
-                )
+        results: List[BenchmarkRecord] = []
+        for model in models:
+            model_jobs = [(model, task, run_seed) for task in tasks for run_seed in eval_seeds]
+            workers = self.effective_concurrency(model, max_workers)
+            delay = (
+                max(0.0, float(inter_request_delay_seconds))
+                if inter_request_delay_seconds is not None
+                else self.request_delay_for_model(model)
             )
+            if workers <= 1:
+                for idx, (m_name, task, run_seed) in enumerate(model_jobs):
+                    if idx > 0 and delay > 0.0:
+                        self._sleep(delay)
+                    results.append(self.evaluate_model_on_task(m_name, task, run_seed, save_artifacts=save_artifacts))
+            else:
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    results.extend(
+                        pool.map(
+                            lambda job: self.evaluate_model_on_task(job[0], job[1], job[2], save_artifacts=save_artifacts),
+                            model_jobs,
+                        )
+                    )
 
         raw_output_path = self.config.reports_dir / "benchmark_raw.json"
         raw_output_path.parent.mkdir(parents=True, exist_ok=True)
