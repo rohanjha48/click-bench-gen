@@ -1,7 +1,18 @@
 # click-bench-gen
 
-`click-bench-gen` is an AST-grounded benchmark synthesis factory and **4-gate Harbor `v0.25.0`** verification pipeline targeting `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`; the CLI also accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos).
-It compiles **24 isolated Docker tasks** across **8 behavioral archetypes** (including multi-file refactors and real upstream bug fixes) with **0 `harbor lint` findings**, validates every task across `nop = 0.0` and 3× `oracle = 1.0`, kills `529 / 551` (**`96.0%`**) enclosing-scope AST mutants, calibrates empirical difficulty from live Gemini runs, and bundles a strict `'self'`-only CSP static DevTool Workbench in `./public`.
+Live demo: <PASTE_CLOUDFLARE_URL> | Demo video: <PASTE_VIDEO_URL>
+
+`click-bench-gen` is an AST-grounded benchmark synthesis factory and **4-gate Harbor `v0.25.0`** verification pipeline targeting `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`; the CLI also accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos). It compiles **24 isolated Docker tasks** across **8 behavioral archetypes** (including multi-file refactors and real upstream bug fixes) with **0 `harbor lint` findings**, validates every task across `nop = 0.0` and 3× `oracle = 1.0`, kills `529 / 551` (**`96.0%`**) enclosing-scope AST mutants, calibrates empirical difficulty from live Gemini runs, and bundles a strict `'self'`-only CSP static DevTool Workbench in `./public`.
+
+In live synthesis (`artifacts/reports/funnel.json`), **0/3** unguided LLM proposals produced usable patches, and **5/6** AST-grounded LLM proposals were rejected by the verification gates (**1/6** accepted).
+Together with `24` verified curated tasks, the factory empirically separates task difficulty and rejects leaked or weak benchmarks automatically.
+
+```bash
+# Verify in 3 commands
+.venv/bin/harbor lint artifacts/verified/task_*
+.venv/bin/pytest -q
+.venv/bin/python scripts/verify_claims.py
+```
 
 ## Quickstart (One-Command Truth Gate)
 
@@ -13,17 +24,29 @@ It compiles **24 isolated Docker tasks** across **8 behavioral archetypes** (inc
 RUN_HARBOR_DOCKER=1 ./run_factory.sh
 ```
 
+## Setup from a fresh clone
+
+- **Requirements:** Python 3.12+, `git`, and Docker (only needed when running `RUN_HARBOR_DOCKER=1`).
+
+```bash
+git clone https://github.com/rohanjha48/click-bench-gen.git && cd click-bench-gen
+python3 -m venv .venv && source .venv/bin/activate && pip install -e .
+./run_factory.sh
+```
+
+`./run_factory.sh` automatically clones `pallets/click` at pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097` into `target_repo/`. `GEMINI_API_KEY` is optional (copy `.env.example` to `.env`) and only needed to re-run live model evaluation; committed evidence is under `artifacts/benchmark_runs/`.
+
 ---
 
 ## Judging Criteria Mapping
 
 | Criterion (Weight) | Core Implementation | Generated Evidence & Verification Command |
 |---|---|---|
-| **Working Implementation (25%)** | `src/click_bench/{cli,sandbox,mutator,worktree_eval,static/*}.py` | `.venv/bin/harbor lint artifacts/verified/task_*` (`0` findings), `.venv/bin/pytest -q` (`46 passed`), deterministic `./public` (`SHA256SUMS.txt`) |
-| **Accuracy & Validation (25%)** | 4-Gate pipeline (`security.py`, `sandbox.py`, `mutator.py`, `scripts/verify_claims.py`) | `24/24` Docker `nop=0.0`, `3x oracle=[1.0, 1.0, 1.0]`, `529 / 551` (`96.0%`) mutants killed, `GEMINI_API_KEY` evals in `artifacts/benchmark_runs/` |
-| **Meaningful Variation (20%)** | `src/click_bench/task_templates.py`, `config.py`, `ast_analyzer.py` | `24` tasks across `8` archetypes, multi-file `task_016`, parser/IO bugfixes `task_018`–`task_022`, empirical tiers (`15` easy, `3` medium, `6` hard) |
-| **Originality & Engineering (15%)** | `ASTCodeMutator` + survivor classifier (`mutator.py`), `LLMTaskGenerator.run_synthesis_funnel` (`synthesizer.py`), `public/_headers` | `PYTHONDONTWRITEBYTECODE=1` stale-`.pyc` isolation, zero-`innerHTML` CSP viewer + Pyodide runner, `artifacts/reports/funnel.json` (`1/6` AST+LLM vs `0/3` unguided) |
-| **Practical Impact & Clarity (15%)** | `README.md`, `DEMO_SCRIPT.md`, `EVALUATE.md`, `scripts/package_submission.sh` | Reproducible `./run_factory.sh` + clean `<5 MB` `click-bench-gen-clean.zip` packager + static Cloudflare DevTool explorer |
+| **Working Implementation (25%)** | `src/click_bench/{cli,sandbox,mutator,worktree_eval}.py`, `src/click_bench/static/{index.html,style.css,app.js}`, `run_factory.sh` | `.venv/bin/harbor lint artifacts/verified/task_*` (`0` findings), `.venv/bin/pytest -q` (`46 passed`), deterministic `public/SHA256SUMS.txt` |
+| **Accuracy & Validation (25%)** | `src/click_bench/{security,sandbox,mutator}.py`, `scripts/verify_claims.py` | `24/24` Docker `nop=0.0`, `3x oracle=[1.0, 1.0, 1.0]`, 529/551 AST mutants killed across all 24 tasks; Harbor `mutant_1` logs for `task_001`–`015`; `artifacts/benchmark_runs/` |
+| **Meaningful Variation (20%)** | `src/click_bench/{task_templates,config,ast_analyzer}.py` | `24` tasks across `8` archetypes, multi-file `task_016`, parser/IO bugfixes `task_018`–`022`; `15` easy, `3` medium, `6` hard — both Gemini models pass `100.0%` of `tier_1_easy` and `0.0%` of `tier_3_hard` |
+| **Originality & Engineering (15%)** | `src/click_bench/mutator.py`, `src/click_bench/synthesizer.py`, `public/_headers` | `PYTHONDONTWRITEBYTECODE=1` stale-`.pyc` isolation, zero-`innerHTML` CSP viewer, `artifacts/reports/funnel.json` (`1/6` AST+LLM vs `0/3` unguided) |
+| **Practical Impact & Clarity (15%)** | `README.md`, `DEMO_SCRIPT.md`, `EVALUATE.md`, `scripts/package_submission.sh` | Reproducible `./run_factory.sh` + clean `<5 MB` zip packager + static Cloudflare DevTool explorer |
 
 ---
 
@@ -125,6 +148,11 @@ Each task's `[metadata]` in `task.toml` records empirical difficulty derived fro
 ## System Limitations
 
 - **Curated Suite (`N=24`) & CLI Scope:** The verified Harbor suite consists of 24 AST-targeted feature and bug-fix tasks on `pallets/click` `8.1.7`; the CLI accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos.
+- **Difficulty Separation Across Tiers (`difficulty_pass_matrix`):** In `artifacts/reports/metrics.json`, both `gemini-3.5-flash-lite` and `gemini-3.5-flash` achieve `100.0%` on `tier_1_easy` and `0.0%` on `tier_3_hard` (on `tier_2_medium`: `gemini-3.5-flash-lite` = `0.0%`, `gemini-3.5-flash` = `null` due to API quota errors).
 - **Per-File Enclosing-Scope Mutation:** `ASTCodeMutator` widens target lines to enclosing functions/compact classes per file in `target_files` (including multi-file `task_016`); simultaneous cross-file paired mutations are not combined into single mutants.
 - **$\ge 85\%$ Kill Threshold:** Tasks require $\ge 85\%$ mutant kill rate (`529 / 551` = `96.0%` aggregate); surviving mutants are classified as `equivalent_mutant` vs. `test_gap` in `mutant_breakdown.json`.
 - **Execution Boundary:** Live Harbor Docker runs execute locally via `RUN_HARBOR_DOCKER=1 ./run_factory.sh`; the Cloudflare Workers deployment (`./public`) is a strictly static read-only viewer.
+
+---
+
+**License:** Released under the [MIT License](LICENSE) (`Copyright (c) 2026 rohanjha48`); `target_repo` (`pallets/click`) is licensed under BSD-3-Clause and is not redistributed here.

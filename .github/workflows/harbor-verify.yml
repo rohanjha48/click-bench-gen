@@ -19,7 +19,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e .
-      - name: Run Harbor lint across all 15 tasks
+      - name: Run Harbor lint across all 24 tasks
         run: harbor lint artifacts/verified/task_*
       - name: Checkout pinned pallets/click target_repo
         run: |
