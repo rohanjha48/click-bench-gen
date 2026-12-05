@@ -1698,3 +1698,60 @@ body {
     max-width: 100%;
   }
 }
+
+/* Keyboard focus visibility + Leaderboard sort buttons */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+.sidebar-task-item:focus-visible {
+  outline: 2px solid var(--royal-blue);
+  outline-offset: 2px;
+}
+
+.top-navbar a:focus-visible,
+.top-navbar button:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 2px;
+}
+
+.leaderboard-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.leaderboard-caption {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  font-weight: 400;
+}
+
+.leaderboard-sort-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.leaderboard-sort-btn:hover {
+  color: var(--royal-blue);
+  background: var(--row-hover);
+}
+
+.leaderboard-sort-btn.active {
+  color: var(--royal-blue);
+  text-decoration: underline;
+}

@@ -1229,6 +1229,39 @@ def test_frontend_archive_preview_and_safe_rendering():
           assert.strictEqual(app.classifyDiagnosticCategory({ error_message: "Regressions detected on existing tests" }), "regression_failure");
           assert.strictEqual(app.classifyDiagnosticCategory({ error_message: "Feature tests failed (exit code 1)." }), "test_failure");
           assert.strictEqual(app.fmtMetric(null, "%", "m1", "pass_at_1"), "n/a");
+
+          // 5. Leaderboard sorting & partial fetch error preservation
+          const sortedDesc = app.sortLeaderboardEntries(
+            [
+              { model_id: "a", pass_at_1_rate: 57.1, error_details: [1, 2] },
+              { model_id: "b", pass_at_1_rate: 62.5, error_details: [1] },
+              { model_id: "c", pass_at_1_rate: null, error_details: [] },
+            ],
+            "pass_at_1_rate",
+            "desc"
+          );
+          assert.deepStrictEqual(sortedDesc.map((x) => x.model_id), ["b", "a", "c"]);
+          const sortedErrAsc = app.sortLeaderboardEntries(
+            [
+              { model_id: "a", error_details: [1, 2, 3] },
+              { model_id: "b", error_details: [1] },
+            ],
+            "error_count",
+            "asc"
+          );
+          assert.deepStrictEqual(sortedErrAsc.map((x) => x.model_id), ["b", "a"]);
+
+          const partial = app.evaluatePartialFetchResults({
+            tasks: { ok: true, url: "./data/tasks.json", value: [{ task_id: "task_001" }] },
+            tasksFull: { ok: true, url: "./data/tasks_full.json", value: [{ task_id: "task_001" }] },
+            metrics: { ok: true, url: "./data/metrics.json", value: { ok: true } },
+            benchmark: { ok: false, url: "./data/benchmark.json", error: "HTTP 500" },
+            funnel: { ok: false, url: "./data/funnel.json", error: "HTTP 404" },
+          });
+          assert.strictEqual(partial.validated.tasks.length, 1);
+          assert.strictEqual(partial.validated.benchmark, null);
+          assert.strictEqual(partial.errors.length, 1);
+          assert.ok(partial.errors[0].includes("./data/benchmark.json"));
           console.log("JSZIP_FRONTEND_TESTS_PASSED");
         })();
         """

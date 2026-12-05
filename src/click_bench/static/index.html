@@ -180,24 +180,25 @@
         <!-- MODE 2: Model Leaderboard -->
         <section id="panel-leaderboard" class="workbench-panel" role="tabpanel" aria-labelledby="tab-btn-leaderboard" hidden>
           <section class="table-card" aria-label="Real Model Benchmark Evaluation">
-            <div class="section-header-bar">
+            <div class="section-header-bar leaderboard-header-bar">
               <span class="kpi-label">Real Model Benchmark Evaluation</span>
+              <span class="leaderboard-caption">Runs = 24 tasks &times; 3 seeds (72 attempts); pass@1 / pass@3 reflect valid attempts excluding API rate-limit errors.</span>
             </div>
             <div class="table-scroll table-scroll-wrapper">
               <table class="verify-table leaderboard-table">
                 <thead>
                   <tr>
-                    <th>Model ID</th>
-                    <th>Run Date (UTC)</th>
-                    <th>Runs</th>
-                    <th>Passed</th>
-                    <th>pass@1</th>
-                    <th>pass@3</th>
-                    <th>Syntax Valid</th>
-                    <th>Regression Free</th>
-                    <th>Avg Latency</th>
-                    <th>Total Tokens</th>
-                    <th>Diagnostics</th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="model_id">Model ID</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="run_date">Run Date (UTC)</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="num_runs" title="Total task x seed attempts (24 tasks x 3 seeds)">Runs</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="passed_count" title="Passing runs among evaluated attempts">Passed</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="pass_at_1_rate" title="Task-level pass@1 across real evaluated tasks">pass@1</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="pass_at_3_rate" title="Task-level pass@3 across real evaluated tasks">pass@3</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="syntax_valid">Syntax Valid</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="regression_free">Regression Free</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="avg_latency_seconds">Avg Latency</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="total_tokens">Total Tokens</button></th>
+                    <th><button type="button" class="leaderboard-sort-btn" data-lb-sort="error_count">Diagnostics</button></th>
                   </tr>
                 </thead>
                 <tbody id="model-bench-tbody">

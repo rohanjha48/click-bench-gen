@@ -42,6 +42,9 @@ const workbenchState = {
   searchQuery: "",
   sortBy: "task_id",
   sortDir: "asc",
+  leaderboardSortBy: null,
+  leaderboardSortDir: "desc",
+  failedEndpoints: [],
   selectedTaskIds: new Set(),
   selectedTaskId: "task_001",
   activeFilePath: "instruction.md",
@@ -91,19 +94,64 @@ function classifyDiagnosticCategory(errItem) {
 }
 
 function copyTextWithFeedback(text, btn) {
+  const str = String(text || "");
+  const showFeedback = (label) => {
+    if (!btn) return;
+    if (!btn.dataset.origText) btn.dataset.origText = btn.textContent || "";
+    btn.textContent = label;
+    clearTimeout(Number(btn.dataset.copyTimer || 0));
+    const timer = setTimeout(() => {
+      btn.textContent = btn.dataset.origText || label;
+    }, 1200);
+    btn.dataset.copyTimer = String(timer);
+  };
+  const fallbackCopy = () => {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = str;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand && document.execCommand("copy");
+      document.body.removeChild(ta);
+      showFeedback(ok ? "Copied" : "Copy Failed");
+    } catch (_) {
+      showFeedback("Copy Failed");
+    }
+  };
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(String(text || "")).then(() => {
-      if (!btn) return;
-      const orig = btn.textContent;
-      btn.textContent = "Copied";
-      setTimeout(() => { btn.textContent = orig; }, 1200);
-    });
+    navigator.clipboard.writeText(str).then(() => showFeedback("Copied")).catch(fallbackCopy);
+  } else {
+    fallbackCopy();
   }
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let activeSleepWake = null;
+const sleep = (ms) =>
+  new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timerId);
+      if (activeSleepWake === done) activeSleepWake = null;
+      resolve();
+    };
+    const timerId = setTimeout(done, ms);
+    activeSleepWake = done;
+  });
+
+function wakeActiveReplaySleep() {
+  if (typeof activeSleepWake === "function") {
+    activeSleepWake();
+  }
+}
+
 let currentStreamController = null;
 let skipStreamAnimation = false;
+let lastFocusedBeforeModal = null;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -136,33 +184,39 @@ function renderGlobalLoadError() {
     const node = document.getElementById(id);
     if (node) node.textContent = text;
   };
-  setText("kpi-yield-headline", "Data unavailable");
-  setText("kpi-validity-headline", "Data unavailable");
-  setText("kpi-safety-headline", "Data unavailable");
-  setText("table-row-count", "0 / 0");
-  setText("synthesis-funnel-summary", "Unavailable");
-
-  const listEl = document.getElementById("explorer-tbody");
-  if (listEl) listEl.replaceChildren(el("div", "table-empty-cell", "Benchmark data failed to load. Click Retry Load above."));
-
-  const tbody = document.getElementById("model-bench-tbody");
-  if (tbody) {
-    const tr = el("tr");
-    const td = el("td", "table-empty-cell", "Model leaderboard unavailable due to data load error.");
-    td.colSpan = 11;
-    tr.appendChild(td);
-    tbody.replaceChildren(tr);
+  if (!workbenchState.tasks || workbenchState.tasks.length === 0) {
+    setText("kpi-yield-headline", "Data unavailable");
+    setText("kpi-validity-headline", "Data unavailable");
+    setText("kpi-safety-headline", "Data unavailable");
+    setText("table-row-count", "0 / 0");
+    const listEl = document.getElementById("explorer-tbody");
+    if (listEl) listEl.replaceChildren(el("div", "table-empty-cell", "Benchmark task list failed to load. Click Retry Load above."));
+    const codeEl = document.getElementById("inspector-file-code");
+    if (codeEl) codeEl.textContent = "Task payload failed to load — use Retry Load above.";
+    const logEl = document.getElementById("inspector-log-viewport");
+    if (logEl) logEl.replaceChildren(el("div", "terminal-line", "[ERROR] Archived replay unavailable until task JSON loads cleanly."));
   }
-  const mutChart = document.getElementById("mutation-difficulty-chart");
-  if (mutChart) mutChart.replaceChildren(el("div", "table-empty-cell", "Unavailable due to data load error."));
-  const heatEl = document.getElementById("model-tier-heatmap");
-  if (heatEl) heatEl.replaceChildren(el("div", "table-empty-cell", "Unavailable due to data load error."));
-  const funnelBody = document.getElementById("synthesis-funnel-body");
-  if (funnelBody) funnelBody.replaceChildren(el("div", "table-empty-cell", "Unavailable due to data load error."));
-  const codeEl = document.getElementById("inspector-file-code");
-  if (codeEl) codeEl.textContent = "Data load failed — use Retry Load above.";
-  const logEl = document.getElementById("inspector-log-viewport");
-  if (logEl) logEl.replaceChildren(el("div", "terminal-line", "[ERROR] Archived replay unavailable until benchmark JSON loads cleanly."));
+  if (!workbenchState.benchmark) {
+    const tbody = document.getElementById("model-bench-tbody");
+    if (tbody) {
+      const tr = el("tr");
+      const td = el("td", "table-empty-cell", "Model leaderboard unavailable: ./data/benchmark.json failed to load. Click Retry Load above.");
+      td.colSpan = 11;
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
+    }
+    const heatEl = document.getElementById("model-tier-heatmap");
+    if (heatEl) heatEl.replaceChildren(el("div", "table-empty-cell", "Model tier heatmap unavailable until ./data/benchmark.json loads cleanly."));
+  }
+  if (!workbenchState.metrics) {
+    const mutChart = document.getElementById("mutation-difficulty-chart");
+    if (mutChart) mutChart.replaceChildren(el("div", "table-empty-cell", "Mutation difficulty metrics unavailable until ./data/metrics.json loads cleanly."));
+  }
+  if (!workbenchState.funnel) {
+    setText("synthesis-funnel-summary", "Unavailable");
+    const funnelBody = document.getElementById("synthesis-funnel-body");
+    if (funnelBody) funnelBody.replaceChildren(el("div", "table-empty-cell", "Synthesis funnel unavailable."));
+  }
 }
 
 function fmtMetric(val, suffix, modelId, fieldName) {
@@ -174,6 +228,7 @@ function fmtMetric(val, suffix, modelId, fieldName) {
 }
 
 function cancelActiveReplay() {
+  wakeActiveReplaySleep();
   if (currentStreamController) {
     currentStreamController.abort();
     currentStreamController = null;
@@ -319,31 +374,69 @@ async function parseSafeHarborArchiveWithJSZip(arrayBuffer, allowedTaskIds, jsZi
 }
 
 function hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark, funnel) {
-  const verifiedTasks = tasks.filter((t) => Boolean(t.verified));
-  const totalMutants = tasks.reduce((acc, t) => acc + Number(t.total_mutants || 0), 0);
-  const killedMutants = tasks.reduce((acc, t) => acc + Number(t.killed_mutants || 0), 0);
+  const safeTasks = Array.isArray(tasks) ? tasks : [];
+  const safeTasksFull = Array.isArray(tasksFull) ? tasksFull : [];
+  const verifiedTasks = safeTasks.filter((t) => Boolean(t.verified));
+  const totalMutants = safeTasks.reduce((acc, t) => acc + Number(t.total_mutants || 0), 0);
+  const killedMutants = safeTasks.reduce((acc, t) => acc + Number(t.killed_mutants || 0), 0);
   const killPct = totalMutants > 0 ? ((100 * killedMutants) / totalMutants).toFixed(1) : "0.0";
-  const dockerVerified = tasks.filter(
+  const dockerVerified = safeTasks.filter(
     (t) => Number(t.harbor_nop_reward) === 0 && Number(t.harbor_oracle_reward) === 1
   ).length;
-  const dockerPct = tasks.length > 0 ? ((100 * dockerVerified) / tasks.length).toFixed(0) : "0";
+  const dockerPct = safeTasks.length > 0 ? ((100 * dockerVerified) / safeTasks.length).toFixed(0) : "0";
 
-  workbenchState.tasks = tasks;
-  workbenchState.tasksFull = tasksFull;
-  workbenchState.tasksFullById = new Map(tasksFull.map((t) => [t.task_id, t]));
-  workbenchState.metrics = metrics;
-  workbenchState.benchmark = benchmark;
+  workbenchState.tasks = safeTasks;
+  workbenchState.tasksFull = safeTasksFull;
+  workbenchState.tasksFullById = new Map(safeTasksFull.map((t) => [t.task_id, t]));
+  workbenchState.metrics = metrics || null;
+  workbenchState.benchmark = benchmark || null;
   workbenchState.funnel = funnel || null;
-  workbenchState.cachedAnalysis = Object.freeze({
-    totalTasks: tasks.length,
-    verifiedCount: verifiedTasks.length,
-    totalMutants,
-    killedMutants,
-    killPct,
-    dockerVerified,
-    dockerPct,
-  });
-  workbenchState.hydrated = true;
+  workbenchState.cachedAnalysis = safeTasks.length > 0
+    ? Object.freeze({
+        totalTasks: safeTasks.length,
+        verifiedCount: verifiedTasks.length,
+        totalMutants,
+        killedMutants,
+        killPct,
+        dockerVerified,
+        dockerPct,
+      })
+    : null;
+  workbenchState.hydrated = safeTasks.length > 0 || safeTasksFull.length > 0 || Boolean(metrics) || Boolean(benchmark);
+}
+
+function evaluatePartialFetchResults(resultsMap) {
+  const errors = [];
+  const validated = {
+    tasks: null,
+    tasksFull: null,
+    metrics: null,
+    benchmark: null,
+    funnel: null,
+  };
+  const specs = [
+    { key: "tasks", url: "./data/tasks.json", kind: "array", required: true },
+    { key: "tasksFull", url: "./data/tasks_full.json", kind: "array", required: true },
+    { key: "metrics", url: "./data/metrics.json", kind: "object", required: true },
+    { key: "benchmark", url: "./data/benchmark.json", kind: "object", required: true },
+    { key: "funnel", url: "./data/funnel.json", kind: "object", required: false },
+  ];
+  for (const spec of specs) {
+    const entry = resultsMap[spec.key];
+    if (!entry || !entry.ok) {
+      const reason = (entry && entry.error) || `Failed to load ${spec.url}`;
+      if (spec.required) errors.push(`${spec.url} (${reason})`);
+      continue;
+    }
+    const val = entry.value;
+    const typeOk = spec.kind === "array" ? Array.isArray(val) : Boolean(val && typeof val === "object" && !Array.isArray(val));
+    if (!typeOk) {
+      if (spec.required) errors.push(`${spec.url} (Expected ${spec.kind} payload)`);
+      continue;
+    }
+    validated[spec.key] = val;
+  }
+  return { validated, errors };
 }
 
 function renderWorkbench() {
@@ -564,6 +657,7 @@ function renderTaskExplorer() {
   for (const t of rows) {
     const row = el("div", `sidebar-task-item${t.task_id === workbenchState.selectedTaskId ? " active" : ""}`);
     row.setAttribute("role", "listitem");
+    row.tabIndex = 0;
 
     const top = el("div", "sidebar-task-top");
     const left = el("div", "sidebar-task-left");
@@ -594,6 +688,13 @@ function renderTaskExplorer() {
     row.appendChild(el("div", "sidebar-task-sub", t.failure_mode || ""));
 
     row.addEventListener("click", () => openProofModal(t.task_id));
+    row.addEventListener("keydown", (e) => {
+      if (e.target === chk) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openProofModal(t.task_id);
+      }
+    });
     frag.appendChild(row);
   }
   listEl.replaceChildren(frag);
@@ -606,13 +707,19 @@ function openProofModal(taskId) {
   cancelActiveReplay();
   workbenchState.selectedTaskId = taskId;
   workbenchState.activeFilePath = "instruction.md";
-  workbenchState.activeMode = "inspector";
+  if (workbenchState.activeMode !== "terminal") {
+    workbenchState.activeMode = "inspector";
+  }
   const sel = document.getElementById("inspector-task-select");
   if (sel) sel.value = taskId;
   const termSel = document.getElementById("terminal-task-select");
   if (termSel) termSel.value = taskId;
   renderWorkbench();
-  runThreeGateReplay(workbenchState.selectedTaskId);
+  if (workbenchState.activeMode === "terminal") {
+    runThreeGateReplay(workbenchState.selectedTaskId);
+  } else {
+    renderLogReplay();
+  }
 }
 
 function renderTaskInspector() {
@@ -722,12 +829,23 @@ async function streamLogLineByLine(logText, containerElement, delayMs, signal) {
   return true;
 }
 
+function setReplayTabsActiveGate(gateName) {
+  document.querySelectorAll(".replay-tab").forEach((b) => {
+    const isAct = Boolean(gateName) && b.dataset.gate === gateName;
+    b.classList.toggle("active", isAct);
+    b.setAttribute("aria-selected", String(isAct));
+  });
+}
+
 async function renderInstantFullThreeGate(taskId) {
   cancelActiveReplay();
   const full = workbenchState.tasksFullById.get(taskId);
   const containerElement = document.getElementById("inspector-log-viewport");
   const cmdEl = document.getElementById("replay-harbor-cmd");
   if (!full || !containerElement) return;
+
+  workbenchState.activeTerminalGate = "all";
+  setReplayTabsActiveGate(null);
 
   const controller = new AbortController();
   currentStreamController = controller;
@@ -746,11 +864,13 @@ async function renderInstantFullThreeGate(taskId) {
 
   appendTerminalLine(containerElement, "[REPLAY] Archived Gate 1 stdout (Harbor NOP Baseline; not live execution)...", "terminal-line terminal-line-sys");
   await streamLogLineByLine(ev.nop_stdout || "", containerElement, 0, controller.signal);
+  if (controller.signal.aborted || currentStreamController !== controller) return;
   appendTerminalLine(containerElement, `[REPLAY Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
 
   appendTerminalLine(containerElement, "");
   appendTerminalLine(containerElement, "[REPLAY] Archived Gate 2 stdout (Harbor Oracle + Click regressions; not live execution)...", "terminal-line terminal-line-sys");
   await streamLogLineByLine(ev.oracle_stdout || "", containerElement, 0, controller.signal);
+  if (controller.signal.aborted || currentStreamController !== controller) return;
   appendTerminalLine(containerElement, `[REPLAY Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
 
   appendTerminalLine(containerElement, "");
@@ -769,6 +889,9 @@ async function runThreeGateReplay(taskId) {
   if (!full || !containerElement) return;
 
   cancelActiveReplay();
+  workbenchState.activeTerminalGate = "all";
+  setReplayTabsActiveGate(null);
+
   const controller = new AbortController();
   currentStreamController = controller;
   skipStreamAnimation = false;
@@ -786,24 +909,24 @@ async function runThreeGateReplay(taskId) {
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a nop -k 1`;
   appendTerminalLine(containerElement, "[REPLAY] Archived Gate 1 stdout (Harbor NOP Baseline; not live execution)...", "terminal-line terminal-line-sys");
   const ok1 = await streamLogLineByLine(ev.nop_stdout || "", containerElement, 15, signal);
-  if (!ok1 || signal.aborted) return;
+  if (!ok1 || signal.aborted || currentStreamController !== controller) return;
   appendTerminalLine(containerElement, `[REPLAY Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
 
   if (!skipStreamAnimation) {
     await sleep(120);
-    if (signal.aborted) return;
+    if (signal.aborted || currentStreamController !== controller) return;
   }
 
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a oracle -k 1`;
   appendTerminalLine(containerElement, "");
   appendTerminalLine(containerElement, "[REPLAY] Archived Gate 2 stdout (Harbor Oracle + Click regressions; not live execution)...", "terminal-line terminal-line-sys");
   const ok2 = await streamLogLineByLine(ev.oracle_stdout || "", containerElement, 15, signal);
-  if (!ok2 || signal.aborted) return;
+  if (!ok2 || signal.aborted || currentStreamController !== controller) return;
   appendTerminalLine(containerElement, `[REPLAY Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
 
   if (!skipStreamAnimation) {
     await sleep(120);
-    if (signal.aborted) return;
+    if (signal.aborted || currentStreamController !== controller) return;
   }
 
   if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${taskId}/mutant_breakdown.json`;
@@ -820,6 +943,9 @@ async function renderLogReplay() {
   cancelActiveReplay();
   const full = workbenchState.tasksFullById.get(workbenchState.selectedTaskId);
   if (!full) return;
+  if (workbenchState.activeTerminalGate === "all") {
+    workbenchState.activeTerminalGate = "nop";
+  }
   const controller = new AbortController();
   currentStreamController = controller;
   skipStreamAnimation = true;
@@ -828,11 +954,7 @@ async function renderLogReplay() {
   const cmdEl = document.getElementById("replay-harbor-cmd");
   const containerElement = document.getElementById("inspector-log-viewport");
 
-  document.querySelectorAll(".replay-tab").forEach((b) => {
-    const isAct = b.dataset.gate === workbenchState.activeTerminalGate;
-    b.classList.toggle("active", isAct);
-    b.setAttribute("aria-selected", String(isAct));
-  });
+  setReplayTabsActiveGate(workbenchState.activeTerminalGate);
 
   if (!containerElement) return;
   containerElement.replaceChildren();
@@ -844,11 +966,13 @@ async function renderLogReplay() {
     if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${workbenchState.selectedTaskId} -a nop -k 1`;
     appendTerminalLine(containerElement, "[REPLAY] Archived Gate 1 stdout (Harbor NOP Baseline; not live execution)", "terminal-line terminal-line-sys");
     await streamLogLineByLine(ev.nop_stdout || "No nop stdout recorded.", containerElement, 0, controller.signal);
+    if (controller.signal.aborted || currentStreamController !== controller) return;
     appendTerminalLine(containerElement, `[REPLAY Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
   } else if (workbenchState.activeTerminalGate === "oracle") {
     if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${workbenchState.selectedTaskId} -a oracle -k 1`;
     appendTerminalLine(containerElement, "[REPLAY] Archived Gate 2 stdout (Harbor Oracle Solution; not live execution)", "terminal-line terminal-line-sys");
     await streamLogLineByLine(ev.oracle_stdout || "No oracle stdout recorded.", containerElement, 0, controller.signal);
+    if (controller.signal.aborted || currentStreamController !== controller) return;
     appendTerminalLine(containerElement, `[REPLAY Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
   } else {
     if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${workbenchState.selectedTaskId}/mutant_breakdown.json`;
@@ -868,11 +992,75 @@ async function renderLogReplay() {
 /* ============================================================================
    Right Pane View 2: Model Leaderboard
    ============================================================================ */
+function sortLeaderboardEntries(entries, sortBy, sortDir) {
+  const list = Array.isArray(entries) ? [...entries] : [];
+  if (!sortBy) return list;
+  const dir = sortDir === "asc" ? 1 : -1;
+  const numericCols = new Set([
+    "num_runs",
+    "passed_count",
+    "pass_at_1_rate",
+    "pass_at_3_rate",
+    "syntax_valid",
+    "regression_free",
+    "avg_latency_seconds",
+    "total_tokens",
+    "error_count",
+  ]);
+  const getVal = (m) => {
+    if (!m) return null;
+    if (sortBy === "error_count") return (m.error_details || []).length;
+    if (sortBy === "total_tokens") {
+      return m.real_patch_count === 0 && Number(m.total_tokens || 0) === 0 ? null : m.total_tokens;
+    }
+    return m[sortBy];
+  };
+  return list.sort((a, b) => {
+    const va = getVal(a);
+    const vb = getVal(b);
+    if (va === null || va === undefined) return vb === null || vb === undefined ? 0 : 1;
+    if (vb === null || vb === undefined) return -1;
+    if (numericCols.has(sortBy)) {
+      return (Number(va) - Number(vb)) * dir;
+    }
+    return String(va).localeCompare(String(vb)) * dir;
+  });
+}
+
 function renderModelBenchmark() {
   const tbody = document.getElementById("model-bench-tbody");
   if (!tbody) return;
-  const mb = (workbenchState.benchmark && workbenchState.benchmark.models_benchmark) || {};
-  const entries = Object.values(mb);
+
+  document.querySelectorAll(".leaderboard-sort-btn").forEach((btn) => {
+    const col = btn.dataset.lbSort;
+    if (!btn.dataset.baseLabel) {
+      btn.dataset.baseLabel = btn.textContent.trim();
+    }
+    const isAct = workbenchState.leaderboardSortBy === col;
+    btn.classList.toggle("active", isAct);
+    const th = btn.closest("th");
+    if (th) {
+      th.setAttribute("aria-sort", isAct ? (workbenchState.leaderboardSortDir === "asc" ? "ascending" : "descending") : "none");
+    }
+    const arrow = isAct ? (workbenchState.leaderboardSortDir === "asc" ? " ▲" : " ▼") : "";
+    btn.textContent = `${btn.dataset.baseLabel}${arrow}`;
+  });
+
+  if (!workbenchState.benchmark) {
+    const tr = el("tr");
+    const td = el("td", "table-empty-cell", "Model leaderboard unavailable: ./data/benchmark.json failed to load. Click Retry Load above.");
+    td.colSpan = 11;
+    tr.appendChild(td);
+    tbody.replaceChildren(tr);
+    return;
+  }
+
+  const mb = workbenchState.benchmark.models_benchmark || {};
+  const entries = sortLeaderboardEntries(
+    Object.values(mb),
+    workbenchState.leaderboardSortBy,
+    workbenchState.leaderboardSortDir
+  );
   if (entries.length === 0) {
     const tr = el("tr");
     const td = el("td", "table-empty-cell", "No real model benchmark runs recorded.");
@@ -898,10 +1086,25 @@ function renderModelBenchmark() {
 
     const runDate = m.run_date ? String(m.run_date).slice(0, 19).replace("T", " ") : "n/a";
     tr.appendChild(el("td", "", runDate));
-    tr.appendChild(el("td", "", fmtMetric(m.num_runs, "", mid, "num_runs")));
-    tr.appendChild(el("td", "", fmtMetric(m.passed_count, "", mid, "passed_count")));
-    tr.appendChild(el("td", "", fmtMetric(m.pass_at_1_rate, "%", mid, "pass_at_1_rate")));
-    tr.appendChild(el("td", "", fmtMetric(m.pass_at_3_rate !== undefined ? m.pass_at_3_rate : null, "%", mid, "pass_at_3_rate")));
+    const tdRuns = el("td", "", fmtMetric(m.num_runs, "", mid, "num_runs"));
+    tdRuns.title = `${m.num_runs ?? 0} total attempts across ${m.task_count ?? 24} tasks`;
+    tr.appendChild(tdRuns);
+
+    const tdPassed = el("td", "", fmtMetric(m.passed_count, "", mid, "passed_count"));
+    if (m.passed_count !== null && m.passed_count !== undefined) {
+      const validRuns = m.valid_patch_runs ?? m.real_patch_count ?? m.num_runs;
+      tdPassed.title = `${m.passed_count} passing runs out of ${validRuns} non-API-error attempts (${m.num_runs ?? 0} total attempts)`;
+    }
+    tr.appendChild(tdPassed);
+
+    const tdP1 = el("td", "", fmtMetric(m.pass_at_1_rate, "%", mid, "pass_at_1_rate"));
+    tdP1.title = "Task pass@1 on real evaluated tasks (excluding API rate-limit errors)";
+    tr.appendChild(tdP1);
+
+    const tdP3 = el("td", "", fmtMetric(m.pass_at_3_rate !== undefined ? m.pass_at_3_rate : null, "%", mid, "pass_at_3_rate"));
+    tdP3.title = "Task pass@3 on real evaluated tasks (excluding API rate-limit errors)";
+    tr.appendChild(tdP3);
+
     tr.appendChild(el("td", "", fmtMetric(m.syntax_valid, "%", mid, "syntax_valid")));
     tr.appendChild(el("td", "", fmtMetric(m.regression_free, "%", mid, "regression_free")));
     tr.appendChild(el("td", "", fmtMetric(m.avg_latency_seconds, "s", mid, "avg_latency_seconds")));
@@ -1385,15 +1588,33 @@ function renderArtifactPreviewModal() {
   body.replaceChildren(...nodes);
 }
 
+function getModalFocusableElements(modalEl) {
+  if (!modalEl) return [];
+  const selectors = 'a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return Array.from(modalEl.querySelectorAll(selectors)).filter((node) => !node.hidden && node.offsetParent !== null);
+}
+
 function openArtifactPreviewModal() {
+  const modal = document.getElementById("artifact-preview-modal");
+  if (document.activeElement && (!modal || !modal.contains(document.activeElement))) {
+    lastFocusedBeforeModal = document.activeElement;
+  }
   workbenchState.previewModalBundle.isOpen = true;
   renderArtifactPreviewModal();
+  const closeBtn = document.getElementById("btn-close-preview-modal");
+  if (closeBtn && typeof closeBtn.focus === "function") {
+    closeBtn.focus();
+  }
 }
 
 function closeArtifactPreviewModal() {
   workbenchState.previewModalBundle.isOpen = false;
   const modal = document.getElementById("artifact-preview-modal");
   if (modal) modal.hidden = true;
+  if (lastFocusedBeforeModal && lastFocusedBeforeModal.isConnected && typeof lastFocusedBeforeModal.focus === "function") {
+    lastFocusedBeforeModal.focus();
+  }
+  lastFocusedBeforeModal = null;
 }
 
 /* ============================================================================
@@ -1402,26 +1623,41 @@ function closeArtifactPreviewModal() {
 async function loadWorkbenchData() {
   workbenchState.isLoading = true;
   workbenchState.loadError = null;
+  workbenchState.failedEndpoints = [];
   const banner = document.getElementById("workbench-error-banner");
   if (banner) banner.hidden = true;
 
   try {
-    const [tasks, tasksFull, metrics, benchmark, funnel] = await Promise.all([
-      fetchJson("./data/tasks.json"),
-      fetchJson("./data/tasks_full.json"),
-      fetchJson("./data/metrics.json"),
-      fetchJson("./data/benchmark.json"),
-      fetchJson("./data/funnel.json").catch(() => null),
-    ]);
+    const urls = [
+      ["tasks", "./data/tasks.json"],
+      ["tasksFull", "./data/tasks_full.json"],
+      ["metrics", "./data/metrics.json"],
+      ["benchmark", "./data/benchmark.json"],
+      ["funnel", "./data/funnel.json"],
+    ];
+    const settled = await Promise.allSettled(urls.map(([, u]) => fetchJson(u)));
+    const resultsMap = {};
+    urls.forEach(([key, url], idx) => {
+      const s = settled[idx];
+      if (s.status === "fulfilled") {
+        resultsMap[key] = { ok: true, url, value: s.value };
+      } else {
+        resultsMap[key] = {
+          ok: false,
+          url,
+          error: s.reason && s.reason.message ? s.reason.message : String(s.reason),
+        };
+      }
+    });
 
-    if (!Array.isArray(tasks) || !Array.isArray(tasksFull)) {
-      throw new Error("Expected array payloads from tasks.json and tasks_full.json");
-    }
-    if (!metrics || typeof metrics !== "object" || !benchmark || typeof benchmark !== "object") {
-      throw new Error("Expected object payloads from metrics.json and benchmark.json");
-    }
-
-    hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark, funnel);
+    const { validated, errors } = evaluatePartialFetchResults(resultsMap);
+    hydrateAndCacheBenchmarkData(
+      validated.tasks,
+      validated.tasksFull,
+      validated.metrics,
+      validated.benchmark,
+      validated.funnel
+    );
 
     const selEl = document.getElementById("inspector-task-select");
     const termSelEl = document.getElementById("terminal-task-select");
@@ -1444,6 +1680,12 @@ async function loadWorkbenchData() {
 
     renderWorkbench();
     renderLogReplay();
+
+    if (errors.length > 0) {
+      workbenchState.failedEndpoints = errors;
+      workbenchState.loadError = `Failed to load ${errors.join("; ")}. Partial benchmark data remains visible where available.`;
+      renderGlobalLoadError();
+    }
   } catch (err) {
     workbenchState.loadError = err && err.message ? err.message : String(err);
     renderGlobalLoadError();
@@ -1483,17 +1725,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  let searchTimer = null;
   const searchEl = document.getElementById("explorer-search");
   if (searchEl) {
     searchEl.addEventListener("input", () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => {
-        workbenchState.searchQuery = searchEl.value || "";
-        renderTaskExplorer();
-      }, 150);
+      workbenchState.searchQuery = searchEl.value || "";
+      renderTaskExplorer();
     });
   }
+
+  document.querySelectorAll(".leaderboard-sort-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const col = btn.dataset.lbSort;
+      if (workbenchState.leaderboardSortBy === col) {
+        workbenchState.leaderboardSortDir = workbenchState.leaderboardSortDir === "asc" ? "desc" : "asc";
+      } else {
+        workbenchState.leaderboardSortBy = col;
+        workbenchState.leaderboardSortDir = col === "model_id" || col === "run_date" || col === "avg_latency_seconds" ? "asc" : "desc";
+      }
+      renderModelBenchmark();
+    });
+  });
 
   document.querySelectorAll(".sort-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1590,8 +1841,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && workbenchState.previewModalBundle.isOpen) {
+    if (!workbenchState.previewModalBundle.isOpen) return;
+    if (e.key === "Escape") {
       closeArtifactPreviewModal();
+      return;
+    }
+    if (e.key === "Tab") {
+      const modal = document.getElementById("artifact-preview-modal");
+      const focusables = getModalFocusableElements(modal);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   });
   const previewTaskSel = document.getElementById("preview-task-select");
@@ -1617,7 +1884,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (termSelEl) termSelEl.value = newTaskId;
     renderTaskExplorer();
     renderTaskInspector();
-    runThreeGateReplay(workbenchState.selectedTaskId);
+    if (workbenchState.activeMode === "terminal") {
+      runThreeGateReplay(workbenchState.selectedTaskId);
+    } else {
+      renderLogReplay();
+    }
   };
   if (selEl) {
     selEl.addEventListener("change", () => syncTaskSelection(selEl.value));
@@ -1635,6 +1906,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (fastFwdBtn) {
     fastFwdBtn.addEventListener("click", () => {
       skipStreamAnimation = true;
+      wakeActiveReplaySleep();
       if (!currentStreamController || currentStreamController.signal.aborted) {
         renderInstantFullThreeGate(workbenchState.selectedTaskId);
       }
@@ -1661,5 +1933,7 @@ if (typeof module !== "undefined" && module.exports) {
     parseSafeHarborArchiveWithJSZip,
     classifyDiagnosticCategory,
     fmtMetric,
+    sortLeaderboardEntries,
+    evaluatePartialFetchResults,
   };
 }
