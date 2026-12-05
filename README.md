@@ -1,6 +1,6 @@
 # click-bench-gen
 
-Live demo: <PASTE_CLOUDFLARE_URL> | Demo video: <PASTE_VIDEO_URL>
+Live demo: <https://click-bench-gen.thecompactor.workers.dev> | Demo video: <PASTE_VIDEO_URL>
 
 `click-bench-gen` is an AST-grounded benchmark synthesis factory and **4-gate Harbor `v0.25.0`** verification pipeline targeting `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`; the CLI also accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos). It compiles **24 isolated Docker tasks** across **8 behavioral archetypes** (including multi-file refactors and real upstream bug fixes) with **0 `harbor lint` findings**, validates every task across `nop = 0.0` and 3× `oracle = 1.0`, kills `529 / 551` (**`96.0%`**) enclosing-scope AST mutants, calibrates empirical difficulty from live Gemini runs, and bundles a strict `'self'`-only CSP static DevTool Workbench in `./public`.
 
