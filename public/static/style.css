@@ -706,6 +706,7 @@ tr.mutated-operator-line td {
 
 .workbench-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   border-bottom: 2px solid var(--border);
   margin: 18px 0 16px;
@@ -968,6 +969,7 @@ tr.mutated-operator-line td {
   line-height: 1.55;
   overflow-y: auto;
   overflow-x: auto;
+  min-height: 320px;
   max-height: 500px;
   background: #0F172A;
   color: #10B981;
@@ -1084,27 +1086,29 @@ tr.mutated-operator-line td {
    ============================================================================ */
 html,
 body {
-  height: 100%;
-  overflow: hidden;
+  height: auto;
+  overflow: auto;
+  overflow-x: hidden;
 }
 
 .app-shell {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  overflow: hidden;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
 }
 
 .workbench-main {
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 0;
   width: 100%;
   max-width: 1440px;
   display: flex;
   flex-direction: column;
-  padding: 14px 24px 16px;
-  overflow: hidden;
+  padding: 14px 24px 20px;
+  overflow: visible;
 }
 
 .workbench-main .scorecard-grid {
@@ -1113,13 +1117,13 @@ body {
 }
 
 .ide-workbench-grid {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
+  flex: 1 0 auto;
+  min-height: 520px;
+  overflow: visible;
   display: grid;
   grid-template-columns: 360px minmax(0, 1fr);
   gap: 16px;
-  align-items: stretch;
+  align-items: start;
   margin-top: 0;
 }
 
@@ -1130,8 +1134,9 @@ body {
   border-radius: 8px;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  min-height: 0;
+  height: auto;
+  min-height: 520px;
+  max-height: 760px;
   overflow: hidden;
   min-width: 0;
 }
@@ -1140,35 +1145,84 @@ body {
   box-sizing: border-box;
   overflow-y: auto;
   flex: 1 1 auto;
-  min-height: 0;
+  min-height: 220px;
+  max-height: 440px;
+}
+
+@media (max-height: 819px) {
+  .top-navbar-inner {
+    padding: 8px 20px;
+  }
+
+  .brand-title {
+    font-size: 15px;
+  }
+
+  .disclaimer-banner-inner {
+    padding: 6px 20px;
+    font-size: 12px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .workbench-main {
+    padding: 10px 20px 18px;
+  }
+
+  .workbench-main .scorecard-grid {
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .kpi-card {
+    padding: 10px 12px;
+  }
+
+  .kpi-label {
+    font-size: 10px;
+    margin-bottom: 3px;
+  }
+
+  .kpi-headline {
+    font-size: 15px;
+    line-height: 1.25;
+    margin-bottom: 2px;
+  }
+
+  .kpi-subtext {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  .workbench-tabs {
+    margin: 8px 0 10px;
+  }
+
+  .workbench-tab {
+    padding: 7px 14px;
+  }
 }
 
 @media (max-width: 1024px) {
-  html,
-  body {
-    height: auto;
-    overflow: auto;
-    overflow-x: hidden;
-  }
-
-  .app-shell {
-    height: auto;
-    min-height: 100vh;
-    overflow: visible;
-  }
-
   .workbench-main {
     overflow: visible;
   }
 
   .ide-workbench-grid {
     grid-template-columns: 1fr;
+    min-height: 0;
     overflow: visible;
   }
 
   .ide-sidebar {
     height: auto;
+    min-height: 360px;
     max-height: 520px;
+  }
+
+  .ide-main-pane {
+    min-height: 420px;
   }
 }
 
@@ -1202,12 +1256,6 @@ body {
   font-size: 12px;
   color: var(--ink-secondary);
   cursor: pointer;
-}
-
-.sidebar-task-list {
-  overflow-y: auto;
-  flex: 1 1 auto;
-  divide-y: 1px solid var(--border);
 }
 
 .sidebar-task-item {
@@ -1268,11 +1316,11 @@ body {
 
 .ide-main-pane {
   min-width: 0;
-  height: 100%;
-  min-height: 0;
+  height: auto;
+  min-height: 520px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .workbench-tabs {
@@ -1280,11 +1328,62 @@ body {
 }
 
 .workbench-panel.active {
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-right: 4px;
+  overflow: visible;
+  padding-right: 0;
+}
+
+@media (min-width: 1025px) and (min-height: 820px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .workbench-main {
+    flex: 1;
+    min-height: 0;
+    padding: 14px 24px 16px;
+    overflow: hidden;
+  }
+
+  .ide-workbench-grid {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    align-items: stretch;
+  }
+
+  .ide-sidebar {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .sidebar-task-list {
+    min-height: 0;
+    max-height: none;
+  }
+
+  .ide-main-pane {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .workbench-panel.active {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 4px;
+  }
 }
 
 .file-tree-list {
