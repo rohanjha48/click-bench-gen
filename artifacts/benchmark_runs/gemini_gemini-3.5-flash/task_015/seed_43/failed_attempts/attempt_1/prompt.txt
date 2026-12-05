@@ -1,0 +1,1223 @@
+You are a principal Python engineer working on the pallets/click repository.
+Implement the specification cleanly against the exact target source provided below.
+
+# Task: Result Callback Aggregation & Filter Guard in `Group.invoke`
+
+Enhance `_process_result` inside `Group.invoke` (`src/click/core.py`).
+
+## Behavioral Contract
+- When `self.chain` is `True` and `self._result_callback is not None`:
+  - If `ctx.meta.get("click.filter_none_results")` is truthy and `value` is a `list`, filter out `None` elements before passing `value` to `self._result_callback`.
+  - Record `ctx.meta["click.last_result_count"] = len(value)` when `isinstance(value, list)`, or `1` for single non-`None` subcommand returns (`0` for `None`).
+- Preserve standard `result_callback` invocation and return value.
+
+
+## Target Source Code (line numbers on left are for reading only; do NOT include line numbers in SEARCH/REPLACE)
+### Source Context: `src/click/core.py` (3042 lines total)
+```python
+# Lines 1-45
+1: import enum
+2: import errno
+3: import inspect
+4: import os
+5: import sys
+6: import typing as t
+7: from collections import abc
+8: from contextlib import contextmanager
+9: from contextlib import ExitStack
+10: from functools import update_wrapper
+11: from gettext import gettext as _
+12: from gettext import ngettext
+13: from itertools import repeat
+14: from types import TracebackType
+15: 
+16: from . import types
+17: from .exceptions import Abort
+18: from .exceptions import BadParameter
+19: from .exceptions import ClickException
+20: from .exceptions import Exit
+21: from .exceptions import MissingParameter
+22: from .exceptions import UsageError
+23: from .formatting import HelpFormatter
+24: from .formatting import join_options
+25: from .globals import pop_context
+26: from .globals import push_context
+27: from .parser import _flag_needs_value
+28: from .parser import OptionParser
+29: from .parser import split_opt
+30: from .termui import confirm
+31: from .termui import prompt
+32: from .termui import style
+33: from .utils import _detect_program_name
+34: from .utils import _expand_args
+35: from .utils import echo
+36: from .utils import make_default_short_help
+37: from .utils import make_str
+38: from .utils import PacifyFlushWrapper
+39: 
+40: if t.TYPE_CHECKING:
+41:     import typing_extensions as te
+42:     from .shell_completion import CompletionItem
+43: 
+44: F = t.TypeVar("F", bound=t.Callable[..., t.Any])
+45: V = t.TypeVar("V")
+
+...
+
+# Lines 625-1047
+625:     def find_object(self, object_type: t.Type[V]) -> t.Optional[V]:
+626:         """Finds the closest object of a given type."""
+627:         node: t.Optional["Context"] = self
+628: 
+629:         while node is not None:
+630:             if isinstance(node.obj, object_type):
+631:                 return node.obj
+632: 
+633:             node = node.parent
+634: 
+635:         return None
+636: 
+637:     def ensure_object(self, object_type: t.Type[V]) -> V:
+638:         """Like :meth:`find_object` but sets the innermost object to a
+639:         new instance of `object_type` if it does not exist.
+640:         """
+641:         rv = self.find_object(object_type)
+642:         if rv is None:
+643:             self.obj = rv = object_type()
+644:         return rv
+645: 
+646:     @t.overload
+647:     def lookup_default(
+648:         self, name: str, call: "te.Literal[True]" = True
+649:     ) -> t.Optional[t.Any]:
+650:         ...
+651: 
+652:     @t.overload
+653:     def lookup_default(
+654:         self, name: str, call: "te.Literal[False]" = ...
+655:     ) -> t.Optional[t.Union[t.Any, t.Callable[[], t.Any]]]:
+656:         ...
+657: 
+658:     def lookup_default(self, name: str, call: bool = True) -> t.Optional[t.Any]:
+659:         """Get the default for a parameter from :attr:`default_map`.
+660: 
+661:         :param name: Name of the parameter.
+662:         :param call: If the default is a callable, call it. Disable to
+663:             return the callable instead.
+664: 
+665:         .. versionchanged:: 8.0
+666:             Added the ``call`` parameter.
+667:         """
+668:         if self.default_map is not None:
+669:             value = self.default_map.get(name)
+670: 
+671:             if call and callable(value):
+672:                 return value()
+673: 
+674:             return value
+675: 
+676:         return None
+677: 
+678:     def fail(self, message: str) -> "te.NoReturn":
+679:         """Aborts the execution of the program with a specific error
+680:         message.
+681: 
+682:         :param message: the error message to fail with.
+683:         """
+684:         raise UsageError(message, self)
+685: 
+686:     def abort(self) -> "te.NoReturn":
+687:         """Aborts the script."""
+688:         raise Abort()
+689: 
+690:     def exit(self, code: int = 0) -> "te.NoReturn":
+691:         """Exits the application with a given exit code."""
+692:         raise Exit(code)
+693: 
+694:     def get_usage(self) -> str:
+695:         """Helper method to get formatted usage string for the current
+696:         context and command.
+697:         """
+698:         return self.command.get_usage(self)
+699: 
+700:     def get_help(self) -> str:
+701:         """Helper method to get formatted help page for the current
+702:         context and command.
+703:         """
+704:         return self.command.get_help(self)
+705: 
+706:     def _make_sub_context(self, command: "Command") -> "Context":
+707:         """Create a new context of the same type as this context, but
+708:         for a new command.
+709: 
+710:         :meta private:
+711:         """
+712:         return type(self)(command, info_name=command.name, parent=self)
+713: 
+714:     @t.overload
+715:     def invoke(
+716:         __self,  # noqa: B902
+717:         __callback: "t.Callable[..., V]",
+718:         *args: t.Any,
+719:         **kwargs: t.Any,
+720:     ) -> V:
+721:         ...
+722: 
+723:     @t.overload
+724:     def invoke(
+725:         __self,  # noqa: B902
+726:         __callback: "Command",
+727:         *args: t.Any,
+728:         **kwargs: t.Any,
+729:     ) -> t.Any:
+730:         ...
+731: 
+732:     def invoke(
+733:         __self,  # noqa: B902
+734:         __callback: t.Union["Command", "t.Callable[..., V]"],
+735:         *args: t.Any,
+736:         **kwargs: t.Any,
+737:     ) -> t.Union[t.Any, V]:
+738:         """Invokes a command callback in exactly the way it expects.  There
+739:         are two ways to invoke this method:
+740: 
+741:         1.  the first argument can be a callback and all other arguments and
+742:             keyword arguments are forwarded directly to the function.
+743:         2.  the first argument is a click command object.  In that case all
+744:             arguments are forwarded as well but proper click parameters
+745:             (options and click arguments) must be keyword arguments and Click
+746:             will fill in defaults.
+747: 
+748:         Note that before Click 3.2 keyword arguments were not properly filled
+749:         in against the intention of this code and no context was created.  For
+750:         more information about this change and why it was done in a bugfix
+751:         release see :ref:`upgrade-to-3.2`.
+752: 
+753:         .. versionchanged:: 8.0
+754:             All ``kwargs`` are tracked in :attr:`params` so they will be
+755:             passed if :meth:`forward` is called at multiple levels.
+756:         """
+757:         if isinstance(__callback, Command):
+758:             other_cmd = __callback
+759: 
+760:             if other_cmd.callback is None:
+761:                 raise TypeError(
+762:                     "The given command does not have a callback that can be invoked."
+763:                 )
+764:             else:
+765:                 __callback = t.cast("t.Callable[..., V]", other_cmd.callback)
+766: 
+767:             ctx = __self._make_sub_context(other_cmd)
+768: 
+769:             for param in other_cmd.params:
+770:                 if param.name not in kwargs and param.expose_value:
+771:                     kwargs[param.name] = param.type_cast_value(  # type: ignore
+772:                         ctx, param.get_default(ctx)
+773:                     )
+774: 
+775:             # Track all kwargs as params, so that forward() will pass
+776:             # them on in subsequent calls.
+777:             ctx.params.update(kwargs)
+778:         else:
+779:             ctx = __self
+780: 
+781:         with augment_usage_errors(__self):
+782:             with ctx:
+783:                 return __callback(*args, **kwargs)
+784: 
+785:     def forward(
+786:         __self, __cmd: "Command", *args: t.Any, **kwargs: t.Any  # noqa: B902
+787:     ) -> t.Any:
+788:         """Similar to :meth:`invoke` but fills in default keyword
+789:         arguments from the current context if the other command expects
+790:         it.  This cannot invoke callbacks directly, only other commands.
+791: 
+792:         .. versionchanged:: 8.0
+793:             All ``kwargs`` are tracked in :attr:`params` so they will be
+794:             passed if ``forward`` is called at multiple levels.
+795:         """
+796:         # Can only forward to other commands, not direct callbacks.
+797:         if not isinstance(__cmd, Command):
+798:             raise TypeError("Callback is not a command.")
+799: 
+800:         for param in __self.params:
+801:             if param not in kwargs:
+802:                 kwargs[param] = __self.params[param]
+803: 
+804:         return __self.invoke(__cmd, *args, **kwargs)
+805: 
+806:     def set_parameter_source(self, name: str, source: ParameterSource) -> None:
+807:         """Set the source of a parameter. This indicates the location
+808:         from which the value of the parameter was obtained.
+809: 
+810:         :param name: The name of the parameter.
+811:         :param source: A member of :class:`~click.core.ParameterSource`.
+812:         """
+813:         self._parameter_source[name] = source
+814: 
+815:     def get_parameter_source(self, name: str) -> t.Optional[ParameterSource]:
+816:         """Get the source of a parameter. This indicates the location
+817:         from which the value of the parameter was obtained.
+818: 
+819:         This can be useful for determining when a user specified a value
+820:         on the command line that is the same as the default value. It
+821:         will be :attr:`~click.core.ParameterSource.DEFAULT` only if the
+822:         value was actually taken from the default.
+823: 
+824:         :param name: The name of the parameter.
+825:         :rtype: ParameterSource
+826: 
+827:         .. versionchanged:: 8.0
+828:             Returns ``None`` if the parameter was not provided from any
+829:             source.
+830:         """
+831:         return self._parameter_source.get(name)
+832: 
+833: 
+834: class BaseCommand:
+835:     """The base command implements the minimal API contract of commands.
+836:     Most code will never use this as it does not implement a lot of useful
+837:     functionality but it can act as the direct subclass of alternative
+838:     parsing methods that do not depend on the Click parser.
+839: 
+840:     For instance, this can be used to bridge Click and other systems like
+841:     argparse or docopt.
+842: 
+843:     Because base commands do not implement a lot of the API that other
+844:     parts of Click take for granted, they are not supported for all
+845:     operations.  For instance, they cannot be used with the decorators
+846:     usually and they have no built-in callback system.
+847: 
+848:     .. versionchanged:: 2.0
+849:        Added the `context_settings` parameter.
+850: 
+851:     :param name: the name of the command to use unless a group overrides it.
+852:     :param context_settings: an optional dictionary with defaults that are
+853:                              passed to the context object.
+854:     """
+855: 
+856:     #: The context class to create with :meth:`make_context`.
+857:     #:
+858:     #: .. versionadded:: 8.0
+859:     context_class: t.Type[Context] = Context
+860:     #: the default for the :attr:`Context.allow_extra_args` flag.
+861:     allow_extra_args = False
+862:     #: the default for the :attr:`Context.allow_interspersed_args` flag.
+863:     allow_interspersed_args = True
+864:     #: the default for the :attr:`Context.ignore_unknown_options` flag.
+865:     ignore_unknown_options = False
+866: 
+867:     def __init__(
+868:         self,
+869:         name: t.Optional[str],
+870:         context_settings: t.Optional[t.MutableMapping[str, t.Any]] = None,
+871:     ) -> None:
+872:         #: the name the command thinks it has.  Upon registering a command
+873:         #: on a :class:`Group` the group will default the command name
+874:         #: with this information.  You should instead use the
+875:         #: :class:`Context`\'s :attr:`~Context.info_name` attribute.
+876:         self.name = name
+877: 
+878:         if context_settings is None:
+879:             context_settings = {}
+880: 
+881:         #: an optional dictionary with defaults passed to the context.
+882:         self.context_settings: t.MutableMapping[str, t.Any] = context_settings
+883: 
+884:     def to_info_dict(self, ctx: Context) -> t.Dict[str, t.Any]:
+885:         """Gather information that could be useful for a tool generating
+886:         user-facing documentation. This traverses the entire structure
+887:         below this command.
+888: 
+889:         Use :meth:`click.Context.to_info_dict` to traverse the entire
+890:         CLI structure.
+891: 
+892:         :param ctx: A :class:`Context` representing this command.
+893: 
+894:         .. versionadded:: 8.0
+895:         """
+896:         return {"name": self.name}
+897: 
+898:     def __repr__(self) -> str:
+899:         return f"<{self.__class__.__name__} {self.name}>"
+900: 
+901:     def get_usage(self, ctx: Context) -> str:
+902:         raise NotImplementedError("Base commands cannot get usage")
+903: 
+904:     def get_help(self, ctx: Context) -> str:
+905:         raise NotImplementedError("Base commands cannot get help")
+906: 
+907:     def make_context(
+908:         self,
+909:         info_name: t.Optional[str],
+910:         args: t.List[str],
+911:         parent: t.Optional[Context] = None,
+912:         **extra: t.Any,
+913:     ) -> Context:
+914:         """This function when given an info name and arguments will kick
+915:         off the parsing and create a new :class:`Context`.  It does not
+916:         invoke the actual command callback though.
+917: 
+918:         To quickly customize the context class used without overriding
+919:         this method, set the :attr:`context_class` attribute.
+920: 
+921:         :param info_name: the info name for this invocation.  Generally this
+922:                           is the most descriptive name for the script or
+923:                           command.  For the toplevel script it's usually
+924:                           the name of the script, for commands below it's
+925:                           the name of the command.
+926:         :param args: the arguments to parse as list of strings.
+927:         :param parent: the parent context if available.
+928:         :param extra: extra keyword arguments forwarded to the context
+929:                       constructor.
+930: 
+931:         .. versionchanged:: 8.0
+932:             Added the :attr:`context_class` attribute.
+933:         """
+934:         for key, value in self.context_settings.items():
+935:             if key not in extra:
+936:                 extra[key] = value
+937: 
+938:         ctx = self.context_class(
+939:             self, info_name=info_name, parent=parent, **extra  # type: ignore
+940:         )
+941: 
+942:         with ctx.scope(cleanup=False):
+943:             self.parse_args(ctx, args)
+944:         return ctx
+945: 
+946:     def parse_args(self, ctx: Context, args: t.List[str]) -> t.List[str]:
+947:         """Given a context and a list of arguments this creates the parser
+948:         and parses the arguments, then modifies the context as necessary.
+949:         This is automatically invoked by :meth:`make_context`.
+950:         """
+951:         raise NotImplementedError("Base commands do not know how to parse arguments.")
+952: 
+953:     def invoke(self, ctx: Context) -> t.Any:
+954:         """Given a context, this invokes the command.  The default
+955:         implementation is raising a not implemented error.
+956:         """
+957:         raise NotImplementedError("Base commands are not invocable by default")
+958: 
+959:     def shell_complete(self, ctx: Context, incomplete: str) -> t.List["CompletionItem"]:
+960:         """Return a list of completions for the incomplete value. Looks
+961:         at the names of chained multi-commands.
+962: 
+963:         Any command could be part of a chained multi-command, so sibling
+964:         commands are valid at any point during command completion. Other
+965:         command classes will return more completions.
+966: 
+967:         :param ctx: Invocation context for this command.
+968:         :param incomplete: Value being completed. May be empty.
+969: 
+970:         .. versionadded:: 8.0
+971:         """
+972:         from click.shell_completion import CompletionItem
+973: 
+974:         results: t.List["CompletionItem"] = []
+975: 
+976:         while ctx.parent is not None:
+977:             ctx = ctx.parent
+978: 
+979:             if isinstance(ctx.command, MultiCommand) and ctx.command.chain:
+980:                 results.extend(
+981:                     CompletionItem(name, help=command.get_short_help_str())
+982:                     for name, command in _complete_visible_commands(ctx, incomplete)
+983:                     if name not in ctx.protected_args
+984:                 )
+985: 
+986:         return results
+987: 
+988:     @t.overload
+989:     def main(
+990:         self,
+991:         args: t.Optional[t.Sequence[str]] = None,
+992:         prog_name: t.Optional[str] = None,
+993:         complete_var: t.Optional[str] = None,
+994:         standalone_mode: "te.Literal[True]" = True,
+995:         **extra: t.Any,
+996:     ) -> "te.NoReturn":
+997:         ...
+998: 
+999:     @t.overload
+1000:     def main(
+1001:         self,
+1002:         args: t.Optional[t.Sequence[str]] = None,
+1003:         prog_name: t.Optional[str] = None,
+1004:         complete_var: t.Optional[str] = None,
+1005:         standalone_mode: bool = ...,
+1006:         **extra: t.Any,
+1007:     ) -> t.Any:
+1008:         ...
+1009: 
+1010:     def main(
+1011:         self,
+1012:         args: t.Optional[t.Sequence[str]] = None,
+1013:         prog_name: t.Optional[str] = None,
+1014:         complete_var: t.Optional[str] = None,
+1015:         standalone_mode: bool = True,
+1016:         windows_expand_args: bool = True,
+1017:         **extra: t.Any,
+1018:     ) -> t.Any:
+1019:         """This is the way to invoke a script with all the bells and
+1020:         whistles as a command line application.  This will always terminate
+1021:         the application after a call.  If this is not wanted, ``SystemExit``
+1022:         needs to be caught.
+1023: 
+1024:         This method is also available by directly calling the instance of
+1025:         a :class:`Command`.
+1026: 
+1027:         :param args: the arguments that should be used for parsing.  If not
+1028:                      provided, ``sys.argv[1:]`` is used.
+1029:         :param prog_name: the program name that should be used.  By default
+1030:                           the program name is constructed by taking the file
+1031:                           name from ``sys.argv[0]``.
+1032:         :param complete_var: the environment variable that controls the
+1033:                              bash completion support.  The default is
+1034:                              ``"_<prog_name>_COMPLETE"`` with prog_name in
+1035:                              uppercase.
+1036:         :param standalone_mode: the default behavior is to invoke the script
+1037:                                 in standalone mode.  Click will then
+1038:                                 handle exceptions and convert them into
+1039:                                 error messages and the function will never
+1040:                                 return but shut down the interpreter.  If
+1041:                                 this is set to `False` they will be
+1042:                                 propagated to the caller and the return
+1043:                                 value of this function is the return value
+1044:                                 of :meth:`invoke`.
+1045:         :param windows_expand_args: Expand glob patterns, user dir, and
+1046:             env vars in command line args on Windows.
+1047:         :param extra: extra keyword arguments are forwarded to the context
+
+...
+
+# Lines 1333-2044
+1333:             text = inspect.cleandoc(self.short_help)
+1334:         elif self.help:
+1335:             text = make_default_short_help(self.help, limit)
+1336:         else:
+1337:             text = ""
+1338: 
+1339:         if self.deprecated:
+1340:             text = _("(Deprecated) {text}").format(text=text)
+1341: 
+1342:         return text.strip()
+1343: 
+1344:     def format_help(self, ctx: Context, formatter: HelpFormatter) -> None:
+1345:         """Writes the help into the formatter if it exists.
+1346: 
+1347:         This is a low-level method called by :meth:`get_help`.
+1348: 
+1349:         This calls the following methods:
+1350: 
+1351:         -   :meth:`format_usage`
+1352:         -   :meth:`format_help_text`
+1353:         -   :meth:`format_options`
+1354:         -   :meth:`format_epilog`
+1355:         """
+1356:         self.format_usage(ctx, formatter)
+1357:         self.format_help_text(ctx, formatter)
+1358:         self.format_options(ctx, formatter)
+1359:         self.format_epilog(ctx, formatter)
+1360: 
+1361:     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
+1362:         """Writes the help text to the formatter if it exists."""
+1363:         if self.help is not None:
+1364:             # truncate the help text to the first form feed
+1365:             text = inspect.cleandoc(self.help).partition("\f")[0]
+1366:         else:
+1367:             text = ""
+1368: 
+1369:         if self.deprecated:
+1370:             text = _("(Deprecated) {text}").format(text=text)
+1371: 
+1372:         if text:
+1373:             formatter.write_paragraph()
+1374: 
+1375:             with formatter.indentation():
+1376:                 formatter.write_text(text)
+1377: 
+1378:     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+1379:         """Writes all the options into the formatter if they exist."""
+1380:         opts = []
+1381:         for param in self.get_params(ctx):
+1382:             rv = param.get_help_record(ctx)
+1383:             if rv is not None:
+1384:                 opts.append(rv)
+1385: 
+1386:         if opts:
+1387:             with formatter.section(_("Options")):
+1388:                 formatter.write_dl(opts)
+1389: 
+1390:     def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None:
+1391:         """Writes the epilog into the formatter if it exists."""
+1392:         if self.epilog:
+1393:             epilog = inspect.cleandoc(self.epilog)
+1394:             formatter.write_paragraph()
+1395: 
+1396:             with formatter.indentation():
+1397:                 formatter.write_text(epilog)
+1398: 
+1399:     def parse_args(self, ctx: Context, args: t.List[str]) -> t.List[str]:
+1400:         if not args and self.no_args_is_help and not ctx.resilient_parsing:
+1401:             echo(ctx.get_help(), color=ctx.color)
+1402:             ctx.exit()
+1403: 
+1404:         parser = self.make_parser(ctx)
+1405:         opts, args, param_order = parser.parse_args(args=args)
+1406: 
+1407:         for param in iter_params_for_processing(param_order, self.get_params(ctx)):
+1408:             value, args = param.handle_parse_result(ctx, opts, args)
+1409: 
+1410:         if args and not ctx.allow_extra_args and not ctx.resilient_parsing:
+1411:             ctx.fail(
+1412:                 ngettext(
+1413:                     "Got unexpected extra argument ({args})",
+1414:                     "Got unexpected extra arguments ({args})",
+1415:                     len(args),
+1416:                 ).format(args=" ".join(map(str, args)))
+1417:             )
+1418: 
+1419:         ctx.args = args
+1420:         ctx._opt_prefixes.update(parser._opt_prefixes)
+1421:         return args
+1422: 
+1423:     def invoke(self, ctx: Context) -> t.Any:
+1424:         """Given a context, this invokes the attached callback (if it exists)
+1425:         in the right way.
+1426:         """
+1427:         if self.deprecated:
+1428:             message = _(
+1429:                 "DeprecationWarning: The command {name!r} is deprecated."
+1430:             ).format(name=self.name)
+1431:             echo(style(message, fg="red"), err=True)
+1432: 
+1433:         if self.callback is not None:
+1434:             return ctx.invoke(self.callback, **ctx.params)
+1435: 
+1436:     def shell_complete(self, ctx: Context, incomplete: str) -> t.List["CompletionItem"]:
+1437:         """Return a list of completions for the incomplete value. Looks
+1438:         at the names of options and chained multi-commands.
+1439: 
+1440:         :param ctx: Invocation context for this command.
+1441:         :param incomplete: Value being completed. May be empty.
+1442: 
+1443:         .. versionadded:: 8.0
+1444:         """
+1445:         from click.shell_completion import CompletionItem
+1446: 
+1447:         results: t.List["CompletionItem"] = []
+1448: 
+1449:         if incomplete and not incomplete[0].isalnum():
+1450:             for param in self.get_params(ctx):
+1451:                 if (
+1452:                     not isinstance(param, Option)
+1453:                     or param.hidden
+1454:                     or (
+1455:                         not param.multiple
+1456:                         and ctx.get_parameter_source(param.name)  # type: ignore
+1457:                         is ParameterSource.COMMANDLINE
+1458:                     )
+1459:                 ):
+1460:                     continue
+1461: 
+1462:                 results.extend(
+1463:                     CompletionItem(name, help=param.help)
+1464:                     for name in [*param.opts, *param.secondary_opts]
+1465:                     if name.startswith(incomplete)
+1466:                 )
+1467: 
+1468:         results.extend(super().shell_complete(ctx, incomplete))
+1469:         return results
+1470: 
+1471: 
+1472: class MultiCommand(Command):
+1473:     """A multi command is the basic implementation of a command that
+1474:     dispatches to subcommands.  The most common version is the
+1475:     :class:`Group`.
+1476: 
+1477:     :param invoke_without_command: this controls how the multi command itself
+1478:                                    is invoked.  By default it's only invoked
+1479:                                    if a subcommand is provided.
+1480:     :param no_args_is_help: this controls what happens if no arguments are
+1481:                             provided.  This option is enabled by default if
+1482:                             `invoke_without_command` is disabled or disabled
+1483:                             if it's enabled.  If enabled this will add
+1484:                             ``--help`` as argument if no arguments are
+1485:                             passed.
+1486:     :param subcommand_metavar: the string that is used in the documentation
+1487:                                to indicate the subcommand place.
+1488:     :param chain: if this is set to `True` chaining of multiple subcommands
+1489:                   is enabled.  This restricts the form of commands in that
+1490:                   they cannot have optional arguments but it allows
+1491:                   multiple commands to be chained together.
+1492:     :param result_callback: The result callback to attach to this multi
+1493:         command. This can be set or changed later with the
+1494:         :meth:`result_callback` decorator.
+1495:     :param attrs: Other command arguments described in :class:`Command`.
+1496:     """
+1497: 
+1498:     allow_extra_args = True
+1499:     allow_interspersed_args = False
+1500: 
+1501:     def __init__(
+1502:         self,
+1503:         name: t.Optional[str] = None,
+1504:         invoke_without_command: bool = False,
+1505:         no_args_is_help: t.Optional[bool] = None,
+1506:         subcommand_metavar: t.Optional[str] = None,
+1507:         chain: bool = False,
+1508:         result_callback: t.Optional[t.Callable[..., t.Any]] = None,
+1509:         **attrs: t.Any,
+1510:     ) -> None:
+1511:         super().__init__(name, **attrs)
+1512: 
+1513:         if no_args_is_help is None:
+1514:             no_args_is_help = not invoke_without_command
+1515: 
+1516:         self.no_args_is_help = no_args_is_help
+1517:         self.invoke_without_command = invoke_without_command
+1518: 
+1519:         if subcommand_metavar is None:
+1520:             if chain:
+1521:                 subcommand_metavar = "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..."
+1522:             else:
+1523:                 subcommand_metavar = "COMMAND [ARGS]..."
+1524: 
+1525:         self.subcommand_metavar = subcommand_metavar
+1526:         self.chain = chain
+1527:         # The result callback that is stored. This can be set or
+1528:         # overridden with the :func:`result_callback` decorator.
+1529:         self._result_callback = result_callback
+1530: 
+1531:         if self.chain:
+1532:             for param in self.params:
+1533:                 if isinstance(param, Argument) and not param.required:
+1534:                     raise RuntimeError(
+1535:                         "Multi commands in chain mode cannot have"
+1536:                         " optional arguments."
+1537:                     )
+1538: 
+1539:     def to_info_dict(self, ctx: Context) -> t.Dict[str, t.Any]:
+1540:         info_dict = super().to_info_dict(ctx)
+1541:         commands = {}
+1542: 
+1543:         for name in self.list_commands(ctx):
+1544:             command = self.get_command(ctx, name)
+1545: 
+1546:             if command is None:
+1547:                 continue
+1548: 
+1549:             sub_ctx = ctx._make_sub_context(command)
+1550: 
+1551:             with sub_ctx.scope(cleanup=False):
+1552:                 commands[name] = command.to_info_dict(sub_ctx)
+1553: 
+1554:         info_dict.update(commands=commands, chain=self.chain)
+1555:         return info_dict
+1556: 
+1557:     def collect_usage_pieces(self, ctx: Context) -> t.List[str]:
+1558:         rv = super().collect_usage_pieces(ctx)
+1559:         rv.append(self.subcommand_metavar)
+1560:         return rv
+1561: 
+1562:     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+1563:         super().format_options(ctx, formatter)
+1564:         self.format_commands(ctx, formatter)
+1565: 
+1566:     def result_callback(self, replace: bool = False) -> t.Callable[[F], F]:
+1567:         """Adds a result callback to the command.  By default if a
+1568:         result callback is already registered this will chain them but
+1569:         this can be disabled with the `replace` parameter.  The result
+1570:         callback is invoked with the return value of the subcommand
+1571:         (or the list of return values from all subcommands if chaining
+1572:         is enabled) as well as the parameters as they would be passed
+1573:         to the main callback.
+1574: 
+1575:         Example::
+1576: 
+1577:             @click.group()
+1578:             @click.option('-i', '--input', default=23)
+1579:             def cli(input):
+1580:                 return 42
+1581: 
+1582:             @cli.result_callback()
+1583:             def process_result(result, input):
+1584:                 return result + input
+1585: 
+1586:         :param replace: if set to `True` an already existing result
+1587:                         callback will be removed.
+1588: 
+1589:         .. versionchanged:: 8.0
+1590:             Renamed from ``resultcallback``.
+1591: 
+1592:         .. versionadded:: 3.0
+1593:         """
+1594: 
+1595:         def decorator(f: F) -> F:
+1596:             old_callback = self._result_callback
+1597: 
+1598:             if old_callback is None or replace:
+1599:                 self._result_callback = f
+1600:                 return f
+1601: 
+1602:             def function(__value, *args, **kwargs):  # type: ignore
+1603:                 inner = old_callback(__value, *args, **kwargs)
+1604:                 return f(inner, *args, **kwargs)
+1605: 
+1606:             self._result_callback = rv = update_wrapper(t.cast(F, function), f)
+1607:             return rv
+1608: 
+1609:         return decorator
+1610: 
+1611:     def format_commands(self, ctx: Context, formatter: HelpFormatter) -> None:
+1612:         """Extra format methods for multi methods that adds all the commands
+1613:         after the options.
+1614:         """
+1615:         commands = []
+1616:         for subcommand in self.list_commands(ctx):
+1617:             cmd = self.get_command(ctx, subcommand)
+1618:             # What is this, the tool lied about a command.  Ignore it
+1619:             if cmd is None:
+1620:                 continue
+1621:             if cmd.hidden:
+1622:                 continue
+1623: 
+1624:             commands.append((subcommand, cmd))
+1625: 
+1626:         # allow for 3 times the default spacing
+1627:         if len(commands):
+1628:             limit = formatter.width - 6 - max(len(cmd[0]) for cmd in commands)
+1629: 
+1630:             rows = []
+1631:             for subcommand, cmd in commands:
+1632:                 help = cmd.get_short_help_str(limit)
+1633:                 rows.append((subcommand, help))
+1634: 
+1635:             if rows:
+1636:                 with formatter.section(_("Commands")):
+1637:                     formatter.write_dl(rows)
+1638: 
+1639:     def parse_args(self, ctx: Context, args: t.List[str]) -> t.List[str]:
+1640:         if not args and self.no_args_is_help and not ctx.resilient_parsing:
+1641:             echo(ctx.get_help(), color=ctx.color)
+1642:             ctx.exit()
+1643: 
+1644:         rest = super().parse_args(ctx, args)
+1645: 
+1646:         if self.chain:
+1647:             ctx.protected_args = rest
+1648:             ctx.args = []
+1649:         elif rest:
+1650:             ctx.protected_args, ctx.args = rest[:1], rest[1:]
+1651: 
+1652:         return ctx.args
+1653: 
+1654:     def invoke(self, ctx: Context) -> t.Any:
+1655:         def _process_result(value: t.Any) -> t.Any:
+1656:             if self._result_callback is not None:
+1657:                 value = ctx.invoke(self._result_callback, value, **ctx.params)
+1658:             return value
+1659: 
+1660:         if not ctx.protected_args:
+1661:             if self.invoke_without_command:
+1662:                 # No subcommand was invoked, so the result callback is
+1663:                 # invoked with the group return value for regular
+1664:                 # groups, or an empty list for chained groups.
+1665:                 with ctx:
+1666:                     rv = super().invoke(ctx)
+1667:                     return _process_result([] if self.chain else rv)
+1668:             ctx.fail(_("Missing command."))
+1669: 
+1670:         # Fetch args back out
+1671:         args = [*ctx.protected_args, *ctx.args]
+1672:         ctx.args = []
+1673:         ctx.protected_args = []
+1674: 
+1675:         # If we're not in chain mode, we only allow the invocation of a
+1676:         # single command but we also inform the current context about the
+1677:         # name of the command to invoke.
+1678:         if not self.chain:
+1679:             # Make sure the context is entered so we do not clean up
+1680:             # resources until the result processor has worked.
+1681:             with ctx:
+1682:                 cmd_name, cmd, args = self.resolve_command(ctx, args)
+1683:                 assert cmd is not None
+1684:                 ctx.invoked_subcommand = cmd_name
+1685:                 super().invoke(ctx)
+1686:                 sub_ctx = cmd.make_context(cmd_name, args, parent=ctx)
+1687:                 with sub_ctx:
+1688:                     return _process_result(sub_ctx.command.invoke(sub_ctx))
+1689: 
+1690:         # In chain mode we create the contexts step by step, but after the
+1691:         # base command has been invoked.  Because at that point we do not
+1692:         # know the subcommands yet, the invoked subcommand attribute is
+1693:         # set to ``*`` to inform the command that subcommands are executed
+1694:         # but nothing else.
+1695:         with ctx:
+1696:             ctx.invoked_subcommand = "*" if args else None
+1697:             super().invoke(ctx)
+1698: 
+1699:             # Otherwise we make every single context and invoke them in a
+1700:             # chain.  In that case the return value to the result processor
+1701:             # is the list of all invoked subcommand's results.
+1702:             contexts = []
+1703:             while args:
+1704:                 cmd_name, cmd, args = self.resolve_command(ctx, args)
+1705:                 assert cmd is not None
+1706:                 sub_ctx = cmd.make_context(
+1707:                     cmd_name,
+1708:                     args,
+1709:                     parent=ctx,
+1710:                     allow_extra_args=True,
+1711:                     allow_interspersed_args=False,
+1712:                 )
+1713:                 contexts.append(sub_ctx)
+1714:                 args, sub_ctx.args = sub_ctx.args, []
+1715: 
+1716:             rv = []
+1717:             for sub_ctx in contexts:
+1718:                 with sub_ctx:
+1719:                     rv.append(sub_ctx.command.invoke(sub_ctx))
+1720:             return _process_result(rv)
+1721: 
+1722:     def resolve_command(
+1723:         self, ctx: Context, args: t.List[str]
+1724:     ) -> t.Tuple[t.Optional[str], t.Optional[Command], t.List[str]]:
+1725:         cmd_name = make_str(args[0])
+1726:         original_cmd_name = cmd_name
+1727: 
+1728:         # Get the command
+1729:         cmd = self.get_command(ctx, cmd_name)
+1730: 
+1731:         # If we can't find the command but there is a normalization
+1732:         # function available, we try with that one.
+1733:         if cmd is None and ctx.token_normalize_func is not None:
+1734:             cmd_name = ctx.token_normalize_func(cmd_name)
+1735:             cmd = self.get_command(ctx, cmd_name)
+1736: 
+1737:         # If we don't find the command we want to show an error message
+1738:         # to the user that it was not provided.  However, there is
+1739:         # something else we should do: if the first argument looks like
+1740:         # an option we want to kick off parsing again for arguments to
+1741:         # resolve things like --help which now should go to the main
+1742:         # place.
+1743:         if cmd is None and not ctx.resilient_parsing:
+1744:             if split_opt(cmd_name)[0]:
+1745:                 self.parse_args(ctx, ctx.args)
+1746:             ctx.fail(_("No such command {name!r}.").format(name=original_cmd_name))
+1747:         return cmd_name if cmd else None, cmd, args[1:]
+1748: 
+1749:     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:
+1750:         """Given a context and a command name, this returns a
+1751:         :class:`Command` object if it exists or returns `None`.
+1752:         """
+1753:         raise NotImplementedError
+1754: 
+1755:     def list_commands(self, ctx: Context) -> t.List[str]:
+1756:         """Returns a list of subcommand names in the order they should
+1757:         appear.
+1758:         """
+1759:         return []
+1760: 
+1761:     def shell_complete(self, ctx: Context, incomplete: str) -> t.List["CompletionItem"]:
+1762:         """Return a list of completions for the incomplete value. Looks
+1763:         at the names of options, subcommands, and chained
+1764:         multi-commands.
+1765: 
+1766:         :param ctx: Invocation context for this command.
+1767:         :param incomplete: Value being completed. May be empty.
+1768: 
+1769:         .. versionadded:: 8.0
+1770:         """
+1771:         from click.shell_completion import CompletionItem
+1772: 
+1773:         results = [
+1774:             CompletionItem(name, help=command.get_short_help_str())
+1775:             for name, command in _complete_visible_commands(ctx, incomplete)
+1776:         ]
+1777:         results.extend(super().shell_complete(ctx, incomplete))
+1778:         return results
+1779: 
+1780: 
+1781: class Group(MultiCommand):
+1782:     """A group allows a command to have subcommands attached. This is
+1783:     the most common way to implement nesting in Click.
+1784: 
+1785:     :param name: The name of the group command.
+1786:     :param commands: A dict mapping names to :class:`Command` objects.
+1787:         Can also be a list of :class:`Command`, which will use
+1788:         :attr:`Command.name` to create the dict.
+1789:     :param attrs: Other command arguments described in
+1790:         :class:`MultiCommand`, :class:`Command`, and
+1791:         :class:`BaseCommand`.
+1792: 
+1793:     .. versionchanged:: 8.0
+1794:         The ``commands`` argument can be a list of command objects.
+1795:     """
+1796: 
+1797:     #: If set, this is used by the group's :meth:`command` decorator
+1798:     #: as the default :class:`Command` class. This is useful to make all
+1799:     #: subcommands use a custom command class.
+1800:     #:
+1801:     #: .. versionadded:: 8.0
+1802:     command_class: t.Optional[t.Type[Command]] = None
+1803: 
+1804:     #: If set, this is used by the group's :meth:`group` decorator
+1805:     #: as the default :class:`Group` class. This is useful to make all
+1806:     #: subgroups use a custom group class.
+1807:     #:
+1808:     #: If set to the special value :class:`type` (literally
+1809:     #: ``group_class = type``), this group's class will be used as the
+1810:     #: default class. This makes a custom group class continue to make
+1811:     #: custom groups.
+1812:     #:
+1813:     #: .. versionadded:: 8.0
+1814:     group_class: t.Optional[t.Union[t.Type["Group"], t.Type[type]]] = None
+1815:     # Literal[type] isn't valid, so use Type[type]
+1816: 
+1817:     def __init__(
+1818:         self,
+1819:         name: t.Optional[str] = None,
+1820:         commands: t.Optional[
+1821:             t.Union[t.MutableMapping[str, Command], t.Sequence[Command]]
+1822:         ] = None,
+1823:         **attrs: t.Any,
+1824:     ) -> None:
+1825:         super().__init__(name, **attrs)
+1826: 
+1827:         if commands is None:
+1828:             commands = {}
+1829:         elif isinstance(commands, abc.Sequence):
+1830:             commands = {c.name: c for c in commands if c.name is not None}
+1831: 
+1832:         #: The registered subcommands by their exported names.
+1833:         self.commands: t.MutableMapping[str, Command] = commands
+1834: 
+1835:     def add_command(self, cmd: Command, name: t.Optional[str] = None) -> None:
+1836:         """Registers another :class:`Command` with this group.  If the name
+1837:         is not provided, the name of the command is used.
+1838:         """
+1839:         name = name or cmd.name
+1840:         if name is None:
+1841:             raise TypeError("Command has no name.")
+1842:         _check_multicommand(self, name, cmd, register=True)
+1843:         self.commands[name] = cmd
+1844: 
+1845:     @t.overload
+1846:     def command(self, __func: t.Callable[..., t.Any]) -> Command:
+1847:         ...
+1848: 
+1849:     @t.overload
+1850:     def command(
+1851:         self, *args: t.Any, **kwargs: t.Any
+1852:     ) -> t.Callable[[t.Callable[..., t.Any]], Command]:
+1853:         ...
+1854: 
+1855:     def command(
+1856:         self, *args: t.Any, **kwargs: t.Any
+1857:     ) -> t.Union[t.Callable[[t.Callable[..., t.Any]], Command], Command]:
+1858:         """A shortcut decorator for declaring and attaching a command to
+1859:         the group. This takes the same arguments as :func:`command` and
+1860:         immediately registers the created command with this group by
+1861:         calling :meth:`add_command`.
+1862: 
+1863:         To customize the command class used, set the
+1864:         :attr:`command_class` attribute.
+1865: 
+1866:         .. versionchanged:: 8.1
+1867:             This decorator can be applied without parentheses.
+1868: 
+1869:         .. versionchanged:: 8.0
+1870:             Added the :attr:`command_class` attribute.
+1871:         """
+1872:         from .decorators import command
+1873: 
+1874:         func: t.Optional[t.Callable[..., t.Any]] = None
+1875: 
+1876:         if args and callable(args[0]):
+1877:             assert (
+1878:                 len(args) == 1 and not kwargs
+1879:             ), "Use 'command(**kwargs)(callable)' to provide arguments."
+1880:             (func,) = args
+1881:             args = ()
+1882: 
+1883:         if self.command_class and kwargs.get("cls") is None:
+1884:             kwargs["cls"] = self.command_class
+1885: 
+1886:         def decorator(f: t.Callable[..., t.Any]) -> Command:
+1887:             cmd: Command = command(*args, **kwargs)(f)
+1888:             self.add_command(cmd)
+1889:             return cmd
+1890: 
+1891:         if func is not None:
+1892:             return decorator(func)
+1893: 
+1894:         return decorator
+1895: 
+1896:     @t.overload
+1897:     def group(self, __func: t.Callable[..., t.Any]) -> "Group":
+1898:         ...
+1899: 
+1900:     @t.overload
+1901:     def group(
+1902:         self, *args: t.Any, **kwargs: t.Any
+1903:     ) -> t.Callable[[t.Callable[..., t.Any]], "Group"]:
+1904:         ...
+1905: 
+1906:     def group(
+1907:         self, *args: t.Any, **kwargs: t.Any
+1908:     ) -> t.Union[t.Callable[[t.Callable[..., t.Any]], "Group"], "Group"]:
+1909:         """A shortcut decorator for declaring and attaching a group to
+1910:         the group. This takes the same arguments as :func:`group` and
+1911:         immediately registers the created group with this group by
+1912:         calling :meth:`add_command`.
+1913: 
+1914:         To customize the group class used, set the :attr:`group_class`
+1915:         attribute.
+1916: 
+1917:         .. versionchanged:: 8.1
+1918:             This decorator can be applied without parentheses.
+1919: 
+1920:         .. versionchanged:: 8.0
+1921:             Added the :attr:`group_class` attribute.
+1922:         """
+1923:         from .decorators import group
+1924: 
+1925:         func: t.Optional[t.Callable[..., t.Any]] = None
+1926: 
+1927:         if args and callable(args[0]):
+1928:             assert (
+1929:                 len(args) == 1 and not kwargs
+1930:             ), "Use 'group(**kwargs)(callable)' to provide arguments."
+1931:             (func,) = args
+1932:             args = ()
+1933: 
+1934:         if self.group_class is not None and kwargs.get("cls") is None:
+1935:             if self.group_class is type:
+1936:                 kwargs["cls"] = type(self)
+1937:             else:
+1938:                 kwargs["cls"] = self.group_class
+1939: 
+1940:         def decorator(f: t.Callable[..., t.Any]) -> "Group":
+1941:             cmd: Group = group(*args, **kwargs)(f)
+1942:             self.add_command(cmd)
+1943:             return cmd
+1944: 
+1945:         if func is not None:
+1946:             return decorator(func)
+1947: 
+1948:         return decorator
+1949: 
+1950:     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:
+1951:         return self.commands.get(cmd_name)
+1952: 
+1953:     def list_commands(self, ctx: Context) -> t.List[str]:
+1954:         return sorted(self.commands)
+1955: 
+1956: 
+1957: class CommandCollection(MultiCommand):
+1958:     """A command collection is a multi command that merges multiple multi
+1959:     commands together into one.  This is a straightforward implementation
+1960:     that accepts a list of different multi commands as sources and
+1961:     provides all the commands for each of them.
+1962: 
+1963:     See :class:`MultiCommand` and :class:`Command` for the description of
+1964:     ``name`` and ``attrs``.
+1965:     """
+1966: 
+1967:     def __init__(
+1968:         self,
+1969:         name: t.Optional[str] = None,
+1970:         sources: t.Optional[t.List[MultiCommand]] = None,
+1971:         **attrs: t.Any,
+1972:     ) -> None:
+1973:         super().__init__(name, **attrs)
+1974:         #: The list of registered multi commands.
+1975:         self.sources: t.List[MultiCommand] = sources or []
+1976: 
+1977:     def add_source(self, multi_cmd: MultiCommand) -> None:
+1978:         """Adds a new multi command to the chain dispatcher."""
+1979:         self.sources.append(multi_cmd)
+1980: 
+1981:     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:
+1982:         for source in self.sources:
+1983:             rv = source.get_command(ctx, cmd_name)
+1984: 
+1985:             if rv is not None:
+1986:                 if self.chain:
+1987:                     _check_multicommand(self, cmd_name, rv)
+1988: 
+1989:                 return rv
+1990: 
+1991:         return None
+1992: 
+1993:     def list_commands(self, ctx: Context) -> t.List[str]:
+1994:         rv: t.Set[str] = set()
+1995: 
+1996:         for source in self.sources:
+1997:             rv.update(source.list_commands(ctx))
+1998: 
+1999:         return sorted(rv)
+2000: 
+2001: 
+2002: def _check_iter(value: t.Any) -> t.Iterator[t.Any]:
+2003:     """Check if the value is iterable but not a string. Raises a type
+2004:     error, or return an iterator over the value.
+2005:     """
+2006:     if isinstance(value, str):
+2007:         raise TypeError
+2008: 
+2009:     return iter(value)
+2010: 
+2011: 
+2012: class Parameter:
+2013:     r"""A parameter to a command comes in two versions: they are either
+2014:     :class:`Option`\s or :class:`Argument`\s.  Other subclasses are currently
+2015:     not supported by design as some of the internals for parsing are
+2016:     intentionally not finalized.
+2017: 
+2018:     Some settings are supported by both options and arguments.
+2019: 
+2020:     :param param_decls: the parameter declarations for this option or
+2021:                         argument.  This is a list of flags or argument
+2022:                         names.
+2023:     :param type: the type that should be used.  Either a :class:`ParamType`
+2024:                  or a Python type.  The latter is converted into the former
+2025:                  automatically if supported.
+2026:     :param required: controls if this is optional or not.
+2027:     :param default: the default value if omitted.  This can also be a callable,
+2028:                     in which case it's invoked when the default is needed
+2029:                     without any arguments.
+2030:     :param callback: A function to further process or validate the value
+2031:         after type conversion. It is called as ``f(ctx, param, value)``
+2032:         and must return the value. It is called for all sources,
+2033:         including prompts.
+2034:     :param nargs: the number of arguments to match.  If not ``1`` the return
+2035:                   value is a tuple instead of single value.  The default for
+2036:                   nargs is ``1`` (except if the type is a tuple, then it's
+2037:                   the arity of the tuple). If ``nargs=-1``, all remaining
+2038:                   parameters are collected.
+2039:     :param metavar: how the value is represented in the help page.
+2040:     :param expose_value: if this is `True` then the value is passed onwards
+2041:                          to the command callback and stored on the context,
+2042:                          otherwise it's skipped.
+2043:     :param is_eager: eager values are processed before non eager ones.  This
+2044:                      should not be set for arguments or it will inverse the
+```
+
+## Required Output Format
+Return ONLY one or more `SEARCH/REPLACE` blocks modifying the target file(s) under `src/click/`.
+Each `SEARCH` block MUST match exact existing verbatim lines (including exact indentation) from the target file above:
+
+### File: src/click/core.py
+<<<<<<< SEARCH
+exact existing lines from target file
+=======
+updated replacement lines
+>>>>>>> REPLACE
+
+Constraints:
+- Do NOT return line numbers inside SEARCH or REPLACE blocks.
+- Maintain existing backward compatibility and indentation.
+- Never omit required edge cases or type signatures from the specification.

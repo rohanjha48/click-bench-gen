@@ -1479,6 +1479,278 @@ def test_provider_retry_classification_and_observed_extraction_hardening(config,
     assert "GEMINI_API_KEY is not set" in cli_res.output
 
 
+def test_rate_limit_retry_pacing_and_coverage_metrics(config, tmp_path, monkeypatch):
+    """Verify 429/503/504 backoff+jitter+retryDelay parsing, concurrency=1 pacing, rerun merge, and coverage badges."""
+    import json
+    import sys
+    import threading
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from click_bench.benchmark import (
+        BenchmarkRunner,
+        ModelSolver,
+        ProviderCallResult,
+        _extract_http_status_and_retry_after,
+    )
+    from click_bench.config import BenchmarkRecord, GateResult, TaskValidationRecord
+    from click_bench.reporter import MetricsAggregator
+    from click_bench.synthesizer import TaskSynthesizer
+
+    # 1. Body retryDelay + Please retry duration parsing
+    class BodyDelayErr(Exception):
+        pass
+
+    st1, d1 = _extract_http_status_and_retry_after(
+        BodyDelayErr("429 RESOURCE_EXHAUSTED Please retry in 1m5.5s. {'retryDelay': '65.5s'}")
+    )
+    assert st1 == 429
+    assert d1 == 65.5
+
+    st2, d2 = _extract_http_status_and_retry_after(BodyDelayErr("503 UNAVAILABLE Please retry in 2.25s."))
+    assert st2 == 503
+    assert d2 == 2.25
+
+    # 2. Configurable retry cap & total sleep cap + backoff jitter honoring error-body retryDelay
+    synth = TaskSynthesizer(config)
+    cand1 = synth.generate_task("task_001", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
+    cand2 = synth.generate_task("task_002", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_2_MEDIUM, 42)
+
+    clock = [0.0]
+    sleeps: list[float] = []
+    attempts = {"n": 0}
+
+    class BodyRetryModels:
+        def generate_content(self, **kwargs):
+            attempts["n"] += 1
+            if attempts["n"] <= 2:
+                raise BodyDelayErr("429 RESOURCE_EXHAUSTED {'retryDelay': '2.5s'}")
+            return SimpleNamespace(
+                text="### File: src/click/types.py\n<<<<<<< SEARCH\npass\n=======\npass\n>>>>>>> REPLACE\n",
+                usage_metadata=SimpleNamespace(total_token_count=100),
+            )
+
+    cfg_retry = config.model_copy(
+        update={
+            "provider_max_retries": 3,
+            "provider_retry_budget_seconds": 10.0,
+            "provider_max_backoff_seconds": 6.0,
+        }
+    )
+    solver = ModelSolver(
+        "gemini:gemini-3.5-flash",
+        cfg_retry,
+        sleep_fn=lambda sec: (sleeps.append(sec), clock.__setitem__(0, clock[0] + sec)),
+        monotonic_fn=lambda: clock[0],
+    )
+    _, _, _ = solver._call_gemini_with_client(SimpleNamespace(models=BodyRetryModels()), cand1, task_seed=42, temperature=0.0)
+    assert attempts["n"] == 3
+    assert len(sleeps) == 2
+    assert sleeps[0] == 2.5
+    assert sleeps[1] >= 2.5
+    assert sum(sleeps) <= 10.0
+
+    # Cap total retries to max_retries=1 when all calls fail with 504
+    sleeps.clear()
+    clock[0] = 0.0
+    fail_attempts = {"n": 0}
+
+    class Always504Models:
+        def generate_content(self, **kwargs):
+            fail_attempts["n"] += 1
+            raise BodyDelayErr("504 DEADLINE_EXCEEDED")
+
+    solver_cap = ModelSolver(
+        "gemini:gemini-3.5-flash",
+        cfg_retry,
+        max_retries=1,
+        retry_budget_seconds=20.0,
+        sleep_fn=lambda sec: (sleeps.append(sec), clock.__setitem__(0, clock[0] + sec)),
+        monotonic_fn=lambda: clock[0],
+    )
+    solver_cap._call_gemini_with_client(SimpleNamespace(models=Always504Models()), cand1, task_seed=42, temperature=0.0)
+    assert fail_attempts["n"] == 2
+    assert len(sleeps) == 1
+    assert solver_cap.last_call_result is not None
+    assert solver_cap.last_call_result.is_api_error is True
+    assert solver_cap.last_call_result.status_code == 504
+
+    # 3. Rate-limited model enforces max concurrency = 1 and inter-request delay
+    active_count = 0
+    max_observed_concurrency = 0
+    delay_calls: list[float] = []
+    lock = threading.Lock()
+
+    def fake_eval(model_name, candidate, seed=42, save_artifacts=False, prompt_override=None):
+        nonlocal active_count, max_observed_concurrency
+        with lock:
+            active_count += 1
+            max_observed_concurrency = max(max_observed_concurrency, active_count)
+        try:
+            return BenchmarkRecord(
+                task_id=candidate.task_id,
+                model_name=model_name,
+                archetype=candidate.archetype,
+                difficulty=candidate.difficulty,
+                pass_at_1=False,
+                regression_free=True,
+                syntax_valid=True,
+                execution_time_seconds=0.1,
+                tokens_used=10,
+                attempt_seed=seed,
+            )
+        finally:
+            with lock:
+                active_count -= 1
+
+    iso_cfg = config.model_copy(
+        update={
+            "project_root": tmp_path,
+            "verified_dir": tmp_path / "verified",
+            "candidates_dir": tmp_path / "candidates",
+            "reports_dir": tmp_path / "reports",
+        }
+    )
+    iso_cfg.ensure_directories()
+    runner = BenchmarkRunner(
+        iso_cfg,
+        rate_limited_models=["gemini:gemini-3.5-flash"],
+        rate_limited_delay_seconds=3.5,
+        rate_limited_max_concurrency=1,
+        sleep_fn=delay_calls.append,
+    )
+    monkeypatch.setattr(runner, "evaluate_model_on_task", fake_eval)
+    recs = runner.run_benchmark(
+        models=["gemini:gemini-3.5-flash"],
+        tasks=[cand1, cand2],
+        seeds=[42, 43],
+        save_artifacts=False,
+        max_workers=8,
+    )
+    assert len(recs) == 4
+    assert max_observed_concurrency == 1
+    assert delay_calls == [3.5, 3.5, 3.5]
+
+    # 4. MetricsAggregator coverage fields + QUOTA-LIMITED status badge
+    vr1 = TaskValidationRecord(
+        task_id="task_001",
+        passed_all_gates=True,
+        gate_1=GateResult(gate_name="Gate 1", passed=True, exit_code=0, output="OK"),
+        gate_2=GateResult(gate_name="Gate 2", passed=True, exit_code=0, output="OK"),
+        gate_3=GateResult(gate_name="Gate 3", passed=True, exit_code=0, output="OK"),
+    )
+    vr2 = vr1.model_copy(update={"task_id": "task_002"})
+    partial_records = [
+        BenchmarkRecord(
+            task_id="task_001",
+            model_name="gemini:gemini-3.5-flash",
+            archetype=cand1.archetype,
+            difficulty=cand1.difficulty,
+            pass_at_1=True,
+            regression_free=True,
+            syntax_valid=True,
+            execution_time_seconds=1.0,
+            tokens_used=200,
+            attempt_seed=42,
+        ),
+        BenchmarkRecord(
+            task_id="task_002",
+            model_name="gemini:gemini-3.5-flash",
+            archetype=cand2.archetype,
+            difficulty=cand2.difficulty,
+            pass_at_1=False,
+            regression_free=False,
+            syntax_valid=False,
+            execution_time_seconds=1.0,
+            tokens_used=0,
+            attempt_seed=42,
+            api_error=True,
+            failure_category="api_error",
+            error_status_code=429,
+            error_message="# Gemini API call error: 429 RESOURCE_EXHAUSTED",
+        ),
+    ]
+    agg = MetricsAggregator(iso_cfg).compute_all_metrics([cand1, cand2], [vr1, vr2], partial_records)
+    m_flash = agg["models_benchmark"]["gemini:gemini-3.5-flash"]
+    assert m_flash["valid_tasks"] == 1
+    assert m_flash["total_tasks"] == 2
+    assert m_flash["valid_runs"] == 1
+    assert m_flash["total_runs"] == 2
+    assert m_flash["valid_tasks_label"] == "1/2"
+    assert m_flash["valid_runs_label"] == "1/2"
+    assert m_flash["is_quota_limited"] is True
+    assert m_flash["status_badge"] == "QUOTA-LIMITED: 1/2 tasks valid"
+
+    # 5. Selective rerun_failed_runs only retries api_error runs and archives failed raw logs
+    import shutil
+    scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    import build_static  # noqa: E402
+    from rerun_flash_errors import rerun_failed_runs  # noqa: E402
+
+    real_root = Path(__file__).resolve().parent.parent
+    for tid_k, cand_k, vr_k in (("task_001", cand1, vr1), ("task_002", cand2, vr2)):
+        shutil.copytree(real_root / "artifacts" / "verified" / tid_k, iso_cfg.verified_dir / tid_k, dirs_exist_ok=True)
+        (iso_cfg.verified_dir / tid_k / "validation_record.json").write_text(vr_k.model_dump_json(indent=2), encoding="utf-8")
+
+    # Prepare pre-existing artifacts for both valid (task_001) and failed (task_002)
+    run1_dir = iso_cfg.project_root / "artifacts" / "benchmark_runs" / "gemini_gemini-3.5-flash" / "task_001" / "seed_42"
+    run2_dir = iso_cfg.project_root / "artifacts" / "benchmark_runs" / "gemini_gemini-3.5-flash" / "task_002" / "seed_42"
+    run1_dir.mkdir(parents=True, exist_ok=True)
+    run2_dir.mkdir(parents=True, exist_ok=True)
+    (run1_dir / "raw_output.txt").write_text("KEEP_VALID", encoding="utf-8")
+    (run2_dir / "prompt.txt").write_text("ARCHIVED_EXACT_PROMPT", encoding="utf-8")
+    (run2_dir / "raw_output.txt").write_text("OLD_429_RAW_LOG", encoding="utf-8")
+    (run2_dir / "result.json").write_text(partial_records[1].model_dump_json(indent=2), encoding="utf-8")
+
+    monkeypatch.setattr(build_static, "build_static_bundle", lambda root_arg: root_arg / "public")
+
+    (iso_cfg.reports_dir / "benchmark_raw.json").write_text(
+        json.dumps([r.model_dump() for r in partial_records], indent=2),
+        encoding="utf-8",
+    )
+
+    retried_calls: list[tuple[str, int, str | None]] = []
+
+    class FakeRerunRunner(BenchmarkRunner):
+        def evaluate_model_on_task(self, model_name, candidate, seed=42, save_artifacts=False, prompt_override=None):
+            retried_calls.append((candidate.task_id, seed, prompt_override))
+            rec = BenchmarkRecord(
+                task_id=candidate.task_id,
+                model_name=model_name,
+                archetype=candidate.archetype,
+                difficulty=candidate.difficulty,
+                pass_at_1=False,
+                regression_free=True,
+                syntax_valid=True,
+                execution_time_seconds=2.0,
+                tokens_used=500,
+                attempt_seed=seed,
+                error_message="Feature tests failed (exit code 1).",
+                failure_category="test_failure",
+                generated_patch="--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n",
+            )
+            if save_artifacts:
+                p_rel, o_rel = self._save_run_artifact(model_name, candidate.task_id, seed, prompt_override or "", "NEW_OUT", rec)
+                rec.prompt_path = p_rel
+                rec.output_path = o_rel
+            return rec
+
+    summary_rerun = rerun_failed_runs(
+        iso_cfg,
+        model_name="gemini:gemini-3.5-flash",
+        delay_seconds=0.0,
+        runner_cls=FakeRerunRunner,
+    )
+    assert summary_rerun == {"attempted": 1, "recovered": 1, "still_api_error": 0}
+    assert retried_calls == [("task_002", 42, "ARCHIVED_EXACT_PROMPT")]
+    assert (run1_dir / "raw_output.txt").read_text(encoding="utf-8") == "KEEP_VALID"
+    assert (run2_dir / "failed_attempts" / "attempt_1" / "raw_output.txt").read_text(encoding="utf-8") == "OLD_429_RAW_LOG"
+    assert (run2_dir / "failed_attempts" / "attempt_1" / "result.json").exists()
+
+
+
 
 
 

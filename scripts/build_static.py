@@ -454,12 +454,26 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
         "kill_rate_pct": agg_kill_pct,
     }
     models_bench = metrics_data.get("models_benchmark", {})
+    total_suite_tasks = len(tasks_summary)
     for m_stats in models_bench.values():
         n_runs = int(m_stats.get("num_runs", 0) or 0)
         api_errs = int(m_stats.get("api_error_count", 0) or 0)
         real_cnt = int(m_stats.get("real_patch_count", max(0, n_runs - api_errs)))
+        t_tasks = int(m_stats.get("total_tasks") or total_suite_tasks or m_stats.get("task_count", 0) or 0)
+        v_tasks = int(m_stats.get("valid_tasks") if m_stats.get("valid_tasks") is not None else t_tasks)
+        is_ql = bool(api_errs > 0 or v_tasks < t_tasks)
+        m_stats["total_runs"] = n_runs
+        m_stats["valid_runs"] = real_cnt
+        m_stats["total_tasks"] = t_tasks
+        m_stats["valid_tasks"] = v_tasks
+        m_stats["valid_tasks_label"] = f"{v_tasks}/{t_tasks}"
+        m_stats["valid_runs_label"] = f"{real_cnt}/{n_runs}"
+        m_stats["is_quota_limited"] = is_ql
+        m_stats["coverage_pct"] = round((v_tasks / t_tasks) * 100.0, 1) if t_tasks > 0 else 0.0
         m_stats["api_error_flagged"] = api_errs > 0
-        m_stats["status_badge"] = f"API ERROR ({api_errs}/{n_runs})" if api_errs > 0 else "OK"
+        m_stats["status_badge"] = (
+            f"QUOTA-LIMITED: {v_tasks}/{t_tasks} tasks valid" if is_ql else "OK"
+        )
         if real_cnt == 0:
             m_stats["regression_free"] = None
             m_stats["regression_free_pct"] = None

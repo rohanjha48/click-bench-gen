@@ -287,6 +287,16 @@ class MetricsAggregator:
                 tier_model_matrix.setdefault(t_k, {})[m] = {"passed": tc["p1_pass"], "total": tc["p1_den"]}
                 tier_pass3_matrix.setdefault(t_k, {})[m] = round((tc["p3_pass"] / tc["p3_den"]) * 100.0, 1) if tc["p3_den"] > 0 else None
 
+            total_suite_tasks = len(candidates) if candidates else len(stats["tasks"])
+            valid_tasks_count = pass3_valid
+            is_quota_limited = bool(api_errs > 0 or valid_tasks_count < total_suite_tasks)
+            coverage_pct = round((valid_tasks_count / total_suite_tasks) * 100.0, 1) if total_suite_tasks > 0 else 0.0
+            status_badge = (
+                f"QUOTA-LIMITED: {valid_tasks_count}/{total_suite_tasks} tasks valid"
+                if is_quota_limited
+                else "OK"
+            )
+
             pass_rate = round((primary_passed / primary_valid) * 100.0, 1) if primary_valid > 0 else None
             pass3_rate = round((pass3_passed / pass3_valid) * 100.0, 1) if pass3_valid > 0 else None
             regr_free_pct = round((stats["valid_regr_free"] / valid_runs) * 100.0, 1) if valid_runs > 0 else None
@@ -297,14 +307,23 @@ class MetricsAggregator:
                 "model_id": clean_id,
                 "run_date": run_date,
                 "num_runs": tot,
-                "task_count": len(stats["tasks"]),
+                "total_runs": tot,
+                "valid_runs": valid_runs,
+                "task_count": total_suite_tasks,
+                "total_tasks": total_suite_tasks,
+                "valid_tasks": valid_tasks_count,
+                "primary_valid_tasks": primary_valid,
+                "valid_tasks_label": f"{valid_tasks_count}/{total_suite_tasks}",
+                "valid_runs_label": f"{valid_runs}/{tot}",
+                "coverage_pct": coverage_pct,
+                "is_quota_limited": is_quota_limited,
                 "passed_count": primary_passed,
                 "pass_at_3_count": pass3_passed,
                 "pass_at_1_rate": pass_rate,
                 "pass_at_3_rate": pass3_rate,
                 "api_error_count": api_errs,
                 "api_error_flagged": api_errs > 0,
-                "status_badge": f"API ERROR ({api_errs}/{tot})" if api_errs > 0 else "OK",
+                "status_badge": status_badge,
                 "real_patch_count": valid_runs,
                 "valid_patch_runs": valid_runs,
                 "error_details": stats["error_details"],
@@ -454,19 +473,25 @@ class BenchmarkReporter:
             "",
             "## 3. Multi-LLM Benchmark Leaderboard",
             "",
-            "| Model Family | Pass@1 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |",
-            "|---|---|---|---|---|---|---|",
+            "| Model Family | Valid Coverage | Status | Pass@1 (%) | Pass@3 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |",
+            "|---|---|---|---|---|---|---|---|---|---|",
         ])
 
         sorted_models = sorted(models.items(), key=lambda kv: kv[1].get("pass_at_1_pct") if kv[1].get("pass_at_1_pct") is not None else -1.0, reverse=True)
         for m_name, stats in sorted_models:
+            vt = stats.get("valid_tasks_label") or f"{stats.get('valid_tasks', stats.get('task_count', 0))}/{stats.get('total_tasks', stats.get('task_count', 0))}"
+            vr = stats.get("valid_runs_label") or f"{stats.get('valid_runs', stats.get('real_patch_count', 0))}/{stats.get('total_runs', stats.get('num_runs', 0))}"
+            cov_str = f"{vt} tasks; {vr} runs"
+            status_str = stats.get("status_badge") or "OK"
+            p1_str = f"{stats['pass_at_1_pct']}%" if stats.get("pass_at_1_pct") is not None else "n/a"
+            p3_str = f"{stats['pass_at_3_pct']}%" if stats.get("pass_at_3_pct") is not None else "n/a"
             reg_str = f"{stats['regression_free_pct']}%" if stats.get("regression_free_pct") is not None else "n/a"
             brk_str = f"{stats['regression_break_rate_pct']}%" if stats.get("regression_break_rate_pct") is not None else "n/a"
             syn_str = f"{stats['syntax_valid_pct']}%" if stats.get("syntax_valid_pct") is not None else "n/a"
             lat_str = f"{stats['avg_latency_seconds']}s" if stats.get("avg_latency_seconds") is not None else "n/a"
             tok_str = f"{stats['avg_tokens']}" if stats.get("avg_tokens") is not None else "n/a"
             lines.append(
-                f"| **{m_name}** | **{stats['pass_at_1_pct']}%** | {reg_str} | {brk_str} | {syn_str} | {lat_str} | {tok_str} |"
+                f"| **{m_name}** | {cov_str} | {status_str} | **{p1_str}** | {p3_str} | {reg_str} | {brk_str} | {syn_str} | {lat_str} | {tok_str} |"
             )
 
         lines.extend([
@@ -475,15 +500,22 @@ class BenchmarkReporter:
             "",
         ])
 
+        def _model_col_header(m_key: str) -> str:
+            ms = models.get(m_key, {})
+            vt = ms.get("valid_tasks_label") or f"{ms.get('valid_tasks', ms.get('task_count', 0))}/{ms.get('total_tasks', ms.get('task_count', 0))}"
+            vr = ms.get("valid_runs_label") or f"{ms.get('valid_runs', ms.get('real_patch_count', 0))}/{ms.get('total_runs', ms.get('num_runs', 0))}"
+            tag = " [QUOTA-LIMITED]" if ms.get("is_quota_limited") else ""
+            return f"{m_key} ({vt} tasks, {vr} runs{tag})"
+
         arch_matrix = metrics.get("archetype_pass_matrix", {})
         if arch_matrix:
             all_m = list(models.keys())
-            header = "| Behavioral Archetype | " + " | ".join(all_m) + " |"
+            header = "| Behavioral Archetype | " + " | ".join(_model_col_header(m) for m in all_m) + " |"
             sep = "|---|" + "|".join(["---"] * len(all_m)) + "|"
             lines.append(header)
             lines.append(sep)
             for arch_name, m_scores in arch_matrix.items():
-                row_vals = [f"{m_scores.get(m, 0.0)}%" for m in all_m]
+                row_vals = [f"{m_scores.get(m)}%" if m_scores.get(m) is not None else "n/a" for m in all_m]
                 lines.append(f"| **{arch_name}** | " + " | ".join(row_vals) + " |")
 
         lines.extend([
@@ -495,12 +527,12 @@ class BenchmarkReporter:
         tier_matrix = metrics.get("difficulty_pass_matrix", {})
         if tier_matrix:
             all_m = list(models.keys())
-            header = "| Difficulty Tier | " + " | ".join(all_m) + " |"
+            header = "| Difficulty Tier | " + " | ".join(_model_col_header(m) for m in all_m) + " |"
             sep = "|---|" + "|".join(["---"] * len(all_m)) + "|"
             lines.append(header)
             lines.append(sep)
             for tier_name, m_scores in tier_matrix.items():
-                row_vals = [f"{m_scores.get(m, 0.0)}%" for m in all_m]
+                row_vals = [f"{m_scores.get(m)}%" if m_scores.get(m) is not None else "n/a" for m in all_m]
                 lines.append(f"| **{tier_name}** | " + " | ".join(row_vals) + " |")
 
         lines.extend([
@@ -535,10 +567,19 @@ class BenchmarkReporter:
         syn = metrics["synthesis"]
         models = metrics["models_benchmark"]
 
-        sorted_models = sorted(models.items(), key=lambda kv: kv[1]["pass_at_1_pct"], reverse=True)
+        sorted_models = sorted(
+            models.items(),
+            key=lambda kv: kv[1].get("pass_at_1_pct") if kv[1].get("pass_at_1_pct") is not None else -1.0,
+            reverse=True,
+        )
         model_rows_html = ""
         for m_name, stats in sorted_models:
-            pass_bar_w = max(0, min(100, int(stats["pass_at_1_pct"])))
+            p1_val = stats.get("pass_at_1_pct")
+            pass_bar_w = max(0, min(100, int(p1_val))) if p1_val is not None else 0
+            p1_label = f"{p1_val}%" if p1_val is not None else "n/a"
+            vt = stats.get("valid_tasks_label") or f"{stats.get('valid_tasks', stats.get('task_count', 0))}/{stats.get('total_tasks', stats.get('task_count', 0))}"
+            vr = stats.get("valid_runs_label") or f"{stats.get('valid_runs', stats.get('real_patch_count', 0))}/{stats.get('total_runs', stats.get('num_runs', 0))}"
+            cov_html = html_lib.escape(f"{vt} tasks · {vr} runs", quote=True)
             regr_val = stats.get("regression_free_pct")
             regr_bar_w = max(0, min(100, int(regr_val))) if regr_val is not None else 0
             regr_label = f"{regr_val}%" if regr_val is not None else "n/a"
@@ -552,16 +593,16 @@ class BenchmarkReporter:
             tok_label = f"{tok_val}" if tok_val is not None else "n/a"
             status_badge = html_lib.escape(str(stats.get("status_badge") or ""), quote=True)
             safe_m_name = html_lib.escape(str(m_name), quote=True)
-            badge_html = f' <span class="badge-api-err">{status_badge}</span>' if stats.get("api_error_flagged") else ""
+            badge_html = f' <span class="badge-api-err">{status_badge}</span>' if (stats.get("is_quota_limited") or stats.get("api_error_flagged")) else ""
             model_rows_html += f"""
             <tr>
-                <td><span class="mono-bold">{safe_m_name}</span>{badge_html}</td>
+                <td><span class="mono-bold">{safe_m_name}</span><div class="mono-val">{cov_html}</div>{badge_html}</td>
                 <td>
                     <div class="bar-cell">
                         <div class="bar-outer">
                             <div class="bar-inner" style="width: {pass_bar_w}%;"></div>
                         </div>
-                        <span class="mono-val">{stats['pass_at_1_pct']}%</span>
+                        <span class="mono-val">{p1_label}</span>
                     </div>
                 </td>
                 <td>
@@ -604,18 +645,25 @@ class BenchmarkReporter:
             """
 
         # Tier & Archetype breakdown HTML
+        def _html_model_th(m_key: str) -> str:
+            ms = models.get(m_key, {})
+            vt = ms.get("valid_tasks_label") or f"{ms.get('valid_tasks', ms.get('task_count', 0))}/{ms.get('total_tasks', ms.get('task_count', 0))}"
+            vr = ms.get("valid_runs_label") or f"{ms.get('valid_runs', ms.get('real_patch_count', 0))}/{ms.get('total_runs', ms.get('num_runs', 0))}"
+            tag = " · QUOTA-LIMITED" if ms.get("is_quota_limited") else ""
+            return f"<th>{html_lib.escape(f'{m_key} ({vt} tasks, {vr} runs{tag})', quote=True)}</th>"
+
         arch_matrix = metrics.get("archetype_pass_matrix", {})
-        arch_headers = "".join([f"<th>{html_lib.escape(str(m), quote=True)}</th>" for m in models.keys()])
+        arch_headers = "".join([_html_model_th(str(m)) for m in models.keys()])
         arch_rows = ""
         for a_k, m_scores in arch_matrix.items():
-            cells = "".join([f"<td class='num-cell'>{m_scores.get(m, 0.0)}%</td>" for m in models.keys()])
+            cells = "".join([f"<td class='num-cell'>{m_scores.get(m) if m_scores.get(m) is not None else 'n/a'}{'%' if m_scores.get(m) is not None else ''}</td>" for m in models.keys()])
             arch_rows += f"<tr><td><strong>{html_lib.escape(str(a_k), quote=True)}</strong></td>{cells}</tr>"
 
         tier_matrix = metrics.get("difficulty_pass_matrix", {})
-        tier_headers = "".join([f"<th>{html_lib.escape(str(m), quote=True)}</th>" for m in models.keys()])
+        tier_headers = "".join([_html_model_th(str(m)) for m in models.keys()])
         tier_rows = ""
         for t_k, m_scores in tier_matrix.items():
-            cells = "".join([f"<td class='num-cell'>{m_scores.get(m, 0.0)}%</td>" for m in models.keys()])
+            cells = "".join([f"<td class='num-cell'>{m_scores.get(m) if m_scores.get(m) is not None else 'n/a'}{'%' if m_scores.get(m) is not None else ''}</td>" for m in models.keys()])
             tier_rows += f"<tr><td><strong>{html_lib.escape(str(t_k), quote=True)}</strong></td>{cells}</tr>"
 
         yield_pct = gv.get("verification_yield_pct", 0.0)

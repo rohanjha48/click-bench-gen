@@ -36,30 +36,30 @@
 
 ## 3. Multi-LLM Benchmark Leaderboard
 
-| Model Family | Pass@1 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |
-|---|---|---|---|---|---|---|
-| **gemini:gemini-3.5-flash-lite** | **57.9%** | 98.2% | 1.8% | 94.7% | 6.73s | 9370 |
-| **gemini:gemini-3.5-flash** | **57.1%** | 100.0% | 0.0% | 100.0% | 22.44s | 11116 |
+| Model Family | Valid Coverage | Status | Pass@1 (%) | Pass@3 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |
+|---|---|---|---|---|---|---|---|---|---|
+| **gemini:gemini-3.5-flash** | 14/19 tasks; 42/57 runs | QUOTA-LIMITED: 14/19 tasks valid | **71.4%** | 85.7% | 100.0% | 0.0% | 100.0% | 13.3s | 9274 |
+| **gemini:gemini-3.5-flash-lite** | 19/19 tasks; 57/57 runs | OK | **57.9%** | 68.4% | 98.2% | 1.8% | 94.7% | 6.73s | 9370 |
 
 ## 4. Breakdown by Behavioral Archetype (Pass@1 %)
 
-| Behavioral Archetype | gemini:gemini-3.5-flash | gemini:gemini-3.5-flash-lite |
+| Behavioral Archetype | gemini:gemini-3.5-flash (14/19 tasks, 42/57 runs [QUOTA-LIMITED]) | gemini:gemini-3.5-flash-lite (19/19 tasks, 57/57 runs) |
 |---|---|---|
 | **custom_param_type** | 33.3% | 33.3% |
 | **context_passing** | 100.0% | 100.0% |
-| **shell_completion** | 0.0% | 66.7% |
-| **error_formatting** | None% | 66.7% |
-| **lifecycle_hooks** | None% | 66.7% |
-| **help_and_formatting** | None% | 50.0% |
-| **testing_and_io** | None% | 0.0% |
+| **shell_completion** | 66.7% | 66.7% |
+| **error_formatting** | 66.7% | 66.7% |
+| **lifecycle_hooks** | 100.0% | 66.7% |
+| **help_and_formatting** | n/a | 50.0% |
+| **testing_and_io** | n/a | 0.0% |
 
 ## 5. Breakdown by Difficulty Tier (Pass@1 %)
 
-| Difficulty Tier | gemini:gemini-3.5-flash | gemini:gemini-3.5-flash-lite |
+| Difficulty Tier | gemini:gemini-3.5-flash (14/19 tasks, 42/57 runs [QUOTA-LIMITED]) | gemini:gemini-3.5-flash-lite (19/19 tasks, 57/57 runs) |
 |---|---|---|
 | **tier_3_hard** | 0.0% | 0.0% |
 | **tier_1_easy** | 100.0% | 100.0% |
-| **tier_2_medium** | None% | 0.0% |
+| **tier_2_medium** | n/a | 0.0% |
 
 ## 6. System Limitations
 

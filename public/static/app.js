@@ -996,6 +996,7 @@ function sortLeaderboardEntries(entries, sortBy, sortDir) {
   if (!sortBy) return list;
   const dir = sortDir === "asc" ? 1 : -1;
   const numericCols = new Set([
+    "valid_tasks",
     "num_runs",
     "passed_count",
     "pass_at_1_rate",
@@ -1048,7 +1049,7 @@ function renderModelBenchmark() {
   if (!workbenchState.benchmark) {
     const tr = el("tr");
     const td = el("td", "table-empty-cell", "Model leaderboard unavailable: ./data/benchmark.json failed to load. Click Retry Load above.");
-    td.colSpan = 11;
+    td.colSpan = 12;
     tr.appendChild(td);
     tbody.replaceChildren(tr);
     return;
@@ -1063,7 +1064,7 @@ function renderModelBenchmark() {
   if (entries.length === 0) {
     const tr = el("tr");
     const td = el("td", "table-empty-cell", "No real model benchmark runs recorded.");
-    td.colSpan = 11;
+    td.colSpan = 12;
     tr.appendChild(td);
     tbody.replaceChildren(tr);
     return;
@@ -1072,21 +1073,32 @@ function renderModelBenchmark() {
   const frag = document.createDocumentFragment();
   for (const m of entries) {
     const mid = m.model_id || "unknown";
+    const totalTasks = Number(m.total_tasks ?? m.task_count ?? 19);
+    const validTasks = Number(m.valid_tasks ?? totalTasks);
+    const totalRuns = Number(m.total_runs ?? m.num_runs ?? 0);
+    const validRuns = Number(m.valid_runs ?? m.real_patch_count ?? totalRuns);
+    const isQuotaLimited = Boolean(m.is_quota_limited || m.api_error_flagged || (totalRuns > 0 && m.api_error_count > 0) || validTasks < totalTasks);
     const tr = el("tr");
 
     const tdModel = el("td");
     tdModel.appendChild(el("span", "mono-id", mid));
-    if (m.api_error_flagged || (m.num_runs > 0 && m.api_error_count > 0)) {
+    if (isQuotaLimited) {
       tdModel.appendChild(document.createTextNode(" "));
-      const badgeLabel = m.status_badge || `API ERROR (${m.api_error_count}/${m.num_runs})`;
+      const badgeLabel = m.status_badge || `QUOTA-LIMITED: ${validTasks}/${totalTasks} tasks valid`;
       tdModel.appendChild(el("span", "gate-badge-fail", badgeLabel));
     }
     tr.appendChild(tdModel);
 
     const runDate = m.run_date ? String(m.run_date).slice(0, 19).replace("T", " ") : "n/a";
     tr.appendChild(el("td", "", runDate));
+
+    const covText = `${validTasks}/${totalTasks} tasks · ${validRuns}/${totalRuns} runs`;
+    const tdCov = el("td", "mono-count", covText);
+    tdCov.title = `${validTasks} of ${totalTasks} tasks evaluated with valid runs (${validRuns} of ${totalRuns} runs non-error)`;
+    tr.appendChild(tdCov);
+
     const tdRuns = el("td", "", fmtMetric(m.num_runs, "", mid, "num_runs"));
-    tdRuns.title = `${m.num_runs ?? 0} total attempts across ${m.task_count ?? 19} tasks`;
+    tdRuns.title = `${m.num_runs ?? 0} total attempts across ${totalTasks} tasks`;
     tr.appendChild(tdRuns);
 
     const tdPassed = el("td", "", fmtMetric(m.passed_count, "", mid, "passed_count"));
@@ -1235,9 +1247,23 @@ function renderModelTierHeatmap() {
   tbl.appendChild(thead);
 
   const tbody = el("tbody");
+  const modelsBench = bench.models_benchmark || {};
   for (const mid of models) {
     const tr = el("tr");
-    tr.appendChild(el("td", "mono-id", mid));
+    const mStats = modelsBench[mid] || {};
+    const totalTasks = Number(mStats.total_tasks ?? mStats.task_count ?? 19);
+    const validTasks = Number(mStats.valid_tasks ?? totalTasks);
+    const totalRuns = Number(mStats.total_runs ?? mStats.num_runs ?? 0);
+    const validRuns = Number(mStats.valid_runs ?? mStats.real_patch_count ?? totalRuns);
+    const tdModel = el("td");
+    tdModel.appendChild(el("div", "mono-id", mid));
+    tdModel.appendChild(el("div", "kpi-subtext mono-count", `${validTasks}/${totalTasks} tasks · ${validRuns}/${totalRuns} runs`));
+    if (mStats.is_quota_limited || validTasks < totalTasks || (mStats.api_error_count || 0) > 0) {
+      tdModel.appendChild(
+        el("span", "gate-badge-fail", mStats.status_badge || `QUOTA-LIMITED: ${validTasks}/${totalTasks} tasks valid`)
+      );
+    }
+    tr.appendChild(tdModel);
     for (const tKey of tiers) {
       const p1 = m1[mid] && m1[mid][tKey] !== undefined ? m1[mid][tKey] : null;
       const p3 = m3[mid] && m3[mid][tKey] !== undefined ? m3[mid][tKey] : null;

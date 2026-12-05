@@ -161,8 +161,21 @@ def main() -> int:
         n_runs = int(m_stats.get("num_runs", 0))
         api_errs = int(m_stats.get("api_error_count", 0))
         real_cnt = int(m_stats.get("real_patch_count", -1))
+        valid_runs = int(m_stats.get("valid_runs", -1))
+        total_runs = int(m_stats.get("total_runs", -1))
+        valid_tasks = int(m_stats.get("valid_tasks", -1))
+        total_tasks = int(m_stats.get("total_tasks", -1))
         if real_cnt + api_errs != n_runs:
             errors.append(f"benchmark.json {m_key}: real_patch_count ({real_cnt}) + api_error_count ({api_errs}) != num_runs ({n_runs})")
+        if valid_runs != real_cnt or total_runs != n_runs:
+            errors.append(f"benchmark.json {m_key}: valid_runs/total_runs ({valid_runs}/{total_runs}) != {real_cnt}/{n_runs}")
+        if total_tasks != 19 or not (0 <= valid_tasks <= total_tasks):
+            errors.append(f"benchmark.json {m_key}: invalid valid_tasks/total_tasks ({valid_tasks}/{total_tasks})")
+        expected_ql = bool(api_errs > 0 or valid_tasks < total_tasks)
+        if bool(m_stats.get("is_quota_limited")) != expected_ql:
+            errors.append(f"benchmark.json {m_key}: is_quota_limited mismatch")
+        if expected_ql and not str(m_stats.get("status_badge", "")).startswith(f"QUOTA-LIMITED: {valid_tasks}/{total_tasks}"):
+            errors.append(f"benchmark.json {m_key}: unexpected status_badge {m_stats.get('status_badge')!r}")
         if real_cnt == 0 and (m_stats.get("syntax_valid") is not None or m_stats.get("regression_free") is not None):
             errors.append(f"benchmark.json {m_key}: expected null syntax_valid/regression_free when real_patch_count == 0")
 
@@ -262,9 +275,13 @@ def main() -> int:
             f"{m_stats['avg_latency_seconds']}s",
             f"{int(m_stats['total_tokens']):,}",
             f"{int(m_stats['real_patch_count'])} non-API-error runs",
+            f"{m_stats['valid_tasks_label']} valid tasks",
+            f"{m_stats['valid_runs_label']} valid runs",
         ):
             if tok_val not in readme_plain:
                 errors.append(f"README.md missing {model_tag} benchmark stat '{tok_val}'")
+        if m_stats.get("is_quota_limited") and m_stats.get("status_badge") not in readme_plain:
+            errors.append(f"README.md missing quota badge {m_stats.get('status_badge')!r} for {model_tag}")
 
     eval_text = (root / "EVALUATE.md").read_text(encoding="utf-8")
     if f"{killed_muts} / {total_muts}" not in eval_text or f"{agg_pct}%" not in eval_text:

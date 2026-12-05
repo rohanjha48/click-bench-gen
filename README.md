@@ -84,8 +84,8 @@ LLM-generated coding benchmarks routinely fail in three silent ways: leaked test
 
 Recomputed directly via `MetricsAggregator` from `artifacts/reports/benchmark_raw.json` filtered to the `19` in-scope verified tasks using `GEMINI_API_KEY` AST-guided `SEARCH/REPLACE` prompts in isolated worktrees (excluding API errors from pass-rate denominators; raw prompts and per-run JSONs archived under `artifacts/benchmark_runs/`):
 
-- **`gemini-3.5-flash-lite` (complete coverage across all 19 tasks):** `57.9%` `pass@1`, `68.4%` `pass@3`, `94.7%` syntax-valid, `98.2%` regression-free across `57` non-API-error runs (`0/57` API errors), `6.73s` avg latency, `534,091` total tokens.
-- **`gemini-3.5-flash` (partial coverage due to `38/57` API errors):** `57.1%` `pass@1`, `71.4%` `pass@3`, `100.0%` syntax-valid, `100.0%` regression-free based on only `19` non-API-error runs covering 7 tasks (`38/57` runs hit free-tier `429 RESOURCE_EXHAUSTED` quota errors), `22.44s` avg latency, `211,218` total tokens.
+- **`gemini-3.5-flash-lite` (`OK` — `19/19` valid tasks, `57/57` valid runs):** `57.9%` `pass@1`, `68.4%` `pass@3`, `94.7%` syntax-valid, `98.2%` regression-free across `57` non-API-error runs (`0/57` API errors), `6.73s` avg latency, `534,091` total tokens.
+- **`gemini-3.5-flash` (`QUOTA-LIMITED: 14/19 tasks valid` — `14/19` valid tasks, `42/57` valid runs):** `71.4%` `pass@1`, `85.7%` `pass@3`, `100.0%` syntax-valid, `100.0%` regression-free across `42` non-API-error runs covering `14/19` tasks (`15/57` runs blocked by free-tier `429 RESOURCE_EXHAUSTED` quota errors; failed attempt logs archived under `failed_attempts/`), `13.3s` avg latency, `389,534` total tokens. Do not compare subset rates directly to full-coverage `19/19` models without noting the `14/19` coverage limit.
 
 *(Full declared model & tool inventory, including single-run `gemini-2.5-flash` 404 failure and earlier `evidence/models/` runs, is in [TECHNICAL.md §8](TECHNICAL.md#8-declared-models-and-development-tools).)*
 

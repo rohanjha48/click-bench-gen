@@ -188,6 +188,26 @@ class BenchmarkRecord(BaseModel):
     output_path: Optional[str] = None
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
 class PipelineConfig(BaseModel):
     """Runtime configuration paths and seeds."""
     project_root: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent)
@@ -199,6 +219,15 @@ class PipelineConfig(BaseModel):
     repo_url: str = "https://github.com/pallets/click.git"
     pinned_commit: str = "874ca2bc1c30d93a4ac6e36a15ed685eafe89097"  # click 8.1.7
     seed: int = 42
+    provider_max_retries: int = Field(default_factory=lambda: max(0, _env_int("CLICK_BENCH_MAX_RETRIES", 3)))
+    provider_retry_budget_seconds: float = Field(default_factory=lambda: max(0.0, _env_float("CLICK_BENCH_RETRY_BUDGET_SECONDS", 45.0)))
+    provider_max_backoff_seconds: float = Field(default_factory=lambda: max(0.1, _env_float("CLICK_BENCH_MAX_BACKOFF_SECONDS", 15.0)))
+    provider_inter_request_delay_seconds: float = Field(default_factory=lambda: max(0.0, _env_float("CLICK_BENCH_REQUEST_DELAY_SECONDS", 0.0)))
+    rate_limited_models: List[str] = Field(
+        default_factory=lambda: ["gemini:gemini-3.5-flash", "gemini-3.5-flash", "gemini:gemini-3.6-flash", "gemini-3.6-flash"]
+    )
+    rate_limited_request_delay_seconds: float = Field(default_factory=lambda: max(0.0, _env_float("CLICK_BENCH_RATE_LIMIT_DELAY_SECONDS", 4.5)))
+    rate_limited_max_concurrency: int = Field(default_factory=lambda: max(1, _env_int("CLICK_BENCH_RATE_LIMIT_CONCURRENCY", 1)))
 
     def ensure_directories(self) -> None:
         self.candidates_dir.mkdir(parents=True, exist_ok=True)
