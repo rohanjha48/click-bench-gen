@@ -179,10 +179,12 @@ class MetricsAggregator:
 
             if is_api_err:
                 models_data[m]["api_errors"] += 1
-                full_err = gen_patch.strip() or (b.error_message or "API call error")
+                full_err = err_text or gen_patch.strip() or "API call error"
                 models_data[m]["error_details"].append({
                     "task_id": b.task_id,
                     "seed": int(getattr(b, "attempt_seed", 42) or 42),
+                    "failure_category": getattr(b, "failure_category", None) or "api_error",
+                    "error_status_code": getattr(b, "error_status_code", None),
                     "error_message": full_err,
                 })
             else:
@@ -196,9 +198,21 @@ class MetricsAggregator:
                 if b.syntax_valid:
                     models_data[m]["valid_syntax_ok"] += 1
                 if not b.pass_at_1 and b.error_message:
+                    inferred_cat = getattr(b, "failure_category", None)
+                    if not inferred_cat:
+                        if "Syntax error" in err_text:
+                            inferred_cat = "syntax_failure"
+                        elif "Regressions detected" in err_text:
+                            inferred_cat = "regression_failure"
+                        elif any(k in err_text for k in ("Malformed diff", "SEARCH block", "Failed to apply patch", "Empty edit")):
+                            inferred_cat = "invalid_patch"
+                        else:
+                            inferred_cat = "test_failure"
                     models_data[m]["error_details"].append({
                         "task_id": b.task_id,
                         "seed": int(getattr(b, "attempt_seed", 42) or 42),
+                        "failure_category": inferred_cat,
+                        "error_status_code": getattr(b, "error_status_code", None),
                         "error_message": b.error_message,
                     })
             models_data[m]["total_latency"] += b.execution_time_seconds

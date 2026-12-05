@@ -26,7 +26,9 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -1563,4 +1565,136 @@ body {
 .funnel-attempts-wrap {
   max-height: 280px;
   border-top: 1px solid var(--border);
+}
+
+/* Workbench Fetch Error Banner & Replay / Diagnostic Badges */
+.workbench-error-banner {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--rose-bg);
+  border: 1px solid var(--rose);
+  border-radius: 6px;
+  color: #9F1239;
+  font-size: 13px;
+}
+
+.workbench-error-banner[hidden] {
+  display: none;
+}
+
+.workbench-error-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.terminal-replay-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #F59E0B;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.diag-cell-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.diag-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.diag-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.diag-cat-api_error {
+  background: #FEF3C7;
+  color: #92400E;
+  border-color: #F59E0B;
+}
+
+.diag-cat-invalid_patch,
+.diag-cat-syntax_failure,
+.diag-cat-regression_failure {
+  background: var(--rose-bg);
+  color: #9F1239;
+  border-color: var(--rose);
+}
+
+.diag-cat-test_failure {
+  background: #EFF6FF;
+  color: #1E40AF;
+  border-color: #93C5FD;
+}
+
+.sort-btn.active {
+  color: var(--royal-blue);
+  text-decoration: underline;
+}
+
+.file-viewer-card,
+.inspector-split,
+#panel-terminal .table-card {
+  min-height: 0;
+  min-width: 0;
+}
+
+.terminal-line {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .top-navbar-inner,
+  .disclaimer-banner-inner,
+  .workbench-main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .replay-cmd-wrap {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .replay-cmd-wrap .cli-preview-code {
+    max-width: 100%;
+    overflow-x: auto;
+    display: block;
+  }
+
+  .workbench-select {
+    min-width: 0;
+    max-width: 100%;
+  }
 }

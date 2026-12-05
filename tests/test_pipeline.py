@@ -531,19 +531,29 @@ def test_build_static_and_deployment_configs(config):
     html_text = (public_dir / "index.html").read_text(encoding="utf-8")
     assert "click-bench-gen: pallets/click Benchmark" in html_text
     assert "Harbor v0.25.x Compliant" in html_text
-    assert "Download Harbor Benchmark (.zip)" in html_text
+    assert "Preview Harbor Archive (.zip)" in html_text
     assert "harbor_click_benchmark.zip" in html_text
+    assert 'download="harbor_click_benchmark.zip"' not in html_text
     assert (public_dir / "harbor_click_benchmark.zip").exists()
     assert (project_root / "artifacts" / "reports" / "harbor_click_benchmark.zip").exists()
     assert "./vendor/diff2html.min.css" in html_text
     assert "./vendor/diff2html.min.js" in html_text
+    assert "./vendor/jszip.min.js" in html_text
     assert (public_dir / "vendor" / "diff2html.min.js").exists()
     assert (public_dir / "vendor" / "diff2html.min.css").exists()
+    assert (public_dir / "vendor" / "jszip.min.js").exists()
+    assert (public_dir / "vendor" / "jszip.min.js.sha256").exists()
+    import hashlib
+
+    jszip_sha_expected = (
+        (public_dir / "vendor" / "jszip.min.js.sha256").read_text(encoding="utf-8").splitlines()[0].split()[0]
+    )
+    jszip_sha_actual = hashlib.sha256((public_dir / "vendor" / "jszip.min.js").read_bytes()).hexdigest()
+    assert jszip_sha_actual == jszip_sha_expected
     assert "panel-inspector" in html_text
     assert (data_dir / "tasks_full.json").exists()
 
     # Verify strict 'self'-only Cloudflare security headers (_headers) and SHA256SUMS.txt
-    import hashlib
     headers_text = (public_dir / "_headers").read_text(encoding="utf-8")
     assert "'unsafe-inline'" not in headers_text
     assert "'unsafe-eval'" not in headers_text
@@ -1146,6 +1156,286 @@ def test_repo_agnostic_analyzer_and_custom_repo_synthesis(tmp_path):
     emp = compute_empirical_difficulty(cand.solution_patch, cand.target_files, pass_at_1_mean=0.5, pass_at_3_mean=1.0)
     assert 0.0 <= emp["difficulty_score"] <= 1.0
     assert emp["files_touched"] == 1
+
+
+def test_frontend_archive_preview_and_safe_rendering():
+    """Verify vendored JSZip archive parsing, path whitelist, error states, and XSS-safe DOM guards."""
+    import json
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    project_root = Path(__file__).resolve().parent.parent
+    static_dir = project_root / "src" / "click_bench" / "static"
+    app_js = (static_dir / "app.js").read_text(encoding="utf-8")
+    index_html = (static_dir / "index.html").read_text(encoding="utf-8")
+
+    # Zero unsafe innerHTML assignments or inline handlers/scripts
+    assert not re.search(r"\.(?:innerHTML|outerHTML)\s*[+]?=", app_js)
+    assert 'download="' not in index_html
+    assert "Preview Harbor Archive (.zip)" in index_html
+
+    node_bin = shutil.which("node")
+    if node_bin:
+        node_script = """
+        const fs = require("fs");
+        const path = require("path");
+        const assert = require("assert");
+        const JSZip = require("./src/click_bench/static/vendor/jszip.min.js");
+        const app = require("./src/click_bench/static/app.js");
+
+        (async () => {
+          assert.strictEqual(JSZip.version, "3.10.1");
+          assert.strictEqual(app.isSafeRelativeHarborPath("../evil.txt"), false);
+          assert.strictEqual(app.isSafeRelativeHarborPath("/etc/passwd"), false);
+          assert.strictEqual(app.isSafeRelativeHarborPath("task_001\\\\instruction.md"), false);
+          assert.strictEqual(app.isAllowedHarborMemberPath("task.toml"), true);
+          assert.strictEqual(app.isAllowedHarborMemberPath("extra.exe"), false);
+
+          // 1. Parse real built Harbor archive
+          const zipBuf = fs.readFileSync("./public/harbor_click_benchmark.zip");
+          const tasks = JSON.parse(fs.readFileSync("./public/data/tasks.json", "utf-8"));
+          const allowed = new Set(tasks.map((t) => t.task_id));
+          const parsed = await app.parseSafeHarborArchiveWithJSZip(zipBuf, allowed, JSZip);
+          assert.strictEqual(parsed.taskIds.length, 24);
+          assert.strictEqual(parsed.skippedCount, 0);
+          assert.strictEqual(parsed.missingFilesByTask.size, 0);
+
+          // 2. Reject corrupt buffer explicitly
+          await assert.rejects(
+            () => app.parseSafeHarborArchiveWithJSZip(Buffer.from("not-a-zip"), allowed, JSZip),
+            /Corrupt or unsupported ZIP archive/
+          );
+
+          // 3. Skip unsafe/unknown entries and report missing required files
+          const customZip = new JSZip();
+          customZip.file("task_001/instruction.md", "# spec");
+          customZip.file("task_001/task.toml", "schema_version = '1.4'");
+          customZip.file("task_001/extra.exe", "bad");
+          customZip.file("task_999/instruction.md", "unknown task");
+          customZip.file("../escape.txt", "traversal");
+          const customBuf = await customZip.generateAsync({ type: "arraybuffer" });
+          const safeRes = await app.parseSafeHarborArchiveWithJSZip(customBuf, allowed, JSZip);
+          assert.deepStrictEqual(safeRes.taskIds, ["task_001"]);
+          assert.strictEqual(safeRes.entryCount, 2);
+          assert.strictEqual(safeRes.skippedCount, 3);
+          assert.ok(safeRes.missingFilesByTask.get("task_001").includes("solution/solution.patch"));
+
+          // 4. Diagnostic classification & unavailable metric formatting
+          assert.strictEqual(app.classifyDiagnosticCategory({ error_message: "# Gemini API call error: 504 DEADLINE_EXCEEDED" }), "api_error");
+          assert.strictEqual(app.classifyDiagnosticCategory({ error_message: "Syntax error in modified file src/click/types.py" }), "syntax_failure");
+          assert.strictEqual(app.classifyDiagnosticCategory({ error_message: "Malformed diff format" }), "invalid_patch");
+          assert.strictEqual(app.classifyDiagnosticCategory({ error_message: "Regressions detected on existing tests" }), "regression_failure");
+          assert.strictEqual(app.classifyDiagnosticCategory({ error_message: "Feature tests failed (exit code 1)." }), "test_failure");
+          assert.strictEqual(app.fmtMetric(null, "%", "m1", "pass_at_1"), "n/a");
+          console.log("JSZIP_FRONTEND_TESTS_PASSED");
+        })();
+        """
+        proc = subprocess.run(
+            [node_bin, "-e", node_script],
+            cwd=str(project_root),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert "JSZIP_FRONTEND_TESTS_PASSED" in proc.stdout
+
+
+def test_provider_retry_classification_and_observed_extraction_hardening(config, tmp_path, monkeypatch):
+    """Verify transient Retry-After backoff, zero retries on permanent errors, budget timeout, and patch extraction fixes."""
+    from types import SimpleNamespace
+    from typer.testing import CliRunner
+    from click_bench.benchmark import (
+        BenchmarkRunner,
+        ModelSolver,
+        ProviderCallResult,
+        apply_edit_blocks,
+        extract_edit_blocks,
+    )
+    from click_bench.cli import app as cli_app
+    from click_bench.config import GateResult, TaskValidationRecord
+    from click_bench.reporter import MetricsAggregator
+
+    synth = TaskSynthesizer(config)
+    cand = synth.generate_task("task_001", BehavioralArchetype.CUSTOM_PARAM_TYPE, DifficultyTier.TIER_1_EASY, 42)
+
+    # 1. Observed Gemini failures: backticked File header (task_016/seed_42) + bare SEARCH (task_008/seed_44)
+    backtick_resp = (
+        "Here is the change:\n"
+        "### File: `src/click/formatting.py`\n"
+        "<<<<<<< SEARCH\n"
+        "def iter_rows(rows):\n"
+        "=======\n"
+        "def iter_rows(rows):\n"
+        "    rows = list(rows)\n"
+        ">>>>>>> REPLACE\n"
+    )
+    bt_blocks = extract_edit_blocks(backtick_resp)
+    assert len(bt_blocks) == 1
+    assert bt_blocks[0].file_path == "src/click/formatting.py"
+
+    bare_search_resp = (
+        "```python\n"
+        "SEARCH\n"
+        "    def format_completion(self, item):\n"
+        "        return item.value\n"
+        "=======\n"
+        "    def format_completion(self, item):\n"
+        "        return str(item.value)\n"
+        ">>>>>>> REPLACE\n"
+        "```\n"
+    )
+    bare_blocks = extract_edit_blocks(bare_search_resp, default_files=["src/click/shell_completion.py"])
+    assert len(bare_blocks) == 1
+    assert bare_blocks[0].search.startswith("    def format_completion")
+
+    # 2. Unexpected indent prevention on top-level verbatim replacement
+    indented_file = tmp_path / "top.py"
+    indented_file.write_text("VALUE = 1\n", encoding="utf-8")
+    top_blocks = extract_edit_blocks(
+        "### File: top.py\n<<<<<<< SEARCH\nVALUE = 1\n=======\n    VALUE = 2\n>>>>>>> REPLACE\n"
+    )
+    ok_top, msg_top = apply_edit_blocks(tmp_path, top_blocks)
+    assert ok_top is True, msg_top
+    assert indented_file.read_text(encoding="utf-8") == "VALUE = 2\n"
+
+    # 3. Mocked provider retries: transient 503 with Retry-After succeeds cleanly
+    clock = [0.0]
+    sleeps: list[float] = []
+
+    def fake_mono() -> float:
+        return clock[0]
+
+    def fake_sleep(sec: float) -> None:
+        sleeps.append(sec)
+        clock[0] += sec
+
+    class FakeTransientErr(Exception):
+        def __init__(self, msg, code=503, retry_after="2.5"):
+            super().__init__(msg)
+            self.status_code = code
+            self.headers = {"Retry-After": retry_after}
+
+    calls = {"n": 0}
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise FakeTransientErr("503 UNAVAILABLE", code=503, retry_after="3.0")
+            return SimpleNamespace(
+                text=backtick_resp,
+                usage_metadata=SimpleNamespace(total_token_count=321),
+            )
+
+    solver = ModelSolver(
+        "gemini:gemini-3.5-flash-lite",
+        config,
+        max_attempts=4,
+        retry_budget_seconds=20.0,
+        sleep_fn=fake_sleep,
+        monotonic_fn=fake_mono,
+    )
+    patch, toks, _ = solver._call_gemini_with_client(
+        SimpleNamespace(models=FakeModels()), cand, task_seed=42, temperature=0.0
+    )
+    assert calls["n"] == 2
+    assert sleeps == [3.0]
+    assert toks == 321
+    assert solver.last_call_result is not None
+    assert solver.last_call_result.is_api_error is False
+    assert solver.last_call_result.retries_attempted == 1
+    assert "src/click/formatting.py" in patch
+
+    # 4. Permanent error (401 UNAUTHENTICATED / invalid API key): zero retries!
+    perm_calls = {"n": 0}
+
+    class FakePermModels:
+        def generate_content(self, **kwargs):
+            perm_calls["n"] += 1
+            raise FakeTransientErr("401 UNAUTHENTICATED: API_KEY_INVALID", code=401, retry_after="0")
+
+    sleeps.clear()
+    clock[0] = 0.0
+    out_p, toks_p, _ = solver._call_gemini_with_client(
+        SimpleNamespace(models=FakePermModels()), cand, task_seed=42, temperature=0.0
+    )
+    assert perm_calls["n"] == 1
+    assert sleeps == []
+    assert out_p == "" and toks_p == 0
+    assert solver.last_call_result is not None
+    assert solver.last_call_result.is_api_error is True
+    assert solver.last_call_result.status_code == 401
+    assert solver.last_call_result.retries_attempted == 0
+
+    # 5. Timeout / retry budget exhaustion produces structured API error (generated_patch=None)
+    timeout_calls = {"n": 0}
+
+    class FakeTimeoutModels:
+        def generate_content(self, **kwargs):
+            timeout_calls["n"] += 1
+            raise FakeTransientErr("504 DEADLINE_EXCEEDED: timed out", code=504, retry_after="10.0")
+
+    tight_solver = ModelSolver(
+        "gemini:gemini-3.5-flash",
+        config,
+        max_attempts=4,
+        retry_budget_seconds=8.0,
+        max_backoff_seconds=12.0,
+        sleep_fn=fake_sleep,
+        monotonic_fn=fake_mono,
+    )
+    sleeps.clear()
+    clock[0] = 0.0
+    tight_solver._call_gemini_with_client(
+        SimpleNamespace(models=FakeTimeoutModels()), cand, task_seed=42, temperature=0.0
+    )
+    # 10.0s Retry-After exceeds 8.0s remaining budget -> stops cleanly on attempt 1 without oversleeping
+    assert timeout_calls["n"] == 1
+    assert sleeps == []
+    assert tight_solver.last_call_result is not None
+    assert tight_solver.last_call_result.is_api_error is True
+    assert tight_solver.last_call_result.status_code == 504
+
+    def fake_timeout_solve(self, c, s):
+        self.last_call_result = ProviderCallResult(
+            text="",
+            tokens=0,
+            is_api_error=True,
+            error_message="Gemini API call error: 504 DEADLINE_EXCEEDED",
+            status_code=504,
+            retries_attempted=1,
+        )
+        return "", 0, 1.5, ""
+
+    monkeypatch.setattr(ModelSolver, "solve", fake_timeout_solve)
+    runner = BenchmarkRunner(config)
+    rec = runner.evaluate_model_on_task("gemini:gemini-3.5-flash", cand, seed=42)
+    assert rec.api_error is True
+    assert rec.failure_category == "api_error"
+    assert rec.error_status_code == 504
+    assert rec.api_retry_count == 1
+    assert rec.generated_patch is None
+
+    # Verify MetricsAggregator keeps structured API errors out of denominators and preserves failure_category
+    val_record = TaskValidationRecord(
+        task_id="task_001",
+        passed_all_gates=True,
+        gate_1=GateResult(gate_name="Gate 1", passed=True, exit_code=0, output="OK"),
+        gate_2=GateResult(gate_name="Gate 2", passed=True, exit_code=0, output="OK"),
+        gate_3=GateResult(gate_name="Gate 3", passed=True, exit_code=0, output="OK"),
+    )
+    agg = MetricsAggregator(config.model_copy(update={"project_root": tmp_path})).compute_all_metrics(
+        [cand], [val_record], [rec]
+    )
+    assert "gemini:gemini-3.5-flash" in agg["metadata"]["dropped_dead_models"]
+
+    # 6. Safe live smoke-test CLI fails cleanly when GEMINI_API_KEY is missing (never prints secrets)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    cli_res = CliRunner().invoke(cli_app, ["smoke-test-provider", "--model", "gemini:gemini-3.5-flash-lite"])
+    assert cli_res.exit_code == 1
+    assert "GEMINI_API_KEY is not set" in cli_res.output
 
 
 

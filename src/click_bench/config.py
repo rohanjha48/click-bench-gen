@@ -185,6 +185,9 @@ class BenchmarkRecord(BaseModel):
     attempt_seed: int = 42
     api_error: bool = False
     error_message: Optional[str] = None
+    failure_category: Optional[str] = None
+    error_status_code: Optional[int] = None
+    api_retry_count: int = 0
     generated_patch: Optional[str] = None
     prompt_path: Optional[str] = None
     output_path: Optional[str] = None

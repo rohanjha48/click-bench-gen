@@ -17,8 +17,18 @@ const TIER_LABELS = {
   tier_3_hard: "Hard",
 };
 
+const FAILURE_CATEGORY_LABELS = {
+  api_error: "API Error",
+  invalid_patch: "Invalid Patch",
+  syntax_failure: "Syntax Fail",
+  regression_failure: "Regression Fail",
+  test_failure: "Test Fail",
+};
+
 const workbenchState = {
   hydrated: false,
+  isLoading: true,
+  loadError: null,
   tasks: [],
   tasksFull: [],
   tasksFullById: new Map(),
@@ -46,9 +56,39 @@ const workbenchState = {
     entries: new Map(),
     activeTaskId: null,
     activePreviewTab: "side-by-side",
+    errorMessage: null,
   },
 };
-window.workbenchState = workbenchState;
+if (typeof window !== "undefined") {
+  window.workbenchState = workbenchState;
+}
+
+function classifyDiagnosticCategory(errItem) {
+  if (!errItem) return "test_failure";
+  const explicit = String(errItem.failure_category || "").toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(FAILURE_CATEGORY_LABELS, explicit)) {
+    return explicit;
+  }
+  const msg = String(errItem.error_message || "");
+  if (
+    msg.includes("API call error") ||
+    msg.includes("RESOURCE_EXHAUSTED") ||
+    msg.includes("DEADLINE_EXCEEDED") ||
+    /\b(?:429|503|504)\b/.test(msg)
+  ) {
+    return "api_error";
+  }
+  if (/Syntax\s*error|SyntaxError/i.test(msg)) {
+    return "syntax_failure";
+  }
+  if (/Regressions detected/i.test(msg)) {
+    return "regression_failure";
+  }
+  if (/Malformed diff|SEARCH block|Failed to apply patch|Empty edit|Unsafe edit path/i.test(msg)) {
+    return "invalid_patch";
+  }
+  return "test_failure";
+}
 
 function copyTextWithFeedback(text, btn) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -74,8 +114,55 @@ function el(tag, className, text) {
 
 async function fetchJson(url) {
   const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  return res.json();
+  if (!res.ok) throw new Error(`HTTP ${res.status} while loading ${url}`);
+  try {
+    return await res.json();
+  } catch (err) {
+    throw new Error(`Malformed JSON in ${url}: ${err && err.message ? err.message : String(err)}`);
+  }
+}
+
+function renderGlobalLoadError() {
+  const banner = document.getElementById("workbench-error-banner");
+  const msgEl = document.getElementById("workbench-error-message");
+  if (!workbenchState.loadError) {
+    if (banner) banner.hidden = true;
+    return;
+  }
+  if (msgEl) msgEl.textContent = workbenchState.loadError;
+  if (banner) banner.hidden = false;
+
+  const setText = (id, text) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  };
+  setText("kpi-yield-headline", "Data unavailable");
+  setText("kpi-validity-headline", "Data unavailable");
+  setText("kpi-safety-headline", "Data unavailable");
+  setText("table-row-count", "0 / 0");
+  setText("synthesis-funnel-summary", "Unavailable");
+
+  const listEl = document.getElementById("explorer-tbody");
+  if (listEl) listEl.replaceChildren(el("div", "table-empty-cell", "Benchmark data failed to load. Click Retry Load above."));
+
+  const tbody = document.getElementById("model-bench-tbody");
+  if (tbody) {
+    const tr = el("tr");
+    const td = el("td", "table-empty-cell", "Model leaderboard unavailable due to data load error.");
+    td.colSpan = 11;
+    tr.appendChild(td);
+    tbody.replaceChildren(tr);
+  }
+  const mutChart = document.getElementById("mutation-difficulty-chart");
+  if (mutChart) mutChart.replaceChildren(el("div", "table-empty-cell", "Unavailable due to data load error."));
+  const heatEl = document.getElementById("model-tier-heatmap");
+  if (heatEl) heatEl.replaceChildren(el("div", "table-empty-cell", "Unavailable due to data load error."));
+  const funnelBody = document.getElementById("synthesis-funnel-body");
+  if (funnelBody) funnelBody.replaceChildren(el("div", "table-empty-cell", "Unavailable due to data load error."));
+  const codeEl = document.getElementById("inspector-file-code");
+  if (codeEl) codeEl.textContent = "Data load failed — use Retry Load above.";
+  const logEl = document.getElementById("inspector-log-viewport");
+  if (logEl) logEl.replaceChildren(el("div", "terminal-line", "[ERROR] Archived replay unavailable until benchmark JSON loads cleanly."));
 }
 
 function fmtMetric(val, suffix, modelId, fieldName) {
@@ -94,124 +181,141 @@ function cancelActiveReplay() {
 }
 
 /* ============================================================================
-   Zero-Dependency Store-Only ZIP Writer (CRC-32 IEEE 802.3 + Fixed 2026-01-01)
+   Pinned JSZip v3.10.1 In-Memory Harbor Package Builder & Safe Extractor
    ============================================================================ */
-const CRC_TABLE = (() => {
-  const tbl = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let k = 0; k < 8; k++) {
-      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+const EXPECTED_HARBOR_FILES = [
+  "instruction.md",
+  "task.toml",
+  "environment/Dockerfile",
+  "solution/solve.sh",
+  "solution/solution.patch",
+  "tests/test.sh",
+  "tests/test.patch",
+  "tests/fail_to_pass.json",
+  "tests/pass_to_pass.json",
+];
+const EXPECTED_HARBOR_SET = new Set(EXPECTED_HARBOR_FILES);
+const REQUIRED_PREVIEW_FILES = [
+  "instruction.md",
+  "task.toml",
+  "solution/solve.sh",
+  "solution/solution.patch",
+  "tests/test.patch",
+  "tests/test.sh",
+];
+
+function isSafeRelativeHarborPath(relPath) {
+  if (!relPath || typeof relPath !== "string") return false;
+  if (relPath.includes("\0") || relPath.startsWith("/") || relPath.includes("\\")) return false;
+  const parts = relPath.split("/");
+  if (parts.some((p) => !p || p === "." || p === "..")) return false;
+  return true;
+}
+
+function isAllowedHarborMemberPath(relPath) {
+  if (!isSafeRelativeHarborPath(relPath)) return false;
+  if (EXPECTED_HARBOR_SET.has(relPath)) return true;
+  return /^tests\/[A-Za-z0-9_.-]+\.py$/.test(relPath);
+}
+
+async function buildSelectedArchiveWithJSZip(selectedIds, tasksFullById, jsZipCtor) {
+  const ZipLib = jsZipCtor || (typeof JSZip !== "undefined" ? JSZip : null);
+  if (!ZipLib) {
+    throw new Error("Vendored JSZip library failed to load.");
+  }
+  const zip = new ZipLib();
+  const fixedDate = new Date("2026-01-01T00:00:00Z");
+  let added = 0;
+
+  for (const tid of selectedIds) {
+    if (!/^task_[a-zA-Z0-9_-]+$/.test(tid)) continue;
+    const full = tasksFullById.get(tid);
+    if (!full || !Array.isArray(full.files)) continue;
+    for (const f of full.files) {
+      if (!isAllowedHarborMemberPath(f.path)) continue;
+      zip.file(`${tid}/${f.path}`, String(f.content ?? ""), { date: fixedDate });
+      added += 1;
     }
-    tbl[i] = c >>> 0;
   }
-  return tbl;
-})();
-
-function crc32(bytes) {
-  let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) {
-    c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  if (added === 0) {
+    throw new Error("No valid Harbor files found in the selected tasks.");
   }
-  return (c ^ 0xffffffff) >>> 0;
+  const buf = await zip.generateAsync({ type: "arraybuffer", compression: "STORE" });
+  return buf;
 }
 
-function buildDeterministicZip(entries) {
-  const enc = new TextEncoder();
-  const dosTime = 0;
-  const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1;
-  const localParts = [];
-  const centralParts = [];
-  let offset = 0;
-
-  const sorted = [...entries].sort((a, b) => a.name.localeCompare(b.name));
-  for (const item of sorted) {
-    const nameBytes = enc.encode(item.name);
-    const data = enc.encode(item.content);
-    const sum = crc32(data);
-    const extAttr = ((item.name.endsWith(".sh") ? 0o755 : 0o644) << 16) >>> 0;
-
-    const lfh = new Uint8Array(30 + nameBytes.length);
-    const lv = new DataView(lfh.buffer);
-    lv.setUint32(0, 0x04034b50, true);
-    lv.setUint16(4, 20, true);
-    lv.setUint16(6, 0x0800, true);
-    lv.setUint16(8, 0, true);
-    lv.setUint16(10, dosTime, true);
-    lv.setUint16(12, dosDate, true);
-    lv.setUint32(14, sum, true);
-    lv.setUint32(18, data.length, true);
-    lv.setUint32(22, data.length, true);
-    lv.setUint16(26, nameBytes.length, true);
-    lv.setUint16(28, 0, true);
-    lfh.set(nameBytes, 30);
-    localParts.push(lfh, data);
-
-    const cdh = new Uint8Array(46 + nameBytes.length);
-    const cv = new DataView(cdh.buffer);
-    cv.setUint32(0, 0x02014b50, true);
-    cv.setUint16(4, 0x0314, true);
-    cv.setUint16(6, 20, true);
-    cv.setUint16(8, 0x0800, true);
-    cv.setUint16(10, 0, true);
-    cv.setUint16(12, dosTime, true);
-    cv.setUint16(14, dosDate, true);
-    cv.setUint32(16, sum, true);
-    cv.setUint32(20, data.length, true);
-    cv.setUint32(24, data.length, true);
-    cv.setUint16(28, nameBytes.length, true);
-    cv.setUint16(30, 0, true);
-    cv.setUint16(32, 0, true);
-    cv.setUint16(34, 0, true);
-    cv.setUint16(36, 0, true);
-    cv.setUint32(38, extAttr, true);
-    cv.setUint32(42, offset, true);
-    cdh.set(nameBytes, 46);
-    centralParts.push(cdh);
-
-    offset += lfh.length + data.length;
+async function parseSafeHarborArchiveWithJSZip(arrayBuffer, allowedTaskIds, jsZipCtor) {
+  const ZipLib = jsZipCtor || (typeof JSZip !== "undefined" ? JSZip : null);
+  if (!ZipLib) {
+    throw new Error("Vendored JSZip library failed to load.");
+  }
+  if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+    throw new Error("Archive buffer is empty.");
   }
 
-  const cdSize = centralParts.reduce((acc, p) => acc + p.length, 0);
-  const eocd = new Uint8Array(22);
-  const ev = new DataView(eocd.buffer);
-  ev.setUint32(0, 0x06054b50, true);
-  ev.setUint16(4, 0, true);
-  ev.setUint16(6, 0, true);
-  ev.setUint16(8, sorted.length, true);
-  ev.setUint16(10, sorted.length, true);
-  ev.setUint32(12, cdSize, true);
-  ev.setUint32(16, offset, true);
-  ev.setUint16(20, 0, true);
-
-  return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
-}
-
-function parseZipArchiveInMemory(arrayBuffer) {
-  const bytes = new Uint8Array(arrayBuffer);
-  const view = new DataView(arrayBuffer);
-  const dec = new TextDecoder("utf-8");
-  const parsed = [];
-  let offset = 0;
-
-  while (offset + 30 <= bytes.length) {
-    const sig = view.getUint32(offset, true);
-    if (sig !== 0x04034b50) break;
-    const method = view.getUint16(offset + 8, true);
-    const compSize = view.getUint32(offset + 18, true);
-    const nameLen = view.getUint16(offset + 26, true);
-    const extraLen = view.getUint16(offset + 28, true);
-    const nameStart = offset + 30;
-    const dataStart = nameStart + nameLen + extraLen;
-    const dataEnd = dataStart + compSize;
-    if (dataEnd > bytes.length) break;
-
-    const entryName = dec.decode(bytes.subarray(nameStart, nameStart + nameLen));
-    const content = method === 0 ? dec.decode(bytes.subarray(dataStart, dataEnd)) : "";
-    parsed.push({ name: entryName, content });
-    offset = dataEnd;
+  let zip;
+  try {
+    zip = await ZipLib.loadAsync(arrayBuffer);
+  } catch (err) {
+    throw new Error(`Corrupt or unsupported ZIP archive: ${err && err.message ? err.message : String(err)}`);
   }
-  return parsed;
+
+  const allowedSet = allowedTaskIds instanceof Set ? allowedTaskIds : new Set(allowedTaskIds || []);
+  const entriesByTask = new Map();
+  let acceptedEntries = 0;
+  let skippedUnsafeOrUnknown = 0;
+
+  const entryNames = Object.keys(zip.files).sort();
+  for (const fullName of entryNames) {
+    const entry = zip.files[fullName];
+    if (!entry || entry.dir) continue;
+    if ((Number(entry.unixPermissions || 0) & 0o170000) === 0o120000) {
+      skippedUnsafeOrUnknown += 1;
+      continue;
+    }
+    if (!isSafeRelativeHarborPath(fullName)) {
+      skippedUnsafeOrUnknown += 1;
+      continue;
+    }
+    const slashIdx = fullName.indexOf("/");
+    if (slashIdx <= 0) {
+      skippedUnsafeOrUnknown += 1;
+      continue;
+    }
+    const tid = fullName.slice(0, slashIdx);
+    const relPath = fullName.slice(slashIdx + 1);
+    if ((allowedSet.size > 0 && !allowedSet.has(tid)) || !isAllowedHarborMemberPath(relPath)) {
+      skippedUnsafeOrUnknown += 1;
+      continue;
+    }
+
+    const content = await entry.async("string");
+    if (!entriesByTask.has(tid)) {
+      entriesByTask.set(tid, new Map());
+    }
+    entriesByTask.get(tid).set(relPath, content);
+    acceptedEntries += 1;
+  }
+
+  if (acceptedEntries === 0) {
+    throw new Error("Archive contains zero recognized Harbor task entries.");
+  }
+
+  const missingFilesByTask = new Map();
+  for (const [tid, fm] of entriesByTask.entries()) {
+    const missing = REQUIRED_PREVIEW_FILES.filter((p) => !fm.has(p));
+    if (missing.length > 0) {
+      missingFilesByTask.set(tid, missing);
+    }
+  }
+
+  return {
+    taskIds: Array.from(entriesByTask.keys()).sort(),
+    entryCount: acceptedEntries,
+    skippedCount: skippedUnsafeOrUnknown,
+    entriesByTask,
+    missingFilesByTask,
+  };
 }
 
 function hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark, funnel) {
@@ -271,6 +375,16 @@ function renderDiffSafely(container, patchText) {
       outputFormat: "line-by-line",
     });
     const doc = new DOMParser().parseFromString(htmlStr, "text/html");
+    for (const bad of Array.from(doc.body.querySelectorAll("script, iframe, object, embed, style, link"))) {
+      bad.remove();
+    }
+    for (const node of Array.from(doc.body.querySelectorAll("*"))) {
+      for (const attr of Array.from(node.attributes)) {
+        if (attr.name.toLowerCase().startsWith("on")) {
+          node.removeAttribute(attr.name);
+        }
+      }
+    }
     const frag = document.createDocumentFragment();
     for (const child of Array.from(doc.body.childNodes)) {
       frag.appendChild(document.importNode(child, true));
@@ -380,7 +494,44 @@ function getFilteredSortedTasks() {
   });
 }
 
+function syncControlsFromState(visibleRows) {
+  document.querySelectorAll(".filter-pill").forEach((p) => {
+    const isAct = (p.dataset.arch || "all") === workbenchState.archetypeFilter;
+    p.classList.toggle("active", isAct);
+    p.setAttribute("aria-pressed", String(isAct));
+  });
+  document.querySelectorAll(".tier-pill").forEach((p) => {
+    const isAct = (p.dataset.tier || "all") === workbenchState.difficultyFilter;
+    p.classList.toggle("active", isAct);
+    p.setAttribute("aria-pressed", String(isAct));
+  });
+  document.querySelectorAll(".sort-btn").forEach((btn) => {
+    const isAct = btn.dataset.sort === workbenchState.sortBy;
+    btn.classList.toggle("active", isAct);
+    btn.setAttribute("aria-pressed", String(isAct));
+  });
+  const searchEl = document.getElementById("explorer-search");
+  if (searchEl && searchEl.value !== workbenchState.searchQuery) {
+    searchEl.value = workbenchState.searchQuery;
+  }
+  const selEl = document.getElementById("inspector-task-select");
+  if (selEl && selEl.value !== workbenchState.selectedTaskId) {
+    selEl.value = workbenchState.selectedTaskId;
+  }
+  const termSelEl = document.getElementById("terminal-task-select");
+  if (termSelEl && termSelEl.value !== workbenchState.selectedTaskId) {
+    termSelEl.value = workbenchState.selectedTaskId;
+  }
+  const chkAll = document.getElementById("chk-select-all");
+  if (chkAll && Array.isArray(visibleRows)) {
+    const selVis = visibleRows.filter((t) => workbenchState.selectedTaskIds.has(t.task_id)).length;
+    chkAll.checked = visibleRows.length > 0 && selVis === visibleRows.length;
+    chkAll.indeterminate = selVis > 0 && selVis < visibleRows.length;
+  }
+}
+
 function updateExplorerActionBar(visibleRows) {
+  syncControlsFromState(visibleRows);
   const countEl = document.getElementById("table-row-count");
   if (countEl) {
     countEl.textContent = `${visibleRows.length} / ${workbenchState.tasks.length}`;
@@ -394,7 +545,7 @@ function updateExplorerActionBar(visibleRows) {
   if (expBtn) {
     const n = workbenchState.selectedTaskIds.size;
     expBtn.disabled = n === 0;
-    expBtn.textContent = `Export Selected Harbor .zip (${n})`;
+    expBtn.textContent = `Preview Selected Tasks (${n})`;
   }
 }
 
@@ -593,18 +744,18 @@ async function renderInstantFullThreeGate(taskId) {
 
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a oracle -k 1`;
 
-  appendTerminalLine(containerElement, "[SYSTEM] Running Harbor Gate 1 (NOP Baseline)...", "terminal-line terminal-line-sys");
+  appendTerminalLine(containerElement, "[REPLAY] Archived Gate 1 stdout (Harbor NOP Baseline; not live execution)...", "terminal-line terminal-line-sys");
   await streamLogLineByLine(ev.nop_stdout || "", containerElement, 0, controller.signal);
-  appendTerminalLine(containerElement, `[Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
+  appendTerminalLine(containerElement, `[REPLAY Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
 
   appendTerminalLine(containerElement, "");
-  appendTerminalLine(containerElement, "[SYSTEM] Running Harbor Gate 2 (Oracle Solution)...", "terminal-line terminal-line-sys");
+  appendTerminalLine(containerElement, "[REPLAY] Archived Gate 2 stdout (Harbor Oracle + Click regressions; not live execution)...", "terminal-line terminal-line-sys");
   await streamLogLineByLine(ev.oracle_stdout || "", containerElement, 0, controller.signal);
-  appendTerminalLine(containerElement, `[Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
+  appendTerminalLine(containerElement, `[REPLAY Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
 
   appendTerminalLine(containerElement, "");
-  appendTerminalLine(containerElement, "[SYSTEM] Running AST Mutation Kill-Check...", "terminal-line terminal-line-sys");
-  appendTerminalLine(containerElement, `[Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killRate}%)`, "terminal-line terminal-line-res");
+  appendTerminalLine(containerElement, "[REPLAY] Archived Gate 3 (AST Mutation Kill-Check; not live execution)...", "terminal-line terminal-line-sys");
+  appendTerminalLine(containerElement, `[REPLAY Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killRate}%)`, "terminal-line terminal-line-res");
 
   if (currentStreamController === controller) {
     currentStreamController = null;
@@ -633,10 +784,10 @@ async function runThreeGateReplay(taskId) {
   const oracleReward = String(ev.reward_oracle !== undefined && ev.reward_oracle !== null ? ev.reward_oracle : "").trim() || "1";
 
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a nop -k 1`;
-  appendTerminalLine(containerElement, "[SYSTEM] Running Harbor Gate 1 (NOP Baseline)...", "terminal-line terminal-line-sys");
+  appendTerminalLine(containerElement, "[REPLAY] Archived Gate 1 stdout (Harbor NOP Baseline; not live execution)...", "terminal-line terminal-line-sys");
   const ok1 = await streamLogLineByLine(ev.nop_stdout || "", containerElement, 15, signal);
   if (!ok1 || signal.aborted) return;
-  appendTerminalLine(containerElement, `[Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
+  appendTerminalLine(containerElement, `[REPLAY Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
 
   if (!skipStreamAnimation) {
     await sleep(120);
@@ -645,10 +796,10 @@ async function runThreeGateReplay(taskId) {
 
   if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${taskId} -a oracle -k 1`;
   appendTerminalLine(containerElement, "");
-  appendTerminalLine(containerElement, "[SYSTEM] Running Harbor Gate 2 (Oracle Solution)...", "terminal-line terminal-line-sys");
+  appendTerminalLine(containerElement, "[REPLAY] Archived Gate 2 stdout (Harbor Oracle + Click regressions; not live execution)...", "terminal-line terminal-line-sys");
   const ok2 = await streamLogLineByLine(ev.oracle_stdout || "", containerElement, 15, signal);
   if (!ok2 || signal.aborted) return;
-  appendTerminalLine(containerElement, `[Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
+  appendTerminalLine(containerElement, `[REPLAY Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
 
   if (!skipStreamAnimation) {
     await sleep(120);
@@ -657,8 +808,8 @@ async function runThreeGateReplay(taskId) {
 
   if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${taskId}/mutant_breakdown.json`;
   appendTerminalLine(containerElement, "");
-  appendTerminalLine(containerElement, "[SYSTEM] Running AST Mutation Kill-Check...", "terminal-line terminal-line-sys");
-  appendTerminalLine(containerElement, `[Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killRate}%)`, "terminal-line terminal-line-res");
+  appendTerminalLine(containerElement, "[REPLAY] Archived Gate 3 (AST Mutation Kill-Check; not live execution)...", "terminal-line terminal-line-sys");
+  appendTerminalLine(containerElement, `[REPLAY Gate 3 Complete] Mutants Killed: ${killed}/${total} (${killRate}%)`, "terminal-line terminal-line-res");
 
   if (currentStreamController === controller) {
     currentStreamController = null;
@@ -678,7 +829,9 @@ async function renderLogReplay() {
   const containerElement = document.getElementById("inspector-log-viewport");
 
   document.querySelectorAll(".replay-tab").forEach((b) => {
-    b.classList.toggle("active", b.dataset.gate === workbenchState.activeTerminalGate);
+    const isAct = b.dataset.gate === workbenchState.activeTerminalGate;
+    b.classList.toggle("active", isAct);
+    b.setAttribute("aria-selected", String(isAct));
   });
 
   if (!containerElement) return;
@@ -689,21 +842,21 @@ async function renderLogReplay() {
 
   if (workbenchState.activeTerminalGate === "nop") {
     if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${workbenchState.selectedTaskId} -a nop -k 1`;
-    appendTerminalLine(containerElement, "[SYSTEM] Harbor Gate 1 (NOP Baseline)", "terminal-line terminal-line-sys");
+    appendTerminalLine(containerElement, "[REPLAY] Archived Gate 1 stdout (Harbor NOP Baseline; not live execution)", "terminal-line terminal-line-sys");
     await streamLogLineByLine(ev.nop_stdout || "No nop stdout recorded.", containerElement, 0, controller.signal);
-    appendTerminalLine(containerElement, `[Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
+    appendTerminalLine(containerElement, `[REPLAY Gate 1 Complete] Reward: ${nopReward} (Baseline failed as expected)`, "terminal-line terminal-line-res");
   } else if (workbenchState.activeTerminalGate === "oracle") {
     if (cmdEl) cmdEl.textContent = `harbor run -p artifacts/verified/${workbenchState.selectedTaskId} -a oracle -k 1`;
-    appendTerminalLine(containerElement, "[SYSTEM] Harbor Gate 2 (Oracle Solution)", "terminal-line terminal-line-sys");
+    appendTerminalLine(containerElement, "[REPLAY] Archived Gate 2 stdout (Harbor Oracle Solution; not live execution)", "terminal-line terminal-line-sys");
     await streamLogLineByLine(ev.oracle_stdout || "No oracle stdout recorded.", containerElement, 0, controller.signal);
-    appendTerminalLine(containerElement, `[Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
+    appendTerminalLine(containerElement, `[REPLAY Gate 2 Complete] Reward: ${oracleReward} (Oracle passed + regression suite green)`, "terminal-line terminal-line-res");
   } else {
     if (cmdEl) cmdEl.textContent = `cat artifacts/evidence/${workbenchState.selectedTaskId}/mutant_breakdown.json`;
     const mb = ev.mutant_breakdown || {};
     const killed = Number(mb.killed_mutants || 0);
     const total = Number(mb.total_mutants || 0);
     const killRate = total > 0 ? ((100 * killed) / total).toFixed(1) : "0.0";
-    appendTerminalLine(containerElement, `[Gate 3 Complete] ${killed}/${total} mutants killed (${killRate}%)`, "terminal-line terminal-line-res");
+    appendTerminalLine(containerElement, `[REPLAY Gate 3 Complete] ${killed}/${total} mutants killed (${killRate}%)`, "terminal-line terminal-line-res");
     await streamLogLineByLine(JSON.stringify(mb, null, 2), containerElement, 0, controller.signal);
   }
 
@@ -757,6 +910,7 @@ function renderModelBenchmark() {
 
     const tdDiag = el("td");
     const errList = m.error_details || [];
+    const diagWrap = el("div", "diag-cell-wrap");
     const btn = el("button", "btn-secondary", workbenchState.openErrorModelId === mid ? "Hide Errors" : `Errors (${errList.length})`);
     btn.type = "button";
     btn.addEventListener("click", () => {
@@ -764,7 +918,25 @@ function renderModelBenchmark() {
       renderModelBenchmark();
       renderErrorDrawer();
     });
-    tdDiag.appendChild(btn);
+    diagWrap.appendChild(btn);
+
+    if (errList.length > 0) {
+      const catCounts = {};
+      for (const item of errList) {
+        const cat = classifyDiagnosticCategory(item);
+        catCounts[cat] = (catCounts[cat] || 0) + 1;
+      }
+      const pillRow = el("div", "diag-pill-row");
+      for (const catKey of ["api_error", "invalid_patch", "syntax_failure", "regression_failure", "test_failure"]) {
+        if (catCounts[catKey]) {
+          pillRow.appendChild(
+            el("span", `diag-cat-pill diag-cat-${catKey}`, `${FAILURE_CATEGORY_LABELS[catKey]}: ${catCounts[catKey]}`)
+          );
+        }
+      }
+      diagWrap.appendChild(pillRow);
+    }
+    tdDiag.appendChild(diagWrap);
     tr.appendChild(tdDiag);
 
     frag.appendChild(tr);
@@ -788,7 +960,11 @@ function renderErrorDrawer() {
   const ul = el("ul", "error-drawer-list");
   for (const item of errs) {
     const li = el("li");
-    li.appendChild(el("span", "mono-id", `${item.task_id}: `));
+    const cat = classifyDiagnosticCategory(item);
+    li.appendChild(el("span", `diag-cat-pill diag-cat-${cat}`, FAILURE_CATEGORY_LABELS[cat]));
+    li.appendChild(document.createTextNode(" "));
+    const seedLabel = item.seed !== undefined && item.seed !== null ? ` (seed ${item.seed})` : "";
+    li.appendChild(el("span", "mono-id", `${item.task_id}${seedLabel}: `));
     li.appendChild(document.createTextNode(item.error_message || "Unknown error"));
     ul.appendChild(li);
   }
@@ -1013,26 +1189,35 @@ function renderMarkdownSafely(container, mdText) {
   container.replaceChildren(frag);
 }
 
-function populateArtifactPreviewState(selectedIds, parsedEntries, archiveBuffer) {
-  const entriesByTask = new Map();
-  for (const tid of selectedIds) {
-    const filesMap = new Map();
-    for (const e of parsedEntries) {
-      if (e.name.startsWith(`${tid}/`)) {
-        filesMap.set(e.name.slice(tid.length + 1), e.content);
-      }
-    }
-    entriesByTask.set(tid, filesMap);
-  }
+function populateArtifactPreviewState(parsedResult, totalByteLength) {
   workbenchState.previewModalBundle = {
     isOpen: true,
-    taskIds: [...selectedIds],
-    archiveBytes: new Uint8Array(archiveBuffer),
-    totalBytes: archiveBuffer.byteLength,
-    entryCount: parsedEntries.length,
-    entries: entriesByTask,
-    activeTaskId: selectedIds[0] || null,
+    taskIds: parsedResult.taskIds,
+    archiveBytes: null,
+    totalBytes: totalByteLength,
+    entryCount: parsedResult.entryCount,
+    skippedCount: parsedResult.skippedCount || 0,
+    entries: parsedResult.entriesByTask,
+    missingFilesByTask: parsedResult.missingFilesByTask || new Map(),
+    activeTaskId: parsedResult.taskIds[0] || null,
     activePreviewTab: "side-by-side",
+    errorMessage: null,
+  };
+}
+
+function setArtifactPreviewErrorState(message) {
+  workbenchState.previewModalBundle = {
+    isOpen: true,
+    taskIds: [],
+    archiveBytes: null,
+    totalBytes: 0,
+    entryCount: 0,
+    skippedCount: 0,
+    entries: new Map(),
+    missingFilesByTask: new Map(),
+    activeTaskId: null,
+    activePreviewTab: "side-by-side",
+    errorMessage: message,
   };
 }
 
@@ -1095,11 +1280,28 @@ function renderArtifactPreviewModal() {
   if (!modal || !body) return;
 
   modal.hidden = !bundle.isOpen;
-  if (!bundle.isOpen || !bundle.activeTaskId) return;
+  if (!bundle.isOpen) return;
+
+  if (bundle.errorMessage) {
+    if (metaEl) metaEl.textContent = "Archive preview error";
+    if (selEl) selEl.replaceChildren();
+    if (pillsEl) pillsEl.replaceChildren();
+    const errBox = el("div", "workbench-error-banner");
+    errBox.setAttribute("role", "alert");
+    const errText = el("div", "workbench-error-text");
+    errText.appendChild(el("strong", "", "Archive Preview Error: "));
+    errText.appendChild(document.createTextNode(bundle.errorMessage));
+    errBox.appendChild(errText);
+    body.replaceChildren(errBox);
+    return;
+  }
+
+  if (!bundle.activeTaskId) return;
 
   if (metaEl) {
     const kb = (bundle.totalBytes / 1024).toFixed(1);
-    metaEl.textContent = `${bundle.taskIds.length} tasks • ${bundle.entryCount} in-memory entries • ${kb} KB`;
+    const skipNote = bundle.skippedCount > 0 ? ` • ${bundle.skippedCount} ignored` : "";
+    metaEl.textContent = `${bundle.taskIds.length} tasks • ${bundle.entryCount} JSZip entries (${kb} KB)${skipNote}`;
   }
 
   if (selEl) {
@@ -1134,12 +1336,29 @@ function renderArtifactPreviewModal() {
   });
 
   const fm = bundle.entries.get(bundle.activeTaskId);
-  if (!fm) return;
+  if (!fm) {
+    body.replaceChildren(el("div", "table-empty-cell", `Missing extracted entries for ${bundle.activeTaskId}.`));
+    return;
+  }
+
+  const nodes = [];
+  const missingList = bundle.missingFilesByTask && bundle.missingFilesByTask.get(bundle.activeTaskId);
+  if (missingList && missingList.length > 0) {
+    const warn = el("div", "workbench-error-banner");
+    warn.setAttribute("role", "status");
+    const wt = el("div", "workbench-error-text");
+    wt.appendChild(el("strong", "", "Missing expected Harbor file(s): "));
+    wt.appendChild(document.createTextNode(missingList.join(", ")));
+    warn.appendChild(wt);
+    nodes.push(warn);
+  }
+
   const inst = fm.get("instruction.md") || "";
   const toml = fm.get("task.toml") || "";
   const solveSh = fm.get("solution/solve.sh") || "";
   const solPatch = fm.get("solution/solution.patch") || "";
   const testPatch = fm.get("tests/test.patch") || "";
+  const testSh = fm.get("tests/test.sh") || "";
 
   if (bundle.activePreviewTab === "side-by-side") {
     const grid = el("div", "preview-side-grid");
@@ -1149,18 +1368,21 @@ function renderArtifactPreviewModal() {
     const patchesGrid = el("div", "preview-two-col");
     patchesGrid.appendChild(buildPreviewDiffPane("solution/solution.patch", "Verified Gold", solPatch));
     patchesGrid.appendChild(buildPreviewDiffPane("tests/test.patch", "Verification Suite", testPatch));
-    body.replaceChildren(grid, patchesGrid);
+    nodes.push(grid, patchesGrid);
   } else if (bundle.activePreviewTab === "instruction") {
-    body.replaceChildren(buildPreviewMarkdownPane("instruction.md", bundle.activeTaskId, inst));
+    nodes.push(buildPreviewMarkdownPane("instruction.md", bundle.activeTaskId, inst));
   } else if (bundle.activePreviewTab === "toml") {
-    body.replaceChildren(buildPreviewCodePane("task.toml", bundle.activeTaskId, toml, "toml"));
+    nodes.push(buildPreviewCodePane("task.toml", bundle.activeTaskId, toml, "toml"));
   } else {
     const twoCol = el("div", "preview-two-col");
     twoCol.appendChild(buildPreviewDiffPane("solution/solution.patch", "Verified Gold", solPatch));
     twoCol.appendChild(buildPreviewDiffPane("tests/test.patch", "Verification Suite", testPatch));
-    const scriptPane = buildPreviewCodePane("solution/solve.sh", "Oracle Runner", solveSh, "bash");
-    body.replaceChildren(twoCol, scriptPane);
+    const scriptRow = el("div", "preview-two-col");
+    scriptRow.appendChild(buildPreviewCodePane("solution/solve.sh", "Oracle Runner", solveSh, "bash"));
+    scriptRow.appendChild(buildPreviewCodePane("tests/test.sh", "Verifier Harness", testSh, "bash"));
+    nodes.push(twoCol, scriptRow);
   }
+  body.replaceChildren(...nodes);
 }
 
 function openArtifactPreviewModal() {
@@ -1177,7 +1399,68 @@ function closeArtifactPreviewModal() {
 /* ============================================================================
    Bootstrap & Caching Verification Sequence
    ============================================================================ */
+async function loadWorkbenchData() {
+  workbenchState.isLoading = true;
+  workbenchState.loadError = null;
+  const banner = document.getElementById("workbench-error-banner");
+  if (banner) banner.hidden = true;
+
+  try {
+    const [tasks, tasksFull, metrics, benchmark, funnel] = await Promise.all([
+      fetchJson("./data/tasks.json"),
+      fetchJson("./data/tasks_full.json"),
+      fetchJson("./data/metrics.json"),
+      fetchJson("./data/benchmark.json"),
+      fetchJson("./data/funnel.json").catch(() => null),
+    ]);
+
+    if (!Array.isArray(tasks) || !Array.isArray(tasksFull)) {
+      throw new Error("Expected array payloads from tasks.json and tasks_full.json");
+    }
+    if (!metrics || typeof metrics !== "object" || !benchmark || typeof benchmark !== "object") {
+      throw new Error("Expected object payloads from metrics.json and benchmark.json");
+    }
+
+    hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark, funnel);
+
+    const selEl = document.getElementById("inspector-task-select");
+    const termSelEl = document.getElementById("terminal-task-select");
+    const populateSelect = (selectNode) => {
+      if (!selectNode) return;
+      const optFrag = document.createDocumentFragment();
+      for (const t of workbenchState.tasksFull) {
+        const opt = el("option", "", t.task_id);
+        opt.value = t.task_id;
+        optFrag.appendChild(opt);
+      }
+      selectNode.replaceChildren(optFrag);
+    };
+    populateSelect(selEl);
+    populateSelect(termSelEl);
+
+    if (workbenchState.tasksFull.length > 0 && !workbenchState.tasksFullById.has(workbenchState.selectedTaskId)) {
+      workbenchState.selectedTaskId = workbenchState.tasksFull[0].task_id;
+    }
+
+    renderWorkbench();
+    renderLogReplay();
+  } catch (err) {
+    workbenchState.loadError = err && err.message ? err.message : String(err);
+    renderGlobalLoadError();
+  } finally {
+    workbenchState.isLoading = false;
+  }
+}
+
+if (typeof document !== "undefined") {
 document.addEventListener("DOMContentLoaded", async () => {
+  const retryBtn = document.getElementById("btn-retry-load");
+  if (retryBtn) {
+    retryBtn.addEventListener("click", () => {
+      loadWorkbenchData();
+    });
+  }
+
   document.querySelectorAll(".workbench-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
@@ -1258,41 +1541,37 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  const expZipBtn = document.getElementById("btn-export-selected-zip");
-  if (expZipBtn) {
-    expZipBtn.addEventListener("click", async () => {
-      const selectedIds = Array.from(workbenchState.selectedTaskIds).sort();
-      const entries = [];
-      for (const tid of selectedIds) {
-        const full = workbenchState.tasksFullById.get(tid);
-        if (!full) continue;
-        for (const f of full.files || []) {
-          entries.push({ name: `${tid}/${f.path}`, content: f.content });
-        }
+  const previewBuiltBtn = document.getElementById("btn-preview-harbor-zip");
+  if (previewBuiltBtn) {
+    previewBuiltBtn.addEventListener("click", async () => {
+      const url = previewBuiltBtn.dataset.archiveUrl || "./harbor_click_benchmark.zip";
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status} loading built archive (${url})`);
+        const arrayBuffer = await res.arrayBuffer();
+        const allowedIds = new Set(workbenchState.tasksFull.map((t) => t.task_id));
+        const parsed = await parseSafeHarborArchiveWithJSZip(arrayBuffer, allowedIds);
+        populateArtifactPreviewState(parsed, arrayBuffer.byteLength);
+      } catch (err) {
+        setArtifactPreviewErrorState(err && err.message ? err.message : String(err));
       }
-      if (entries.length === 0) return;
-      const blob = buildDeterministicZip(entries);
-      const arrayBuffer = await blob.arrayBuffer();
-      const parsedEntries = parseZipArchiveInMemory(arrayBuffer);
-      populateArtifactPreviewState(selectedIds, parsedEntries, arrayBuffer);
       openArtifactPreviewModal();
     });
   }
 
-  const downloadCopyBtn = document.getElementById("btn-download-preview-zip");
-  if (downloadCopyBtn) {
-    downloadCopyBtn.addEventListener("click", () => {
-      const bytes = workbenchState.previewModalBundle.archiveBytes;
-      if (!bytes) return;
-      const blob = new Blob([bytes], { type: "application/zip" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "harbor_selected_tasks.zip";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+  const expZipBtn = document.getElementById("btn-export-selected-zip");
+  if (expZipBtn) {
+    expZipBtn.addEventListener("click", async () => {
+      const selectedIds = Array.from(workbenchState.selectedTaskIds).sort();
+      if (selectedIds.length === 0) return;
+      try {
+        const arrayBuffer = await buildSelectedArchiveWithJSZip(selectedIds, workbenchState.tasksFullById);
+        const parsed = await parseSafeHarborArchiveWithJSZip(arrayBuffer, new Set(selectedIds));
+        populateArtifactPreviewState(parsed, arrayBuffer.byteLength);
+      } catch (err) {
+        setArtifactPreviewErrorState(err && err.message ? err.message : String(err));
+      }
+      openArtifactPreviewModal();
     });
   }
 
@@ -1368,33 +1647,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  const [tasks, tasksFull, metrics, benchmark, funnel] = await Promise.all([
-    fetchJson("./data/tasks.json"),
-    fetchJson("./data/tasks_full.json"),
-    fetchJson("./data/metrics.json"),
-    fetchJson("./data/benchmark.json"),
-    fetchJson("./data/funnel.json").catch(() => null),
-  ]);
-  hydrateAndCacheBenchmarkData(tasks, tasksFull, metrics, benchmark, funnel);
-
-  const populateSelect = (selectNode) => {
-    if (!selectNode) return;
-    const optFrag = document.createDocumentFragment();
-    for (const t of workbenchState.tasksFull) {
-      const opt = el("option", "", t.task_id);
-      opt.value = t.task_id;
-      optFrag.appendChild(opt);
-    }
-    selectNode.replaceChildren(optFrag);
-  };
-  populateSelect(selEl);
-  populateSelect(termSelEl);
-  if (workbenchState.tasksFull.length > 0) {
-    workbenchState.selectedTaskId = workbenchState.tasksFull[0].task_id;
-    if (selEl) selEl.value = workbenchState.selectedTaskId;
-    if (termSelEl) termSelEl.value = workbenchState.selectedTaskId;
-  }
-
-  renderWorkbench();
-  renderLogReplay();
+  await loadWorkbenchData();
 });
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    EXPECTED_HARBOR_FILES,
+    REQUIRED_PREVIEW_FILES,
+    isSafeRelativeHarborPath,
+    isAllowedHarborMemberPath,
+    buildSelectedArchiveWithJSZip,
+    parseSafeHarborArchiveWithJSZip,
+    classifyDiagnosticCategory,
+    fmtMetric,
+  };
+}
