@@ -14,6 +14,7 @@ Generates a fully self-contained ./public directory containing:
   - public/data/sources/<module>.py (for static AST source inspection)
 """
 
+from typing import Any, Dict, List
 import hashlib
 import json
 import logging
