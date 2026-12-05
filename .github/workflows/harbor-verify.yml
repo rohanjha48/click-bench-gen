@@ -25,7 +25,7 @@ jobs:
         run: |
           python -m pip install pip==26.2.2
           pip install -e .
-      - name: Run Harbor lint across all 24 tasks
+      - name: Run Harbor lint across all 19 verified tasks
         run: harbor lint artifacts/verified/task_*
       - name: Checkout and verify pinned pallets/click target_repo
         run: |

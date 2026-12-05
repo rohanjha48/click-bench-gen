@@ -88,7 +88,7 @@ class TaskSynthesizer:
         difficulty: DifficultyTier,
         seed: int,
     ) -> TaskCandidate:
-        """Generate a realistic feature-development or bug-fix task (Click or generic repo)."""
+        """Generate a realistic feature-development or behavior-extension task (Click or generic repo)."""
         rng = get_rng(seed)
         anchor_info = self.analyzer.sample_anchor(archetype, difficulty, rng)
 
@@ -182,16 +182,31 @@ class TaskSynthesizer:
 
     def synthesize_suite(
         self,
-        count: int = 5,
+        count: int = 19,
         seed: int = 42,
         archetypes: Optional[List[BehavioralArchetype]] = None,
         tiers: Optional[List[DifficultyTier]] = None,
     ) -> List[TaskCandidate]:
         """Synthesize a quota-stratified suite of feature development tasks."""
+        if self.analyzer.is_click_repo and archetypes is None and tiers is None:
+            from click_bench.task_templates import VARIATION_MATRIX
+
+            if count <= len(VARIATION_MATRIX):
+                candidates: List[TaskCandidate] = []
+                for idx, row in enumerate(VARIATION_MATRIX[:count]):
+                    task_id = row["task_id"]
+                    arch = BehavioralArchetype(row["archetype"])
+                    tier = DifficultyTier(row["difficulty"])
+                    task_seed = seed + idx * 100
+                    task = self.generate_task(task_id, arch, tier, task_seed)
+                    self.save_candidate(task)
+                    candidates.append(task)
+                return candidates
+
         archetypes = archetypes or list(BehavioralArchetype)
         tiers = tiers or list(DifficultyTier)
 
-        candidates: List[TaskCandidate] = []
+        candidates = []
         per_arch_quota = max(1, count // len(archetypes)) if count >= len(archetypes) else 1
 
         for i in range(count):
@@ -1542,14 +1557,6 @@ ARCHETYPE_REGRESSION_TESTS: Dict[BehavioralArchetype, List[str]] = {
         "tests/test_basic.py",
         "tests/test_options.py",
     ],
-    BehavioralArchetype.OPTION_PARSING_BUGFIX: [
-        "tests/test_parser.py",
-        "tests/test_options.py",
-        "tests/test_arguments.py",
-        "tests/test_basic.py",
-        "tests/test_commands.py",
-        "tests/test_normalization.py",
-    ],
     BehavioralArchetype.TESTING_AND_IO: [
         "tests/test_testing.py",
         "tests/test_utils.py",
@@ -1828,8 +1835,8 @@ class LLMTaskGenerator:
 
         funnel_payload = {
             "model": model_name,
-            "ast_curated_verified": len(list(cfg.verified_dir.glob("task_*"))) if cfg.verified_dir.exists() else 24,
-            "ast_guided_verified": len(list(cfg.verified_dir.glob("task_*"))) if cfg.verified_dir.exists() else 24,
+            "ast_curated_verified": len(list(cfg.verified_dir.glob("task_*"))) if cfg.verified_dir.exists() else 19,
+            "ast_guided_verified": len(list(cfg.verified_dir.glob("task_*"))) if cfg.verified_dir.exists() else 19,
             "unguided_llm_attempts": len(prior_unguided),
             "unguided_llm_rejected": sum(1 for a in prior_unguided if a.get("status") == "REJECTED"),
             "grounded_llm_attempts": len(attempts),

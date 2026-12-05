@@ -7,10 +7,14 @@ import pytest
 
 from click_bench.config import BehavioralArchetype, DifficultyTier, PipelineConfig
 from click_bench.synthesizer import PatchBuilder, TaskSynthesizer
+from click_bench.task_templates import VARIATION_MATRIX
 from click_bench.worktree_eval import GitWorktreeSandbox
 
 
-ALL_PAIRS = [(arch, tier) for arch in BehavioralArchetype for tier in DifficultyTier]
+ALL_PAIRS = [
+    (BehavioralArchetype(row["archetype"]), DifficultyTier(row["difficulty"]))
+    for row in VARIATION_MATRIX
+]
 
 
 def _patch(orig: str, mod: str, rel: str) -> str:
@@ -612,109 +616,32 @@ def _make_alternates_and_lazies(
                     ("no_empty_or_core", _patch(orig_fmt, lazy2_fmt, rel_fmt)),
                 ],
             )
-        if tier == DifficultyTier.TIER_2_MEDIUM:
-            rel = "src/click/formatting.py"
-            orig = (target_repo / rel).read_text(encoding="utf-8")
-            alt1 = orig.replace(
-                "def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:",
-                "def join_options(options: t.Sequence[str], dedupe: bool = False) -> t.Tuple[str, bool]:",
-                1,
-            ).replace(
-                "    for opt in options:",
-                "    if not options:\n        return '', False\n    seen_opts: t.Dict[str, None] = {}\n    for opt in options:\n        if dedupe:\n            opt = opt.strip()\n            if opt == '':\n                raise ValueError('blank option')\n            if opt in seen_opts:\n                continue\n            seen_opts[opt] = None",
-                1,
-            )
-            alt2 = orig.replace(
-                "def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:",
-                "def join_options(options: t.Sequence[str], dedupe: bool = False) -> t.Tuple[str, bool]:",
-                1,
-            ).replace(
-                "    for opt in options:",
-                "    if len(options) == 0:\n        return ('', False)\n    if dedupe:\n        cleaned = [o.strip() for o in options]\n        if any(not o for o in cleaned):\n            raise ValueError('empty opt')\n        options = list(dict.fromkeys(cleaned))\n    for opt in options:",
-                1,
-            )
-            lazy1 = orig.replace("def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:", "def join_options(options: t.Sequence[str], dedupe: bool = False) -> t.Tuple[str, bool]:", 1)
-            lazy2 = orig.replace('    return ", ".join(x[1] for x in rv), any_prefix_is_slash', '    return "", False', 1)
-            return rel, [("dict_seen", _patch(orig, alt1, rel)), ("fromkeys_clean", _patch(orig, alt2, rel))], [("ignore_dedupe", _patch(orig, lazy1, rel)), ("always_empty", _patch(orig, lazy2, rel))]
-
-        rel = "src/click/utils.py"
+        assert tier == DifficultyTier.TIER_2_MEDIUM
+        rel = "src/click/formatting.py"
         orig = (target_repo / rel).read_text(encoding="utf-8")
-        alt1 = orig.replace("    if not words:\n        return \"\"", "    if not words or max_length <= 0:\n        return \"\"", 1).replace(
-            '    return " ".join(words[:i]) + "..."',
-            '    if i == 0:\n        return (words[0][: max_length - 3] + "...") if max_length >= 4 else words[0][:max_length]\n    return " ".join(words[:i]) + "..."',
-            1,
-        )
-        alt2 = orig.replace("    if not words:\n        return \"\"", "    if max_length < 1 or not words:\n        return \"\"", 1).replace(
-            '    return " ".join(words[:i]) + "..."',
-            '    prefix = " ".join(words[:i]) if i > 0 else words[0][: max(0, max_length - 3)]\n'
-            '    if i == 0 and max_length < 4:\n'
-            '        return words[0][:max_length]\n'
-            '    return prefix + "..."',
-            1,
-        )
-        lazy1 = orig.replace("    if not words:\n        return \"\"", "    if max_length <= 0:\n        return \"\"\n    if not words:\n        return \"\"", 1)
-        lazy2 = orig.replace('    return " ".join(words[:i]) + "..."', '    return words[0][:max_length]', 1)
-        return rel, [("exact_slice", _patch(orig, alt1, rel)), ("prefix_slice", _patch(orig, alt2, rel))], [("still_dots_for_long", _patch(orig, lazy1, rel)), ("drop_ellipsis", _patch(orig, lazy2, rel))]
-
-    if arch == BehavioralArchetype.OPTION_PARSING_BUGFIX:
-        rel = "src/click/parser.py"
-        orig = (target_repo / rel).read_text(encoding="utf-8")
-        if tier == DifficultyTier.TIER_1_EASY:
-            alt1 = orig.replace(
-                "            possibilities = get_close_matches(opt, self._long_opt)",
-                "            choices = [k for k, o in self._long_opt.items() if not bool(getattr(o.obj, 'hidden', False))]\n"
-                "            possibilities = get_close_matches(opt, choices)",
-                1,
-            )
-            alt2 = orig.replace(
-                "            possibilities = get_close_matches(opt, self._long_opt)",
-                "            visible = {k for k in self._long_opt if not getattr(self._long_opt[k].obj, 'hidden', False)}\n"
-                "            possibilities = get_close_matches(opt, sorted(visible))",
-                1,
-            )
-            lazy1 = orig.replace("            possibilities = get_close_matches(opt, self._long_opt)", "            possibilities = []", 1)
-            lazy2 = orig.replace("            possibilities = get_close_matches(opt, self._long_opt)", "            possibilities = sorted(self._long_opt.keys())", 1)
-            return rel, [("list_filter", _patch(orig, alt1, rel)), ("set_filter", _patch(orig, alt2, rel))], [("clear_all", _patch(orig, lazy1, rel)), ("suggest_hidden_and_all", _patch(orig, lazy2, rel))]
-
-        if tier == DifficultyTier.TIER_2_MEDIUM:
-            alt1 = orig.replace(
-                '        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)',
-                '        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)\n            if not split_opt(long_opt)[1]:\n                if self.ignore_unknown_options:\n                    state.largs.append(arg)\n                    return\n                raise BadOptionUsage(long_opt, f"Invalid empty option name in {arg!r}.")',
-                1,
-            )
-            alt2 = orig.replace(
-                '        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)',
-                '        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)\n            _pfx, _name = split_opt(long_opt)\n            if len(_name) == 0:\n                if not self.ignore_unknown_options:\n                    raise BadOptionUsage(long_opt, f"Invalid empty option name in {arg!r}.")\n                state.largs.append(arg)\n                return',
-                1,
-            )
-            lazy1 = orig.replace('        if "=" in arg:', '        if "=" in arg and False:', 1)
-            lazy2 = orig.replace('        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)', '        if "=" in arg:\n            long_opt, explicit_value = arg.split("=", 1)\n            if not split_opt(long_opt)[1]:\n                state.largs.append(arg)\n                return', 1)
-            return rel, [("not_split_opt", _patch(orig, alt1, rel)), ("len_name_zero", _patch(orig, alt2, rel))], [("break_equals", _patch(orig, lazy1, rel)), ("silently_ignore_error", _patch(orig, lazy2, rel))]
-
         alt1 = orig.replace(
-            "            if option.takes_value:\n                # Any characters left in arg?  Pretend they're the\n                # next arg, and stop consuming characters of arg.\n                if i < len(arg):\n                    state.rargs.insert(0, arg[i:])\n                    stop = True\n\n                value = self._get_value_from_state(opt, option, state)\n\n            else:\n                value = None",
-            "            if option.takes_value:\n                if i < len(arg):\n                    rest = arg[i:]\n                    state.rargs.insert(0, rest[1:] if rest.startswith('=') else rest)\n                    stop = True\n                value = self._get_value_from_state(opt, option, state)\n            else:\n                if i < len(arg) and arg[i] == '=':\n                    raise BadOptionUsage(opt, f'Option {opt!r} does not take a value.')\n                value = None",
+            "def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:",
+            "def join_options(options: t.Sequence[str], dedupe: bool = False) -> t.Tuple[str, bool]:",
+            1,
+        ).replace(
+            "    for opt in options:",
+            "    if not options:\n        return '', False\n    seen_opts: t.Dict[str, None] = {}\n    for opt in options:\n        if dedupe:\n            opt = opt.strip()\n            if opt == '':\n                raise ValueError('blank option')\n            if opt in seen_opts:\n                continue\n            seen_opts[opt] = None",
             1,
         )
         alt2 = orig.replace(
-            "            if option.takes_value:\n                # Any characters left in arg?  Pretend they're the\n                # next arg, and stop consuming characters of arg.\n                if i < len(arg):\n                    state.rargs.insert(0, arg[i:])\n                    stop = True\n\n                value = self._get_value_from_state(opt, option, state)\n\n            else:\n                value = None",
-            "            if option.takes_value:\n                if i < len(arg):\n                    val_slice = arg[i:].removeprefix('=')\n                    state.rargs.insert(0, val_slice)\n                    stop = True\n                value = self._get_value_from_state(opt, option, state)\n            elif arg[i:i+1] == '=':\n                raise BadOptionUsage(opt, f'Option {opt!r} does not take a value.')\n            else:\n                value = None",
+            "def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:",
+            "def join_options(options: t.Sequence[str], dedupe: bool = False) -> t.Tuple[str, bool]:",
+            1,
+        ).replace(
+            "    for opt in options:",
+            "    if len(options) == 0:\n        return ('', False)\n    if dedupe:\n        cleaned = [o.strip() for o in options]\n        if any(not o for o in cleaned):\n            raise ValueError('empty opt')\n        options = list(dict.fromkeys(cleaned))\n    for opt in options:",
             1,
         )
-        lazy1 = orig.replace("                    state.rargs.insert(0, arg[i:])", "                    state.rargs.insert(0, arg[i + 1:] if arg[i] == '=' else arg[i:])", 1)
-        lazy2 = orig.replace("                value = None", "                if i < len(arg) and arg[i] == '=':\n                    raise BadOptionUsage(opt, f'Option {opt!r} does not take a value.')\n                value = None", 1)
-        return rel, [("startswith_eq", _patch(orig, alt1, rel)), ("removeprefix_eq", _patch(orig, alt2, rel))], [("missing_flag_reject", _patch(orig, lazy1, rel)), ("missing_val_strip", _patch(orig, lazy2, rel))]
+        lazy1 = orig.replace("def join_options(options: t.Sequence[str]) -> t.Tuple[str, bool]:", "def join_options(options: t.Sequence[str], dedupe: bool = False) -> t.Tuple[str, bool]:", 1)
+        lazy2 = orig.replace('    return ", ".join(x[1] for x in rv), any_prefix_is_slash', '    return "", False', 1)
+        return rel, [("dict_seen", _patch(orig, alt1, rel)), ("fromkeys_clean", _patch(orig, alt2, rel))], [("ignore_dedupe", _patch(orig, lazy1, rel)), ("always_empty", _patch(orig, lazy2, rel))]
 
     if arch == BehavioralArchetype.TESTING_AND_IO:
-        if tier == DifficultyTier.TIER_1_EASY:
-            rel = "src/click/utils.py"
-            orig = (target_repo / rel).read_text(encoding="utf-8")
-            alt1 = orig.replace("        if self._f is not None:\n            self._f.close()", "        if self._f is not None:\n            try:\n                self._f.close()\n            finally:\n                if self.name != '-':\n                    self._f = None", 1)
-            alt2 = orig.replace("        if self._f is not None:\n            self._f.close()", "        if self._f is None:\n            return\n        self._f.close()\n        if self.should_close and self.name != '-':\n            self._f = None", 1)
-            lazy1 = orig.replace("        if self._f is not None:\n            self._f.close()", "        pass", 1)
-            lazy2 = orig.replace("        if self._f is not None:\n            self._f.close()", "        self._f = None", 1)
-            return rel, [("try_finally", _patch(orig, alt1, rel)), ("should_close_check", _patch(orig, alt2, rel))], [("noop_close", _patch(orig, lazy1, rel)), ("forget_close", _patch(orig, lazy2, rel))]
-
         if tier == DifficultyTier.TIER_2_MEDIUM:
             rel = "src/click/testing.py"
             orig = (target_repo / rel).read_text(encoding="utf-8")

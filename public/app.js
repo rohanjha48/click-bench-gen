@@ -7,7 +7,6 @@ const ARCHETYPE_LABELS = {
   error_formatting: "Error Formatting",
   lifecycle_hooks: "Lifecycle Hooks",
   help_and_formatting: "Help & Formatting",
-  option_parsing_bugfix: "Parser Bugfixes",
   testing_and_io: "Testing & IO",
 };
 
@@ -1087,7 +1086,7 @@ function renderModelBenchmark() {
     const runDate = m.run_date ? String(m.run_date).slice(0, 19).replace("T", " ") : "n/a";
     tr.appendChild(el("td", "", runDate));
     const tdRuns = el("td", "", fmtMetric(m.num_runs, "", mid, "num_runs"));
-    tdRuns.title = `${m.num_runs ?? 0} total attempts across ${m.task_count ?? 24} tasks`;
+    tdRuns.title = `${m.num_runs ?? 0} total attempts across ${m.task_count ?? 19} tasks`;
     tr.appendChild(tdRuns);
 
     const tdPassed = el("td", "", fmtMetric(m.passed_count, "", mid, "passed_count"));
@@ -1279,7 +1278,7 @@ function renderSynthesisFunnel() {
 
   if (sumEl) {
     const acc = Number(stages.gate_3_mutation_passed || 0);
-    sumEl.textContent = `AST+LLM Yield: ${acc}/${proposed} | Unguided: 0/${Number(f.unguided_llm_attempts || 0)} | Curated Verified: ${Number(f.ast_curated_verified || 24)}`;
+    sumEl.textContent = `AST+LLM Yield: ${acc}/${proposed} | Unguided: 0/${Number(f.unguided_llm_attempts || 0)} | Curated Verified: ${Number(f.ast_curated_verified || 19)}`;
   }
 
   const frag = document.createDocumentFragment();
