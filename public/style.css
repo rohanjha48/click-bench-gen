@@ -34,6 +34,12 @@
   padding: 0;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--canvas);
   color: var(--ink-primary);
@@ -263,6 +269,10 @@ code {
 .leaderboard-table tbody tr:hover td:first-child,
 .heatmap-table tbody tr:hover td:first-child {
   background: var(--row-hover);
+}
+
+.table-scroll-wrapper.has-horizontal-overflow {
+  box-shadow: inset -14px 0 12px -12px rgba(29, 78, 216, 0.28);
 }
 
 .scroll-hint-badge {

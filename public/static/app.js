@@ -553,14 +553,22 @@ function renderKPIs() {
   }
 }
 
-function updateScrollHints() {
+function _measureScrollHints() {
   document.querySelectorAll("[data-scroll-hint-for]").forEach((badge) => {
     const targetId = badge.getAttribute("data-scroll-hint-for");
     const target = targetId ? document.getElementById(targetId) : null;
     if (!target) return;
-    const overflows = target.scrollWidth > target.clientWidth + 4;
+    const overflows = target.scrollWidth > target.clientWidth + 2;
     badge.hidden = !overflows;
+    target.classList.toggle("has-horizontal-overflow", overflows);
   });
+}
+
+function updateScrollHints() {
+  _measureScrollHints();
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(_measureScrollHints);
+  }
 }
 
 function switchTab(modeName) {
@@ -1332,7 +1340,8 @@ function renderHeldoutValidation() {
   const hoModels = ho.models || {};
   const keys = Object.keys(hoModels);
   if (summaryEl) {
-    summaryEl.textContent = ho.ordering_summary || "No held-out validation summary recorded.";
+    const baseSummary = ho.ordering_summary || "No held-out validation summary recorded.";
+    summaryEl.textContent = `Fresh-seed tier stability (flash-lite only; flash 0/19 held-out & 14/19 calibration valid due to 429 quota; Gemini-relative tiers). ${baseSummary}`;
   }
   if (!keys.length) {
     container.replaceChildren(el("div", "table-empty-cell", "No out-of-sample held-out validation runs recorded yet."));

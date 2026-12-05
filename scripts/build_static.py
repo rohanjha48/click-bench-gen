@@ -10,7 +10,7 @@ Generates a fully self-contained ./public directory containing:
   - public/data/tasks/<task_id>.json (all 19 in-scope tasks)
   - public/data/benchmark.json
   - public/data/metrics.json
-  - public/data/presets_audit.json
+  - public/data/funnel.json
   - public/data/sources/<module>.py (for static AST source inspection)
 """
 
