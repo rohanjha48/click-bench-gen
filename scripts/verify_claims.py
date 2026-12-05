@@ -145,18 +145,20 @@ def main() -> int:
                 g_entry = actual_grp.get(grp_key, {})
                 if g_entry.get("killed_mutants") != exp_k or g_entry.get("total_mutants") != exp_t:
                     errors.append(f"{label} {grp_name}[{grp_key}] {g_entry.get('killed_mutants')}/{g_entry.get('total_mutants')} != {exp_k}/{exp_t}")
-        fg_cache = gv.get("five_gate_cache", {})
+        if "five_gate_cache" in gv:
+            errors.append(f"{label} still contains legacy key 'five_gate_cache'")
+        fg_cache = gv.get("four_gate_cache", {})
         if (
             fg_cache.get("tasks_cached") != 19
             or fg_cache.get("gate_0_security_passed") != 19
             or fg_cache.get("gate_1_nop_passed") != 19
             or fg_cache.get("gate_2_oracle_passed") != 19
-            or fg_cache.get("gate_3_regression_passed") != 19
-            or fg_cache.get("gate_4_mutation_passed") != 19
+            or fg_cache.get("gate_2_regression_passed") != 19
+            or fg_cache.get("gate_3_mutation_passed") != 19
             or fg_cache.get("killed_mutants") != killed_muts
             or fg_cache.get("total_mutants") != total_muts
         ):
-            errors.append(f"{label} five_gate_cache incomplete or mismatched: {fg_cache}")
+            errors.append(f"{label} four_gate_cache incomplete or mismatched: {fg_cache}")
 
     pub_bench = json.loads((root / "public" / "data" / "benchmark.json").read_text(encoding="utf-8"))
     models_bench = pub_bench.get("models_benchmark", {})
@@ -234,18 +236,19 @@ def main() -> int:
             g0 = gates.get("gate_0_security", {})
             g1 = gates.get("gate_1_nop", {})
             g2 = gates.get("gate_2_oracle", {})
-            g3 = gates.get("gate_3_regression", {})
-            g4 = gates.get("gate_4_mutation", {})
+            g3 = gates.get("gate_3_mutation", {})
+            if "gate_3_regression" in gates or "gate_4_mutation" in gates:
+                errors.append(f"tasks_full.json still contains legacy 5-gate keys for {tid}")
             if g0.get("security_scan") != "PASSED" or g0.get("passed") is not True:
                 errors.append(f"tasks_full.json gate_0_security invalid for {tid}")
             if not g1.get("passed") or g1.get("reward") != "0":
                 errors.append(f"tasks_full.json gate_1_nop invalid for {tid}")
             if not g2.get("passed") or g2.get("reward") != "1":
                 errors.append(f"tasks_full.json gate_2_oracle invalid for {tid}")
-            if not g3.get("passed") or not g3.get("fail_to_pass") or not g3.get("pass_to_pass"):
-                errors.append(f"tasks_full.json gate_3_regression invalid for {tid}")
-            if not g4.get("passed") or g4.get("killed_mutants") != exp_k or g4.get("total_mutants") != exp_t or g4.get("kill_rate_pct") != exp_pct:
-                errors.append(f"tasks_full.json gate_4_mutation mismatch for {tid}")
+            if not g2.get("regression_passed") or not g2.get("fail_to_pass") or not g2.get("pass_to_pass"):
+                errors.append(f"tasks_full.json gate_2_oracle regression sub-results invalid for {tid}")
+            if not g3.get("passed") or g3.get("killed_mutants") != exp_k or g3.get("total_mutants") != exp_t or g3.get("kill_rate_pct") != exp_pct:
+                errors.append(f"tasks_full.json gate_3_mutation mismatch for {tid}")
 
     # 5. Verify clean Harbor ZIP & SHA256SUMS.txt
     zip_path = root / "public" / "harbor_click_benchmark.zip"
@@ -370,6 +373,46 @@ def main() -> int:
     demo_script = root / "DEMO_SCRIPT.md"
     if not demo_script.exists() or not demo_script.read_text(encoding="utf-8").strip():
         errors.append("DEMO_SCRIPT.md is missing or empty")
+
+    # 8. Strict submission & consistency guards: no video placeholder, no "line-scoped",
+    #    no "* 2.*" macOS iCloud duplicates in repo or archives, and README tier table parity.
+    for p_doc in ("README.md", "DEMO_SCRIPT.md"):
+        doc_txt = (root / p_doc).read_text(encoding="utf-8")
+        if "<PASTE_VIDEO_URL>" in doc_txt:
+            errors.append(f"{p_doc} still contains unreplaced '<PASTE_VIDEO_URL>' placeholder")
+
+    scan_dirs = [root / "src", root / "scripts", root / "public"]
+    scan_files = [root / f for f in ("README.md", "TECHNICAL.md", "EVALUATE.md", "DEMO_SCRIPT.md") if (root / f).is_file()]
+    for s_dir in scan_dirs:
+        if s_dir.is_dir():
+            for fp in s_dir.rglob("*"):
+                if fp.is_file() and fp.suffix in {".py", ".js", ".html", ".css", ".md"} and fp.resolve() != Path(__file__).resolve():
+                    scan_files.append(fp)
+    for fp in scan_files:
+        txt = fp.read_text(encoding="utf-8", errors="ignore")
+        if "line-scoped" in txt.lower():
+            errors.append(f"Stale 'line-scoped' terminology found in {fp.relative_to(root)}")
+
+    for p in root.rglob("* 2.*"):
+        if ".git" in p.parts or ".venv" in p.parts:
+            continue
+        errors.append(f"macOS iCloud conflict duplicate present on disk: {p.relative_to(root)}")
+
+    clean_zip = root.parent / "click-bench-gen-clean.zip"
+    for z_cand in (zip_path, clean_zip):
+        if z_cand.is_file():
+            with zipfile.ZipFile(z_cand, "r") as zf_chk:
+                for member in zf_chk.namelist():
+                    if " 2." in Path(member).name:
+                        errors.append(f"Duplicate '* 2.*' entry packaged inside {z_cand.name}: {member}")
+
+    # Verify calibration per-tier mean rates in README.md match metrics.json
+    diff_mean = art_metrics.get("difficulty_mean_pass_matrix") or {}
+    for m_tag, full_m in (("gemini-3.5-flash-lite", "gemini:gemini-3.5-flash-lite"), ("gemini-3.5-flash", "gemini:gemini-3.5-flash")):
+        for tk in ("tier_1_easy", "tier_2_medium", "tier_3_hard"):
+            t_v = (diff_mean.get(tk) or {}).get(full_m)
+            if t_v is not None and f"{t_v}%" not in readme_plain:
+                errors.append(f"README.md missing calibration {tk} mean {t_v}% for {m_tag}")
 
     for js_rel in ("src/click_bench/static/app.js", "public/app.js"):
         js_path = root / js_rel

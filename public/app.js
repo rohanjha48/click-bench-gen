@@ -775,7 +775,7 @@ function renderTaskInspector() {
     const tid = encodeURIComponent(workbenchState.selectedTaskId);
     const gates = full.gates || {};
     const g0 = gates.gate_0_security || {};
-    const g3 = gates.gate_3_regression || {};
+    const g2 = gates.gate_2_oracle || {};
     const makeLink = (href, label) => {
       const a = el("a", "evidence-link", label);
       a.href = href;
@@ -787,7 +787,7 @@ function renderTaskInspector() {
       el("span", g0.passed ? "gate-badge-pass" : "gate-badge-fail", `AST Security: ${g0.security_scan || "PASSED"}`),
       el("span", "gate-badge-pass", `NOP: ${(full.evidence.reward_nop || "").trim()}`),
       el("span", "gate-badge-pass", `Oracle: ${(full.evidence.reward_oracle || "").trim()}`),
-      el("span", g3.passed ? "gate-badge-pass" : "gate-badge-fail", g3.passed ? "Regression: PASS" : "Regression: n/a"),
+      el("span", g2.regression_passed ? "gate-badge-pass" : "gate-badge-fail", g2.regression_passed ? "Regression: PASS" : "Regression: n/a"),
       makeLink(`./evidence/${tid}/nop_stdout.log`, "nop_stdout.log"),
       makeLink(`./evidence/${tid}/oracle_stdout.log`, "oracle_stdout.log")
     );

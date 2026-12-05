@@ -872,13 +872,13 @@
     "total_mutants": 427,
     "killed_mutants": 412,
     "mean_mutation_kill_rate_pct": 96.5,
-    "five_gate_cache": {
+    "four_gate_cache": {
       "tasks_cached": 19,
       "gate_0_security_passed": 19,
       "gate_1_nop_passed": 19,
       "gate_2_oracle_passed": 19,
-      "gate_3_regression_passed": 19,
-      "gate_4_mutation_passed": 19,
+      "gate_2_regression_passed": 19,
+      "gate_3_mutation_passed": 19,
       "killed_mutants": 412,
       "total_mutants": 427,
       "kill_rate_pct": 96.5

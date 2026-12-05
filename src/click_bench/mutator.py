@@ -448,7 +448,7 @@ def _collect_line_scoped_mutations(
     strategy: Optional[str] = None,
     max_mutants: int = 30,
 ) -> List[Dict[str, Any]]:
-    """Enumerate minimal, line-scoped AST mutations without whole-file ast.unparse."""
+    """Enumerate minimal, enclosing-scope AST mutations without whole-file ast.unparse."""
     tree = ast.parse(source_code, filename=filename)
     target_sym_set = set(target_symbols or [])
 
@@ -692,7 +692,7 @@ def _collect_line_scoped_mutations(
 
 
 class ASTCodeMutator:
-    """Orchestrates line-scoped AST mutation passes for a Python source file or patch."""
+    """Orchestrates enclosing-scope AST mutation passes for a Python source file or patch."""
 
     def __init__(self, seed: int = 42):
         self.seed = seed
@@ -758,7 +758,7 @@ class ASTCodeMutator:
         source_code: str,
         target_symbols: Optional[List[str]] = None,
     ) -> str:
-        """Inject a minimal line-scoped early return into a target class or function."""
+        """Inject a minimal enclosing-scope early return into a target class or function."""
         tree = ast.parse(source_code)
         target_set = set(target_symbols or [])
         lines = source_code.splitlines(keepends=True)

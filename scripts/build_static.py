@@ -364,13 +364,11 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
                     "passed": ev_obj["reward_oracle"] == "1\n",
                     "reward": ev_obj["reward_oracle"].strip(),
                     "oracle_runs": list(val_rec.get("oracle_runs") or []),
-                },
-                "gate_3_regression": {
-                    "passed": bool(ev_obj["reward_oracle"] == "1\n" and f2p_list and p2p_list),
+                    "regression_passed": bool(ev_obj["reward_oracle"] == "1\n" and f2p_list and p2p_list),
                     "fail_to_pass": f2p_list,
                     "pass_to_pass": p2p_list,
                 },
-                "gate_4_mutation": {
+                "gate_3_mutation": {
                     "passed": bool(t_mut > 0 and (k_mut / t_mut) >= 0.85),
                     "killed_mutants": k_mut,
                     "total_mutants": t_mut,
@@ -448,13 +446,14 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
         }
         for k, v in sorted(by_diff_agg.items())
     }
-    gv["five_gate_cache"] = {
+    gv.pop("five_gate_cache", None)
+    gv["four_gate_cache"] = {
         "tasks_cached": len(tasks_full_list),
         "gate_0_security_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_0_security"]["passed"]),
         "gate_1_nop_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_1_nop"]["passed"]),
         "gate_2_oracle_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_2_oracle"]["passed"]),
-        "gate_3_regression_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_3_regression"]["passed"]),
-        "gate_4_mutation_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_4_mutation"]["passed"]),
+        "gate_2_regression_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_2_oracle"]["regression_passed"]),
+        "gate_3_mutation_passed": sum(1 for t in tasks_full_list if t["gates"]["gate_3_mutation"]["passed"]),
         "killed_mutants": agg_killed_muts,
         "total_mutants": agg_total_muts,
         "kill_rate_pct": agg_kill_pct,

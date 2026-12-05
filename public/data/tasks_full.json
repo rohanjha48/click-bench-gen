@@ -384,6 +384,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_duration_param_type.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 5732.9,
@@ -404,13 +407,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_duration_param_type.py"
-        ],
         "pass_to_pass": [
           "tests/test_types.py",
           "tests/test_options.py",
@@ -419,9 +415,11 @@
           "tests/test_defaults.py",
           "tests/test_normalization.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 97.4,
         "killed_mutants": 37,
         "passed": true,
@@ -882,6 +880,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_key_value_param_type.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6648.5,
@@ -902,13 +903,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_key_value_param_type.py"
-        ],
         "pass_to_pass": [
           "tests/test_types.py",
           "tests/test_options.py",
@@ -917,9 +911,11 @@
           "tests/test_defaults.py",
           "tests/test_normalization.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 100.0,
         "killed_mutants": 40,
         "passed": true,
@@ -1378,6 +1374,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_choice_prefix_match.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6665.7,
@@ -1398,13 +1397,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_choice_prefix_match.py"
-        ],
         "pass_to_pass": [
           "tests/test_types.py",
           "tests/test_options.py",
@@ -1413,9 +1405,11 @@
           "tests/test_defaults.py",
           "tests/test_normalization.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 92.3,
         "killed_mutants": 36,
         "passed": true,
@@ -1692,6 +1686,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_pass_meta_key_guard.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6046.9,
@@ -1712,13 +1709,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_pass_meta_key_guard.py"
-        ],
         "pass_to_pass": [
           "tests/test_context.py",
           "tests/test_commands.py",
@@ -1727,9 +1717,11 @@
           "tests/test_basic.py",
           "tests/test_info_dict.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 100.0,
         "killed_mutants": 17,
         "passed": true,
@@ -1966,6 +1958,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_context_lookup_default_hierarchy.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6387.8,
@@ -1986,13 +1981,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_context_lookup_default_hierarchy.py"
-        ],
         "pass_to_pass": [
           "tests/test_context.py",
           "tests/test_commands.py",
@@ -2001,9 +1989,11 @@
           "tests/test_basic.py",
           "tests/test_info_dict.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 100.0,
         "killed_mutants": 12,
         "passed": true,
@@ -2216,6 +2206,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_context_with_resource_hook.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6488.9,
@@ -2236,13 +2229,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_context_with_resource_hook.py"
-        ],
         "pass_to_pass": [
           "tests/test_context.py",
           "tests/test_commands.py",
@@ -2251,9 +2237,11 @@
           "tests/test_basic.py",
           "tests/test_info_dict.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 100.0,
         "killed_mutants": 9,
         "passed": true,
@@ -2518,6 +2506,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_shell_completion_hidden_filter.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6421.0,
@@ -2538,13 +2529,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_shell_completion_hidden_filter.py"
-        ],
         "pass_to_pass": [
           "tests/test_shell_completion.py",
           "tests/test_options.py",
@@ -2553,9 +2537,11 @@
           "tests/test_parser.py",
           "tests/test_arguments.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 86.7,
         "killed_mutants": 13,
         "passed": true,
@@ -2728,6 +2714,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_bash_complete_escaping.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6557.5,
@@ -2748,13 +2737,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_bash_complete_escaping.py"
-        ],
         "pass_to_pass": [
           "tests/test_shell_completion.py",
           "tests/test_options.py",
@@ -2763,9 +2745,11 @@
           "tests/test_parser.py",
           "tests/test_arguments.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 100.0,
         "killed_mutants": 4,
         "passed": true,
@@ -3060,6 +3044,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_resolve_incomplete_double_dash.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6712.4,
@@ -3080,13 +3067,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_resolve_incomplete_double_dash.py"
-        ],
         "pass_to_pass": [
           "tests/test_shell_completion.py",
           "tests/test_options.py",
@@ -3095,9 +3075,11 @@
           "tests/test_parser.py",
           "tests/test_arguments.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 94.7,
         "killed_mutants": 18,
         "passed": true,
@@ -3368,6 +3350,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_click_exception_no_color.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6719.9,
@@ -3388,13 +3373,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_click_exception_no_color.py"
-        ],
         "pass_to_pass": [
           "tests/test_formatting.py",
           "tests/test_basic.py",
@@ -3403,9 +3381,11 @@
           "tests/test_utils.py",
           "tests/test_testing.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 93.8,
         "killed_mutants": 15,
         "passed": true,
@@ -3642,6 +3622,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_no_such_option_sorting.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6333.9,
@@ -3662,13 +3645,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_no_such_option_sorting.py"
-        ],
         "pass_to_pass": [
           "tests/test_formatting.py",
           "tests/test_basic.py",
@@ -3677,9 +3653,11 @@
           "tests/test_utils.py",
           "tests/test_testing.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 100.0,
         "killed_mutants": 12,
         "passed": true,
@@ -4144,6 +4122,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_missing_parameter_envvar_hint.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6255.9,
@@ -4164,13 +4145,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_missing_parameter_envvar_hint.py"
-        ],
         "pass_to_pass": [
           "tests/test_formatting.py",
           "tests/test_basic.py",
@@ -4179,9 +4153,11 @@
           "tests/test_utils.py",
           "tests/test_testing.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 95.0,
         "killed_mutants": 38,
         "passed": true,
@@ -4452,6 +4428,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_parameter_callback_trace.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6434.0,
@@ -4472,13 +4451,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_parameter_callback_trace.py"
-        ],
         "pass_to_pass": [
           "tests/test_options.py",
           "tests/test_arguments.py",
@@ -4487,9 +4459,11 @@
           "tests/test_basic.py",
           "tests/test_defaults.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 93.8,
         "killed_mutants": 15,
         "passed": true,
@@ -4670,6 +4644,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_context_call_on_close_args.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 5953.6,
@@ -4690,13 +4667,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_context_call_on_close_args.py"
-        ],
         "pass_to_pass": [
           "tests/test_options.py",
           "tests/test_arguments.py",
@@ -4705,9 +4675,11 @@
           "tests/test_basic.py",
           "tests/test_defaults.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 100.0,
         "killed_mutants": 5,
         "passed": true,
@@ -5172,6 +5144,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_group_invoke_result_callback.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 5743.5,
@@ -5192,13 +5167,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_group_invoke_result_callback.py"
-        ],
         "pass_to_pass": [
           "tests/test_options.py",
           "tests/test_arguments.py",
@@ -5207,9 +5175,11 @@
           "tests/test_basic.py",
           "tests/test_defaults.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 95.0,
         "killed_mutants": 38,
         "passed": true,
@@ -5592,6 +5562,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_help_formatter_sort_options.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6329.2,
@@ -5612,13 +5585,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_help_formatter_sort_options.py"
-        ],
         "pass_to_pass": [
           "tests/test_formatting.py",
           "tests/test_utils.py",
@@ -5626,9 +5592,11 @@
           "tests/test_basic.py",
           "tests/test_options.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 96.7,
         "killed_mutants": 29,
         "passed": true,
@@ -5981,6 +5949,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_join_options_dedupe.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6899.7,
@@ -6001,13 +5972,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_join_options_dedupe.py"
-        ],
         "pass_to_pass": [
           "tests/test_formatting.py",
           "tests/test_utils.py",
@@ -6015,9 +5979,11 @@
           "tests/test_basic.py",
           "tests/test_options.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 96.2,
         "killed_mutants": 25,
         "passed": true,
@@ -6230,6 +6196,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_cli_runner_make_env_prefixes.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 6121.3,
@@ -6250,13 +6219,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_cli_runner_make_env_prefixes.py"
-        ],
         "pass_to_pass": [
           "tests/test_testing.py",
           "tests/test_utils.py",
@@ -6264,9 +6226,11 @@
           "tests/test_basic.py",
           "tests/test_commands.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 100.0,
         "killed_mutants": 9,
         "passed": true,
@@ -6727,6 +6691,9 @@
         "reward": "0"
       },
       "gate_2_oracle": {
+        "fail_to_pass": [
+          "tests/test_termui_hex_and_color_bounds.py"
+        ],
         "oracle_runs": [
           {
             "duration_ms": 5829.7,
@@ -6747,13 +6714,6 @@
             "run": 3
           }
         ],
-        "passed": true,
-        "reward": "1"
-      },
-      "gate_3_regression": {
-        "fail_to_pass": [
-          "tests/test_termui_hex_and_color_bounds.py"
-        ],
         "pass_to_pass": [
           "tests/test_testing.py",
           "tests/test_utils.py",
@@ -6761,9 +6721,11 @@
           "tests/test_basic.py",
           "tests/test_commands.py"
         ],
-        "passed": true
+        "passed": true,
+        "regression_passed": true,
+        "reward": "1"
       },
-      "gate_4_mutation": {
+      "gate_3_mutation": {
         "kill_rate_pct": 100.0,
         "killed_mutants": 40,
         "passed": true,
