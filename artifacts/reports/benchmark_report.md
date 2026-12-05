@@ -38,7 +38,7 @@
 
 | Model Family | Valid Coverage | Status | Mean Pass Over Seeds (%) | Pass@1 Seed 42 (%) | Pass@3 (%) | Regression-Free (%) | Regression-Break (%) | Syntax Valid (%) | Avg Latency (s) | Avg Tokens |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **gemini:gemini-3.5-flash** | 14/19 tasks; 42/57 runs | QUOTA-LIMITED: 14/19 tasks valid | **78.6%** | 71.4% | 85.7% | 100.0% | 0.0% | 100.0% | 13.3s | 9274 |
+| **gemini:gemini-3.5-flash** | 14/19 tasks; 42/57 runs | QUOTA-LIMITED: 14/19 tasks valid | **78.6%** | 71.4% | 85.7% | 100.0% | 0.0% | 100.0% | 13.31s | 9274 |
 | **gemini:gemini-3.5-flash-lite** | 19/19 tasks; 57/57 runs | OK | **56.1%** | 57.9% | 68.4% | 98.2% | 1.8% | 94.7% | 6.73s | 9370 |
 
 ## 4. Breakdown by Behavioral Archetype (Mean Pass Over Seeds / Seed-42 Pass@1 / Pass@3)

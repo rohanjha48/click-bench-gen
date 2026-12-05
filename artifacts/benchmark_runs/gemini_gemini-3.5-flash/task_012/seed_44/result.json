@@ -16,5 +16,6 @@
   "api_retry_count": 0,
   "generated_patch": "### File: src/click/exceptions.py\n<<<<<<< SEARCH\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        return f\"{missing}{param_hint}.{msg}\"\n=======\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        envvar = getattr(self.param, \"envvar\", None)\n        if envvar:\n            if isinstance(envvar, str):\n                envvar_str = envvar\n            else:\n                envvar_str = \", \".join(envvar)\n            envvar_hint = _(\" (or set {envvar})\").format(envvar=envvar_str)\n        else:\n            envvar_hint = \"\"\n\n        return f\"{missing}{param_hint}.{envvar_hint}{msg}\"\n>>>>>>> REPLACE",
   "prompt_path": null,
-  "output_path": null
+  "output_path": null,
+  "split": "calibration"
 }

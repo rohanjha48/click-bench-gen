@@ -57,14 +57,20 @@ def rerun_failed_runs(
     retry_budget_seconds: Optional[float] = None,
     sleep_fn: Any = None,
     runner_cls: Any = BenchmarkRunner,
+    stop_on_quota_exhausted: bool = False,
 ) -> Dict[str, int]:
-    """Re-run only records with api_error=True for model_name, merging results deterministically."""
+    """Re-run only records with api_error=True for model_name, preserving valid runs and failed raw logs."""
     raw_path = cfg.reports_dir / "benchmark_raw.json"
     if not raw_path.is_file():
         raise FileNotFoundError(f"Missing {raw_path}")
 
     raw_rows = json.loads(raw_path.read_text(encoding="utf-8"))
-    records: List[BenchmarkRecord] = [BenchmarkRecord.model_validate(item) for item in raw_rows]
+    # Normalize existing calibration runs to carry explicit split="calibration" if missing
+    records: List[BenchmarkRecord] = []
+    for item in raw_rows:
+        if "split" not in item or not item.get("split"):
+            item["split"] = "heldout" if int(item.get("attempt_seed", 42) or 42) >= 45 else "calibration"
+        records.append(BenchmarkRecord.model_validate(item))
 
     if max_retries is not None:
         cfg = cfg.model_copy(update={"provider_max_retries": max(0, int(max_retries))})
@@ -97,6 +103,8 @@ def rerun_failed_runs(
     for idx, rec in enumerate(records):
         if rec.model_name != model_name or not rec.api_error:
             continue
+        if rec.split != "calibration":
+            continue
         cand = candidates.get(rec.task_id)
         if cand is None:
             continue
@@ -116,6 +124,7 @@ def rerun_failed_runs(
             seed=rec.attempt_seed,
             save_artifacts=True,
             prompt_override=saved_prompt,
+            split="calibration",
         )
         if new_rec.api_error and any(tok in (new_rec.error_message or "") for tok in ("[Errno 8]", "nodename nor servname", "NameResolutionError")):
             if archived_dir and archived_dir.is_dir():
@@ -136,6 +145,25 @@ def rerun_failed_runs(
             f"{'API_ERROR' if new_rec.api_error else ('PASS' if new_rec.pass_at_1 else 'FAIL')}",
             flush=True,
         )
+        if (
+            stop_on_quota_exhausted
+            and new_rec.api_error
+            and "429" in (new_rec.error_message or "")
+            and "GenerateRequestsPerDay" in (new_rec.error_message or "")
+        ):
+            print("Daily free-tier 429 quota still exhausted; stopping further retries and keeping remaining api_error records.", flush=True)
+            break
+
+    # Ensure every existing calibration per-run result.json on disk carries split="calibration"
+    bench_runs_root = cfg.project_root / "artifacts" / "benchmark_runs"
+    if bench_runs_root.is_dir():
+        for res_file in sorted(bench_runs_root.rglob("result.json")):
+            if "failed_attempts" in res_file.parts:
+                continue
+            res_obj = json.loads(res_file.read_text(encoding="utf-8"))
+            if "split" not in res_obj or not res_obj.get("split"):
+                res_obj["split"] = "heldout" if int(res_obj.get("attempt_seed", 42) or 42) >= 45 else "calibration"
+                res_file.write_text(json.dumps(res_obj, indent=2) + "\n", encoding="utf-8")
 
     raw_path.write_text(json.dumps([r.model_dump() for r in records], indent=2) + "\n", encoding="utf-8")
 
@@ -169,6 +197,7 @@ def main() -> int:
     parser.add_argument("--max-retries", type=int, default=None, help="Override max retries per call")
     parser.add_argument("--retry-budget", type=float, default=None, help="Override per-call retry sleep budget (seconds)")
     parser.add_argument("--target-repo", type=Path, default=None, help="Optional git checkout path for pallets/click")
+    parser.add_argument("--stop-on-quota", action="store_true", help="Stop immediately if daily 429 quota persists")
     args = parser.parse_args()
 
     target_repo = args.target_repo or (ROOT / "target_repo")
@@ -179,6 +208,7 @@ def main() -> int:
         delay_seconds=args.delay,
         max_retries=args.max_retries,
         retry_budget_seconds=args.retry_budget,
+        stop_on_quota_exhausted=args.stop_on_quota,
     )
     print(f"Summary for {args.model}: {summary}")
     return 0

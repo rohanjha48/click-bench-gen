@@ -1581,7 +1581,7 @@ def test_rate_limit_retry_pacing_and_coverage_metrics(config, tmp_path, monkeypa
     delay_calls: list[float] = []
     lock = threading.Lock()
 
-    def fake_eval(model_name, candidate, seed=42, save_artifacts=False, prompt_override=None):
+    def fake_eval(model_name, candidate, seed=42, save_artifacts=False, prompt_override=None, split="calibration"):
         nonlocal active_count, max_observed_concurrency
         with lock:
             active_count += 1
@@ -1714,7 +1714,7 @@ def test_rate_limit_retry_pacing_and_coverage_metrics(config, tmp_path, monkeypa
     retried_calls: list[tuple[str, int, str | None]] = []
 
     class FakeRerunRunner(BenchmarkRunner):
-        def evaluate_model_on_task(self, model_name, candidate, seed=42, save_artifacts=False, prompt_override=None):
+        def evaluate_model_on_task(self, model_name, candidate, seed=42, save_artifacts=False, prompt_override=None, split="calibration"):
             retried_calls.append((candidate.task_id, seed, prompt_override))
             rec = BenchmarkRecord(
                 task_id=candidate.task_id,

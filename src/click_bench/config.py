@@ -181,6 +181,7 @@ class BenchmarkRecord(BaseModel):
     execution_time_seconds: float
     tokens_used: int = 0
     attempt_seed: int = 42
+    split: str = "calibration"
     api_error: bool = False
     error_message: Optional[str] = None
     failure_category: Optional[str] = None

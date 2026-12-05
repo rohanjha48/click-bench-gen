@@ -13,5 +13,6 @@
   "error_message": null,
   "generated_patch": "<<<<<<< SEARCH\n    def format_message(self) -> str:\n        if not self.possibilities:\n            return self.message\n\n        possibility_str = \", \".join(sorted(self.possibilities))\n        suggest = ngettext(\n            \"Did you mean {possibility}?\",\n            \"(Possible options: {possibilities})\",\n            len(self.possibilities),\n        ).format(possibility=possibility_str, possibilities=possibility_str)\n        return f\"{self.message} {suggest}\"\n=======\n    def format_message(self) -> str:\n        if not self.possibilities:\n            return self.message\n\n        possibilities = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n        possibility_str = \", \".join(possibilities)\n        suggest = ngettext(\n            \"Did you mean {possibility}?\",\n            \"(Possible options: {possibilities})\",\n            len(possibilities),\n        ).format(possibility=possibility_str, possibilities=possibility_str)\n        return f\"{self.message} {suggest}\"\n>>>>>>> REPLACE",
   "prompt_path": null,
-  "output_path": null
+  "output_path": null,
+  "split": "calibration"
 }

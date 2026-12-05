@@ -16,5 +16,6 @@
   "api_retry_count": 0,
   "generated_patch": null,
   "prompt_path": null,
-  "output_path": null
+  "output_path": null,
+  "split": "calibration"
 }

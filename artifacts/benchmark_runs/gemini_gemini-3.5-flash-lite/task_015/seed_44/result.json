@@ -13,5 +13,6 @@
   "error_message": null,
   "generated_patch": "An implementation enhancing `_process_result` inside `MultiCommand.invoke` (which `Group.invoke` inherits/uses) within `src/click/core.py` to support result callback aggregation, filtering out `None` elements when `click.filter_none_results` is truthy, and tracking `click.last_result_count` on `ctx.meta`.\n\n### File: src/click/core.py\n\n```python\n<<<<<<< SEARCH\n    def invoke(self, ctx: Context) -> t.Any:\n        def _process_result(value: t.Any) -> t.Any:\n            if self._result_callback is not None:\n                value = ctx.invoke(self._result_callback, value, **ctx.params)\n            return value\n=======\n    def invoke(self, ctx: Context) -> t.Any:\n        def _process_result(value: t.Any) -> t.Any:\n            if self.chain and self._result_callback is not None:\n                if ctx.meta.get(\"click.filter_none_results\") and isinstance(value, list):\n                    value = [x for x in value if x is not None]\n\n            if isinstance(value, list):\n                ctx.meta[\"click.last_result_count\"] = len(value)\n            elif value is not None:\n                ctx.meta[\"click.last_result_count\"] = 1\n            else:\n                ctx.meta[\"click.last_result_count\"] = 0\n\n            if self._result_callback is not None:\n                value = ctx.invoke(self._result_callback, value, **ctx.params)\n            return value\n>>>>>>> REPLACE\n```",
   "prompt_path": null,
-  "output_path": null
+  "output_path": null,
+  "split": "calibration"
 }

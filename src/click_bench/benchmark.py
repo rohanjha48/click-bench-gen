@@ -853,6 +853,7 @@ class BenchmarkRunner:
         seed: int = 42,
         save_artifacts: bool = False,
         prompt_override: Optional[str] = None,
+        split: str = "calibration",
     ) -> BenchmarkRecord:
         """Evaluate a single model on a single task in an isolated sandbox."""
         solver = ModelSolver(model_name, self.config)
@@ -893,6 +894,7 @@ class BenchmarkRunner:
                 execution_time_seconds=elapsed,
                 tokens_used=tokens,
                 attempt_seed=seed,
+                split=split,
                 api_error=True,
                 error_message=err_msg,
                 failure_category="api_error",
@@ -918,6 +920,7 @@ class BenchmarkRunner:
                 execution_time_seconds=elapsed,
                 tokens_used=tokens,
                 attempt_seed=seed,
+                split=split,
                 error_message="Empty edit output generated.",
                 failure_category="invalid_patch",
                 generated_patch=None,
@@ -942,6 +945,7 @@ class BenchmarkRunner:
                 execution_time_seconds=elapsed,
                 tokens_used=tokens,
                 attempt_seed=seed,
+                split=split,
                 error_message=diff_err,
                 failure_category="invalid_patch",
                 generated_patch=patch,
@@ -971,6 +975,7 @@ class BenchmarkRunner:
                     execution_time_seconds=elapsed,
                     tokens_used=tokens,
                     attempt_seed=seed,
+                    split=split,
                     error_message=f"Failed to apply patch: {msg_sol}",
                     failure_category="invalid_patch",
                     generated_patch=patch,
@@ -1000,6 +1005,7 @@ class BenchmarkRunner:
                             execution_time_seconds=elapsed,
                             tokens_used=tokens,
                             attempt_seed=seed,
+                            split=split,
                             error_message=f"Syntax error in modified file {target_file}: {e}",
                             failure_category="syntax_failure",
                             generated_patch=patch,
@@ -1037,6 +1043,7 @@ class BenchmarkRunner:
                 execution_time_seconds=elapsed,
                 tokens_used=tokens,
                 attempt_seed=seed,
+                split=split,
                 error_message=err_msg,
                 failure_category=fail_cat,
                 generated_patch=patch,
@@ -1056,6 +1063,7 @@ class BenchmarkRunner:
         save_artifacts: bool = True,
         max_workers: int = 4,
         inter_request_delay_seconds: Optional[float] = None,
+        split: str = "calibration",
     ) -> List[BenchmarkRecord]:
         """Execute pass@1 and pass@k benchmark across models and verified tasks."""
         models = models or [
@@ -1078,12 +1086,16 @@ class BenchmarkRunner:
                 for idx, (m_name, task, run_seed) in enumerate(model_jobs):
                     if idx > 0 and delay > 0.0:
                         self._sleep(delay)
-                    results.append(self.evaluate_model_on_task(m_name, task, run_seed, save_artifacts=save_artifacts))
+                    results.append(
+                        self.evaluate_model_on_task(m_name, task, run_seed, save_artifacts=save_artifacts, split=split)
+                    )
             else:
                 with ThreadPoolExecutor(max_workers=workers) as pool:
                     results.extend(
                         pool.map(
-                            lambda job: self.evaluate_model_on_task(job[0], job[1], job[2], save_artifacts=save_artifacts),
+                            lambda job: self.evaluate_model_on_task(
+                                job[0], job[1], job[2], save_artifacts=save_artifacts, split=split
+                            ),
                             model_jobs,
                         )
                     )
