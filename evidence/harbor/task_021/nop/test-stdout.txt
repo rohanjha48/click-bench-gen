@@ -1,0 +1,63 @@
+patching file tests/test_parser_short_opt_equals_bugfix.py
+FFF..................................................................... [ 29%]
+........................................................................ [ 59%]
+........................................................................ [ 89%]
+..........................                                               [100%]
+=================================== FAILURES ===================================
+_______________ test_short_option_equals_value_bugfix_happy_path _______________
+
+    def test_short_option_equals_value_bugfix_happy_path():
+        @click.command()
+        @click.option("-o", "--output", default="")
+        def cli(output):
+            click.echo(f"out={output}")
+    
+        res = CliRunner().invoke(cli, ["-o=report.json"])
+        assert res.exit_code == 0
+>       assert res.output.strip() == "out=report.json"
+E       AssertionError: assert 'out==report.json' == 'out=report.json'
+E         
+E         - out=report.json
+E         + out==report.json
+E         ?    +
+
+tests/test_parser_short_opt_equals_bugfix.py:14: AssertionError
+________________ test_short_flag_equals_value_raises_bad_usage _________________
+
+    def test_short_flag_equals_value_raises_bad_usage():
+        @click.command()
+        @click.option("-v", "--verbose", is_flag=True)
+        def cli(verbose):
+            click.echo(str(verbose))
+    
+        res = CliRunner().invoke(cli, ["-v=1"])
+        assert res.exit_code != 0
+>       assert "does not take a value" in res.output
+E       assert 'does not take a value' in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: No such option: -=\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: No such option: -=\n" = <Result SystemExit(2)>.output
+
+tests/test_parser_short_opt_equals_bugfix.py:29: AssertionError
+______________ test_short_option_clustering_and_inline_regression ______________
+
+    def test_short_option_clustering_and_inline_regression():
+        @click.command()
+        @click.option("-a", is_flag=True)
+        @click.option("-o")
+        def cli(a, o):
+            click.echo(f"a={a};o={o}")
+    
+        res = CliRunner().invoke(cli, ["-ao=abc"])
+>       assert res.exit_code == 0 and res.output.strip() == "a=True;o=abc"
+E       AssertionError: assert (0 == 0 and 'a=True;o==abc' == 'a=True;o=abc'
+E        +  where 0 = <Result okay>.exit_code
+E         
+E         - a=True;o=abc
+E         + a=True;o==abc
+E         ?          +)
+
+tests/test_parser_short_opt_equals_bugfix.py:40: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_parser_short_opt_equals_bugfix.py::test_short_option_equals_value_bugfix_happy_path
+FAILED tests/test_parser_short_opt_equals_bugfix.py::test_short_flag_equals_value_raises_bad_usage
+FAILED tests/test_parser_short_opt_equals_bugfix.py::test_short_option_clustering_and_inline_regression
+3 failed, 239 passed in 0.17s

@@ -4,13 +4,13 @@
     "trial_name": "task_010__EqyMGtH",
     "trial_uri": "file:///private/tmp/click_bench_worktrees/harbor_runs_task_010/gate2/2026-12-05__01-46-59/task_010__EqyMGtH",
     "task_id": {
-        "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/candidates/task_010"
+        "path": "artifacts/candidates/task_010"
     },
     "source": null,
     "task_checksum": "793081bd4ec25820b0e2ed78f88463e6a8ee95f2d38f4ebb334e594ae4824daf",
     "config": {
         "task": {
-            "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/candidates/task_010",
+            "path": "artifacts/candidates/task_010",
             "git_url": null,
             "git_commit_id": null,
             "name": null,

@@ -388,6 +388,13 @@ class ClickASTAnalyzer:
         total_lines = sum(m.total_lines for m in self.modules.values())
         total_nodes = sum(m.total_nodes for m in self.modules.values())
 
+        if self.src_path.is_relative_to(self.target_repo_path):
+            rel_inside = self.src_path.relative_to(self.target_repo_path).as_posix()
+            repo_label = self.target_repo_path.name or "target_repo"
+            src_path_str = repo_label if rel_inside == "." else f"{repo_label}/{rel_inside}"
+        else:
+            src_path_str = self.src_path.name or "src"
+
         return {
             "modules_count": len(self.modules),
             "classes_count": total_classes,
@@ -395,7 +402,7 @@ class ClickASTAnalyzer:
             "methods_count": total_methods,
             "total_lines_of_code": total_lines,
             "total_ast_nodes": total_nodes,
-            "src_path": str(self.src_path),
+            "src_path": src_path_str,
             "is_click_repo": self.is_click_repo,
             "modules": {
                 name: {

@@ -4,7 +4,7 @@
         "name": "task_013",
         "type": "local",
         "digest": "sha256:0eb536c0db41bfb756c824b692b0ed0d27337561a3a550bc9f3a4ef324e12b76",
-        "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/candidates/task_013"
+        "path": "artifacts/candidates/task_013"
     },
     "install_only": false,
     "timeout_multiplier": 1.0,

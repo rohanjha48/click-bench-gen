@@ -171,6 +171,14 @@ class ThreeGateVerificationEngine:
             env["PATH"] = f"{docker_bin}:{env.get('PATH', '')}"
 
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=env)
+        proj_prefix = f"{self.config.project_root.resolve()}/"
+        for meta_json in out_dir.rglob("*.json"):
+            try:
+                raw_txt = meta_json.read_text(encoding="utf-8")
+                if proj_prefix in raw_txt:
+                    meta_json.write_text(raw_txt.replace(proj_prefix, ""), encoding="utf-8")
+            except OSError:
+                pass
         reward_files = sorted(out_dir.rglob("reward.txt"))
         rewards: List[Optional[float]] = []
         for rf in reward_files:
@@ -541,7 +549,7 @@ class ThreeGateVerificationEngine:
             failure_reason=None if passed_all else f"Gate 3 failed: {gate_3_res.output[:200]}",
         )
 
-        if cand_dir.exists():
+        if promote and cand_dir.exists():
             (cand_dir / "validation_record.json").write_text(
                 record.model_dump_json(indent=2), encoding="utf-8"
             )

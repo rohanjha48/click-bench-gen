@@ -31,7 +31,7 @@
                 "name": "task_023",
                 "type": "local",
                 "digest": "sha256:20818befad3d80f4312f628a4c546886d5dd5780b705f9fe1218977828d64f0f",
-                "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/candidates/task_023"
+                "path": "artifacts/candidates/task_023"
             },
             "install_only": false,
             "timeout_multiplier": 1.0,
@@ -68,7 +68,7 @@
                 "name": "task_023",
                 "type": "local",
                 "digest": "sha256:20818befad3d80f4312f628a4c546886d5dd5780b705f9fe1218977828d64f0f",
-                "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/candidates/task_023"
+                "path": "artifacts/candidates/task_023"
             },
             "install_only": false,
             "timeout_multiplier": 1.0,
@@ -105,7 +105,7 @@
                 "name": "task_023",
                 "type": "local",
                 "digest": "sha256:20818befad3d80f4312f628a4c546886d5dd5780b705f9fe1218977828d64f0f",
-                "path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/artifacts/candidates/task_023"
+                "path": "artifacts/candidates/task_023"
             },
             "install_only": false,
             "timeout_multiplier": 1.0,

@@ -6,7 +6,7 @@
     "methods_count": 333,
     "total_lines_of_code": 10124,
     "total_ast_nodes": 41184,
-    "src_path": "/Users/rohan/Desktop/Innodata AI Hackathon/click-bench-gen/target_repo/src/click",
+    "src_path": "target_repo/src/click",
     "is_click_repo": true,
     "modules": {
       "__init__": {

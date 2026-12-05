@@ -1,6 +1,6 @@
 # click-bench-gen
 
-`click-bench-gen` is an AST-grounded benchmark synthesis factory and **4-gate Harbor `v0.25.0`** verification pipeline targeting `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`, plus repo-agnostic `--repo <url> --commit <sha>` discovery verified on `pallets/itsdangerous@2.2.0`).
+`click-bench-gen` is an AST-grounded benchmark synthesis factory and **4-gate Harbor `v0.25.0`** verification pipeline targeting `pallets/click` (`8.1.7`, pinned commit `874ca2bc1c30d93a4ac6e36a15ed685eafe89097`; the CLI also accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos).
 It compiles **24 isolated Docker tasks** across **8 behavioral archetypes** (including multi-file refactors and real upstream bug fixes) with **0 `harbor lint` findings**, validates every task across `nop = 0.0` and 3× `oracle = 1.0`, kills `529 / 551` (**`96.0%`**) enclosing-scope AST mutants, calibrates empirical difficulty from live Gemini runs, and bundles a strict `'self'`-only CSP static DevTool Workbench in `./public`.
 
 ## Quickstart (One-Command Truth Gate)
@@ -50,8 +50,8 @@ In our live synthesis funnel (`artifacts/reports/funnel.json`), `0/3` unguided L
 
 Evaluated all 24 verified tasks against live Gemini models via `GEMINI_API_KEY` using AST-guided `SEARCH/REPLACE` prompts with full target source context in isolated worktrees (excluding API errors from pass-rate denominators; raw prompts and outputs archived under `artifacts/benchmark_runs/`):
 
-- **`gemini-3.5-flash`:** `57.1%` `pass@1`, `71.4%` `pass@3`, `100.0%` syntax-valid, `100.0%` regression-free across `19` non-API-error runs (`53/72` free-tier `429`/`503`/`504` API errors excluded), `21.29s` avg latency, `211,218` total tokens.
-- **`gemini-3.5-flash-lite`:** `62.5%` `pass@1`, `75.0%` `pass@3`, `95.8%` syntax-valid, `98.6%` regression-free across `72` non-API-error runs (`0/72` API errors), `6.15s` avg latency, `661,994` total tokens.
+- **`gemini-3.5-flash-lite` (complete coverage across all 24 tasks):** `62.5%` `pass@1`, `75.0%` `pass@3`, `95.8%` syntax-valid, `98.6%` regression-free across `72` non-API-error runs (`0/72` API errors), `6.15s` avg latency, `661,994` total tokens.
+- **`gemini-3.5-flash` (partial coverage due to `53/72` API errors):** `57.1%` `pass@1`, `71.4%` `pass@3`, `100.0%` syntax-valid, `100.0%` regression-free based on only `19` non-API-error runs covering 7 tasks (`53/72` runs hit free-tier `429`/`503`/`504` API errors), `21.29s` avg latency, `211,218` total tokens.
 
 ### Live Synthesis Funnel (`gemini-3.5-flash-lite`, `artifacts/reports/funnel.json`)
 
@@ -124,7 +124,7 @@ Each task's `[metadata]` in `task.toml` records empirical difficulty derived fro
 
 ## System Limitations
 
-- **Curated Suite (`N=24`) & CLI Generalization:** The verified Harbor suite consists of 24 AST-targeted feature and bug-fix tasks on `pallets/click` `8.1.7`; the `click-bench --repo <url> --commit <sha>` CLI generalizes AST analysis and generic candidate generation to arbitrary pure-Python repositories (verified on `pallets/itsdangerous@2.2.0`).
+- **Curated Suite (`N=24`) & CLI Scope:** The verified Harbor suite consists of 24 AST-targeted feature and bug-fix tasks on `pallets/click` `8.1.7`; the CLI accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos.
 - **Per-File Enclosing-Scope Mutation:** `ASTCodeMutator` widens target lines to enclosing functions/compact classes per file in `target_files` (including multi-file `task_016`); simultaneous cross-file paired mutations are not combined into single mutants.
 - **$\ge 85\%$ Kill Threshold:** Tasks require $\ge 85\%$ mutant kill rate (`529 / 551` = `96.0%` aggregate); surviving mutants are classified as `equivalent_mutant` vs. `test_gap` in `mutant_breakdown.json`.
 - **Execution Boundary:** Live Harbor Docker runs execute locally via `RUN_HARBOR_DOCKER=1 ./run_factory.sh`; the Cloudflare Workers deployment (`./public`) is a strictly static read-only viewer.

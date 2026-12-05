@@ -41,7 +41,7 @@ harbor run --agent nop -p artifacts/verified/task_001
 harbor run --agent oracle -p artifacts/verified/task_001
 ```
 
-Archived raw Harbor execution logs (`reward.txt`, `test-stdout.txt`, `result.json`) for all 15 tasks across `nop`, `oracle`, and `mutant_1` are stored under `evidence/harbor/<task_id>/`.
+Archived raw Harbor execution logs (`reward.txt`, `test-stdout.txt`, `result.json`) across all 24 tasks (`nop` and `oracle` for `task_001`–`task_024`, plus `mutant_1` Harbor logs for `task_001`–`task_015`; full AST mutation evidence for all 24 tasks is in `artifacts/evidence/<task_id>/mutant_breakdown.json`) are stored under `evidence/harbor/<task_id>/`.
 
 ## 4. Run Automated Unit & Rubric Compliance Tests
 
@@ -49,7 +49,7 @@ Archived raw Harbor execution logs (`reward.txt`, `test-stdout.txt`, `result.jso
 .venv/bin/pytest -v
 ```
 
-`tests/test_rubric_compliance.py` verifies both alternate-solution acceptance and lazy/stub-solution rejection across all 15 tasks.
+`tests/test_rubric_compliance.py` verifies both alternate-solution acceptance (2 distinct alternates) and lazy/stub-solution rejection (2 distinct stubs) across all 24 tasks (`8` archetypes × `3` difficulty tiers).
 
 ## 5. Measured Verification Summary
 

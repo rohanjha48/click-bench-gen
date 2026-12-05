@@ -389,6 +389,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
     agg_killed_muts = sum(int(t.get("killed_mutants", 0)) for t in tasks_summary)
     agg_kill_pct = round((agg_killed_muts / agg_total_muts) * 100.0, 1) if agg_total_muts else 0.0
     gv = metrics_data.setdefault("gate_verification", {})
+    metrics_data.setdefault("ast_analysis", {})["src_path"] = summary["src_path"]
     gv["total_mutants"] = agg_total_muts
     gv["killed_mutants"] = agg_killed_muts
     gv["mean_mutation_kill_rate_pct"] = agg_kill_pct

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "click-bench-gen"
 version = "0.1.0"
-description = "Deterministic Feature-Task Synthesis & 3-Gate Verification Pipeline for pallets/click"
+description = "Deterministic Feature-Task Synthesis & 4-Gate Verification Pipeline for pallets/click"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
