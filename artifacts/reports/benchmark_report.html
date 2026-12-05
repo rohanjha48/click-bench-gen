@@ -449,6 +449,29 @@
             </table>
         </div>
 
+        
+        <div class="section-panel">
+            <h2>Held-Out Validation (Seeds 45, 46, 47)</h2>
+            <p class="desc">Out-of-sample evaluation on frozen calibration tiers. gemini-3.5-flash: ordering cannot be verified due to incomplete tier coverage (0/19 valid tasks, QUOTA-LIMITED: 0/19 tasks valid). gemini-3.5-flash-lite: easy (100.0%) &gt; medium (27.8%) &gt; hard (16.7%) HOLDS (19/19 tasks).</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Model Family</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">Mean Pass</th>
+                        <th style="text-align: right;">Easy</th>
+                        <th style="text-align: right;">Medium</th>
+                        <th style="text-align: right;">Hard</th>
+                        <th class="center-cell">Ordering (E &gt; M &gt; H)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td><span class='mono-bold'>gemini:gemini-3.5-flash</span><div class='mono-val'>0/19 tasks · 0/57 runs</div></td><td>QUOTA-LIMITED: 0/19 tasks valid</td><td class='num-cell'>n/a</td><td class='num-cell'>n/a (0/9)</td><td class='num-cell'>n/a (0/6)</td><td class='num-cell'>n/a (0/4)</td><td class='center-cell mono-val'>INCOMPLETE COVERAGE</td></tr><tr><td><span class='mono-bold'>gemini:gemini-3.5-flash-lite</span><div class='mono-val'>19/19 tasks · 57/57 runs</div></td><td>OK</td><td class='num-cell'>59.6%</td><td class='num-cell'>100.0% (9/9)</td><td class='num-cell'>27.8% (6/6)</td><td class='num-cell'>16.7% (4/4)</td><td class='center-cell mono-val'>HOLDS</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+
         <!-- Task Ledger -->
         <div class="section-panel">
             <h2>Verified Task Ledger & Gate Log</h2>

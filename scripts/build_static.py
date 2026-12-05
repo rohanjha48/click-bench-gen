@@ -499,6 +499,7 @@ def build_static_bundle(project_root: Path | None = None) -> Path:
         "metric_definitions": metrics_data.get("metric_definitions", {}),
         "models": list(models_bench.keys()),
         "models_benchmark": models_bench,
+        "heldout_validation": metrics_data.get("heldout_validation", {}),
         "archetype_mean_pass_matrix": metrics_data.get("archetype_mean_pass_matrix", {}),
         "difficulty_mean_pass_matrix": metrics_data.get("difficulty_mean_pass_matrix", {}),
         "archetype_pass_matrix": metrics_data.get("archetype_pass_matrix", {}),

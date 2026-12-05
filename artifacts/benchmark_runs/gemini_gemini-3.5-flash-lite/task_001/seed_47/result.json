@@ -1,0 +1,21 @@
+{
+  "task_id": "task_001",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "custom_param_type",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 4.174937083000259,
+  "tokens_used": 3922,
+  "attempt_seed": 47,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "failure_category": "test_failure",
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "### File: src/click/types.py\n<<<<<<< SEARCH\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> t.Any:\n        len_type = len(self.types)\n        len_value = len(value)\n\n        if len_value != len_type:\n            self.fail(\n                ngettext(\n                    \"{len_type} values are required, but {len_value} was given.\",\n                    \"{len_type} values are required, but {len_value} were given.\",\n                    len_value,\n                ).format(len_type=len_type, len_value=len_value),\n                param=param,\n                ctx=ctx,\n            )\n\n        return tuple(ty(x, param, ctx) for ty, x in zip(self.types, value))\n\n\ndef convert_type(ty: t.Optional[t.Any], default: t.Optional[t.Any] = None) -> ParamType:\n=======\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> t.Any:\n        len_type = len(self.types)\n        len_value = len(value)\n\n        if len_value != len_type:\n            self.fail(\n                ngettext(\n                    \"{len_type} values are required, but {len_value} was given.\",\n                    \"{len_type} values are required, but {len_value} were given.\",\n                    len_value,\n                ).format(len_type=len_type, len_value=len_value),\n                param=param,\n                ctx=ctx,\n            )\n\n        return tuple(ty(x, param, ctx) for ty, x in zip(self.types, value))\n\n\nclass DurationParamType(ParamType):\n    \"\"\"A parameter type that parses duration strings or numeric values into\n    seconds as a float.\n    \"\"\"\n\n    name = \"duration\"\n\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> t.Any:\n        if isinstance(value, (int, float)):\n            if value < 0:\n                self.fail(f\"{value} is a negative duration.\", param, ctx)\n            return float(value)\n\n        if not isinstance(value, str):\n            return super().convert(value, param, ctx)\n\n        value = value.strip()\n        if not value:\n            self.fail(\"Duration cannot be empty.\", param, ctx)\n\n        match = re.match(r\"^([+-]?\\d+(?:\\.\\d+)?)(ms|s|m|h|d)?$\", value)\n        if not match:\n            self.fail(f\"{value!r} is not a valid duration.\", param, ctx)\n\n        num_str, unit = match.groups()\n        try:\n            num = float(num_str)\n        except ValueError:\n            self.fail(f\"{value!r} is not a valid duration.\", param, ctx)\n\n        if num < 0:\n            self.fail(f\"{value} is a negative duration.\", param, ctx)\n\n        multipliers = {\n            \"ms\": 0.001,\n            \"s\": 1.0,\n            \"m\": 60.0,\n            \"h\": 3600.0,\n            \"d\": 86400.0,\n            None: 1.0,\n        }\n\n        return num * multipliers[unit]\n\n\ndef convert_type(ty: t.Optional[t.Any], default: t.Optional[t.Any] = None) -> ParamType:\n>>>>>>> REPLACE\n\n### File: src/click/types.py\n<<<<<<< SEARCH\n#: A UUID parameter.\nUUID = UUIDParameterType()\n=======\n#: A UUID parameter.\nUUID = UUIDParameterType()\n\n#: A duration parameter.\nDURATION = DurationParamType()\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

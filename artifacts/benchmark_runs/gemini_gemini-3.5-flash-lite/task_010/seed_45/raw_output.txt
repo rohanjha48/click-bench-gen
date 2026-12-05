@@ -1,0 +1,45 @@
+### File: src/click/exceptions.py
+<<<<<<< SEARCH
+import typing as t
+from gettext import gettext as _
+from gettext import ngettext
+
+from ._compat import get_text_stderr
+from .utils import echo
+from .utils import format_filename
+=======
+import os
+import typing as t
+from gettext import gettext as _
+from gettext import ngettext
+
+from ._compat import get_text_stderr
+from .utils import echo
+from .utils import format_filename
+>>>>>>> REPLACE
+
+### File: src/click/exceptions.py
+<<<<<<< SEARCH
+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
+        if file is None:
+            file = get_text_stderr()
+
+        echo(_("Error: {message}").format(message=self.format_message()), file=file)
+=======
+    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:
+        if file is None:
+            file = get_text_stderr()
+
+        if os.environ.get("NO_COLOR", "") != "":
+            color = False
+        elif getattr(self, "ctx", None) is not None:
+            color = self.ctx.color
+        else:
+            color = None
+
+        echo(
+            _("Error: {message}").format(message=self.format_message()),
+            file=file,
+            color=color,
+        )
+>>>>>>> REPLACE

@@ -1,0 +1,21 @@
+An implementation that records callback execution order in `ctx.meta` according to the behavioral contract:
+
+```python
+# File: src/click/core.py
+<<<<<<< SEARCH
+        if self.expose_value:
+            ctx.params[self.name] = value  # type: ignore
+
+        return value, args
+=======
+        if ctx.meta.get("click.track_callbacks") and self.callback is not None and not ctx.resilient_parsing:
+            ctx.meta.setdefault("click.callback_trace", []).append(
+                (self.name, bool(self.is_eager), bool(self.expose_value))
+            )
+
+        if self.expose_value:
+            ctx.params[self.name] = value  # type: ignore
+
+        return value, args
+>>>>>>> REPLACE
+```

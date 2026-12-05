@@ -1,0 +1,27 @@
+An implementation conforming to the behavioral contract for updating `_resolve_incomplete` to respect the `--` end-of-options marker:
+
+```python
+<<<<<<< SEARCH
+    # Different shells treat an "=" between a long option name and
+    # value differently. Might keep the value joined, return the "="
+    # as a separate item, or return the split name and value. Always
+    # split and discard the "=" to make completion easier.
+    if incomplete == "=":
+        incomplete = ""
+    elif "=" in incomplete and _start_of_option(ctx, incomplete):
+        name, _, incomplete = incomplete.partition("=")
+        args.append(name)
+=======
+    # Different shells treat an "=" between a long option name and
+    # value differently. Might keep the value joined, return the "="
+    # as a separate item, or return the split name and value. Always
+    # split and discard the "=" to make completion easier, unless "--"
+    # is already present in args.
+    if "--" not in args:
+        if incomplete == "=":
+            incomplete = ""
+        elif "=" in incomplete and _start_of_option(ctx, incomplete):
+            name, _, incomplete = incomplete.partition("=")
+            args.append(name)
+>>>>>>> REPLACE
+```

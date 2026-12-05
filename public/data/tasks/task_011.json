@@ -131,22 +131,22 @@
   "prompt_context": "# Task Specification: NoSuchOption.format_message: Deterministic Case-Insensitive Possibility Sorting\n\n# Task: Deterministic Case-Insensitive Sorting & Deduplication in `NoSuchOption.format_message`\n\nUpdate `NoSuchOption.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- When `self.possibilities` is non-empty:\n  - Deduplicate possibilities while preserving deterministic ordering.\n  - Sort possibilities using `(p.lower(), p)` so mixed-case options (e.g., `--Alpha` and `--beta`) are ordered case-insensitively and deterministically.\n  - Format singular (`\"Did you mean ...?\"`) vs plural (`\"(Possible options: ...)\"`) using the deduplicated count.\n",
   "model_evaluations": {
     "gemini:gemini-3.5-flash": {
-      "pass_at_1": true,
-      "regression_free": true,
-      "syntax_valid": true,
-      "execution_time_seconds": 2.835827500002779,
-      "tokens_used": 4316,
-      "error_message": null,
-      "generated_patch": "### File: src/click/exceptions.py\n<<<<<<< SEARCH\n    def format_message(self) -> str:\n        if not self.possibilities:\n            return self.message\n\n        possibility_str = \", \".join(sorted(self.possibilities))\n        suggest = ngettext(\n            \"Did you mean {possibility}?\",\n            \"(Possible options: {possibilities})\",\n            len(self.possibilities),\n        ).format(possibility=possibility_str, possibilities=possibility_str)\n        return f\"{self.message} {suggest}\"\n=======\n    def format_message(self) -> str:\n        if not self.possibilities:\n            return self.message\n\n        possibilities = sorted(\n            set(self.possibilities), key=lambda p: (p.lower(), p)\n        )\n        possibility_str = \", \".join(possibilities)\n        suggest = ngettext(\n            \"Did you mean {possibility}?\",\n            \"(Possible options: {possibilities})\",\n            len(possibilities),\n        ).format(possibility=possibility_str, possibilities=possibility_str)\n        return f\"{self.message} {suggest}\"\n>>>>>>> REPLACE"
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 0.0,
+      "tokens_used": 0,
+      "error_message": "429 RESOURCE_EXHAUSTED: daily free-tier quota already exhausted during held-out probe; skipped remaining held-out runs without guessing.",
+      "generated_patch": null
     },
     "gemini:gemini-3.5-flash-lite": {
       "pass_at_1": true,
       "regression_free": true,
       "syntax_valid": true,
-      "execution_time_seconds": 5.244327333999536,
-      "tokens_used": 4307,
+      "execution_time_seconds": 2.8289075829998183,
+      "tokens_used": 4332,
       "error_message": null,
-      "generated_patch": "<<<<<<< SEARCH\n    def format_message(self) -> str:\n        if not self.possibilities:\n            return self.message\n\n        possibility_str = \", \".join(sorted(self.possibilities))\n        suggest = ngettext(\n            \"Did you mean {possibility}?\",\n            \"(Possible options: {possibilities})\",\n            len(self.possibilities),\n        ).format(possibility=possibility_str, possibilities=possibility_str)\n        return f\"{self.message} {suggest}\"\n=======\n    def format_message(self) -> str:\n        if not self.possibilities:\n            return self.message\n\n        possibilities = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n        possibility_str = \", \".join(possibilities)\n        suggest = ngettext(\n            \"Did you mean {possibility}?\",\n            \"(Possible options: {possibilities})\",\n            len(possibilities),\n        ).format(possibility=possibility_str, possibilities=possibility_str)\n        return f\"{self.message} {suggest}\"\n>>>>>>> REPLACE"
+      "generated_patch": "### File: src/click/exceptions.py\n<<<<<<< SEARCH\n    def format_message(self) -> str:\n        if not self.possibilities:\n            return self.message\n\n        possibility_str = \", \".join(sorted(self.possibilities))\n        suggest = ngettext(\n            \"Did you mean {possibility}?\",\n            \"(Possible options: {possibilities})\",\n            len(self.possibilities),\n        ).format(possibility=possibility_str, possibilities=possibility_str)\n        return f\"{self.message} {suggest}\"\n=======\n    def format_message(self) -> str:\n        if not self.possibilities:\n            return self.message\n\n        possibilities = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n        possibility_str = \", \".join(possibilities)\n        suggest = ngettext(\n            \"Did you mean {possibility}?\",\n            \"(Possible options: {possibilities})\",\n            len(possibilities),\n        ).format(possibility=possibility_str, possibilities=possibility_str)\n        return f\"{self.message} {suggest}\"\n>>>>>>> REPLACE"
     }
   }
 }

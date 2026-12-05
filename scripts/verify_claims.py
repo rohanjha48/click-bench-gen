@@ -297,6 +297,28 @@ def main() -> int:
         if req_metric_phrase.lower() not in readme_plain.lower():
             errors.append(f"README.md missing Metrics definition phrase: {req_metric_phrase!r}")
 
+    # 6b. Verify held-out validation parity across metrics.json, public/data/benchmark.json, and README.md
+    ho_metrics = art_metrics.get("heldout_validation") or {}
+    ho_pub_metrics = pub_metrics.get("heldout_validation") or {}
+    ho_bench = pub_bench.get("heldout_validation") or {}
+    if ho_metrics != ho_pub_metrics or ho_metrics != ho_bench:
+        errors.append("heldout_validation diverges across artifacts/reports/metrics.json, public/data/metrics.json, and public/data/benchmark.json")
+    ho_models = ho_metrics.get("models") or {}
+    for ho_tag, ho_stats in (("gemini-3.5-flash-lite", ho_models.get("gemini:gemini-3.5-flash-lite")), ("gemini-3.5-flash", ho_models.get("gemini:gemini-3.5-flash"))):
+        if not ho_stats:
+            errors.append(f"heldout_validation missing {ho_tag}")
+            continue
+        if ho_stats.get("mean_pass_rate") is not None:
+            if f"{ho_stats['mean_pass_rate']}%" not in readme_plain:
+                errors.append(f"README.md missing held-out mean pass {ho_stats['mean_pass_rate']}% for {ho_tag}")
+            bt = ho_stats.get("by_tier") or {}
+            for tk in ("tier_1_easy", "tier_2_medium", "tier_3_hard"):
+                t_rate = (bt.get(tk) or {}).get("mean_pass_rate")
+                if t_rate is not None and f"{t_rate}%" not in readme_plain:
+                    errors.append(f"README.md missing held-out {tk} rate {t_rate}% for {ho_tag}")
+        elif ho_stats.get("is_quota_limited") and ho_stats.get("status_badge") not in readme_plain:
+            errors.append(f"README.md missing held-out quota badge {ho_stats.get('status_badge')!r} for {ho_tag}")
+
     easy_n = exp_tier_counts.get("tier_1_easy", 0)
     med_n = exp_tier_counts.get("tier_2_medium", 0)
     hard_n = exp_tier_counts.get("tier_3_hard", 0)

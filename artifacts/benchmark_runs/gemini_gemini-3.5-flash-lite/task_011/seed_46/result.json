@@ -1,0 +1,21 @@
+{
+  "task_id": "task_011",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "error_formatting",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 2.6927318330017442,
+  "tokens_used": 4311,
+  "attempt_seed": 46,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": null,
+  "failure_category": null,
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "### File: src/click/exceptions.py\n<<<<<<< SEARCH\n    def format_message(self) -> str:\n        if not self.possibilities:\n            return self.message\n\n        possibility_str = \", \".join(sorted(self.possibilities))\n        suggest = ngettext(\n            \"Did you mean {possibility}?\",\n            \"(Possible options: {possibilities})\",\n            len(self.possibilities),\n        ).format(possibility=possibility_str, possibilities=possibility_str)\n        return f\"{self.message} {suggest}\"\n=======\n    def format_message(self) -> str:\n        if not self.possibilities:\n            return self.message\n\n        possibilities = sorted(set(self.possibilities), key=lambda p: (p.lower(), p))\n        possibility_str = \", \".join(possibilities)\n        suggest = ngettext(\n            \"Did you mean {possibility}?\",\n            \"(Possible options: {possibilities})\",\n            len(possibilities),\n        ).format(possibility=possibility_str, possibilities=possibility_str)\n        return f\"{self.message} {suggest}\"\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

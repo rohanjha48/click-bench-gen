@@ -1,0 +1,21 @@
+{
+  "task_id": "task_013",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "lifecycle_hooks",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 3.2337026669993065,
+  "tokens_used": 11991,
+  "attempt_seed": 45,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": null,
+  "failure_category": null,
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "An implementation that records callback execution order in `ctx.meta` according to the behavioral contract:\n\n```python\n# File: src/click/core.py\n<<<<<<< SEARCH\n        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore\n\n        return value, args\n=======\n        if ctx.meta.get(\"click.track_callbacks\") and self.callback is not None and not ctx.resilient_parsing:\n            ctx.meta.setdefault(\"click.callback_trace\", []).append(\n                (self.name, bool(self.is_eager), bool(self.expose_value))\n            )\n\n        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore\n\n        return value, args\n>>>>>>> REPLACE\n```",
+  "prompt_path": null,
+  "output_path": null
+}

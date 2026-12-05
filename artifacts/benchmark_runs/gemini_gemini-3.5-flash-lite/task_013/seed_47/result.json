@@ -1,0 +1,21 @@
+{
+  "task_id": "task_013",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "lifecycle_hooks",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 3.6345946670007834,
+  "tokens_used": 12314,
+  "attempt_seed": 47,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": null,
+  "failure_category": null,
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "An implementation update to `Parameter.handle_parse_result` in `src/click/core.py` to record callback execution order when `ctx.meta.get(\"click.track_callbacks\")` is enabled:\n\n```python\n<<<<<<< SEARCH\n    def handle_parse_result(\n        self, ctx: Context, opts: t.Mapping[str, t.Any], args: t.List[str]\n    ) -> t.Tuple[t.Any, t.List[str]]:\n        with augment_usage_errors(ctx, param=self):\n            value, source = self.consume_value(ctx, opts)\n            ctx.set_parameter_source(self.name, source)  # type: ignore\n\n            try:\n                value = self.process_value(ctx, value)\n            except Exception:\n                if not ctx.resilient_parsing:\n                    raise\n\n                value = None\n\n        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore\n\n        return value, args\n=======\n    def handle_parse_result(\n        self, ctx: Context, opts: t.Mapping[str, t.Any], args: t.List[str]\n    ) -> t.Tuple[t.Any, t.List[str]]:\n        with augment_usage_errors(ctx, param=self):\n            value, source = self.consume_value(ctx, opts)\n            ctx.set_parameter_source(self.name, source)  # type: ignore\n\n            try:\n                value = self.process_value(ctx, value)\n            except Exception:\n                if not ctx.resilient_parsing:\n                    raise\n\n                value = None\n\n        if (\n            ctx.meta.get(\"click.track_callbacks\")\n            and self.callback is not None\n            and not ctx.resilient_parsing\n        ):\n            ctx.meta.setdefault(\"click.callback_trace\", []).append(\n                (self.name, bool(self.is_eager), bool(self.expose_value))\n            )\n\n        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore\n\n        return value, args\n>>>>>>> REPLACE\n```",
+  "prompt_path": null,
+  "output_path": null
+}

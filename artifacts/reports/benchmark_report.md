@@ -61,6 +61,17 @@
 | **tier_3_hard** | 0.0% / 0.0% / 0.0% (2/4 tasks) | 0.0% / 0.0% / 0.0% (4/4 tasks) |
 | **tier_1_easy** | 100.0% / 100.0% / 100.0% (8/9 tasks) | 100.0% / 100.0% / 100.0% (9/9 tasks) |
 
+## 5b. Held-Out Validation (Out-of-Sample Seeds 45, 46, 47)
+
+Tiers above were calibrated exclusively on `split="calibration"` (seeds 42-44). Held-out seeds test whether out-of-sample difficulty separation (`easy > medium > hard`) holds without touching any tier label.
+
+| Model Family | Valid Coverage | Status | Mean Pass (%) | Easy | Medium | Hard | Ordering (`easy > medium > hard`) |
+|---|---|---|---|---|---|---|---|
+| **gemini:gemini-3.5-flash** | 0/19 tasks; 0/57 runs | QUOTA-LIMITED: 0/19 tasks valid | **n/a** | n/a (0/9) | n/a (0/6) | n/a (0/4) | **INCOMPLETE COVERAGE** |
+| **gemini:gemini-3.5-flash-lite** | 19/19 tasks; 57/57 runs | OK | **59.6%** | 100.0% (9/9) | 27.8% (6/6) | 16.7% (4/4) | **HOLDS** |
+
+- **Held-Out Ordering Summary**: gemini-3.5-flash: ordering cannot be verified due to incomplete tier coverage (0/19 valid tasks, QUOTA-LIMITED: 0/19 tasks valid). gemini-3.5-flash-lite: easy (100.0%) > medium (27.8%) > hard (16.7%) HOLDS (19/19 tasks).
+
 ## 6. System Limitations
 
 ### 1. Local AST Mutation Scope

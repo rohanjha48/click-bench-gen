@@ -1,0 +1,20 @@
+An implementation of the requested safe whitespace and colon escaping in `BashComplete.format_completion` within `src/click/shell_completion.py` is provided below:
+
+```python
+<<<<<<< SEARCH
+    def format_completion(self, item: CompletionItem) -> str:
+        return f"{item.type},{item.value}"
+=======
+    def format_completion(self, item: CompletionItem) -> str:
+        value = str(item.value)
+
+        if not getattr(item, "raw", False):
+            value = (
+                value.replace("\\", "\\\\")
+                .replace(" ", "\\ ")
+                .replace(":", "\\:")
+            )
+
+        return f"{item.type},{value}"
+>>>>>>> REPLACE
+```

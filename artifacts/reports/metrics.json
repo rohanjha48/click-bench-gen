@@ -519,7 +519,7 @@
   "models_benchmark": {
     "gemini:gemini-3.5-flash": {
       "model_id": "gemini-3.5-flash",
-      "run_date": "2026-12-05T11:59:44Z",
+      "run_date": "2026-12-05T12:10:28Z",
       "num_runs": 57,
       "total_runs": 57,
       "valid_runs": 42,
@@ -727,7 +727,7 @@
     },
     "gemini:gemini-3.5-flash-lite": {
       "model_id": "gemini-3.5-flash-lite",
-      "run_date": "2026-12-05T11:59:44Z",
+      "run_date": "2026-12-05T12:10:27Z",
       "num_runs": 57,
       "total_runs": 57,
       "valid_runs": 57,
@@ -940,6 +940,95 @@
       "avg_latency_seconds": 6.73,
       "avg_tokens": 9370
     }
+  },
+  "heldout_validation": {
+    "seeds": [
+      45,
+      46,
+      47
+    ],
+    "total_tasks": 19,
+    "models": {
+      "gemini:gemini-3.5-flash": {
+        "model_id": "gemini-3.5-flash",
+        "valid_tasks": 0,
+        "total_tasks": 19,
+        "valid_runs": 0,
+        "total_runs": 57,
+        "api_error_count": 57,
+        "valid_tasks_label": "0/19",
+        "valid_runs_label": "0/57",
+        "is_quota_limited": true,
+        "status_badge": "QUOTA-LIMITED: 0/19 tasks valid",
+        "mean_pass_rate": null,
+        "pass_at_1_rate": null,
+        "pass_at_3_rate": null,
+        "by_tier": {
+          "tier_1_easy": {
+            "mean_pass_rate": null,
+            "valid_tasks": 0,
+            "total_tasks": 9,
+            "valid_runs": 0,
+            "total_runs": 27
+          },
+          "tier_2_medium": {
+            "mean_pass_rate": null,
+            "valid_tasks": 0,
+            "total_tasks": 6,
+            "valid_runs": 0,
+            "total_runs": 18
+          },
+          "tier_3_hard": {
+            "mean_pass_rate": null,
+            "valid_tasks": 0,
+            "total_tasks": 4,
+            "valid_runs": 0,
+            "total_runs": 12
+          }
+        },
+        "ordering_holds": null
+      },
+      "gemini:gemini-3.5-flash-lite": {
+        "model_id": "gemini-3.5-flash-lite",
+        "valid_tasks": 19,
+        "total_tasks": 19,
+        "valid_runs": 57,
+        "total_runs": 57,
+        "api_error_count": 0,
+        "valid_tasks_label": "19/19",
+        "valid_runs_label": "57/57",
+        "is_quota_limited": false,
+        "status_badge": "OK",
+        "mean_pass_rate": 59.6,
+        "pass_at_1_rate": 63.2,
+        "pass_at_3_rate": 68.4,
+        "by_tier": {
+          "tier_1_easy": {
+            "mean_pass_rate": 100.0,
+            "valid_tasks": 9,
+            "total_tasks": 9,
+            "valid_runs": 27,
+            "total_runs": 27
+          },
+          "tier_2_medium": {
+            "mean_pass_rate": 27.8,
+            "valid_tasks": 6,
+            "total_tasks": 6,
+            "valid_runs": 18,
+            "total_runs": 18
+          },
+          "tier_3_hard": {
+            "mean_pass_rate": 16.7,
+            "valid_tasks": 4,
+            "total_tasks": 4,
+            "valid_runs": 12,
+            "total_runs": 12
+          }
+        },
+        "ordering_holds": true
+      }
+    },
+    "ordering_summary": "gemini-3.5-flash: ordering cannot be verified due to incomplete tier coverage (0/19 valid tasks, QUOTA-LIMITED: 0/19 tasks valid). gemini-3.5-flash-lite: easy (100.0%) > medium (27.8%) > hard (16.7%) HOLDS (19/19 tasks)."
   },
   "metric_definitions": {
     "mean_pass_rate": "Average of valid seeds (42, 43, 44) per task, then mean across valid tasks or tier.",

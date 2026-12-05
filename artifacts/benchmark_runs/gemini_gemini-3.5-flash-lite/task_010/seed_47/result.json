@@ -1,0 +1,21 @@
+{
+  "task_id": "task_010",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "error_formatting",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 3.6326982919999864,
+  "tokens_used": 4414,
+  "attempt_seed": 47,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": null,
+  "failure_category": null,
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "### File: src/click/exceptions.py\n<<<<<<< SEARCH\nimport typing as t\nfrom gettext import gettext as _\nfrom gettext import ngettext\n\nfrom ._compat import get_text_stderr\nfrom .utils import echo\n=======\nimport os\nimport typing as t\nfrom gettext import gettext as _\nfrom gettext import ngettext\n\nfrom ._compat import get_text_stderr\nfrom .utils import echo\n>>>>>>> REPLACE\n\n### File: src/click/exceptions.py\n<<<<<<< SEARCH\n    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n        if file is None:\n            file = get_text_stderr()\n\n        echo(_(\"Error: {message}\").format(message=self.format_message()), file=file)\n=======\n    def show(self, file: t.Optional[t.IO[t.Any]] = None) -> None:\n        if file is None:\n            file = get_text_stderr()\n\n        if os.environ.get(\"NO_COLOR\", \"\") != \"\":\n            color = False\n        elif getattr(self, \"ctx\", None) is not None:\n            color = self.ctx.color\n        else:\n            color = None\n\n        echo(\n            _(\"Error: {message}\").format(message=self.format_message()),\n            file=file,\n            color=color,\n        )\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

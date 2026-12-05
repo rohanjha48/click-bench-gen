@@ -1,0 +1,21 @@
+{
+  "task_id": "task_019",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "testing_and_io",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 3.7858651669994288,
+  "tokens_used": 6280,
+  "attempt_seed": 47,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "failure_category": "test_failure",
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "### File: src/click/termui.py\n<<<<<<< SEARCH\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        r, g, b = color\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    return str(_ansi_colors[color] + offset)\n=======\ndef _interpret_color(\n    color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0\n) -> str:\n    if isinstance(color, int):\n        if not (0 <= color <= 255):\n            raise KeyError(f\"Color {color} is out of range [0, 255]\")\n        return f\"{38 + offset};5;{color:d}\"\n\n    if isinstance(color, (tuple, list)):\n        if len(color) != 3:\n            raise KeyError(f\"Color tuple/list must have 3 elements, got {len(color)}\")\n        r, g, b = color\n        for c in (r, g, b):\n            if not isinstance(c, int) or not (0 <= c <= 255):\n                raise KeyError(f\"RGB component {c} is out of range [0, 255]\")\n        return f\"{38 + offset};2;{r:d};{g:d};{b:d}\"\n\n    if isinstance(color, str):\n        if color.startswith(\"#\"):\n            hex_str = color[1:]\n            if len(hex_str) == 3:\n                hex_str = \"\".join(c * 2 for c in hex_str)\n            if len(hex_str) == 6:\n                try:\n                    r = int(hex_str[0:2], 16)\n                    g = int(hex_str[2:4], 16)\n                    b = int(hex_str[4:6], 16)\n                    return f\"{38 + offset};2;{r};{g};{b}\"\n                except ValueError:\n                    raise KeyError(f\"Malformed hex color {color!r}\") from None\n            raise KeyError(f\"Malformed hex color {color!r}\")\n\n    return str(_ansi_colors[color] + offset)\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

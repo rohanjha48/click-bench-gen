@@ -1,0 +1,54 @@
+An implementation update to `Parameter.handle_parse_result` in `src/click/core.py` to record callback execution order when `ctx.meta.get("click.track_callbacks")` is enabled:
+
+```python
+<<<<<<< SEARCH
+    def handle_parse_result(
+        self, ctx: Context, opts: t.Mapping[str, t.Any], args: t.List[str]
+    ) -> t.Tuple[t.Any, t.List[str]]:
+        with augment_usage_errors(ctx, param=self):
+            value, source = self.consume_value(ctx, opts)
+            ctx.set_parameter_source(self.name, source)  # type: ignore
+
+            try:
+                value = self.process_value(ctx, value)
+            except Exception:
+                if not ctx.resilient_parsing:
+                    raise
+
+                value = None
+
+        if self.expose_value:
+            ctx.params[self.name] = value  # type: ignore
+
+        return value, args
+=======
+    def handle_parse_result(
+        self, ctx: Context, opts: t.Mapping[str, t.Any], args: t.List[str]
+    ) -> t.Tuple[t.Any, t.List[str]]:
+        with augment_usage_errors(ctx, param=self):
+            value, source = self.consume_value(ctx, opts)
+            ctx.set_parameter_source(self.name, source)  # type: ignore
+
+            try:
+                value = self.process_value(ctx, value)
+            except Exception:
+                if not ctx.resilient_parsing:
+                    raise
+
+                value = None
+
+        if (
+            ctx.meta.get("click.track_callbacks")
+            and self.callback is not None
+            and not ctx.resilient_parsing
+        ):
+            ctx.meta.setdefault("click.callback_trace", []).append(
+                (self.name, bool(self.is_eager), bool(self.expose_value))
+            )
+
+        if self.expose_value:
+            ctx.params[self.name] = value  # type: ignore
+
+        return value, args
+>>>>>>> REPLACE
+```

@@ -1,0 +1,104 @@
+### File: src/click/types.py
+<<<<<<< SEARCH
+class Tuple(CompositeParamType):
+=======
+class DurationParamType(ParamType):
+    """A duration parameter that parses time values with optional units
+    such as ``ms``, ``s``, ``m``, ``h``, or ``d`` into seconds as a float.
+    Accepts numeric ``int`` or ``float`` values directly.
+
+    .. versionadded:: 8.2
+    """
+
+    name = "duration"
+
+    _duration_re = re.compile(
+        r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([a-zA-Z]*)\s*$",
+        re.UNICODE,
+    )
+
+    def convert(
+        self, value: t.Any, param: t.Optional["Parameter"], ctx: t.Optional["Context"]
+    ) -> float:
+        if isinstance(value, (int, float)):
+            if value < 0:
+                self.fail(
+                    _("{value} is not a valid duration. Durations must be non-negative.").format(
+                        value=value
+                    ),
+                    param,
+                    ctx,
+                )
+            return float(value)
+
+        if not isinstance(value, str):
+            return super().convert(value, param, ctx)  # type: ignore[return-value]
+
+        value = value.strip()
+        if not value:
+            self.fail(
+                _("Value cannot be an empty string for duration."),
+                param,
+                ctx,
+            )
+
+        match = self._duration_re.match(value)
+        if not match:
+            self.fail(
+                _("{value} is not a valid duration.").format(value=value),
+                param,
+                ctx,
+            )
+
+        number_str, unit = match.groups()
+        try:
+            number = float(number_str)
+        except ValueError:
+            self.fail(
+                _("{value} is not a valid duration.").format(value=value),
+                param,
+                ctx,
+            )
+
+        if number < 0:
+            self.fail(
+                _("{value} is not a valid duration. Durations must be non-negative.").format(
+                    value=value
+                ),
+                param,
+                ctx,
+            )
+
+        multipliers = {
+            "": 1.0,
+            "ms": 0.001,
+            "s": 1.0,
+            "m": 60.0,
+            "h": 3600.0,
+            "d": 86400.0,
+        }
+
+        if unit not in multipliers:
+            self.fail(
+                _("Unknown duration unit {unit!r}.").format(unit=unit),
+                param,
+                ctx,
+            )
+
+        return number * multipliers[unit]
+
+
+class Tuple(CompositeParamType):
+>>>>>>> REPLACE
+
+### File: src/click/types.py
+<<<<<<< SEARCH
+#: A UUID parameter.
+UUID = UUIDParameterType()
+=======
+#: A UUID parameter.
+UUID = UUIDParameterType()
+
+#: A duration parameter.
+DURATION = DurationParamType()
+>>>>>>> REPLACE

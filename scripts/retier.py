@@ -44,9 +44,12 @@ def compute_retier_plan(
     verified_dir: Path,
     raw_records: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
-    """Compute deterministic per-task tier assignments from pooled model pass rates."""
+    """Compute deterministic per-task tier assignments from pooled calibration-split model pass rates."""
     valid_by_task_model: Dict[str, Dict[str, List[bool]]] = defaultdict(lambda: defaultdict(list))
     for r in raw_records:
+        split_val = str(r.get("split") or ("heldout" if int(r.get("attempt_seed", 42) or 42) >= 45 else "calibration"))
+        if split_val != "calibration":
+            continue
         is_err = bool(r.get("api_error", False)) or str(r.get("failure_category") or "") == "api_error"
         if is_err:
             continue

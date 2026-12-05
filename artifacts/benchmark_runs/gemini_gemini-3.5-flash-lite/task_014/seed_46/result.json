@@ -1,0 +1,21 @@
+{
+  "task_id": "task_014",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "lifecycle_hooks",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 2.5969571250025183,
+  "tokens_used": 12052,
+  "attempt_seed": 46,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": null,
+  "failure_category": null,
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "An implementation of the enhancement for `Context.call_on_close` in `src/click/core.py`:\n\n```python\n<<<<<<< SEARCH\n    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:\n        \"\"\"Register a function to be called when the context tears down.\n\n        This can be used to close resources opened during the script\n        execution. Resources that support Python's context manager\n        protocol which would be used in a ``with`` statement should be\n        registered with :meth:`with_resource` instead.\n\n        :param f: The function to execute on teardown.\n        \"\"\"\n        return self._exit_stack.callback(f)\n=======\n    def call_on_close(\n        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any\n    ) -> t.Callable[..., t.Any]:\n        \"\"\"Register a function to be called when the context tears down.\n\n        This can be used to close resources opened during the script\n        execution. Resources that support Python's context manager\n        protocol which would be used in a ``with`` statement should be\n        registered with :meth:`with_resource` instead.\n\n        :param f: The function to execute on teardown.\n        :param args: Positional arguments to pass to ``f``.\n        :param kwargs: Keyword arguments to pass to ``f``.\n        \"\"\"\n        if not callable(f):\n            raise TypeError(\"The given function is not callable.\")\n\n        self._exit_stack.callback(f, *args, **kwargs)\n        return f\n>>>>>>> REPLACE\n```",
+  "prompt_path": null,
+  "output_path": null
+}

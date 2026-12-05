@@ -24,6 +24,159 @@ class MetricsAggregator:
     def __init__(self, config: PipelineConfig):
         self.config = config
 
+    def _is_api_error_record(self, b: BenchmarkRecord) -> bool:
+        gen_patch = b.generated_patch or ""
+        err_text = b.error_message or ""
+        return bool(
+            getattr(b, "api_error", False)
+            or gen_patch.startswith("# Gemini API call error:")
+            or gen_patch.startswith("# OpenAI API call error:")
+            or gen_patch.startswith("# Anthropic API call error:")
+            or "DEADLINE_EXCEEDED" in gen_patch
+            or "503 UNAVAILABLE" in gen_patch
+            or "504 DEADLINE_EXCEEDED" in gen_patch
+            or "API call error" in err_text
+            or "DEADLINE_EXCEEDED" in err_text
+        )
+
+    def _compute_heldout_validation(
+        self,
+        heldout_records: List[BenchmarkRecord],
+        cand_map: Dict[str, TaskCandidate],
+        tier_dist: Dict[str, int],
+        total_suite_tasks: int,
+    ) -> Dict[str, Any]:
+        """Compute out-of-sample held-out metrics (seeds 45-47) on frozen calibrated tiers."""
+        if not heldout_records:
+            return {
+                "seeds": [45, 46, 47],
+                "total_tasks": total_suite_tasks,
+                "models": {},
+                "ordering_summary": "No held-out validation runs recorded yet.",
+            }
+
+        seeds_seen = sorted({int(getattr(b, "attempt_seed", 45) or 45) for b in heldout_records})
+        by_model_task: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+        model_totals: Dict[str, Dict[str, int]] = {}
+        for b in heldout_records:
+            m = b.model_name
+            is_err = self._is_api_error_record(b)
+            model_totals.setdefault(m, {"total_runs": 0, "valid_runs": 0, "api_errors": 0})
+            model_totals[m]["total_runs"] += 1
+            if is_err:
+                model_totals[m]["api_errors"] += 1
+            else:
+                model_totals[m]["valid_runs"] += 1
+            by_model_task.setdefault(m, {}).setdefault(b.task_id, []).append(
+                {
+                    "seed": int(getattr(b, "attempt_seed", 45) or 45),
+                    "passed": bool(b.pass_at_1) and not is_err,
+                    "api_error": is_err,
+                    "difficulty": cand_map[b.task_id].difficulty.value if b.task_id in cand_map else b.difficulty.value,
+                }
+            )
+
+        models_out: Dict[str, Any] = {}
+        summary_parts: List[str] = []
+        tier_order = ("tier_1_easy", "tier_2_medium", "tier_3_hard")
+
+        for m in sorted(model_totals):
+            tot_block = model_totals[m]
+            t_map = by_model_task[m]
+            tier_acc: Dict[str, Dict[str, Any]] = {
+                tk: {"mean_sum": 0.0, "valid_tasks": 0, "valid_runs": 0, "total_runs": 0}
+                for tk in tier_order
+            }
+            valid_tasks = 0
+            task_mean_sum = 0.0
+            first_seed_valid = 0
+            first_seed_pass = 0
+            p3_pass = 0
+
+            for tid, attempts in sorted(t_map.items()):
+                attempts_sorted = sorted(attempts, key=lambda x: x["seed"])
+                tier_k = attempts_sorted[0]["difficulty"]
+                if tier_k not in tier_acc:
+                    tier_acc[tier_k] = {"mean_sum": 0.0, "valid_tasks": 0, "valid_runs": 0, "total_runs": 0}
+                non_err = [a for a in attempts_sorted if not a["api_error"]]
+                tier_acc[tier_k]["total_runs"] += len(attempts_sorted)
+                tier_acc[tier_k]["valid_runs"] += len(non_err)
+
+                first_att = attempts_sorted[0]
+                if not first_att["api_error"]:
+                    first_seed_valid += 1
+                    if first_att["passed"]:
+                        first_seed_pass += 1
+
+                if non_err:
+                    valid_tasks += 1
+                    t_mean = sum(1.0 if a["passed"] else 0.0 for a in non_err) / len(non_err)
+                    task_mean_sum += t_mean
+                    tier_acc[tier_k]["mean_sum"] += t_mean
+                    tier_acc[tier_k]["valid_tasks"] += 1
+                    if any(a["passed"] for a in non_err):
+                        p3_pass += 1
+
+            by_tier_out: Dict[str, Any] = {}
+            for tk in tier_order:
+                ta = tier_acc[tk]
+                vt_t = ta["valid_tasks"]
+                tot_t = tier_dist.get(tk, vt_t)
+                by_tier_out[tk] = {
+                    "mean_pass_rate": round((ta["mean_sum"] / vt_t) * 100.0, 1) if vt_t > 0 else None,
+                    "valid_tasks": vt_t,
+                    "total_tasks": tot_t,
+                    "valid_runs": ta["valid_runs"],
+                    "total_runs": ta["total_runs"],
+                }
+
+            e_rate = by_tier_out["tier_1_easy"]["mean_pass_rate"]
+            m_rate = by_tier_out["tier_2_medium"]["mean_pass_rate"]
+            h_rate = by_tier_out["tier_3_hard"]["mean_pass_rate"]
+            if e_rate is not None and m_rate is not None and h_rate is not None:
+                ordering_holds: Optional[bool] = bool(e_rate > m_rate > h_rate)
+            else:
+                ordering_holds = None
+
+            total_runs = tot_block["total_runs"]
+            valid_runs = tot_block["valid_runs"]
+            api_errs = tot_block["api_errors"]
+            is_ql = bool(api_errs > 0 or valid_tasks < total_suite_tasks)
+            clean_id = m.split(":", 1)[-1] if ":" in m else m
+            badge = f"QUOTA-LIMITED: {valid_tasks}/{total_suite_tasks} tasks valid" if is_ql else "OK"
+
+            models_out[m] = {
+                "model_id": clean_id,
+                "valid_tasks": valid_tasks,
+                "total_tasks": total_suite_tasks,
+                "valid_runs": valid_runs,
+                "total_runs": total_runs,
+                "api_error_count": api_errs,
+                "valid_tasks_label": f"{valid_tasks}/{total_suite_tasks}",
+                "valid_runs_label": f"{valid_runs}/{total_runs}",
+                "is_quota_limited": is_ql,
+                "status_badge": badge,
+                "mean_pass_rate": round((task_mean_sum / valid_tasks) * 100.0, 1) if valid_tasks > 0 else None,
+                "pass_at_1_rate": round((first_seed_pass / first_seed_valid) * 100.0, 1) if first_seed_valid > 0 else None,
+                "pass_at_3_rate": round((p3_pass / valid_tasks) * 100.0, 1) if valid_tasks > 0 else None,
+                "by_tier": by_tier_out,
+                "ordering_holds": ordering_holds,
+            }
+
+            if ordering_holds is True:
+                summary_parts.append(f"{clean_id}: easy ({e_rate}%) > medium ({m_rate}%) > hard ({h_rate}%) HOLDS ({valid_tasks}/{total_suite_tasks} tasks).")
+            elif ordering_holds is False:
+                summary_parts.append(f"{clean_id}: easy ({e_rate}%) > medium ({m_rate}%) > hard ({h_rate}%) DOES NOT HOLD ({valid_tasks}/{total_suite_tasks} tasks).")
+            else:
+                summary_parts.append(f"{clean_id}: ordering cannot be verified due to incomplete tier coverage ({valid_tasks}/{total_suite_tasks} valid tasks, {badge}).")
+
+        return {
+            "seeds": seeds_seen,
+            "total_tasks": total_suite_tasks,
+            "models": models_out,
+            "ordering_summary": " ".join(summary_parts),
+        }
+
     def compute_all_metrics(
         self,
         candidates: List[TaskCandidate],
@@ -126,7 +279,19 @@ class MetricsAggregator:
                 "kill_rate_pct": round(rate, 1),
             }
 
-        # Model Benchmark Aggregations:
+        # Partition calibration (seeds 42-44) vs held-out (seeds 45-47)
+        calib_benchmarks: List[BenchmarkRecord] = []
+        heldout_benchmarks: List[BenchmarkRecord] = []
+        for b in benchmarks:
+            b_split = getattr(b, "split", None) or (
+                "heldout" if int(getattr(b, "attempt_seed", 42) or 42) >= 45 else "calibration"
+            )
+            if b_split == "heldout":
+                heldout_benchmarks.append(b)
+            else:
+                calib_benchmarks.append(b)
+
+        # Model Benchmark Aggregations (calibration split only: seeds 42, 43, 44):
         # - pass@1: first attempt (seed 42 only), excluding api_error
         # - mean_pass_rate: per-task mean over valid seeds (42, 43, 44), then averaged over tasks/tiers
         # - pass@3: at least one valid seed passes
@@ -136,7 +301,7 @@ class MetricsAggregator:
         tier_model_matrix: Dict[str, Dict[str, Dict[str, int]]] = {}
         tier_coverage_matrix: Dict[str, Dict[str, Dict[str, int]]] = {}
 
-        for b in benchmarks:
+        for b in calib_benchmarks:
             m = b.model_name
             if m not in models_data:
                 models_data[m] = {
@@ -155,17 +320,7 @@ class MetricsAggregator:
             models_data[m]["total_evals"] += 1
             gen_patch = b.generated_patch or ""
             err_text = b.error_message or ""
-            is_api_err = (
-                bool(getattr(b, "api_error", False))
-                or gen_patch.startswith("# Gemini API call error:")
-                or gen_patch.startswith("# OpenAI API call error:")
-                or gen_patch.startswith("# Anthropic API call error:")
-                or "DEADLINE_EXCEEDED" in gen_patch
-                or "503 UNAVAILABLE" in gen_patch
-                or "504 DEADLINE_EXCEEDED" in gen_patch
-                or "API call error" in err_text
-                or "DEADLINE_EXCEEDED" in err_text
-            )
+            is_api_err = self._is_api_error_record(b)
             c_match = cand_map.get(b.task_id)
             t_bucket = models_data[m]["tasks"].setdefault(
                 b.task_id,
@@ -390,6 +545,13 @@ class MetricsAggregator:
             for m_k, counts in m_dict.items():
                 formatted_tier_matrix[t_k][m_k] = round((counts["passed"] / counts["total"] * 100.0), 1) if counts["total"] else None
 
+        heldout_validation = self._compute_heldout_validation(
+            heldout_benchmarks,
+            cand_map,
+            tier_dist,
+            total_candidates if total_candidates > 0 else len(cand_map) or 19,
+        )
+
         return {
             "metadata": {
                 "pinned_commit": self.config.pinned_commit,
@@ -419,6 +581,7 @@ class MetricsAggregator:
                 },
             },
             "models_benchmark": model_summaries,
+            "heldout_validation": heldout_validation,
             "metric_definitions": {
                 "mean_pass_rate": "Average of valid seeds (42, 43, 44) per task, then mean across valid tasks or tier.",
                 "pass_at_1_rate": "First attempt (seed 42 only) across valid seed-42 tasks.",
@@ -607,6 +770,40 @@ class BenchmarkReporter:
                     )
                 lines.append(f"| **{tier_name}** | " + " | ".join(row_vals) + " |")
 
+        heldout = metrics.get("heldout_validation") or {}
+        heldout_models = heldout.get("models") or {}
+        if heldout_models:
+            seeds_lbl = ", ".join(str(s) for s in (heldout.get("seeds") or [])) or "n/a"
+            lines.extend([
+                "",
+                f"## 5b. Held-Out Validation (Out-of-Sample Seeds {seeds_lbl})",
+                "",
+                "Tiers above were calibrated exclusively on `split=\"calibration\"` (seeds 42-44). Held-out seeds test whether out-of-sample difficulty separation (`easy > medium > hard`) holds without touching any tier label.",
+                "",
+                "| Model Family | Valid Coverage | Status | Mean Pass (%) | Easy | Medium | Hard | Ordering (`easy > medium > hard`) |",
+                "|---|---|---|---|---|---|---|---|",
+            ])
+            for m_name, hm in heldout_models.items():
+                bt = hm.get("by_tier") or {}
+                def _fmt_t(tk: str) -> str:
+                    info = bt.get(tk) or {}
+                    val = info.get("mean_pass_rate")
+                    vt = info.get("valid_tasks", 0)
+                    tt = info.get("total_tasks", 0)
+                    return f"{val}% ({vt}/{tt})" if val is not None else f"n/a ({vt}/{tt})"
+
+                cov_str = f"{hm.get('valid_tasks_label', '0/0')} tasks; {hm.get('valid_runs_label', '0/0')} runs"
+                mp_val = hm.get("mean_pass_rate")
+                mp_str = f"{mp_val}%" if mp_val is not None else "n/a"
+                oh = hm.get("ordering_holds")
+                ord_str = "HOLDS" if oh is True else ("DOES NOT HOLD" if oh is False else "INCOMPLETE COVERAGE")
+                lines.append(
+                    f"| **{m_name}** | {cov_str} | {hm.get('status_badge', 'OK')} | **{mp_str}** | "
+                    f"{_fmt_t('tier_1_easy')} | {_fmt_t('tier_2_medium')} | {_fmt_t('tier_3_hard')} | **{ord_str}** |"
+                )
+            if heldout.get("ordering_summary"):
+                lines.extend(["", f"- **Held-Out Ordering Summary**: {heldout['ordering_summary']}"])
+
         lines.extend([
             "",
             "## 6. System Limitations",
@@ -737,6 +934,62 @@ class BenchmarkReporter:
         for t_k, m_scores in tier_matrix.items():
             cells = "".join([f"<td class='num-cell'>{m_scores.get(m) if m_scores.get(m) is not None else 'n/a'}{'%' if m_scores.get(m) is not None else ''}</td>" for m in models.keys()])
             tier_rows += f"<tr><td><strong>{html_lib.escape(str(t_k), quote=True)}</strong></td>{cells}</tr>"
+
+        heldout = metrics.get("heldout_validation") or {}
+        heldout_models = heldout.get("models") or {}
+        heldout_section_html = ""
+        if heldout_models:
+            ho_rows = ""
+            for m_name, hm in heldout_models.items():
+                bt = hm.get("by_tier") or {}
+                def _ho_cell(tk: str) -> str:
+                    info = bt.get(tk) or {}
+                    val = info.get("mean_pass_rate")
+                    vt = info.get("valid_tasks", 0)
+                    tt = info.get("total_tasks", 0)
+                    txt = f"{val}% ({vt}/{tt})" if val is not None else f"n/a ({vt}/{tt})"
+                    return f"<td class='num-cell'>{html_lib.escape(txt, quote=True)}</td>"
+
+                mp_val = hm.get("mean_pass_rate")
+                mp_txt = f"{mp_val}%" if mp_val is not None else "n/a"
+                oh = hm.get("ordering_holds")
+                ord_txt = "HOLDS" if oh is True else ("DOES NOT HOLD" if oh is False else "INCOMPLETE COVERAGE")
+                cov_txt = f"{hm.get('valid_tasks_label', '0/0')} tasks · {hm.get('valid_runs_label', '0/0')} runs"
+                badge_txt = html_lib.escape(str(hm.get("status_badge") or "OK"), quote=True)
+                ho_rows += (
+                    f"<tr>"
+                    f"<td><span class='mono-bold'>{html_lib.escape(str(m_name), quote=True)}</span>"
+                    f"<div class='mono-val'>{html_lib.escape(cov_txt, quote=True)}</div></td>"
+                    f"<td>{badge_txt}</td>"
+                    f"<td class='num-cell'>{html_lib.escape(mp_txt, quote=True)}</td>"
+                    f"{_ho_cell('tier_1_easy')}{_ho_cell('tier_2_medium')}{_ho_cell('tier_3_hard')}"
+                    f"<td class='center-cell mono-val'>{html_lib.escape(ord_txt, quote=True)}</td>"
+                    f"</tr>"
+                )
+            seeds_txt = html_lib.escape(", ".join(str(s) for s in (heldout.get("seeds") or [])) or "n/a", quote=True)
+            ord_sum = html_lib.escape(str(heldout.get("ordering_summary") or ""), quote=True)
+            heldout_section_html = f"""
+        <div class="section-panel">
+            <h2>Held-Out Validation (Seeds {seeds_txt})</h2>
+            <p class="desc">Out-of-sample evaluation on frozen calibration tiers. {ord_sum}</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Model Family</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">Mean Pass</th>
+                        <th style="text-align: right;">Easy</th>
+                        <th style="text-align: right;">Medium</th>
+                        <th style="text-align: right;">Hard</th>
+                        <th class="center-cell">Ordering (E &gt; M &gt; H)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {ho_rows}
+                </tbody>
+            </table>
+        </div>
+"""
 
         yield_pct = gv.get("verification_yield_pct", 0.0)
         mean_kill_pct = mut.get("mean_mutation_kill_rate_pct", 0.0)
@@ -1143,6 +1396,8 @@ class BenchmarkReporter:
                 </tbody>
             </table>
         </div>
+
+        {heldout_section_html}
 
         <!-- Task Ledger -->
         <div class="section-panel">

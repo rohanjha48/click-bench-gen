@@ -1,0 +1,21 @@
+{
+  "task_id": "task_001",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "custom_param_type",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": false,
+  "execution_time_seconds": 4.7115088749997085,
+  "tokens_used": 3783,
+  "attempt_seed": 46,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": "Failed to apply patch: SEARCH block did not match target file src/click/types.py",
+  "failure_category": "invalid_patch",
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "### File: src/click/types.py\n<<<<<<< SEARCH\n#: A boolean parameter.  This is the default for boolean flags.  This can\n#: also be selected by using ``bool`` as a type.\nBOOL = BoolParamType()\n\n#: A UUID parameter.\nUUID = UUIDParameterType()\n=======\n#: A boolean parameter.  This is the default for boolean flags.  This can\n#: also be selected by using ``bool`` as a type.\nBOOL = BoolParamType()\n\n#: A UUID parameter.\nUUID = UUIDParameterType()\n\n#: A duration parameter.\nDURATION = DurationParamType()\n>>>>>>> REPLACE\n\n### File: src/click/types.py\n<<<<<<< SEARCH\nclass UUIDParameterType(ParamType):\n    name = \"uuid\"\n\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> t.Any:\n        import uuid\n\n        if isinstance(value, uuid.UUID):\n            return value\n\n        try:\n            return uuid.UUID(value)\n        except (ValueError, AttributeError):\n            self.fail(f\"{value!r} is not a valid UUID.\", param, ctx)\n=======\nclass DurationParamType(ParamType):\n    name = \"duration\"\n\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> t.Any:\n        if isinstance(value, (int, float)):\n            if value < 0:\n                self.fail(f\"{value!r} is a negative duration.\", param, ctx)\n            return float(value)\n\n        if not isinstance(value, str):\n            self.fail(f\"{value!r} is not a valid duration.\", param, ctx)\n\n        value = value.strip()\n        if not value:\n            self.fail(\"Duration cannot be an empty string.\", param, ctx)\n\n        match = re.match(r\"^([+-]?[0-9]*\\.?[0-9]+)\\s*([a-zA-Z]*)$\", value)\n        if not match:\n            self.fail(f\"{value!r} is not a valid duration.\", param, ctx)\n\n        num_str, unit = match.groups()\n        try:\n            num = float(num_str)\n        except ValueError:\n            self.fail(f\"{value!r} is not a valid duration.\", param, ctx)\n\n        if num < 0:\n            self.fail(f\"{value!r} is a negative duration.\", param, ctx)\n\n        multipliers = {\n            \"\": 1.0,\n            \"s\": 1.0,\n            \"ms\": 0.001,\n            \"m\": 60.0,\n            \"h\": 3600.0,\n            \"d\": 86400.0,\n        }\n\n        if unit not in multipliers:\n            self.fail(f\"{unit!r} is not a valid duration unit.\", param, ctx)\n\n        return num * multipliers[unit]\n\n\nclass UUIDParameterType(ParamType):\n    name = \"uuid\"\n\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> t.Any:\n        import uuid\n\n        if isinstance(value, uuid.UUID):\n            return value\n\n        try:\n            return uuid.UUID(value)\n        except (ValueError, AttributeError):\n            self.fail(f\"{value!r} is not a valid UUID.\", param, ctx)\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

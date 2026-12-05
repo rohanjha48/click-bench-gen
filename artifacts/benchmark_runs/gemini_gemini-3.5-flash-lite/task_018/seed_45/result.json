@@ -1,0 +1,21 @@
+{
+  "task_id": "task_018",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "testing_and_io",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 1.7687347089995455,
+  "tokens_used": 6988,
+  "attempt_seed": 45,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "failure_category": "test_failure",
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "An implementation of the requested `unset_prefixes` feature in `CliRunner.make_env` is provided below:\n\n```python\n# File: src/click/testing.py\n<<<<<<< SEARCH\n    def make_env(\n        self, overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None\n    ) -> t.Mapping[str, t.Optional[str]]:\n        \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n        rv = dict(self.env)\n        if overrides:\n            rv.update(overrides)\n        return rv\n=======\n    def make_env(\n        self,\n        overrides: t.Optional[t.Mapping[str, t.Optional[str]]] = None,\n        *,\n        unset_prefixes: t.Optional[t.Sequence[str]] = None,\n    ) -> t.Mapping[str, t.Optional[str]]:\n        \"\"\"Returns the environment overrides for invoking a script.\"\"\"\n        rv: t.Dict[str, t.Optional[str]] = {}\n\n        if unset_prefixes:\n            for prefix in unset_prefixes:\n                if not prefix:\n                    raise ValueError(\"Environment variable prefix cannot be empty.\")\n\n            for key in os.environ:\n                if any(key.startswith(p) for p in unset_prefixes):\n                    rv[key] = None\n\n            for key in self.env:\n                if any(key.startswith(p) for p in unset_prefixes):\n                    rv[key] = None\n\n        rv.update(self.env)\n\n        if overrides:\n            rv.update(overrides)\n\n        return rv\n>>>>>>> REPLACE\n```",
+  "prompt_path": null,
+  "output_path": null
+}

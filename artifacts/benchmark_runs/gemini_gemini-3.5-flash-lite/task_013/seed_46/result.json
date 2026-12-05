@@ -1,0 +1,21 @@
+{
+  "task_id": "task_013",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "lifecycle_hooks",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 7.236663958999998,
+  "tokens_used": 11999,
+  "attempt_seed": 46,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": null,
+  "failure_category": null,
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "An implementation of the requested `Parameter.handle_parse_result` update against `src/click/core.py` is provided below:\n\n```python\n<<<<<<< SEARCH\n        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore\n\n        return value, args\n=======\n        if (\n            ctx.meta.get(\"click.track_callbacks\")\n            and self.callback is not None\n            and not ctx.resilient_parsing\n        ):\n            ctx.meta.setdefault(\"click.callback_trace\", []).append(\n                (self.name, bool(self.is_eager), bool(self.expose_value))\n            )\n\n        if self.expose_value:\n            ctx.params[self.name] = value  # type: ignore\n\n        return value, args\n>>>>>>> REPLACE\n```",
+  "prompt_path": null,
+  "output_path": null
+}

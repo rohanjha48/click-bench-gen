@@ -1,0 +1,37 @@
+An implementation of the enhancement for `Context.call_on_close` in `src/click/core.py`:
+
+```python
+<<<<<<< SEARCH
+    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
+        """Register a function to be called when the context tears down.
+
+        This can be used to close resources opened during the script
+        execution. Resources that support Python's context manager
+        protocol which would be used in a ``with`` statement should be
+        registered with :meth:`with_resource` instead.
+
+        :param f: The function to execute on teardown.
+        """
+        return self._exit_stack.callback(f)
+=======
+    def call_on_close(
+        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any
+    ) -> t.Callable[..., t.Any]:
+        """Register a function to be called when the context tears down.
+
+        This can be used to close resources opened during the script
+        execution. Resources that support Python's context manager
+        protocol which would be used in a ``with`` statement should be
+        registered with :meth:`with_resource` instead.
+
+        :param f: The function to execute on teardown.
+        :param args: Positional arguments to pass to ``f``.
+        :param kwargs: Keyword arguments to pass to ``f``.
+        """
+        if not callable(f):
+            raise TypeError("The given function is not callable.")
+
+        self._exit_stack.callback(f, *args, **kwargs)
+        return f
+>>>>>>> REPLACE
+```

@@ -131,22 +131,22 @@
   "prompt_context": "# Task Specification: MissingParameter.format_message: Envvar Fallback Hint Formatting\n\n# Task: Surface Environment Variable Hints in `MissingParameter.format_message`\n\nUpdate `MissingParameter.format_message(self)` (`src/click/exceptions.py`).\n\n## Behavioral Contract\n- Preserve all existing formatting when `self.param` is `None` or `self.param.envvar` is `None`.\n- When `self.param` has a non-empty `envvar` (either a `str` or sequence of `str`):\n  - Append ` (or set <ENVVAR>)` (joining multiple envvar names with `\", \"`) to the formatted missing-parameter message.\n",
   "model_evaluations": {
     "gemini:gemini-3.5-flash": {
-      "pass_at_1": true,
-      "regression_free": true,
-      "syntax_valid": true,
-      "execution_time_seconds": 5.2663347919988155,
-      "tokens_used": 4362,
-      "error_message": null,
-      "generated_patch": "### File: src/click/exceptions.py\n<<<<<<< SEARCH\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        return f\"{missing}{param_hint}.{msg}\"\n=======\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        envvar = getattr(self.param, \"envvar\", None)\n        if envvar:\n            if isinstance(envvar, str):\n                envvar_str = envvar\n            else:\n                envvar_str = \", \".join(envvar)\n            envvar_hint = _(\" (or set {envvar})\").format(envvar=envvar_str)\n        else:\n            envvar_hint = \"\"\n\n        return f\"{missing}{param_hint}.{envvar_hint}{msg}\"\n>>>>>>> REPLACE"
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 0.0,
+      "tokens_used": 0,
+      "error_message": "429 RESOURCE_EXHAUSTED: daily free-tier quota already exhausted during held-out probe; skipped remaining held-out runs without guessing.",
+      "generated_patch": null
     },
     "gemini:gemini-3.5-flash-lite": {
       "pass_at_1": false,
       "regression_free": true,
       "syntax_valid": true,
-      "execution_time_seconds": 10.090704582999024,
-      "tokens_used": 4384,
+      "execution_time_seconds": 1.9604411670006812,
+      "tokens_used": 4387,
       "error_message": "Feature tests failed (exit code 1).",
-      "generated_patch": "An implementation that satisfies the behavioral contract to surface environment variable hints in `MissingParameter.format_message` is provided below:\n\n### File: src/click/exceptions.py\n<<<<<<< SEARCH\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        return f\"{missing}{param_hint}.{msg}\"\n=======\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        envvar_hint = \"\"\n\n        if self.param is not None and self.param.envvar is not None:\n            envvar = self.param.envvar\n\n            if isinstance(envvar, str):\n                envvar_hint = envvar\n            else:\n                envvar_hint = \", \".join(envvar)\n\n            if envvar_hint:\n                envvar_hint = f\" (or set {envvar_hint})\"\n\n        return f\"{missing}{param_hint}{envvar_hint}.{msg}\"\n>>>>>>> REPLACE"
+      "generated_patch": "### File: src/click/exceptions.py\n<<<<<<< SEARCH\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        return f\"{missing}{param_hint}.{msg}\"\n=======\n        envvar_hint = \"\"\n\n        if self.param is not None and self.param.envvar is not None:\n            envvar = self.param.envvar\n            if isinstance(envvar, str):\n                envvar_names = envvar\n            else:\n                envvar_names = \", \".join(envvar)\n\n            if envvar_names:\n                envvar_hint = _(\" (or set {envvar})\").format(envvar=envvar_names)\n\n        # Translate param_type for known types.\n        if param_type == \"argument\":\n            missing = _(\"Missing argument\")\n        elif param_type == \"option\":\n            missing = _(\"Missing option\")\n        elif param_type == \"parameter\":\n            missing = _(\"Missing parameter\")\n        else:\n            missing = _(\"Missing {param_type}\").format(param_type=param_type)\n\n        return f\"{missing}{param_hint}{envvar_hint}.{msg}\"\n>>>>>>> REPLACE"
     }
   }
 }

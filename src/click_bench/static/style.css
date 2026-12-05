@@ -1579,6 +1579,10 @@ body {
   padding: 14px 16px;
 }
 
+.analytics-card-full {
+  margin-bottom: 14px;
+}
+
 .chart-bar-row {
   margin-bottom: 12px;
 }

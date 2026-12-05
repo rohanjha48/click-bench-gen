@@ -1,0 +1,21 @@
+{
+  "task_id": "task_001",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "custom_param_type",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": true,
+  "execution_time_seconds": 3.8291671659972053,
+  "tokens_used": 3719,
+  "attempt_seed": 45,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 4).",
+  "failure_category": "test_failure",
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "### File: src/click/types.py\n<<<<<<< SEARCH\nclass Tuple(CompositeParamType):\n=======\nclass DurationParamType(ParamType):\n    \"\"\"A duration parameter that parses time values with optional units\n    such as ``ms``, ``s``, ``m``, ``h``, or ``d`` into seconds as a float.\n    Accepts numeric ``int`` or ``float`` values directly.\n\n    .. versionadded:: 8.2\n    \"\"\"\n\n    name = \"duration\"\n\n    _duration_re = re.compile(\n        r\"^\\s*([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s*([a-zA-Z]*)\\s*$\",\n        re.UNICODE,\n    )\n\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> float:\n        if isinstance(value, (int, float)):\n            if value < 0:\n                self.fail(\n                    _(\"{value} is not a valid duration. Durations must be non-negative.\").format(\n                        value=value\n                    ),\n                    param,\n                    ctx,\n                )\n            return float(value)\n\n        if not isinstance(value, str):\n            return super().convert(value, param, ctx)  # type: ignore[return-value]\n\n        value = value.strip()\n        if not value:\n            self.fail(\n                _(\"Value cannot be an empty string for duration.\"),\n                param,\n                ctx,\n            )\n\n        match = self._duration_re.match(value)\n        if not match:\n            self.fail(\n                _(\"{value} is not a valid duration.\").format(value=value),\n                param,\n                ctx,\n            )\n\n        number_str, unit = match.groups()\n        try:\n            number = float(number_str)\n        except ValueError:\n            self.fail(\n                _(\"{value} is not a valid duration.\").format(value=value),\n                param,\n                ctx,\n            )\n\n        if number < 0:\n            self.fail(\n                _(\"{value} is not a valid duration. Durations must be non-negative.\").format(\n                    value=value\n                ),\n                param,\n                ctx,\n            )\n\n        multipliers = {\n            \"\": 1.0,\n            \"ms\": 0.001,\n            \"s\": 1.0,\n            \"m\": 60.0,\n            \"h\": 3600.0,\n            \"d\": 86400.0,\n        }\n\n        if unit not in multipliers:\n            self.fail(\n                _(\"Unknown duration unit {unit!r}.\").format(unit=unit),\n                param,\n                ctx,\n            )\n\n        return number * multipliers[unit]\n\n\nclass Tuple(CompositeParamType):\n>>>>>>> REPLACE\n\n### File: src/click/types.py\n<<<<<<< SEARCH\n#: A UUID parameter.\nUUID = UUIDParameterType()\n=======\n#: A UUID parameter.\nUUID = UUIDParameterType()\n\n#: A duration parameter.\nDURATION = DurationParamType()\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

@@ -1897,6 +1897,134 @@ def test_retier_pooled_rules_and_provisional(config, tmp_path):
     assert parsed_t4["difficulty_thresholds"]["hard_max"] == 0.1
     assert "difficulty_rule" in parsed_t4
 
+    # Held-out runs (split="heldout") MUST NEVER alter calibrated tiers
+    raw_with_heldout = list(raw_rows) + [
+        {"task_id": "task_001", "model_name": "m1", "attempt_seed": 45, "split": "heldout", "pass_at_1": False, "api_error": False},
+        {"task_id": "task_001", "model_name": "m1", "attempt_seed": 46, "split": "heldout", "pass_at_1": False, "api_error": False},
+        {"task_id": "task_001", "model_name": "m1", "attempt_seed": 47, "split": "heldout", "pass_at_1": False, "api_error": False},
+        {"task_id": "task_003", "model_name": "m1", "attempt_seed": 45, "split": "heldout", "pass_at_1": True, "api_error": False},
+        {"task_id": "task_003", "model_name": "m1", "attempt_seed": 46, "split": "heldout", "pass_at_1": True, "api_error": False},
+        {"task_id": "task_003", "model_name": "m1", "attempt_seed": 47, "split": "heldout", "pass_at_1": True, "api_error": False},
+        {"task_id": "task_004", "model_name": "m1", "attempt_seed": 45, "split": "heldout", "pass_at_1": True, "api_error": False},
+        {"task_id": "task_004", "model_name": "m1", "attempt_seed": 46, "split": "heldout", "pass_at_1": True, "api_error": False},
+    ]
+    plan_with_heldout = compute_retier_plan(iso_verified, raw_with_heldout)
+    assert plan_with_heldout == plan_a
+
+
+def test_heldout_validation_isolation_and_ordering(tmp_path):
+    """MetricsAggregator must keep calibration leaderboard isolated from held-out seeds and verify E > M > H ordering."""
+    from click_bench.config import (
+        BehavioralArchetype,
+        BenchmarkRecord,
+        DifficultyTier,
+        PipelineConfig,
+        TaskCandidate,
+    )
+    from click_bench.reporter import MetricsAggregator
+
+    cfg = PipelineConfig(project_root=tmp_path)
+    agg = MetricsAggregator(cfg)
+
+    candidates = [
+        TaskCandidate(
+            task_id="task_001",
+            title="Easy Task",
+            archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+            difficulty=DifficultyTier.TIER_1_EASY,
+            target_files=["src/click/core.py"],
+            target_symbols=["Command.parse_args"],
+            specification="Easy",
+            solution_patch="",
+            test_patch="",
+            test_file_path="tests/test_custom.py",
+            seed=42,
+            created_at="2026-01-01T00:00:00Z",
+        ),
+        TaskCandidate(
+            task_id="task_002",
+            title="Med Task",
+            archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+            difficulty=DifficultyTier.TIER_2_MEDIUM,
+            target_files=["src/click/core.py"],
+            target_symbols=["Option.handle_parse_result"],
+            specification="Med",
+            solution_patch="",
+            test_patch="",
+            test_file_path="tests/test_custom.py",
+            seed=42,
+            created_at="2026-01-01T00:00:00Z",
+        ),
+        TaskCandidate(
+            task_id="task_003",
+            title="Hard Task",
+            archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+            difficulty=DifficultyTier.TIER_3_HARD,
+            target_files=["src/click/core.py"],
+            target_symbols=["Context.invoke"],
+            specification="Hard",
+            solution_patch="",
+            test_patch="",
+            test_file_path="tests/test_custom.py",
+            seed=42,
+            created_at="2026-01-01T00:00:00Z",
+        ),
+    ]
+
+    def _rec(tid: str, model: str, seed: int, passed: bool, split: str, api_err: bool = False) -> BenchmarkRecord:
+        diff = {"task_001": DifficultyTier.TIER_1_EASY, "task_002": DifficultyTier.TIER_2_MEDIUM, "task_003": DifficultyTier.TIER_3_HARD}[tid]
+        return BenchmarkRecord(
+            task_id=tid,
+            model_name=model,
+            archetype=BehavioralArchetype.CUSTOM_PARAM_TYPE,
+            difficulty=diff,
+            attempt_seed=seed,
+            split=split,
+            api_error=api_err,
+            syntax_valid=not api_err,
+            regression_free=passed,
+            regression_tests_passed=10 if passed else 9,
+            regression_tests_total=10,
+            feature_tests_passed=1 if passed else 0,
+            feature_tests_total=1,
+            pass_at_1=passed,
+            execution_time_seconds=1.0,
+            error_message="429 RESOURCE_EXHAUSTED" if api_err else "",
+        )
+
+    # Calibration: m_a passes everything (100%); Held-out: m_a shows E=100% > M=50% > H=0% (ordering holds),
+    # m_b fails on hard due to api_error -> ordering_holds=None + QUOTA-LIMITED
+    records = [
+        _rec("task_001", "gemini:m_a", 42, True, "calibration"),
+        _rec("task_002", "gemini:m_a", 42, True, "calibration"),
+        _rec("task_003", "gemini:m_a", 42, True, "calibration"),
+        _rec("task_001", "gemini:m_a", 45, True, "heldout"),
+        _rec("task_001", "gemini:m_a", 46, True, "heldout"),
+        _rec("task_002", "gemini:m_a", 45, True, "heldout"),
+        _rec("task_002", "gemini:m_a", 46, False, "heldout"),
+        _rec("task_003", "gemini:m_a", 45, False, "heldout"),
+        _rec("task_003", "gemini:m_a", 46, False, "heldout"),
+        _rec("task_001", "gemini:m_b", 45, True, "heldout"),
+        _rec("task_002", "gemini:m_b", 45, False, "heldout"),
+        _rec("task_003", "gemini:m_b", 45, False, "heldout", api_err=True),
+    ]
+
+    metrics = agg.compute_all_metrics(candidates, [], records)
+    # Calibration leaderboard must be unaffected by held-out failures
+    assert metrics["models_benchmark"]["gemini:m_a"]["mean_pass_rate"] == 100.0
+    assert "gemini:m_b" not in metrics["models_benchmark"]
+
+    ho = metrics["heldout_validation"]
+    assert ho["seeds"] == [45, 46]
+    assert ho["models"]["gemini:m_a"]["ordering_holds"] is True
+    assert ho["models"]["gemini:m_a"]["by_tier"]["tier_1_easy"]["mean_pass_rate"] == 100.0
+    assert ho["models"]["gemini:m_a"]["by_tier"]["tier_2_medium"]["mean_pass_rate"] == 50.0
+    assert ho["models"]["gemini:m_a"]["by_tier"]["tier_3_hard"]["mean_pass_rate"] == 0.0
+    assert ho["models"]["gemini:m_b"]["ordering_holds"] is None
+    assert ho["models"]["gemini:m_b"]["is_quota_limited"] is True
+    assert "HOLDS" in ho["ordering_summary"]
+
+
 
 
 

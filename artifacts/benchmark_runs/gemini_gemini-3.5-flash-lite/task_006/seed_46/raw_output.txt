@@ -1,0 +1,81 @@
+```python
+# File: src/click/core.py
+<<<<<<< SEARCH
+    def with_resource(self, context_manager: t.ContextManager[V]) -> V:
+        """Register a resource as if it were used in a ``with``
+        statement. The resource will be cleaned up when the context is
+        popped.
+
+        Uses :meth:`contextlib.ExitStack.enter_context`. It calls the
+        resource's ``__enter__()`` method and returns the result. When
+        the context is popped, it closes the stack, which calls the
+        resource's ``__exit__()`` method.
+
+        To register a cleanup function for something that isn't a
+        context manager, use :meth:`call_on_close`. Or use something
+        from :mod:`contextlib` to turn it into a context manager first.
+
+        .. code-block:: python
+
+            @click.group()
+            @click.option("--name")
+            @click.pass_context
+            def cli(ctx):
+                ctx.obj = ctx.with_resource(connect_db(name))
+
+        :param context_manager: The context manager to enter.
+        :return: Whatever ``context_manager.__enter__()`` returns.
+
+        .. versionadded:: 8.0
+        """
+        return self._exit_stack.enter_context(context_manager)
+=======
+    def with_resource(
+        self,
+        context_manager: t.ContextManager[V],
+        *,
+        on_exit: t.Optional[t.Callable[[], t.Any]] = None,
+    ) -> V:
+        """Register a resource as if it were used in a ``with``
+        statement. The resource will be cleaned up when the context is
+        popped.
+
+        Uses :meth:`contextlib.ExitStack.enter_context`. It calls the
+        resource's ``__enter__()`` method and returns the result. When
+        the context is popped, it closes the stack, which calls the
+        resource's ``__exit__()`` method.
+
+        To register a cleanup function for something that isn't a
+        context manager, use :meth:`call_on_close`. Or use something
+        from :mod:`contextlib` to turn it into a context manager first.
+
+        .. code-block:: python
+
+            @click.group()
+            @click.option("--name")
+            @click.pass_context
+            def cli(ctx):
+                ctx.obj = ctx.with_resource(connect_db(name))
+
+        :param context_manager: The context manager to enter.
+        :param on_exit: Optional callback to execute after the context manager exits.
+        :return: Whatever ``context_manager.__enter__()`` returns.
+
+        .. versionadded:: 8.0
+        """
+        if not (
+            hasattr(context_manager, "__enter__")
+            and hasattr(context_manager, "__exit__")
+        ):
+            raise TypeError(
+                f"The object {context_manager!r} is not a context manager (missing __enter__ or __exit__)."
+            )
+
+        if on_exit is not None:
+            if not callable(on_exit):
+                raise TypeError(f"The `on_exit` callback {on_exit!r} is not callable.")
+            self._exit_stack.callback(on_exit)
+
+        return self._exit_stack.enter_context(context_manager)
+>>>>>>> REPLACE
+```

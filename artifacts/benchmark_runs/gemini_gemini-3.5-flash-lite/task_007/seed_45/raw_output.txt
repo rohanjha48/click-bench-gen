@@ -1,0 +1,56 @@
+An implementation of the behavioral contract in `src/click/shell_completion.py` updates `ShellComplete.get_completions` to suppress hidden options unless `incomplete` starts with `"--"`.
+
+```python
+src/click/shell_completion.py
+<<<<<<< SEARCH
+    def get_completions(
+        self, args: t.List[str], incomplete: str
+    ) -> t.List[CompletionItem]:
+        """Determine the context and last complete command or parameter
+        from the complete args. Call that object's ``shell_complete``
+        method to get the completions for the incomplete value.
+
+        :param args: List of complete args before the incomplete value.
+        :param incomplete: Value being completed. May be empty.
+        """
+        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+        return obj.shell_complete(ctx, incomplete)
+=======
+    def get_completions(
+        self, args: t.List[str], incomplete: str
+    ) -> t.List[CompletionItem]:
+        """Determine the context and last complete command or parameter
+        from the complete args. Call that object's ``shell_complete``
+        method to get the completions for the incomplete value.
+
+        :param args: List of complete args before the incomplete value.
+        :param incomplete: Value being completed. May be empty.
+        """
+        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+        completions = obj.shell_complete(ctx, incomplete)
+
+        if not incomplete.startswith("--"):
+            hidden_options = {
+                opt.get_help_record(ctx)[0]
+                for opt in ctx.command.get_params(ctx)
+                if isinstance(opt, Option) and opt.hidden
+                and opt.get_help_record(ctx) is not None
+            }
+            # Also capture raw option strings if needed or match values
+            hidden_opts_set = {
+                name
+                for opt in ctx.command.get_params(ctx)
+                if isinstance(opt, Option) and opt.hidden
+                for name in [*opt.opts, *opt.secondary_opts]
+            }
+            completions = [
+                item
+                for item in completions
+                if item.type != "hidden" and item.value not in hidden_opts_set
+            ]
+
+        return completions
+>>>>>>> REPLACE
+```

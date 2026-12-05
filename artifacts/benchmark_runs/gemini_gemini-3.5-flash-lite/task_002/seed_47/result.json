@@ -1,0 +1,21 @@
+{
+  "task_id": "task_002",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "custom_param_type",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 2.957163082999614,
+  "tokens_used": 15273,
+  "attempt_seed": 47,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "failure_category": "test_failure",
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "An implementation of `KeyValueParamType` adhering precisely to the specification and target source code structure is provided below:\n\n```python\n<<<<<<< SEARCH\nclass UUIDParameterType(ParamType):\n    name = \"uuid\"\n\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> t.Any:\n        import uuid\n\n        if isinstance(value, uuid.UUID):\n            return value\n\n        value = value.strip()\n\n        try:\n            return uuid.UUID(value)\n        except ValueError:\n            self.fail(\n                _(\"{value!r} is not a valid UUID.\").format(value=value), param, ctx\n            )\n\n    def __repr__(self) -> str:\n        return \"UUID\"\n=======\nclass UUIDParameterType(ParamType):\n    name = \"uuid\"\n\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> t.Any:\n        import uuid\n\n        if isinstance(value, uuid.UUID):\n            return value\n\n        value = value.strip()\n\n        try:\n            return uuid.UUID(value)\n        except ValueError:\n            self.fail(\n                _(\"{value!r} is not a valid UUID.\").format(value=value), param, ctx\n            )\n\n    def __repr__(self) -> str:\n        return \"UUID\"\n\n\nclass KeyValueParamType(ParamType):\n    name = \"key_value\"\n\n    def __init__(self, sep: str = \"=\", allow_empty_value: bool = False) -> None:\n        self.sep = sep\n        self.allow_empty_value = allow_empty_value\n\n    def to_info_dict(self) -> t.Dict[str, t.Any]:\n        info_dict = super().to_info_dict()\n        info_dict.update(sep=self.sep, allow_empty_value=self.allow_empty_value)\n        return info_dict\n\n    def convert(\n        self, value: t.Any, param: t.Optional[\"Parameter\"], ctx: t.Optional[\"Context\"]\n    ) -> t.Any:\n        if isinstance(value, tuple) and len(value) == 2:\n            key, val = value\n            if key and (val or self.allow_empty_value):\n                return str(key), str(val)\n\n        if not isinstance(value, str):\n            value = str(value)\n\n        if self.sep not in value:\n            self.fail(\n                _(\"{value!r} does not match the format key{sep}value.\").format(\n                    value=value, sep=self.sep\n                ),\n                param,\n                ctx,\n            )\n\n        key, _, val = value.partition(self.sep)\n        key = key.strip()\n\n        if not key or (not val and not self.allow_empty_value):\n            self.fail(\n                _(\"{value!r} does not match the format key{sep}value.\").format(\n                    value=value, sep=self.sep\n                ),\n                param,\n                ctx,\n            )\n\n        return key, val\n>>>>>>> REPLACE\n```",
+  "prompt_path": null,
+  "output_path": null
+}

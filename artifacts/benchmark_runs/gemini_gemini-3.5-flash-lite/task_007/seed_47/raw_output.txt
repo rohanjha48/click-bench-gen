@@ -1,0 +1,48 @@
+An implementation conforming to the behavioral contract for suppressing hidden options in `ShellComplete.get_completions` is provided below:
+
+```python
+<<<<<<< SEARCH
+    def get_completions(
+        self, args: t.List[str], incomplete: str
+    ) -> t.List[CompletionItem]:
+        """Determine the context and last complete command or parameter
+        from the complete args. Call that object's ``shell_complete``
+        method to get the completions for the incomplete value.
+
+        :param args: List of complete args before the incomplete value.
+        :param incomplete: Value being completed. May be empty.
+        """
+        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+        return obj.shell_complete(ctx, incomplete)
+=======
+    def get_completions(
+        self, args: t.List[str], incomplete: str
+    ) -> t.List[CompletionItem]:
+        """Determine the context and last complete command or parameter
+        from the complete args. Call that object's ``shell_complete``
+        method to get the completions for the incomplete value.
+
+        :param args: List of complete args before the incomplete value.
+        :param incomplete: Value being completed. May be empty.
+        """
+        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+        completions = obj.shell_complete(ctx, incomplete)
+
+        if not incomplete.startswith("--"):
+            hidden_opts = {
+                opt
+                for param in ctx.command.get_params(ctx)
+                if isinstance(param, Option) and param.hidden
+                for opt in param.opts
+            }
+            completions = [
+                item
+                for item in completions
+                if item.type != "hidden" and item.value not in hidden_opts
+            ]
+
+        return completions
+>>>>>>> REPLACE
+```

@@ -1,0 +1,21 @@
+{
+  "task_id": "task_009",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "shell_completion",
+  "difficulty": "tier_1_easy",
+  "pass_at_1": true,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 2.380918582999584,
+  "tokens_used": 8090,
+  "attempt_seed": 47,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": null,
+  "failure_category": null,
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "An implementation that updates `_resolve_incomplete` to respect the `--` end-of-options marker as specified is provided below.\n\n```python\n<<<<<<< SEARCH\n    # Different shells treat an \"=\" between a long option name and\n    # value differently. Might keep the value joined, return the \"=\"\n    # as a separate item, or return the split name and value. Always\n    # split and discard the \"=\" to make completion easier.\n    if incomplete == \"=\":\n        incomplete = \"\"\n    elif \"=\" in incomplete and _start_of_option(ctx, incomplete):\n        name, _, incomplete = incomplete.partition(\"=\")\n        args.append(name)\n=======\n    # Different shells treat an \"=\" between a long option name and\n    # value differently. Might keep the value joined, return the \"=\"\n    # as a separate item, or return the split name and value. Always\n    # split and discard the \"=\" to make completion easier, unless \"--\"\n    # is already present in args.\n    if \"--\" not in args:\n        if incomplete == \"=\":\n            incomplete = \"\"\n        elif \"=\" in incomplete and _start_of_option(ctx, incomplete):\n            name, _, incomplete = incomplete.partition(\"=\")\n            args.append(name)\n>>>>>>> REPLACE\n```",
+  "prompt_path": null,
+  "output_path": null
+}

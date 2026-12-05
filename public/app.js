@@ -447,6 +447,7 @@ function renderWorkbench() {
   renderErrorDrawer();
   renderMutationDifficultyChart();
   renderModelTierHeatmap();
+  renderHeldoutValidation();
   renderSynthesisFunnel();
   renderArtifactPreviewModal();
 }
@@ -1292,6 +1293,98 @@ function renderModelTierHeatmap() {
         : `${mv !== null ? mv + "%" : "n/a"} / ${p1 !== null ? p1 + "%" : "n/a"} / ${p3 !== null ? p3 + "%" : "n/a"}${covTxt}`;
       tr.appendChild(el("td", heatCls, txt));
     }
+    tbody.appendChild(tr);
+  }
+  tbl.appendChild(tbody);
+  container.replaceChildren(tbl);
+}
+
+function renderHeldoutValidation() {
+  const container = document.getElementById("heldout-validation-body");
+  const summaryEl = document.getElementById("heldout-ordering-summary");
+  if (!container) return;
+  const bench = workbenchState.benchmark || {};
+  const ho = bench.heldout_validation || {};
+  const hoModels = ho.models || {};
+  const keys = Object.keys(hoModels);
+  if (summaryEl) {
+    summaryEl.textContent = ho.ordering_summary || "No held-out validation summary recorded.";
+  }
+  if (!keys.length) {
+    container.replaceChildren(el("div", "table-empty-cell", "No out-of-sample held-out validation runs recorded yet."));
+    return;
+  }
+
+  const tbl = el("table", "verify-table heatmap-table");
+  const thead = el("thead");
+  const hdrRow = el("tr");
+  for (const label of [
+    "Model (Held-Out Coverage)",
+    "Status",
+    "Mean Pass (45-47)",
+    "Seed 45 pass@1",
+    "pass@3",
+    "Tier 1 Easy",
+    "Tier 2 Medium",
+    "Tier 3 Hard",
+    "Ordering (E > M > H)",
+  ]) {
+    hdrRow.appendChild(el("th", "", label));
+  }
+  thead.appendChild(hdrRow);
+  tbl.appendChild(thead);
+
+  const tbody = el("tbody");
+  const tiers = ["tier_1_easy", "tier_2_medium", "tier_3_hard"];
+  for (const mid of keys) {
+    const hm = hoModels[mid] || {};
+    const tr = el("tr");
+    const tdModel = el("td");
+    tdModel.appendChild(el("div", "mono-id", mid));
+    tdModel.appendChild(
+      el(
+        "div",
+        "kpi-subtext mono-count",
+        `${hm.valid_tasks_label || "0/0"} tasks · ${hm.valid_runs_label || "0/0"} runs`,
+      ),
+    );
+    tr.appendChild(tdModel);
+
+    const statusTd = el("td");
+    if (hm.is_quota_limited) {
+      statusTd.appendChild(el("span", "gate-badge-fail", hm.status_badge || "QUOTA-LIMITED"));
+    } else {
+      statusTd.appendChild(el("span", "gate-badge-pass", hm.status_badge || "OK"));
+    }
+    tr.appendChild(statusTd);
+
+    const fmtPct = (v) => (v !== null && v !== undefined ? `${v}%` : "n/a");
+    tr.appendChild(el("td", "mono-count", fmtPct(hm.mean_pass_rate)));
+    tr.appendChild(el("td", "mono-count", fmtPct(hm.pass_at_1_rate)));
+    tr.appendChild(el("td", "mono-count", fmtPct(hm.pass_at_3_rate)));
+
+    const byTier = hm.by_tier || {};
+    for (const tk of tiers) {
+      const tInfo = byTier[tk] || {};
+      const val = tInfo.mean_pass_rate;
+      let heatCls = "heatmap-cell heat-na";
+      if (val !== null && val !== undefined) {
+        const nVal = Number(val);
+        heatCls = nVal >= 70 ? "heatmap-cell heat-high" : nVal >= 40 ? "heatmap-cell heat-mid" : "heatmap-cell heat-low";
+      }
+      const txt = `${fmtPct(val)} (${tInfo.valid_tasks ?? 0}/${tInfo.total_tasks ?? 0})`;
+      tr.appendChild(el("td", heatCls, txt));
+    }
+
+    const ordTd = el("td");
+    if (hm.ordering_holds === true) {
+      ordTd.appendChild(el("span", "gate-badge-pass", "HOLDS"));
+    } else if (hm.ordering_holds === false) {
+      ordTd.appendChild(el("span", "gate-badge-fail", "DOES NOT HOLD"));
+    } else {
+      ordTd.appendChild(el("span", "kpi-subtext mono-count", "INCOMPLETE COVERAGE"));
+    }
+    tr.appendChild(ordTd);
     tbody.appendChild(tr);
   }
   tbl.appendChild(tbody);

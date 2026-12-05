@@ -131,22 +131,22 @@
   "prompt_context": "# Task Specification: Context.call_on_close: Callable Validation & Argument Forwarding\n\n# Task: Callable Guard & `*args/**kwargs` Forwarding in `Context.call_on_close`\n\nEnhance `Context.call_on_close` (`src/click/core.py`).\n\n## Behavioral Contract\n- Accept `f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any`.\n- Validate that `f` is callable; raise `TypeError` immediately if not.\n- Register `f(*args, **kwargs)` with `self._exit_stack.callback(f, *args, **kwargs)` so teardown invokes `f` with the provided positional and keyword arguments in LIFO order, and return `f`.\n",
   "model_evaluations": {
     "gemini:gemini-3.5-flash": {
-      "pass_at_1": true,
-      "regression_free": true,
-      "syntax_valid": true,
-      "execution_time_seconds": 2.794472625002527,
-      "tokens_used": 12003,
-      "error_message": null,
-      "generated_patch": "### File: src/click/core.py\n<<<<<<< SEARCH\n    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:\n        \"\"\"Register a function to be called when the context tears down.\n\n        This can be used to close resources opened during the script\n        execution. Resources that support Python's context manager\n        protocol which would be used in a ``with`` statement should be\n        registered with :meth:`with_resource` instead.\n\n        :param f: The function to execute on teardown.\n        \"\"\"\n        return self._exit_stack.callback(f)\n=======\n    def call_on_close(\n        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any\n    ) -> t.Callable[..., t.Any]:\n        \"\"\"Register a function to be called when the context tears down.\n\n        This can be used to close resources opened during the script\n        execution. Resources that support Python's context manager\n        protocol which would be used in a ``with`` statement should be\n        registered with :meth:`with_resource` instead.\n\n        :param f: The function to execute on teardown.\n        \"\"\"\n        if not callable(f):\n            raise TypeError(f\"{f!r} is not callable.\")\n\n        return self._exit_stack.callback(f, *args, **kwargs)\n>>>>>>> REPLACE"
+      "pass_at_1": false,
+      "regression_free": false,
+      "syntax_valid": false,
+      "execution_time_seconds": 0.0,
+      "tokens_used": 0,
+      "error_message": "429 RESOURCE_EXHAUSTED: daily free-tier quota already exhausted during held-out probe; skipped remaining held-out runs without guessing.",
+      "generated_patch": null
     },
     "gemini:gemini-3.5-flash-lite": {
       "pass_at_1": true,
       "regression_free": true,
       "syntax_valid": true,
-      "execution_time_seconds": 2.6698642499995913,
-      "tokens_used": 12067,
+      "execution_time_seconds": 3.3933363750002172,
+      "tokens_used": 12053,
       "error_message": null,
-      "generated_patch": "# File: src/click/core.py\n<<<<<<< SEARCH\n    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:\n        \"\"\"Register a function to be called when the context tears down.\n\n        This can be used to close resources opened during the script\n        execution. Resources that support Python's context manager\n        protocol which would be used in a ``with`` statement should be\n        registered with :meth:`with_resource` instead.\n\n        :param f: The function to execute on teardown.\n        \"\"\"\n        return self._exit_stack.callback(f)\n=======\n    def call_on_close(\n        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any\n    ) -> t.Callable[..., t.Any]:\n        \"\"\"Register a function to be called when the context tears down.\n\n        This can be used to close resources opened during the script\n        execution. Resources that support Python's context manager\n        protocol which would be used in a ``with`` statement should be\n        registered with :meth:`with_resource` instead.\n\n        :param f: The function to execute on teardown.\n        :param args: Positional arguments to forward to the function.\n        :param kwargs: Keyword arguments to forward to the function.\n        \"\"\"\n        if not callable(f):\n            raise TypeError(\"The given function is not callable.\")\n\n        self._exit_stack.callback(f, *args, **kwargs)\n        return f\n>>>>>>> REPLACE"
+      "generated_patch": "### File: src/click/core.py\n<<<<<<< SEARCH\n    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:\n        \"\"\"Register a function to be called when the context tears down.\n\n        This can be used to close resources opened during the script\n        execution. Resources that support Python's context manager\n        protocol which would be used in a ``with`` statement should be\n        registered with :meth:`with_resource` instead.\n\n        :param f: The function to execute on teardown.\n        \"\"\"\n        return self._exit_stack.callback(f)\n=======\n    def call_on_close(\n        self, f: t.Callable[..., t.Any], *args: t.Any, **kwargs: t.Any\n    ) -> t.Callable[..., t.Any]:\n        \"\"\"Register a function to be called when the context tears down.\n\n        This can be used to close resources opened during the script\n        execution. Resources that support Python's context manager\n        protocol which would be used in a ``with`` statement should be\n        registered with :meth:`with_resource` instead.\n\n        :param f: The function to execute on teardown.\n        :param args: Positional arguments to forward to ``f``.\n        :param kwargs: Keyword arguments to forward to ``f``.\n        \"\"\"\n        if not callable(f):\n            raise TypeError(\"The given object is not callable.\")\n\n        return self._exit_stack.callback(f, *args, **kwargs)\n>>>>>>> REPLACE"
     }
   }
 }

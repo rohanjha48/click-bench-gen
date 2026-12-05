@@ -129,7 +129,16 @@ Each task's `[metadata]` in `task.toml` records its difficulty tier computed det
   - `tier_3_hard`: pooled pass rate `<= 0.1`
   - `tier_2_medium`: `0.1 < pooled pass rate < 0.9`
   - `provisional = true`: if a task has `< 2` pooled valid runs total, keep its previous tier label and mark it `provisional` in `task.toml` and the viewer.
-- Regenerated measured distribution across the 19 in-scope tasks (`0` provisional): **9 easy, 6 medium, 4 hard** (with seed-flaky tasks `task_002`, `task_008`, `task_015`, `task_018` alongside `task_001`, `task_012` in `tier_2_medium`; per-tier mutant kill rates: `tier_1_easy` `128/132 = 97.0%`, `tier_2_medium` `166/171 = 97.1%`, `tier_3_hard` `118/124 = 95.2%`).
+- Regenerated measured distribution across the 19 in-scope tasks (`0` provisional): **9 easy, 6 medium, 4 hard** (calibrated strictly on `split="calibration"` seeds `42, 43, 44`, where seed-flaky `task_002`, `task_008`, `task_015`, `task_018` sit alongside `task_001`, `task_012` in `tier_2_medium`; per-tier mutant kill rates: `tier_1_easy` `128/132 = 97.0%`, `tier_2_medium` `166/171 = 97.1%`, `tier_3_hard` `118/124 = 95.2%`). Held-out seeds (`45, 46, 47`) never influence `retier.py`.
+
+### Held-Out Validation (Out-of-Sample Seeds `45, 46, 47`)
+
+Evaluated via `scripts/run_heldout.py` on the frozen `9 easy, 6 medium, 4 hard` calibration tiers (`split="heldout"`):
+
+| Model | Status / Held-Out Coverage | Mean Pass (Seeds 45–47) | pass@1 (Seed 45) | pass@3 | `tier_1_easy` | `tier_2_medium` | `tier_3_hard` | Ordering (`easy > medium > hard`) |
+|---|---|---|---|---|---|---|---|---|
+| `gemini-3.5-flash-lite` | `OK` (`19/19` valid tasks, `57/57` valid runs) | **`59.6%`** | `63.2%` | `68.4%` | `100.0%` (`9/9`) | `27.8%` (`6/6`) | `16.7%` (`4/4`) | **HOLDS** |
+| `gemini-3.5-flash` | `QUOTA-LIMITED: 0/19 tasks valid` (`0/19` valid tasks, `0/57` valid runs) | `n/a` | `n/a` | `n/a` | `n/a` (`0/9`) | `n/a` (`0/6`) | `n/a` (`0/4`) | **INCOMPLETE COVERAGE** (daily free-tier `429`) |
 
 ---
 
@@ -176,7 +185,8 @@ Each task's `[metadata]` in `task.toml` records its difficulty tier computed det
 ## System Limitations
 
 - **Curated Suite (`N=19`) & CLI Scope:** The verified Harbor suite consists of 19 AST-targeted feature/behavior tasks (`task_001`–`task_019`) on `pallets/click` `8.1.7` (previous bug-fix tasks excluded in `artifacts/excluded_out_of_scope/`, ID map in `artifacts/task_id_map.json`); the CLI accepts `--repo <url> --commit <sha>` for arbitrary pure-Python repos.
-- **Difficulty Separation Across Tiers (`difficulty_mean_pass_matrix` / `difficulty_pass_matrix`):** In `artifacts/reports/metrics.json` (after deterministic re-tiering via `scripts/retier.py` to `9` easy, `6` medium, `4` hard), full-coverage `gemini-3.5-flash-lite` (`19/19` valid tasks) achieves `100.0%` (`9/9`) on `tier_1_easy`, `27.8%` mean (`33.3%` seed-42 `pass@1`, `66.7%` `pass@3`, `6/6`) on `tier_2_medium`, and `0.0%` (`4/4`) on `tier_3_hard`. Quota-limited `gemini-3.5-flash` (`14/19` valid tasks) achieves `100.0%` on valid `tier_1_easy` (`8/9`), `75.0%` mean (`50.0%` seed-42 `pass@1`, `100.0%` `pass@3`) on valid `tier_2_medium` (`4/6`), and `0.0%` on valid `tier_3_hard` (`2/4` — incomplete coverage due to `15/57` daily quota `429` errors).
+- **Difficulty Separation Across Tiers (Calibration vs. Held-Out Validation):** In `artifacts/reports/metrics.json`, tier assignment via `scripts/retier.py` (`9` easy, `6` medium, `4` hard) uses `split="calibration"` (seeds `42–44`), so on those calibration seeds `gemini-3.5-flash-lite` (`19/19`: `100.0%` easy, `27.8%` medium, `0.0%` hard) and quota-limited `gemini-3.5-flash` (`14/19`: `100.0%` on `8/9` easy, `75.0%` on `4/6` medium, `0.0%` on `2/4` hard) satisfy `easy > medium > hard` **by construction**. Out-of-sample held-out validation (`seeds 45–47`, never used by `retier.py`) tests whether that ordering generalizes: full-coverage `gemini-3.5-flash-lite` (`19/19` tasks, `57/57` runs) achieves **`100.0%` (`9/9`) on `tier_1_easy`, `27.8%` (`6/6`) on `tier_2_medium`, and `16.7%` (`4/4`) on `tier_3_hard`**, so `easy > medium > hard` **HOLDS** (`59.6%` overall mean). `gemini-3.5-flash` hit daily free-tier `429 RESOURCE_EXHAUSTED` quota limits (`0/19` held-out tasks valid) and is reported as `QUOTA-LIMITED: 0/19 tasks valid` without guessing.
+- **Model Family Coverage:** Only the Gemini model family (`gemini-3.5-flash` and `gemini-3.5-flash-lite`) was evaluated, so empirical tier boundaries reflect difficulty relative to Gemini models rather than cross-provider capabilities.
 - **Per-File Enclosing-Scope Mutation:** `ASTCodeMutator` widens target lines to enclosing functions/compact classes per file in `target_files` (including multi-file `task_016`); simultaneous cross-file paired mutations are not combined into single mutants.
 - **$\ge 85\%$ Kill Threshold:** Tasks require $\ge 85\%$ mutant kill rate (`412 / 427` = `96.5%` aggregate); surviving mutants are classified as `equivalent_mutant` vs. `test_gap` in `mutant_breakdown.json`.
 - **Execution Boundary:** Live Harbor Docker runs execute locally via `RUN_HARBOR_DOCKER=1 ./run_factory.sh` (or `RUN_HARBOR_DOCKER=1 ./scripts/demo_pipeline.sh`); the root `Dockerfile` packages the web/static viewer, and the Cloudflare Workers deployment (`./public`) is a strictly static read-only viewer.

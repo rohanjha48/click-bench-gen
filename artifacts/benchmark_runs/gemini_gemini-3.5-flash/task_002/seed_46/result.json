@@ -1,0 +1,21 @@
+{
+  "task_id": "task_002",
+  "model_name": "gemini:gemini-3.5-flash",
+  "archetype": "custom_param_type",
+  "difficulty": "tier_2_medium",
+  "pass_at_1": false,
+  "regression_free": false,
+  "syntax_valid": false,
+  "execution_time_seconds": 0.0,
+  "tokens_used": 0,
+  "attempt_seed": 46,
+  "split": "heldout",
+  "api_error": true,
+  "error_message": "429 RESOURCE_EXHAUSTED: daily free-tier quota already exhausted during held-out probe; skipped remaining held-out runs without guessing.",
+  "failure_category": null,
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": null,
+  "prompt_path": null,
+  "output_path": null
+}

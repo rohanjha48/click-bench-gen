@@ -1,0 +1,21 @@
+{
+  "task_id": "task_003",
+  "model_name": "gemini:gemini-3.5-flash-lite",
+  "archetype": "custom_param_type",
+  "difficulty": "tier_3_hard",
+  "pass_at_1": false,
+  "regression_free": true,
+  "syntax_valid": true,
+  "execution_time_seconds": 3.4280492500001856,
+  "tokens_used": 15765,
+  "attempt_seed": 46,
+  "split": "heldout",
+  "api_error": false,
+  "error_message": "Feature tests failed (exit code 1).",
+  "failure_category": "test_failure",
+  "error_status_code": null,
+  "api_retry_count": 0,
+  "generated_patch": "### File: src/click/types.py\n<<<<<<< SEARCH\n    :param case_sensitive: Set to false to make choices case\n        insensitive. Defaults to true.\n    \"\"\"\n\n    name = \"choice\"\n\n    def __init__(self, choices: t.Sequence[str], case_sensitive: bool = True) -> None:\n        self.choices = choices\n        self.case_sensitive = case_sensitive\n\n    def to_info_dict(self) -> t.Dict[str, t.Any]:\n        info_dict = super().to_info_dict()\n        info_dict[\"choices\"] = self.choices\n        info_dict[\"case_sensitive\"] = self.case_sensitive\n        return info_dict\n=======\n    :param case_sensitive: Set to false to make choices case\n        insensitive. Defaults to true.\n    :param prefix_match: Set to true to allow unambiguous prefix matching.\n        Defaults to false.\n\n    .. versionadded:: 8.2\n        Added the ``prefix_match`` parameter.\n    \"\"\"\n\n    name = \"choice\"\n\n    def __init__(\n        self,\n        choices: t.Sequence[str],\n        case_sensitive: bool = True,\n        prefix_match: bool = False,\n    ) -> None:\n        self.choices = choices\n        self.case_sensitive = case_sensitive\n        self.prefix_match = prefix_match\n\n    def to_info_dict(self) -> t.Dict[str, t.Any]:\n        info_dict = super().to_info_dict()\n        info_dict[\"choices\"] = self.choices\n        info_dict[\"case_sensitive\"] = self.case_sensitive\n        info_dict[\"prefix_match\"] = self.prefix_match\n        return info_dict\n>>>>>>> REPLACE\n\n### File: src/click/types.py\n<<<<<<< SEARCH\n        if normed_value in normed_choices:\n            return normed_choices[normed_value]\n\n        choices_str = \", \".join(map(repr, self.choices))\n        self.fail(\n            ngettext(\n                \"{value!r} is not {choice}.\",\n                \"{value!r} is not one of {choices}.\",\n                len(self.choices),\n            ).format(value=value, choice=choices_str, choices=choices_str),\n            param,\n            ctx,\n        )\n=======\n        if normed_value in normed_choices:\n            return normed_choices[normed_value]\n\n        if self.prefix_match and normed_value:\n            matching_choices = [\n                original\n                for normed_choice, original in normed_choices.items()\n                if normed_choice.startswith(normed_value)\n            ]\n            if len(matching_choices) == 1:\n                return matching_choices[0]\n            elif len(matching_choices) > 1:\n                choices_str = \", \".join(map(repr, matching_choices))\n                self.fail(\n                    _(\"{value!r} is ambiguous: {choices}\").format(\n                        value=value, choices=choices_str\n                    ),\n                    param,\n                    ctx,\n                )\n\n        choices_str = \", \".join(map(repr, self.choices))\n        self.fail(\n            ngettext(\n                \"{value!r} is not {choice}.\",\n                \"{value!r} is not one of {choices}.\",\n                len(self.choices),\n            ).format(value=value, choice=choices_str, choices=choices_str),\n            param,\n            ctx,\n        )\n>>>>>>> REPLACE",
+  "prompt_path": null,
+  "output_path": null
+}

@@ -1,0 +1,404 @@
+You are a principal Python engineer working on the pallets/click repository.
+Implement the specification cleanly against the exact target source provided below.
+
+# Task: Hex Color Strings & Range Validation in `click.termui._interpret_color`
+
+Enhance `_interpret_color(color, offset=0)` (`src/click/termui.py`).
+
+## Behavioral Contract
+- Validate `int` 256-color values are within `0 <= color <= 255`; raise `KeyError` otherwise (so `click.style` surfaces `TypeError("Unknown color ...")`).
+- Validate RGB tuples/lists contain 3 integer values all within `0 <= c <= 255`; raise `KeyError` otherwise.
+- Support hex color strings (`"#RRGGBB"` and 3-digit `"#RGB"`, case-insensitive) by converting them to 24-bit ANSI `{38 + offset};2;{r};{g};{b}`, raising `KeyError` on malformed hex strings.
+- Preserve all named ANSI colors (`red`, `bright_cyan`, etc.).
+
+
+## Target Source Code (line numbers on left are for reading only; do NOT include line numbers in SEARCH/REPLACE)
+### Source Context: `src/click/termui.py` (784 lines total)
+```python
+# Lines 1-45
+1: import inspect
+2: import io
+3: import itertools
+4: import sys
+5: import typing as t
+6: from gettext import gettext as _
+7: 
+8: from ._compat import isatty
+9: from ._compat import strip_ansi
+10: from .exceptions import Abort
+11: from .exceptions import UsageError
+12: from .globals import resolve_color_default
+13: from .types import Choice
+14: from .types import convert_type
+15: from .types import ParamType
+16: from .utils import echo
+17: from .utils import LazyFile
+18: 
+19: if t.TYPE_CHECKING:
+20:     from ._termui_impl import ProgressBar
+21: 
+22: V = t.TypeVar("V")
+23: 
+24: # The prompt functions to use.  The doc tools currently override these
+25: # functions to customize how they work.
+26: visible_prompt_func: t.Callable[[str], str] = input
+27: 
+28: _ansi_colors = {
+29:     "black": 30,
+30:     "red": 31,
+31:     "green": 32,
+32:     "yellow": 33,
+33:     "blue": 34,
+34:     "magenta": 35,
+35:     "cyan": 36,
+36:     "white": 37,
+37:     "reset": 39,
+38:     "bright_black": 90,
+39:     "bright_red": 91,
+40:     "bright_green": 92,
+41:     "bright_yellow": 93,
+42:     "bright_blue": 94,
+43:     "bright_magenta": 95,
+44:     "bright_cyan": 96,
+45:     "bright_white": 97,
+
+...
+
+# Lines 359-678
+359:                    length.  If an iterable is not provided the progress bar
+360:                    will iterate over a range of that length.
+361:     :param label: the label to show next to the progress bar.
+362:     :param show_eta: enables or disables the estimated time display.  This is
+363:                      automatically disabled if the length cannot be
+364:                      determined.
+365:     :param show_percent: enables or disables the percentage display.  The
+366:                          default is `True` if the iterable has a length or
+367:                          `False` if not.
+368:     :param show_pos: enables or disables the absolute position display.  The
+369:                      default is `False`.
+370:     :param item_show_func: A function called with the current item which
+371:         can return a string to show next to the progress bar. If the
+372:         function returns ``None`` nothing is shown. The current item can
+373:         be ``None``, such as when entering and exiting the bar.
+374:     :param fill_char: the character to use to show the filled part of the
+375:                       progress bar.
+376:     :param empty_char: the character to use to show the non-filled part of
+377:                        the progress bar.
+378:     :param bar_template: the format string to use as template for the bar.
+379:                          The parameters in it are ``label`` for the label,
+380:                          ``bar`` for the progress bar and ``info`` for the
+381:                          info section.
+382:     :param info_sep: the separator between multiple info items (eta etc.)
+383:     :param width: the width of the progress bar in characters, 0 means full
+384:                   terminal width
+385:     :param file: The file to write to. If this is not a terminal then
+386:         only the label is printed.
+387:     :param color: controls if the terminal supports ANSI colors or not.  The
+388:                   default is autodetection.  This is only needed if ANSI
+389:                   codes are included anywhere in the progress bar output
+390:                   which is not the case by default.
+391:     :param update_min_steps: Render only when this many updates have
+392:         completed. This allows tuning for very fast iterators.
+393: 
+394:     .. versionchanged:: 8.0
+395:         Output is shown even if execution time is less than 0.5 seconds.
+396: 
+397:     .. versionchanged:: 8.0
+398:         ``item_show_func`` shows the current item, not the previous one.
+399: 
+400:     .. versionchanged:: 8.0
+401:         Labels are echoed if the output is not a TTY. Reverts a change
+402:         in 7.0 that removed all output.
+403: 
+404:     .. versionadded:: 8.0
+405:        Added the ``update_min_steps`` parameter.
+406: 
+407:     .. versionchanged:: 4.0
+408:         Added the ``color`` parameter. Added the ``update`` method to
+409:         the object.
+410: 
+411:     .. versionadded:: 2.0
+412:     """
+413:     from ._termui_impl import ProgressBar
+414: 
+415:     color = resolve_color_default(color)
+416:     return ProgressBar(
+417:         iterable=iterable,
+418:         length=length,
+419:         show_eta=show_eta,
+420:         show_percent=show_percent,
+421:         show_pos=show_pos,
+422:         item_show_func=item_show_func,
+423:         fill_char=fill_char,
+424:         empty_char=empty_char,
+425:         bar_template=bar_template,
+426:         info_sep=info_sep,
+427:         file=file,
+428:         label=label,
+429:         width=width,
+430:         color=color,
+431:         update_min_steps=update_min_steps,
+432:     )
+433: 
+434: 
+435: def clear() -> None:
+436:     """Clears the terminal screen.  This will have the effect of clearing
+437:     the whole visible space of the terminal and moving the cursor to the
+438:     top left.  This does not do anything if not connected to a terminal.
+439: 
+440:     .. versionadded:: 2.0
+441:     """
+442:     if not isatty(sys.stdout):
+443:         return
+444: 
+445:     # ANSI escape \033[2J clears the screen, \033[1;1H moves the cursor
+446:     echo("\033[2J\033[1;1H", nl=False)
+447: 
+448: 
+449: def _interpret_color(
+450:     color: t.Union[int, t.Tuple[int, int, int], str], offset: int = 0
+451: ) -> str:
+452:     if isinstance(color, int):
+453:         return f"{38 + offset};5;{color:d}"
+454: 
+455:     if isinstance(color, (tuple, list)):
+456:         r, g, b = color
+457:         return f"{38 + offset};2;{r:d};{g:d};{b:d}"
+458: 
+459:     return str(_ansi_colors[color] + offset)
+460: 
+461: 
+462: def style(
+463:     text: t.Any,
+464:     fg: t.Optional[t.Union[int, t.Tuple[int, int, int], str]] = None,
+465:     bg: t.Optional[t.Union[int, t.Tuple[int, int, int], str]] = None,
+466:     bold: t.Optional[bool] = None,
+467:     dim: t.Optional[bool] = None,
+468:     underline: t.Optional[bool] = None,
+469:     overline: t.Optional[bool] = None,
+470:     italic: t.Optional[bool] = None,
+471:     blink: t.Optional[bool] = None,
+472:     reverse: t.Optional[bool] = None,
+473:     strikethrough: t.Optional[bool] = None,
+474:     reset: bool = True,
+475: ) -> str:
+476:     """Styles a text with ANSI styles and returns the new string.  By
+477:     default the styling is self contained which means that at the end
+478:     of the string a reset code is issued.  This can be prevented by
+479:     passing ``reset=False``.
+480: 
+481:     Examples::
+482: 
+483:         click.echo(click.style('Hello World!', fg='green'))
+484:         click.echo(click.style('ATTENTION!', blink=True))
+485:         click.echo(click.style('Some things', reverse=True, fg='cyan'))
+486:         click.echo(click.style('More colors', fg=(255, 12, 128), bg=117))
+487: 
+488:     Supported color names:
+489: 
+490:     * ``black`` (might be a gray)
+491:     * ``red``
+492:     * ``green``
+493:     * ``yellow`` (might be an orange)
+494:     * ``blue``
+495:     * ``magenta``
+496:     * ``cyan``
+497:     * ``white`` (might be light gray)
+498:     * ``bright_black``
+499:     * ``bright_red``
+500:     * ``bright_green``
+501:     * ``bright_yellow``
+502:     * ``bright_blue``
+503:     * ``bright_magenta``
+504:     * ``bright_cyan``
+505:     * ``bright_white``
+506:     * ``reset`` (reset the color code only)
+507: 
+508:     If the terminal supports it, color may also be specified as:
+509: 
+510:     -   An integer in the interval [0, 255]. The terminal must support
+511:         8-bit/256-color mode.
+512:     -   An RGB tuple of three integers in [0, 255]. The terminal must
+513:         support 24-bit/true-color mode.
+514: 
+515:     See https://en.wikipedia.org/wiki/ANSI_color and
+516:     https://gist.github.com/XVilka/8346728 for more information.
+517: 
+518:     :param text: the string to style with ansi codes.
+519:     :param fg: if provided this will become the foreground color.
+520:     :param bg: if provided this will become the background color.
+521:     :param bold: if provided this will enable or disable bold mode.
+522:     :param dim: if provided this will enable or disable dim mode.  This is
+523:                 badly supported.
+524:     :param underline: if provided this will enable or disable underline.
+525:     :param overline: if provided this will enable or disable overline.
+526:     :param italic: if provided this will enable or disable italic.
+527:     :param blink: if provided this will enable or disable blinking.
+528:     :param reverse: if provided this will enable or disable inverse
+529:                     rendering (foreground becomes background and the
+530:                     other way round).
+531:     :param strikethrough: if provided this will enable or disable
+532:         striking through text.
+533:     :param reset: by default a reset-all code is added at the end of the
+534:                   string which means that styles do not carry over.  This
+535:                   can be disabled to compose styles.
+536: 
+537:     .. versionchanged:: 8.0
+538:         A non-string ``message`` is converted to a string.
+539: 
+540:     .. versionchanged:: 8.0
+541:        Added support for 256 and RGB color codes.
+542: 
+543:     .. versionchanged:: 8.0
+544:         Added the ``strikethrough``, ``italic``, and ``overline``
+545:         parameters.
+546: 
+547:     .. versionchanged:: 7.0
+548:         Added support for bright colors.
+549: 
+550:     .. versionadded:: 2.0
+551:     """
+552:     if not isinstance(text, str):
+553:         text = str(text)
+554: 
+555:     bits = []
+556: 
+557:     if fg:
+558:         try:
+559:             bits.append(f"\033[{_interpret_color(fg)}m")
+560:         except KeyError:
+561:             raise TypeError(f"Unknown color {fg!r}") from None
+562: 
+563:     if bg:
+564:         try:
+565:             bits.append(f"\033[{_interpret_color(bg, 10)}m")
+566:         except KeyError:
+567:             raise TypeError(f"Unknown color {bg!r}") from None
+568: 
+569:     if bold is not None:
+570:         bits.append(f"\033[{1 if bold else 22}m")
+571:     if dim is not None:
+572:         bits.append(f"\033[{2 if dim else 22}m")
+573:     if underline is not None:
+574:         bits.append(f"\033[{4 if underline else 24}m")
+575:     if overline is not None:
+576:         bits.append(f"\033[{53 if overline else 55}m")
+577:     if italic is not None:
+578:         bits.append(f"\033[{3 if italic else 23}m")
+579:     if blink is not None:
+580:         bits.append(f"\033[{5 if blink else 25}m")
+581:     if reverse is not None:
+582:         bits.append(f"\033[{7 if reverse else 27}m")
+583:     if strikethrough is not None:
+584:         bits.append(f"\033[{9 if strikethrough else 29}m")
+585:     bits.append(text)
+586:     if reset:
+587:         bits.append(_ansi_reset_all)
+588:     return "".join(bits)
+589: 
+590: 
+591: def unstyle(text: str) -> str:
+592:     """Removes ANSI styling information from a string.  Usually it's not
+593:     necessary to use this function as Click's echo function will
+594:     automatically remove styling if necessary.
+595: 
+596:     .. versionadded:: 2.0
+597: 
+598:     :param text: the text to remove style information from.
+599:     """
+600:     return strip_ansi(text)
+601: 
+602: 
+603: def secho(
+604:     message: t.Optional[t.Any] = None,
+605:     file: t.Optional[t.IO[t.AnyStr]] = None,
+606:     nl: bool = True,
+607:     err: bool = False,
+608:     color: t.Optional[bool] = None,
+609:     **styles: t.Any,
+610: ) -> None:
+611:     """This function combines :func:`echo` and :func:`style` into one
+612:     call.  As such the following two calls are the same::
+613: 
+614:         click.secho('Hello World!', fg='green')
+615:         click.echo(click.style('Hello World!', fg='green'))
+616: 
+617:     All keyword arguments are forwarded to the underlying functions
+618:     depending on which one they go with.
+619: 
+620:     Non-string types will be converted to :class:`str`. However,
+621:     :class:`bytes` are passed directly to :meth:`echo` without applying
+622:     style. If you want to style bytes that represent text, call
+623:     :meth:`bytes.decode` first.
+624: 
+625:     .. versionchanged:: 8.0
+626:         A non-string ``message`` is converted to a string. Bytes are
+627:         passed through without style applied.
+628: 
+629:     .. versionadded:: 2.0
+630:     """
+631:     if message is not None and not isinstance(message, (bytes, bytearray)):
+632:         message = style(message, **styles)
+633: 
+634:     return echo(message, file=file, nl=nl, err=err, color=color)
+635: 
+636: 
+637: def edit(
+638:     text: t.Optional[t.AnyStr] = None,
+639:     editor: t.Optional[str] = None,
+640:     env: t.Optional[t.Mapping[str, str]] = None,
+641:     require_save: bool = True,
+642:     extension: str = ".txt",
+643:     filename: t.Optional[str] = None,
+644: ) -> t.Optional[t.AnyStr]:
+645:     r"""Edits the given text in the defined editor.  If an editor is given
+646:     (should be the full path to the executable but the regular operating
+647:     system search path is used for finding the executable) it overrides
+648:     the detected editor.  Optionally, some environment variables can be
+649:     used.  If the editor is closed without changes, `None` is returned.  In
+650:     case a file is edited directly the return value is always `None` and
+651:     `require_save` and `extension` are ignored.
+652: 
+653:     If the editor cannot be opened a :exc:`UsageError` is raised.
+654: 
+655:     Note for Windows: to simplify cross-platform usage, the newlines are
+656:     automatically converted from POSIX to Windows and vice versa.  As such,
+657:     the message here will have ``\n`` as newline markers.
+658: 
+659:     :param text: the text to edit.
+660:     :param editor: optionally the editor to use.  Defaults to automatic
+661:                    detection.
+662:     :param env: environment variables to forward to the editor.
+663:     :param require_save: if this is true, then not saving in the editor
+664:                          will make the return value become `None`.
+665:     :param extension: the extension to tell the editor about.  This defaults
+666:                       to `.txt` but changing this might change syntax
+667:                       highlighting.
+668:     :param filename: if provided it will edit this file instead of the
+669:                      provided text contents.  It will not use a temporary
+670:                      file as an indirection in that case.
+671:     """
+672:     from ._termui_impl import Editor
+673: 
+674:     ed = Editor(editor=editor, env=env, require_save=require_save, extension=extension)
+675: 
+676:     if filename is None:
+677:         return ed.edit(text)
+678: 
+```
+
+## Required Output Format
+Return ONLY one or more `SEARCH/REPLACE` blocks modifying the target file(s) under `src/click/`.
+Each `SEARCH` block MUST match exact existing verbatim lines (including exact indentation) from the target file above:
+
+### File: src/click/termui.py
+<<<<<<< SEARCH
+exact existing lines from target file
+=======
+updated replacement lines
+>>>>>>> REPLACE
+
+Constraints:
+- Do NOT return line numbers inside SEARCH or REPLACE blocks.
+- Maintain existing backward compatibility and indentation.
+- Never omit required edge cases or type signatures from the specification.
