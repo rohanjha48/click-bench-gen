@@ -1,6 +1,7 @@
 # click-bench-gen
 
-Live demo: <https://click-bench-gen.thecompactor.workers.dev> | Demo video: `< https://drive.google.com/file/d/1IMl7DrxYbcZSaKWCjQ4d55tX8CtALQZE/view?usp=share_link >`  
+Live demo: <https://click-bench-gen.thecompactor.workers.dev> |
+Demo video: < https://drive.google.com/file/d/1IMl7DrxYbcZSaKWCjQ4d55tX8CtALQZE/view?usp=share_link >  
 Documentation: [Technical Explanation](TECHNICAL.md) · [Evaluation & Docker Judge Path](EVALUATE.md) · [Walkthrough Script](DEMO_SCRIPT.md) · [Security Model](SECURITY.md)
 
 - **What it is:** AST-grounded feature-task factory & **4-gate Harbor** verifier targeting pinned `pallets/click`.
